@@ -8,6 +8,7 @@ const ORG_PROJECTS_RE = /^\/v1\/organizations\/[^/]+\/projects$/;
 const ORG_PROJECT_ID_RE = /^\/v1\/organizations\/[^/]+\/projects\/[^/]+$/;
 const ORG_PROJECT_ENVIRONMENTS_RE = /^\/v1\/organizations\/[^/]+\/projects\/[^/]+\/environments$/;
 const ORG_PROJECT_ENVIRONMENT_ID_RE = /^\/v1\/organizations\/[^/]+\/projects\/[^/]+\/environments\/[^/]+$/;
+const ORG_SPLITS_RE = /^\/v1\/organizations\/[^/]+\/splits(\/.*)?$/;
 
 const FORWARDED_HEADERS = [
   "content-type",
@@ -21,7 +22,8 @@ export function isProjectRoute(pathname: string): boolean {
     ORG_PROJECTS_RE.test(pathname) ||
     ORG_PROJECT_ID_RE.test(pathname) ||
     ORG_PROJECT_ENVIRONMENTS_RE.test(pathname) ||
-    ORG_PROJECT_ENVIRONMENT_ID_RE.test(pathname)
+    ORG_PROJECT_ENVIRONMENT_ID_RE.test(pathname) ||
+    ORG_SPLITS_RE.test(pathname)
   );
 }
 
@@ -85,7 +87,7 @@ export async function handleProjectRoute(
       headers,
     };
 
-    if (request.method === "POST") {
+    if (request.method === "POST" || request.method === "PATCH" || request.method === "PUT") {
       init.body = request.body;
     }
 

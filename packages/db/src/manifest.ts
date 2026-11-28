@@ -183,5 +183,14 @@ export const manifest: MigrationManifest = {
       description:
         "Connection pointer on the inbound-delivery inbox (nullable connection_id + partial index) — lets the per-connection delivery log scope precisely; attributed by the IG2 cron drain",
     },
+    {
+      id: "200_opensplit_ledger",
+      context: "projects",
+      path: "200_opensplit_ledger/up.sql",
+      checksum:
+        "cb148a04d90461dec4589faa76f48f7e9157c6a4440cc6bf271d839953ad146e",
+      description:
+        "OpenSplit expense ledger foundation (OS1) — split_groups, split_group_members, split_expenses, split_expense_payers, split_expense_shares, split_settlements, split_comments, and split_recurring_rules",
+    },
   ],
 };

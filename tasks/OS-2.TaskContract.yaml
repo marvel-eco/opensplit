@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Ship the OpenSplit D1 ledger schema, integer-cent split math, greedy min-cash-flow debt simplifier, projects-worker routes, api-edge facade, contracts, SDK client, and tests.
+  affects:
+    - packages/db/**
+    - packages/contracts/**
+    - packages/sdk/**
+    - apps/projects-worker/**
+    - apps/api-edge/**
+    - tests/projects-worker/**
+    - tests/db/**
+    - specs/epics/opensplit-core/**
+    - tasks/OS-2.TaskContract.yaml
+  doneWhen:
+    - D1 migration 200_opensplit_ledger is registered in manifest.ts with exact SHA-256 checksum
+    - Integer-cent split calculator handles equal, exact, percentage, shares, and itemized splits with exact cent conservation
+    - Greedy min-cash-flow debt simplifier reduces group debts per currency to at most N-1 transfers
+    - Groups, expenses, comments, balances, settlements, and activity endpoints work behind api-edge and pass tests
+  gates: []
