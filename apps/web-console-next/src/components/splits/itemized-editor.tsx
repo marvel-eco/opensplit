@@ -123,7 +123,13 @@ export function ItemizedEditor({
   }, [items.length, setItems]);
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div
+      className="flex min-h-full flex-col"
+      onKeyDown={(e) => {
+        // The editor lives inside the expense form: Enter in an item field must not save the expense.
+        if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
+      }}
+    >
       {items.length > 1 && (
         <div role="tablist" aria-label="Items" className="flex justify-center gap-1.5 pt-4">
           {items.map((it, i) => {
@@ -755,14 +761,18 @@ function EntryCard({
     }
   })();
   return (
-    <motion.form
+    <motion.div
+      role="group"
       initial={{ rotateY: 90, opacity: 0 }}
       animate={{ rotateY: 0, opacity: 1 }}
       exit={{ rotateY: -90, opacity: 0 }}
       transition={{ duration: 0.18, ease: "easeIn" }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) onDone();
+      // Not a <form>: it sits inside the expense form, and nested forms would submit the expense.
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (ready) onDone();
+        }
       }}
       aria-label={`New item ${index + 1}`}
       className="flex min-h-[300px] flex-col gap-5 rounded-[26px] bg-[var(--sw-bg-2)] p-5"
@@ -795,13 +805,14 @@ function EntryCard({
           </button>
         )}
         <button
-          type="submit"
+          type="button"
           disabled={!ready}
+          onClick={onDone}
           className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[16px] font-bold disabled:opacity-40", ready && "text-[var(--sw-pos)]")}
         >
           <Check className="h-5 w-5" /> Add
         </button>
       </div>
-    </motion.form>
+    </motion.div>
   );
 }
