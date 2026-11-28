@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Camera, Check, ChevronLeft, NotebookPen, Plus, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, NotebookPen, Users, X } from "lucide-react";
 import { SwAvatar } from "./sw-ui";
+import { ROUND_BTN } from "./kit";
 import type {
   CreateSplitExpenseRequest,
   RecurringCadence,
@@ -60,6 +61,8 @@ export function AddExpenseSheet({
     const owed = e.shares.map((sh) => sh.owedCents);
     const isEqual = owed.length > 0 && Math.max(...owed) - Math.min(...owed) <= 1;
     setSplitMethod(isEqual ? "equal" : "exact");
+    setUiMethod(isEqual ? "equal" : "exact");
+    setAdjMap({});
     setExactMap(Object.fromEntries(e.shares.map((sh) => [sh.userId, (sh.owedCents / 100).toFixed(2)])));
   };
   const [groupId, setGroupId] = React.useState<string>(defaultGroupId ?? groups[0]?.id ?? "");
@@ -172,6 +175,8 @@ export function AddExpenseSheet({
     setMultiPay(false);
     setPayMap({});
     setSplitMethod("equal");
+    setUiMethod("equal");
+    setAdjMap({});
   }, [open, editExpense, copyExpense]);
 
   React.useEffect(() => {
@@ -375,6 +380,23 @@ export function AddExpenseSheet({
 
   const [showCategories, setShowCategories] = React.useState(false);
   const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "more">("main");
+  // "+/-" (adjustments) is a UI method: equal shares plus per-person extras, saved as exact amounts.
+  const [uiMethod, setUiMethod] = React.useState<"equal" | "exact" | "percentage" | "shares" | "adjust">("equal");
+  const [adjMap, setAdjMap] = React.useState<Record<string, string>>({});
+  type Snap = {
+    splitMethod: SplitMethod;
+    uiMethod: typeof uiMethod;
+    selectedIds: string[];
+    exactMap: Record<string, string>;
+    pctMap: Record<string, string>;
+    sharesMap: Record<string, string>;
+    adjMap: Record<string, string>;
+    paidByUserId: string;
+    multiPay: boolean;
+    payMap: Record<string, string>;
+    groupId: string;
+  };
+  const [snapshot, setSnapshot] = React.useState<Snap | null>(null);
   const withRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!open) {
@@ -461,13 +483,71 @@ export function AddExpenseSheet({
     else setExactMap(next);
   };
 
-  const METHOD_TABS: Array<{ id: SplitMethod; label: string; hint: string }> = [
-    { id: "equal", label: "Equally", hint: "Everyone ticked pays the same" },
-    { id: "exact", label: "Amounts", hint: "Type what each person owes" },
-    { id: "percentage", label: "Percent", hint: "Each person's share as a %" },
-    { id: "shares", label: "Shares", hint: "e.g. 2 shares for a couple, 1 for a single" },
-    { id: "itemized", label: "Items", hint: "List what each person had" },
-  ];
+  const METHOD_INFO = {
+    equal: { glyph: "=", title: "Split equally", body: "Pick who shares this. Everyone ticked owes the same amount." },
+    exact: { glyph: "1.23", title: "Split by exact amounts", body: "Type exactly what each person owes." },
+    percentage: { glyph: "%", title: "Split by percentages", body: "Give each person a percentage of the total." },
+    shares: { glyph: "", title: "Split by shares", body: "Useful for nights stayed or family sizes: 2 shares pay twice as much as 1." },
+    adjust: { glyph: "+/-", title: "Split by adjustment", body: "Add extra for anyone who had more; the rest is split equally." },
+  } as const;
+
+  const adjTotal = availableMembers.reduce((a, m) => a + toC(adjMap[m.userId]), 0);
+  const adjOver = adjTotal > amountCents;
+  const adjBase = availableMembers.length ? (amountCents - adjTotal) / availableMembers.length : 0;
+  // Keep exact amounts in step with adjustments while in +/- mode.
+  React.useEffect(() => {
+    if (uiMethod !== "adjust" || amountCents <= 0 || adjOver) return;
+    const ids = availableMembers.map((m) => m.userId);
+    const base = Math.floor((amountCents - adjTotal) / ids.length);
+    let extra = amountCents - adjTotal - base * ids.length;
+    const next: Record<string, string> = {};
+    for (const id of ids) {
+      const cents = base + (extra > 0 ? 1 : 0) + toC(adjMap[id]);
+      if (extra > 0) extra--;
+      next[id] = (cents / 100).toFixed(2);
+    }
+    setExactMap(next);
+    setSelectedIds(ids);
+  }, [uiMethod, amountCents, adjMap, availableMembers]);
+
+  const chooseMethod = (m: typeof uiMethod) => {
+    setUiMethod(m);
+    if (m === "adjust") setSplitMethod("exact");
+    else setSplitMethod(m);
+    if (m !== "equal") setSelectedIds(availableMembers.map((x) => x.userId));
+  };
+
+  const takeSnapshot = () =>
+    setSnapshot({
+      splitMethod,
+      uiMethod,
+      selectedIds,
+      exactMap,
+      pctMap,
+      sharesMap,
+      adjMap,
+      paidByUserId,
+      multiPay,
+      payMap,
+      groupId,
+    });
+  const restoreSnapshot = (sn: Snap) => {
+    setSplitMethod(sn.splitMethod);
+    setUiMethod(sn.uiMethod);
+    setSelectedIds(sn.selectedIds);
+    setExactMap(sn.exactMap);
+    setPctMap(sn.pctMap);
+    setSharesMap(sn.sharesMap);
+    setAdjMap(sn.adjMap);
+    setPaidByUserId(sn.paidByUserId);
+    setMultiPay(sn.multiPay);
+    setPayMap(sn.payMap);
+    setGroupId(sn.groupId);
+  };
+  React.useEffect(() => {
+    if (view !== "main") takeSnapshot();
+  }, [view]);
+
   const SECTION = "border-t border-[var(--sw-line)] px-4 py-3";
   const LABEL = "mb-2 flex items-center justify-between text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
   const SMALL_INPUT =
@@ -484,7 +564,9 @@ export function AddExpenseSheet({
       ? "you"
       : firstName(availableMembers.find((m) => m.userId === paidByUserId) ?? { userId: "", displayName: "someone", avatarColor: "" });
   const splitLabel =
-    splitMethod === "equal"
+    uiMethod === "adjust"
+      ? "by adjustment"
+      : splitMethod === "equal"
       ? selectedIds.length === availableMembers.length
         ? "equally"
         : "unequally"
@@ -497,8 +579,6 @@ export function AddExpenseSheet({
     group: "Choose a group",
     more: "Notes, receipt & repeat",
   };
-  const ROUND_BTN =
-    "flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-colors hover:brightness-95 active:brightness-90 disabled:opacity-50";
 
   return (
     <AnimatePresence>
@@ -836,22 +916,26 @@ export function AddExpenseSheet({
                     transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
                     className="absolute inset-0 flex flex-col bg-[var(--sw-bg)]"
                   >
-                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--sw-line)] px-2 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
+                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
                       <button
                         type="button"
-                        onClick={() => setView("main")}
-                        aria-label="Back"
-                        className="flex items-center gap-0.5 rounded-[6px] px-2 py-1.5 text-[16px] text-[var(--sw-pos)] hover:bg-[var(--sw-bg-2)]"
+                        onClick={() => {
+                          if (snapshot) restoreSnapshot(snapshot);
+                          setView("main");
+                        }}
+                        aria-label="Discard changes"
+                        className={ROUND_BTN}
                       >
-                        <ChevronLeft className="h-6 w-6" /> Back
+                        <X className="h-6 w-6" />
                       </button>
-                      <h2 className="text-[18px] font-bold">{SUB_TITLES[view]}</h2>
+                      <h2 className="text-[20px]">{SUB_TITLES[view]}</h2>
                       <button
                         type="button"
                         onClick={() => setView("main")}
-                        className="rounded-[6px] px-3 py-1.5 text-[16px] font-bold text-[var(--sw-pos)] hover:bg-[var(--sw-bg-2)]"
+                        aria-label="Done"
+                        className={cn(ROUND_BTN, "bg-[var(--sw-teal)] text-white")}
                       >
-                        Done
+                        <Check className="h-6 w-6" />
                       </button>
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
@@ -943,270 +1027,205 @@ export function AddExpenseSheet({
                         </>
                       )}
                       {view === "split" && (
-                        <>
-        {/* ── Split ─────────────────────────────────────────────── */}
-        <div className={SECTION}>
-          <p className={LABEL}>
-            <span>Split</span>
-            {splitMethod === "equal" && availableMembers.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedIds(
-                    selectedIds.length === availableMembers.length
-                      ? [paidByUserId]
-                      : availableMembers.map((m) => m.userId),
-                  )
-                }
-                className="normal-case tracking-normal text-[var(--sw-link)] hover:underline"
-              >
-                {selectedIds.length === availableMembers.length ? "Only the payer" : "Everyone"}
-              </button>
-            )}
-          </p>
-          <div
-            role="tablist"
-            aria-label="How to split"
-            className="grid grid-cols-5 gap-1 rounded-[8px] bg-[var(--sw-bg-3)] p-1"
-          >
-            {METHOD_TABS.map((t) => {
-              const on = splitMethod === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  title={t.hint}
-                  onClick={() => setSplitMethod(t.id)}
-                  className={cn(
-                    "relative rounded-[6px] py-1.5 text-[12px] font-bold transition-colors sm:text-[14px]",
-                    on ? "text-[var(--sw-fg)]" : "text-[var(--sw-muted)] hover:text-[var(--sw-fg)]",
-                  )}
-                >
-                  {on && (
-                    <motion.span
-                      layoutId="splitTab"
-                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                      className="absolute inset-0 rounded-[6px] bg-[var(--sw-bg)] shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
-                    />
-                  )}
-                  <span className="relative">{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[12px] text-[var(--sw-muted)]">
-            {METHOD_TABS.find((t) => t.id === splitMethod)?.hint}
-          </p>
-
-          <ul className="mt-2 divide-y divide-[var(--sw-line)]">
-            {availableMembers.map((m) => {
-              const included = selectedIds.includes(m.userId);
-              const owed = owedById.get(m.userId) ?? 0;
-              return (
-                <li key={m.userId} className={cn("py-2", !included && splitMethod === "equal" && "opacity-60")}>
-                  <div className="flex items-center gap-2.5 text-[14px]">
-                    {splitMethod === "equal" ? (
-                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={included}
-                          onChange={() => toggleParticipant(m.userId)}
-                          className="h-4 w-4 accent-[var(--sw-teal)]"
-                        />
-                        <SwAvatar name={cleanName(m)} color={m.avatarColor} size={28} />
-                        <span className="truncate">{cleanName(m)}</span>
-                      </label>
-                    ) : (
-                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <SwAvatar name={cleanName(m)} color={m.avatarColor} size={28} />
-                        <span className="truncate">{cleanName(m)}</span>
-                      </span>
-                    )}
-
-                    {splitMethod === "exact" && (
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        aria-label={`${cleanName(m)} owes`}
-                        value={exactMap[m.userId] ?? ""}
-                        onChange={(e) => setExactMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                        className={SMALL_INPUT}
-                      />
-                    )}
-                    {splitMethod === "percentage" && (
-                      <span className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          step="0.01"
-                          min="0"
-                          max="100"
-                          placeholder="0"
-                          aria-label={`${cleanName(m)} percent`}
-                          value={pctMap[m.userId] ?? ""}
-                          onChange={(e) => setPctMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                          className={cn(SMALL_INPUT, "w-16")}
-                        />
-                        <span className="text-[var(--sw-muted)]">%</span>
-                      </span>
-                    )}
-                    {splitMethod === "shares" && (
-                      <span className="flex items-center rounded-full border border-[var(--sw-line-strong)]">
-                        <button
-                          type="button"
-                          aria-label={`Fewer shares for ${cleanName(m)}`}
-                          onClick={() =>
-                            setSharesMap((p) => ({ ...p, [m.userId]: String(Math.max(0, toNum(p[m.userId] ?? "1") - 1)) }))
-                          }
-                          className="h-7 w-7 rounded-l-full text-[16px] hover:bg-[var(--sw-bg-2)]"
-                        >
-                          −
-                        </button>
-                        <span className="w-7 text-center font-bold tabular-nums">{toNum(sharesMap[m.userId] ?? "1")}</span>
-                        <button
-                          type="button"
-                          aria-label={`More shares for ${cleanName(m)}`}
-                          onClick={() => setSharesMap((p) => ({ ...p, [m.userId]: String(toNum(p[m.userId] ?? "1") + 1) }))}
-                          className="h-7 w-7 rounded-r-full text-[16px] hover:bg-[var(--sw-bg-2)]"
-                        >
-                          +
-                        </button>
-                      </span>
-                    )}
-
-                    <span
-                      className={cn(
-                        "w-20 shrink-0 text-right tabular-nums",
-                        owed > 0 ? "font-bold" : "text-[var(--sw-muted)]",
-                      )}
-                    >
-                      {splitMethod === "exact" ? "" : formatCents(Math.round(owed), currency)}
-                    </span>
-                  </div>
-
-                  {splitMethod === "itemized" && (
-                    <div className="mt-1.5 space-y-1 pl-10">
-                      {(itemMap[m.userId] ?? []).map((item, idx) => (
-                        <div key={idx} className="flex gap-1.5">
-                          <input
-                            type="text"
-                            placeholder="What they had"
-                            value={item.label}
-                            onChange={(e) =>
-                              setItemMap((prev) => {
-                                const copy = [...(prev[m.userId] ?? [])];
-                                copy[idx] = { ...copy[idx]!, label: e.target.value };
-                                return { ...prev, [m.userId]: copy };
-                              })
-                            }
-                            className="min-w-0 flex-1 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                          />
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            step="0.01"
-                            min="0"
-                            placeholder="0.00"
-                            value={item.amount}
-                            onChange={(e) =>
-                              setItemMap((prev) => {
-                                const copy = [...(prev[m.userId] ?? [])];
-                                copy[idx] = { ...copy[idx]!, amount: e.target.value };
-                                return { ...prev, [m.userId]: copy };
-                              })
-                            }
-                            className={SMALL_INPUT}
-                          />
+                        <div className="flex min-h-full flex-col">
+                          <div className="px-4 pt-5 text-center">
+                            <p className="text-[20px] font-bold">{METHOD_INFO[uiMethod].title}</p>
+                            <p className="mx-auto mt-1 max-w-[340px] text-[16px] text-[var(--sw-fg-2)]">{METHOD_INFO[uiMethod].body}</p>
+                          </div>
+                          <div role="tablist" aria-label="How to split" className="mt-5 grid grid-cols-5 gap-3 px-4">
+                            {(["equal", "exact", "percentage", "shares", "adjust"] as const).map((m) => {
+                              const on = uiMethod === m;
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={on}
+                                  aria-label={METHOD_INFO[m].title}
+                                  onClick={() => chooseMethod(m)}
+                                  className={cn(
+                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[22px] font-bold transition-colors",
+                                    on
+                                      ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                      : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-muted)]",
+                                  )}
+                                >
+                                  {m === "shares" ? <Columns3 className="h-6 w-6" /> : METHOD_INFO[m].glyph}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <ul className="mt-4 flex-1 divide-y divide-[var(--sw-line)] border-t border-[var(--sw-line)]">
+                            {availableMembers.map((m) => {
+                              const included = selectedIds.includes(m.userId);
+                              const owed = owedById.get(m.userId) ?? 0;
+                              return (
+                                <li key={m.userId} className="flex items-center gap-4 px-4 py-3">
+                                  <SwAvatar name={cleanName(m)} seed={m.userId} color={m.avatarColor} size={48} />
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[20px]">{m.userId === actorUserId ? actorName.replace(/ \(You\)$/, "") : cleanName(m)}</p>
+                                    {uiMethod !== "equal" && amountCents > 0 && (
+                                      <p className="text-[14px] text-[var(--sw-muted)]">{formatCents(Math.round(owed), currency)}</p>
+                                    )}
+                                  </div>
+                                  {uiMethod === "equal" && (
+                                    <button
+                                      type="button"
+                                      role="checkbox"
+                                      aria-checked={included}
+                                      aria-label={`${cleanName(m)} owes a share`}
+                                      onClick={() => toggleParticipant(m.userId)}
+                                      className={cn(
+                                        "flex h-8 w-8 items-center justify-center rounded-full border-2",
+                                        included
+                                          ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                          : "border-[var(--sw-line-strong)]",
+                                      )}
+                                    >
+                                      {included && <Check className="h-5 w-5" strokeWidth={3} />}
+                                    </button>
+                                  )}
+                                  {(uiMethod === "exact" || uiMethod === "adjust") && (
+                                    <span className="flex items-center gap-1 text-[18px] text-[var(--sw-muted)]">
+                                      {uiMethod === "adjust" ? "+" : ""}
+                                      {CURRENCIES.find((c) => c.code === currency)?.symbol}
+                                      <input
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.01"
+                                        min="0"
+                                        placeholder="0.00"
+                                        aria-label={`${cleanName(m)} ${uiMethod === "adjust" ? "adjustment" : "owes"}`}
+                                        value={(uiMethod === "adjust" ? adjMap : exactMap)[m.userId] ?? ""}
+                                        onChange={(e) =>
+                                          (uiMethod === "adjust" ? setAdjMap : setExactMap)((p) => ({ ...p, [m.userId]: e.target.value }))
+                                        }
+                                        className="w-24 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[20px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                      />
+                                    </span>
+                                  )}
+                                  {uiMethod === "percentage" && (
+                                    <span className="flex items-center gap-1 text-[18px] text-[var(--sw-muted)]">
+                                      <input
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.01"
+                                        min="0"
+                                        max="100"
+                                        placeholder="0"
+                                        aria-label={`${cleanName(m)} percent`}
+                                        value={pctMap[m.userId] ?? ""}
+                                        onChange={(e) => setPctMap((p) => ({ ...p, [m.userId]: e.target.value }))}
+                                        className="w-16 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[20px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                      />
+                                      %
+                                    </span>
+                                  )}
+                                  {uiMethod === "shares" && (
+                                    <span className="flex items-center gap-1.5 text-[16px] text-[var(--sw-muted)]">
+                                      <input
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.5"
+                                        min="0"
+                                        aria-label={`${cleanName(m)} shares`}
+                                        value={sharesMap[m.userId] ?? "1"}
+                                        onChange={(e) => setSharesMap((p) => ({ ...p, [m.userId]: e.target.value }))}
+                                        className="w-14 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[20px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                      />
+                                      share(s)
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                          {/* Bottom summary bar */}
+                          <div className="sticky bottom-0 flex items-center border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+                            <div className="flex-1 text-center" aria-live="polite">
+                              {uiMethod === "equal" ? (
+                                <>
+                                  <p className="text-[20px]">
+                                    {formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person
+                                  </p>
+                                  <p className="text-[14px] text-[var(--sw-muted)]">
+                                    ({selectedIds.length} {selectedIds.length === 1 ? "person" : "people"})
+                                  </p>
+                                </>
+                              ) : uiMethod === "shares" ? (
+                                <>
+                                  <p className="text-[20px]">
+                                    {selectedIds.reduce((a, id) => a + toNum(sharesMap[id] ?? "1"), 0)} total shares
+                                  </p>
+                                  <p className="text-[14px] text-[var(--sw-muted)]">{formatCents(amountCents, currency)} split by shares</p>
+                                </>
+                              ) : uiMethod === "adjust" ? (
+                                <>
+                                  <p className={cn("text-[20px]", adjOver && "text-[var(--sw-neg)]")}>
+                                    {adjOver
+                                      ? "Adjustments are more than the total"
+                                      : `${formatCents(Math.round(adjBase), currency)}/person + adjustments`}
+                                  </p>
+                                  <p className="text-[14px] text-[var(--sw-muted)]">({availableMembers.length} people)</p>
+                                </>
+                              ) : progress ? (
+                                <>
+                                  <p
+                                    className={cn(
+                                      "text-[20px]",
+                                      progress.done === progress.target
+                                        ? "text-[var(--sw-pos)]"
+                                        : progress.done > progress.target && "text-[var(--sw-neg)]",
+                                    )}
+                                  >
+                                    {fmtProgress(progress.done, progress.unit)} of {fmtProgress(progress.target, progress.unit)}
+                                  </p>
+                                  <p className="text-[14px] text-[var(--sw-muted)]">
+                                    {progress.done === progress.target
+                                      ? "All assigned"
+                                      : progress.done > progress.target
+                                        ? `${fmtProgress(progress.done - progress.target, progress.unit)} over`
+                                        : `${fmtProgress(progress.target - progress.done, progress.unit)} left`}
+                                  </p>
+                                </>
+                              ) : null}
+                            </div>
+                            {uiMethod === "equal" && availableMembers.length > 1 && (
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={selectedIds.length === availableMembers.length}
+                                onClick={() =>
+                                  setSelectedIds(
+                                    selectedIds.length === availableMembers.length ? [paidByUserId] : availableMembers.map((m) => m.userId),
+                                  )
+                                }
+                                className="flex items-center gap-3 border-l border-[var(--sw-line)] pl-6 text-[20px]"
+                              >
+                                All
+                                <span
+                                  className={cn(
+                                    "flex h-8 w-8 items-center justify-center rounded-full border-2",
+                                    selectedIds.length === availableMembers.length
+                                      ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                      : "border-[var(--sw-line-strong)]",
+                                  )}
+                                >
+                                  {selectedIds.length === availableMembers.length && <Check className="h-5 w-5" strokeWidth={3} />}
+                                </span>
+                              </button>
+                            )}
+                            {(uiMethod === "exact" || uiMethod === "percentage") && progress && progress.done < progress.target && (
+                              <button
+                                type="button"
+                                onClick={splitRestEvenly}
+                                className="border-l border-[var(--sw-line)] pl-4 text-[14px] font-bold text-[var(--sw-link)]"
+                              >
+                                Split the rest
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setItemMap((prev) => ({
-                            ...prev,
-                            [m.userId]: [...(prev[m.userId] ?? []), { label: "", amount: "" }],
-                          }))
-                        }
-                        className="inline-flex items-center gap-1 text-[12px] text-[var(--sw-link)] hover:underline"
-                      >
-                        <Plus className="h-3 w-3" /> Add an item
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-
-          {progress && progress.target > 0 && (
-            <div className="mt-2">
-              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--sw-bg-3)]" aria-hidden>
-                <motion.div
-                  className={cn(
-                    "h-full rounded-full",
-                    progress.done === progress.target
-                      ? "bg-[var(--sw-teal)]"
-                      : progress.done > progress.target
-                        ? "bg-[var(--sw-orange)]"
-                        : "bg-[var(--sw-pos)]",
-                  )}
-                  animate={{ width: `${Math.min(100, (progress.done / progress.target) * 100)}%` }}
-                  transition={{ duration: 0.2 }}
-                />
-              </div>
-              <div className="mt-1 flex items-center justify-between text-[12px]">
-                <span
-                  className={cn(
-                    progress.done === progress.target
-                      ? "text-[var(--sw-pos)]"
-                      : progress.done > progress.target
-                        ? "text-[var(--sw-neg)]"
-                        : "text-[var(--sw-muted)]",
-                  )}
-                >
-                  {progress.done === progress.target
-                    ? "✓ All assigned"
-                    : progress.done > progress.target
-                      ? `${fmtProgress(progress.done - progress.target, progress.unit)} too much`
-                      : `${fmtProgress(progress.done, progress.unit)} of ${fmtProgress(progress.target, progress.unit)} · ${fmtProgress(progress.target - progress.done, progress.unit)} left`}
-                </span>
-                {progress.done < progress.target && splitMethod !== "itemized" && (
-                  <button type="button" onClick={splitRestEvenly} className="font-bold text-[var(--sw-link)] hover:underline">
-                    Split the rest evenly
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ── Result ────────────────────────────────────────────── */}
-        {preview.length > 0 && (
-          <div className={SECTION} aria-live="polite">
-            <p className={LABEL}>
-              <span>Result</span>
-            </p>
-            <ul className="space-y-1 text-[14px]">
-              {preview.map((p) => (
-                <li key={p.userId} className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {p.name} {p.net > 0 ? "get" + (p.userId === actorUserId ? "" : "s") + " back" : p.userId === actorUserId ? "owe" : "owes"}
-                  </span>
-                  <span className={cn("font-bold tabular-nums", p.net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                    {formatCents(Math.abs(p.net), currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-                        </>
                       )}
                       {view === "group" && (
                         <ul className="divide-y divide-[var(--sw-line)]">

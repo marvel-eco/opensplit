@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCents } from "@/lib/splits-format";
+import { PatternAvatar } from "./kit";
 
 /**
  * Splitwise look primitives. Splitwise's web modals are Bootstrap 2 modals:
@@ -52,7 +53,7 @@ export const SW_GLOBAL_CSS = `
   color: var(--sw-fg);
 }
 @media (prefers-color-scheme: dark) {
-  .sw-root {
+  .sw-root:not([data-theme="light"]) {
     color-scheme: dark;
     --sw-teal: #1f8a6d;
     --sw-orange: #c8451c;
@@ -73,6 +74,27 @@ export const SW_GLOBAL_CSS = `
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
     --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
   }
+}
+.sw-root[data-theme="dark"] {
+    color-scheme: dark;
+    --sw-teal: #1f8a6d;
+    --sw-orange: #c8451c;
+    --sw-pos: #4fcfa8;
+    --sw-neg: #ff8a5c;
+    --sw-muted: #9a9a9a;
+    --sw-link: #5ab4e6;
+    --sw-fg: #e8e8e8;
+    --sw-fg-2: #c2c2c2;
+    --sw-bg: #17191a;
+    --sw-bg-2: #202324;
+    --sw-bg-3: #2a2d2e;
+    --sw-line: #2f3334;
+    --sw-line-strong: #474c4e;
+    --sw-tint: #173b31;
+    --sw-btn-grey: linear-gradient(#2c3031, #232627);
+    --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
+    --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
+    --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
 }
 .sw-root :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-teal);
@@ -227,15 +249,20 @@ export function SwSidePanel({
   );
 }
 
-export function SwAvatar({ name, color, size = 32, className }: { name: string; color: string; size?: number; className?: string }) {
-  return (
-    <span
-      className={cn("flex shrink-0 items-center justify-center rounded-full font-bold text-white", className)}
-      style={{ width: size, height: size, backgroundColor: color, fontSize: Math.round(size * 0.4) }}
-    >
-      {name.replace(/\s*\(You\)$/, "").slice(0, 1).toUpperCase()}
-    </span>
-  );
+export function SwAvatar({
+  name,
+  color,
+  size = 32,
+  className,
+  seed,
+}: {
+  name: string;
+  color: string;
+  size?: number;
+  className?: string;
+  seed?: string;
+}) {
+  return <PatternAvatar seed={seed ?? name} color={color} size={size} className={className} />;
 }
 
 /** Underlined, borderless Splitwise text input. */
