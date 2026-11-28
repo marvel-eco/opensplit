@@ -96,7 +96,12 @@ export const SW_GLOBAL_CSS = `
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
     --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
 }
-.sw-root :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+/* Text fields show focus with their own underline/border colour; everything else gets a ring. */
+.sw-root :where(input, textarea, select):focus,
+.sw-root :where(input, textarea, select):focus-visible {
+  outline: none;
+}
+.sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-teal);
   outline-offset: 2px;
   border-radius: 4px;

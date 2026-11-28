@@ -158,7 +158,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     };
   }, []);
   const [searchQ, setSearchQ] = React.useState("");
-  const [groupPanel, setGroupPanel] = React.useState<"balances" | "totals" | "charts" | null>(null);
+  const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "totals" | "charts" | null>(null);
   React.useEffect(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
   }, []);
@@ -705,6 +705,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     setSelectedFriendId(null);
   };
   const goGroup = (id: string) => {
+    setGroupPanel(null);
     setActiveTab("group");
     setSelectedFriendId(null);
     setSelectedGroupId(id);
@@ -1155,7 +1156,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       </AnimatePresence>
 
       <div
-        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]"
+        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+140px)]"
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
         }}
@@ -1292,7 +1293,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setGroupPanel((p) => (p === "balances" ? null : "balances"))}
+                        onClick={() => setGroupPanel("people")}
                         className="inline-flex items-center gap-2 rounded-full bg-black/35 px-4 py-1.5 text-[16px] font-bold backdrop-blur-sm"
                       >
                         <Users className="h-5 w-5" /> {selectedGroup.members.length} {selectedGroup.members.length === 1 ? "person" : "people"}
@@ -1390,10 +1391,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setGroupPanel((p) => (p === id ? null : id))}
+                        onClick={() => setGroupPanel(id)}
                         className={cn(
                           "shrink-0 rounded-full border-2 px-5 py-1.5 text-[18px] font-bold",
-                          groupPanel === id ? "border-[var(--sw-teal)] text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]",
+                          "border-[var(--sw-line-strong)]",
                         )}
                       >
                         {label}
@@ -1415,94 +1416,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     </button>
                   </div>
                 </div>
-                <AnimatePresence initial={false}>
-                  {groupPanel && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="overflow-hidden border-y border-[var(--sw-line)] bg-[var(--sw-bg-2)]"
-                    >
-                      {groupPanel === "charts" ? (
-                        <div className="px-4 py-3">
-                          <CategoryChart expenses={allExpenses} />
-                        </div>
-                      ) : groupPanel === "balances" ? (
-                        <div className="space-y-2.5 px-4 py-3">
-                          {(groupBalancesQuery.data?.members ?? []).map((m) => {
-                            const b = m.balances[0];
-                            return (
-                              <div key={m.userId} className="flex items-center gap-3 text-[14px]">
-                                <Avatar name={m.displayName} color={m.avatarColor} size={32} />
-                                <span>
-                                  <strong>{m.userId === actorUserId ? "You" : m.displayName}</strong>{" "}
-                                  {!b || b.amountCents === 0 ? (
-                                    <span className="text-[var(--sw-muted)]">{m.userId === actorUserId ? "are" : "is"} settled up</span>
-                                  ) : b.amountCents > 0 ? (
-                                    <span className="text-[var(--sw-pos)]">get{m.userId === actorUserId ? "" : "s"} back {formatCents(b.amountCents, b.currency)}</span>
-                                  ) : (
-                                    <span className="text-[var(--sw-neg)]">owe{m.userId === actorUserId ? "" : "s"} {formatCents(-b.amountCents, b.currency)}</span>
-                                  )}
-                                </span>
-                                {m.userId !== actorUserId && (!b || b.amountCents === 0) && (
-                                  <button
-                                    type="button"
-                                    aria-label={`Remove ${m.displayName} from group`}
-                                    onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
-                                    className="ml-auto px-2 text-[20px] leading-none text-[var(--sw-line-strong)]"
-                                  >
-                                    ×
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                          <button type="button" onClick={() => setShowAddMember((v) => !v)} className="text-[14px] text-[var(--sw-link)]">
-                            + Add people to group
-                          </button>
-                          {showAddMember && (
-                            <form onSubmit={handleAddMember} className="flex gap-2">
-                              <input autoFocus type="text" value={addMemberName} onChange={(e) => setAddMemberName(e.target.value)} placeholder="Name" className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]" />
-                              <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>Add</button>
-                            </form>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-3 px-4 py-3 text-[14px]">
-                          {(() => {
-                            const sum = (pick: (e: SplitExpense) => number) => {
-                              const m = new Map<string, number>();
-                              for (const e of allExpenses) m.set(e.currency, (m.get(e.currency) ?? 0) + pick(e));
-                              const list = [...m.entries()].filter(([, v]) => v !== 0).map(([currency, amountCents]) => ({ currency, amountCents }));
-                              return list.length ? formatBalancesList(list) : formatCents(0);
-                            };
-                            return (
-                              <>
-                                <div>
-                                  <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Total group spending</p>
-                                  <p className="text-[24px] font-bold">{sum((e) => e.amountCents)}</p>
-                                </div>
-                                <div>
-                                  <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Total you paid for</p>
-                                  <p className="text-[20px] font-bold text-[var(--sw-pos)]">
-                                    {sum((e) => e.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0)}
-                                  </p>
-                                </div>
-                                <div>
-                                  <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Your total share</p>
-                                  <p className="text-[20px] font-bold text-[var(--sw-neg)]">
-                                    {sum((e) => e.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0)}
-                                  </p>
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
             )}
 
@@ -2545,13 +2458,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       <button
         type="button"
         onClick={() => setAddExpenseOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-50 inline-flex items-center gap-2.5 rounded-full bg-[var(--sw-teal)] px-6 py-3.5 text-[18px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[16px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
       >
         <ReceiptText className="h-6 w-6" /> Add expense
       </button>
       <nav
         aria-label="Main"
-        className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-50 grid grid-cols-4 gap-1 rounded-[30px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)]/90 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.35)] backdrop-blur-md md:hidden"
+        className="fixed inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-50 grid grid-cols-4 gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.35)] md:hidden"
       >
         {(
           [
@@ -2573,22 +2486,24 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               aria-current={active ? "page" : undefined}
               onClick={() => goTab(id)}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 rounded-[24px] py-2 text-[14px] text-[var(--sw-fg)]",
-                !active && "opacity-80",
+                "relative flex flex-col items-center rounded-full py-1 text-[12px]",
+                active ? "font-bold text-[var(--sw-pos)]" : "text-[var(--sw-muted)]",
               )}
             >
               {active && (
                 <motion.span
                   layoutId="tabPill"
                   transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  className="absolute inset-0 rounded-[24px] bg-[var(--sw-bg)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]"
+                  className="absolute inset-0 rounded-full bg-[var(--sw-tint)]"
                 />
               )}
               <span className="relative">
                 {Icon ? (
-                  <Icon className="h-6 w-6" fill={active && id === "friends" ? "currentColor" : "none"} />
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
                 ) : (
-                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={26} />
+                  <span className={cn("block rounded-full", active && "ring-2 ring-[var(--sw-pos)]")}>
+                    <PatternAvatar seed={actorUserId} color="#ff7a45" size={20} />
+                  </span>
                 )}
               </span>
               <span className="relative">{label}</span>
@@ -2639,6 +2554,283 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               setDetailExpense(null);
             }}
           />
+        )}
+      </AnimatePresence>
+
+
+      {/* ── Group sub-pages (phone): People · Balances · Totals · Charts ─── */}
+      <AnimatePresence>
+        {groupPanel && selectedGroup && (
+          <motion.div
+            key={groupPanel}
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+            role="dialog"
+            aria-label={`${selectedGroup.name}: ${groupPanel}`}
+          >
+            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+              <button type="button" aria-label="Back" onClick={() => setGroupPanel(null)} className={ROUND_BTN}>
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <div className="min-w-0">
+                <h2 className="truncate text-[20px] font-bold capitalize">{groupPanel}</h2>
+                <p className="truncate text-[14px] text-[var(--sw-muted)]">{selectedGroup.name}</p>
+              </div>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+24px)]">
+              {groupPanel === "people" && (
+                <div>
+                  <form onSubmit={handleAddMember} className="flex gap-2 border-b border-[var(--sw-line)] px-4 py-4">
+                    <input
+                      type="text"
+                      value={addMemberName}
+                      onChange={(e) => setAddMemberName(e.target.value)}
+                      placeholder="Add someone by name"
+                      aria-label="Name of person to add"
+                      className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-4 py-2 text-[16px] focus:border-[var(--sw-teal)]"
+                    />
+                    <button type="submit" disabled={!addMemberName.trim()} className="rounded-full bg-[var(--sw-teal)] px-4 text-[16px] font-bold text-white disabled:opacity-50">
+                      Add
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
+                    className="flex w-full items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                      <UserPlus className="h-6 w-6" />
+                    </span>
+                    <span className="flex-1">
+                      Invite with a code
+                      <span className="block text-[14px] text-[var(--sw-muted)]">Copies &ldquo;{selectedGroup.inviteCode}&rdquo;</span>
+                    </span>
+                  </button>
+                  <ul>
+                    {selectedGroup.members.map((m) => {
+                      const me = m.userId === actorUserId;
+                      const placeholder = m.userId.startsWith("frn_");
+                      const bal = groupBalancesQuery.data?.members.find((x) => x.userId === m.userId)?.balances.find((b) => b.amountCents !== 0);
+                      return (
+                        <li key={m.userId} className="flex items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3">
+                          <Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={48} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[18px]">
+                              {me ? `${m.displayName} (you)` : m.displayName}
+                              {m.role === "admin" && <span className="ml-2 rounded-full bg-[var(--sw-bg-3)] px-2 text-[12px] text-[var(--sw-muted)]">admin</span>}
+                            </p>
+                            <p className="truncate text-[14px] text-[var(--sw-muted)]">
+                              {m.email ?? (placeholder ? "No account yet" : "")}
+                              {upiOf(m.userId) ? ` · UPI ${upiOf(m.userId)}` : ""}
+                            </p>
+                            <p className={cn("text-[14px]", !bal ? "text-[var(--sw-muted)]" : bal.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                              {!bal
+                                ? "settled up"
+                                : `${bal.amountCents > 0 ? "gets back" : "owes"} ${formatCents(Math.abs(bal.amountCents), bal.currency)}`}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 text-[14px]">
+                            {placeholder && (
+                              <button type="button" onClick={() => handleClaim(selectedGroup.id, m.userId, m.displayName)} className="text-[var(--sw-link)]">
+                                That&rsquo;s me
+                              </button>
+                            )}
+                            {!me && !bal && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
+                                className="text-[var(--sw-err-fg)]"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMember(selectedGroup.id, actorUserId, "you")}
+                    className="mx-4 mt-6 text-[16px] text-[var(--sw-err-fg)]"
+                  >
+                    Leave this group
+                  </button>
+                </div>
+              )}
+
+              {groupPanel === "balances" && (
+                <ul>
+                  {(groupBalancesQuery.data?.members ?? []).map((m) => {
+                    const b = m.balances.find((x) => x.amountCents !== 0);
+                    const lines = (groupBalancesQuery.data?.transfers ?? []).filter(
+                      (t) => t.fromUserId === m.userId || t.toUserId === m.userId,
+                    );
+                    const name = m.userId === actorUserId ? "You" : m.displayName;
+                    return (
+                      <li key={m.userId} className="border-b border-[var(--sw-line)] px-4 py-4">
+                        <div className="flex items-center gap-4">
+                          <Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={48} />
+                          <p className="min-w-0 flex-1 text-[18px]">
+                            <strong>{name}</strong>{" "}
+                            {!b ? (
+                              <span className="text-[var(--sw-muted)]">{name === "You" ? "are" : "is"} settled up</span>
+                            ) : b.amountCents > 0 ? (
+                              <>
+                                {name === "You" ? "get" : "gets"} back{" "}
+                                <span className="text-[var(--sw-pos)]">{formatCents(b.amountCents, b.currency)}</span> in total
+                              </>
+                            ) : (
+                              <>
+                                {name === "You" ? "owe" : "owes"}{" "}
+                                <span className="text-[var(--sw-neg)]">{formatCents(-b.amountCents, b.currency)}</span> in total
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        {lines.length > 0 && (
+                          <ul className="ml-[64px] mt-2 space-y-2 border-l-2 border-[var(--sw-line-strong)] pl-3">
+                            {lines.map((t, i) => {
+                              const from = t.fromUserId === actorUserId ? "You" : shortName(memberNames.get(t.fromUserId) ?? "Someone");
+                              const to = t.toUserId === actorUserId ? "you" : shortName(memberNames.get(t.toUserId) ?? "someone");
+                              const involvesMe = t.fromUserId === actorUserId || t.toUserId === actorUserId;
+                              return (
+                                <li key={i} className="text-[16px] text-[var(--sw-fg-2)]">
+                                  {from} {from === "You" ? "owe" : "owes"} {formatCents(t.amountCents, t.currency)} to {to}
+                                  {involvesMe && (
+                                    <span className="mt-1 flex gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSettlePrefill({
+                                            groupId: selectedGroup.id,
+                                            fromUserId: t.fromUserId,
+                                            fromName: t.fromUserId === actorUserId ? "You" : (memberNames.get(t.fromUserId) ?? "Someone"),
+                                            toUserId: t.toUserId,
+                                            toName: t.toUserId === actorUserId ? "You" : (memberNames.get(t.toUserId) ?? "someone"),
+                                            currency: t.currency,
+                                            amountCents: t.amountCents,
+                                          })
+                                        }
+                                        className="rounded-full bg-[var(--sw-orange)] px-3 py-1 text-[14px] font-bold text-white"
+                                      >
+                                        Settle up
+                                      </button>
+                                      {t.toUserId === actorUserId && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRemind(memberNames.get(t.fromUserId) ?? "there", t.amountCents, t.currency)}
+                                          className="rounded-full border border-[var(--sw-line-strong)] px-3 py-1 text-[14px] font-bold"
+                                        >
+                                          Remind
+                                        </button>
+                                      )}
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {selectedGroup.simplifyDebts && (
+                    <p className="px-4 py-4 text-[14px] text-[var(--sw-muted)]">
+                      Debts in this group are simplified, so balances are combined into the fewest payments.
+                    </p>
+                  )}
+                </ul>
+              )}
+
+              {groupPanel === "totals" && (
+                <div className="px-4 py-5">
+                  {(() => {
+                    const by = (pick: (e: SplitExpense) => number) => {
+                      const m = new Map<string, number>();
+                      for (const e of allExpenses) m.set(e.currency, (m.get(e.currency) ?? 0) + pick(e));
+                      const list = [...m.entries()].filter(([, v]) => v !== 0).map(([currency, amountCents]) => ({ currency, amountCents }));
+                      return list.length ? formatBalancesList(list) : formatCents(0, selectedGroup.defaultCurrency);
+                    };
+                    const months = new Map<string, number>();
+                    for (const e of allExpenses) {
+                      if (e.currency !== selectedGroup.defaultCurrency) continue;
+                      const k = e.expenseDate.slice(0, 7);
+                      months.set(k, (months.get(k) ?? 0) + e.amountCents);
+                    }
+                    const rows = [...months.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+                    return (
+                      <>
+                        {(
+                          [
+                            ["Total group spending", by((e) => e.amountCents), ""],
+                            ["Total you paid for", by((e) => e.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0), "text-[var(--sw-pos)]"],
+                            ["Your total share", by((e) => e.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0), "text-[var(--sw-neg)]"],
+                          ] as const
+                        ).map(([label, value, tone]) => (
+                          <div key={label} className="border-b border-[var(--sw-line)] py-4">
+                            <p className="text-[14px] text-[var(--sw-muted)]">{label}</p>
+                            <p className={cn("text-[28px]", tone)}>{value}</p>
+                          </div>
+                        ))}
+                        {rows.length > 0 && (
+                          <div className="pt-5">
+                            <p className="mb-2 text-[16px] font-bold">By month</p>
+                            <ul className="space-y-2">
+                              {rows.map(([k, cents]) => (
+                                <li key={k} className="flex justify-between text-[16px]">
+                                  <span>
+                                    {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                                  </span>
+                                  <span className="tabular-nums">{formatCents(cents, selectedGroup.defaultCurrency)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {groupPanel === "charts" && (
+                <div className="space-y-8 px-4 py-5">
+                  <CategoryChart expenses={allExpenses} />
+                  {(() => {
+                    const months = new Map<string, number>();
+                    for (const e of allExpenses) {
+                      if (e.currency !== selectedGroup.defaultCurrency) continue;
+                      const k = e.expenseDate.slice(0, 7);
+                      months.set(k, (months.get(k) ?? 0) + e.amountCents);
+                    }
+                    const rows = [...months.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6);
+                    const max = Math.max(1, ...rows.map(([, v]) => v));
+                    if (rows.length === 0) return null;
+                    return (
+                      <div>
+                        <p className="mb-3 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Spending by month</p>
+                        <div className="flex h-40 items-end gap-2">
+                          {rows.map(([k, v]) => (
+                            <div key={k} className="flex flex-1 flex-col items-center gap-1">
+                              <span className="text-[12px] tabular-nums text-[var(--sw-muted)]">{formatCents(v, selectedGroup.defaultCurrency).replace(/\.00$/, "")}</span>
+                              <div className="w-full rounded-t-[4px] bg-[var(--sw-teal)]" style={{ height: `${Math.max(4, (v / max) * 110)}px` }} />
+                              <span className="text-[12px] text-[var(--sw-muted)]">
+                                {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" })}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
