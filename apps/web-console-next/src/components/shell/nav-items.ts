@@ -63,8 +63,7 @@ export function buildNavSections(scope: NavScope, soloMode: boolean = SOLO_MODE)
       label: soloMode ? "Account" : orgSlug ? `Org · ${orgSlug}` : "Organization",
       links: soloMode
         ? [
-            // Solo: projects & usage/quota are platform plumbing the B2C user
-            // never sees; their surfaces collapse to the Settings (Account) panel.
+            { href: `${orgBase}/splits`, label: "Splits", icon: "Receipt" },
             { href: `${orgBase}/settings`, label: "Settings", icon: "Settings", subPanel: true },
           ]
         : [

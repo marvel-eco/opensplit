@@ -1,0 +1,13 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Enable OpenSplit Splits UI and /splits API routes under Solo mode so users land directly on the Splitwise interface on stage and prod.
+  affects:
+    - apps/api-edge/src/solo-mode.ts
+    - apps/web-console-next/src/**
+    - tasks/OS-4.TaskContract.yaml
+  doneWhen:
+    - api-edge does not suppress /v1/organizations/{org}/splits/* when SOLO_MODE=true
+    - orgHomePath, OrgRoot, Sidebar, and BottomTabs route directly to /orgs/{orgSlug}/splits in both Solo and multi-tenant profiles
+    - api-edge and web-console-next pass typecheck, lint, and deploy to stage and prod via orun run
+  gates: []
