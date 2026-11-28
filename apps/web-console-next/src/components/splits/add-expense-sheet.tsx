@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, NotebookPen, Plus, Repeat } from "lucide-react";
-import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
+import { Calendar, Camera, Check, ChevronLeft, NotebookPen, Plus, Users, X } from "lucide-react";
+import { SwAvatar } from "./sw-ui";
 import type {
   CreateSplitExpenseRequest,
   RecurringCadence,
@@ -374,19 +374,15 @@ export function AddExpenseSheet({
 
 
   const [showCategories, setShowCategories] = React.useState(false);
-  const [showMore, setShowMore] = React.useState(false);
+  const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "more">("main");
+  const withRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!open) {
       setShowCategories(false);
-      setShowMore(false);
+      setView("main");
     }
   }, [open]);
 
-  const dateLabel = new Date(`${expenseDate}T00:00:00`).toLocaleDateString(undefined, {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
   const cleanName = (m: ParticipantOption) => (m.userId === actorUserId ? "You" : m.displayName.replace(/ \(You\)$/, ""));
   const firstName = (m: ParticipantOption) => cleanName(m).split(" ")[0]!;
   const toNum = (v: string | undefined) => Number.parseFloat(v ?? "") || 0;
@@ -477,40 +473,89 @@ export function AddExpenseSheet({
   const SMALL_INPUT =
     "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[14px] tabular-nums outline-none focus:border-[var(--sw-teal)]";
 
+  const today = new Date().toISOString().slice(0, 10);
+  const shortDate =
+    expenseDate === today
+      ? "Today"
+      : new Date(`${expenseDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const payerLabel = multiPay
+    ? `${Object.values(payMap).filter((v) => toNum(v) > 0).length || 2} people`
+    : paidByUserId === actorUserId
+      ? "you"
+      : firstName(availableMembers.find((m) => m.userId === paidByUserId) ?? { userId: "", displayName: "someone", avatarColor: "" });
+  const splitLabel =
+    splitMethod === "equal"
+      ? selectedIds.length === availableMembers.length
+        ? "equally"
+        : "unequally"
+      : ({ exact: "by amounts", percentage: "by percent", shares: "by shares", itemized: "by items" } as Record<string, string>)[splitMethod] ?? "unequally";
+  const symbolOf = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+
+  const SUB_TITLES: Record<Exclude<typeof view, "main">, string> = {
+    payer: "Who paid?",
+    split: "Split options",
+    group: "Choose a group",
+    more: "Notes, receipt & repeat",
+  };
+  const ROUND_BTN =
+    "flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-colors hover:brightness-95 active:brightness-90 disabled:opacity-50";
+
   return (
-    <SwModal
-      open={open}
-      onClose={onClose}
-      title={editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
-      width={480}
-      formId="add-expense-form"
-      footer={
-        <>
-          <span className="mr-auto self-center text-[14px]" aria-live="polite">
-            {amountCents > 0 && splitSummary.valid ? (
-              myNet > 0 ? (
-                <>
-                  You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
-                </>
-              ) : myNet < 0 ? (
-                <>
-                  You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
-                </>
-              ) : (
-                <span className="text-[var(--sw-muted)]">No change for you</span>
-              )
-            ) : null}
-          </span>
-          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
-            Cancel
-          </button>
-          <button type="submit" form="add-expense-form" disabled={submitting} className={cn(SW_BTN, SW_BTN_TEAL)}>
-            {submitting ? "Saving…" : "Save"}
-          </button>
-        </>
-      }
-    >
-      <form id="add-expense-form" onSubmit={handleSubmit}>
+    <AnimatePresence>
+      {open && (
+        <div
+          className="fixed inset-0 z-[70] flex items-stretch justify-center text-[var(--sw-fg)] sm:items-center sm:p-4"
+          style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              if (view !== "main") setView("main");
+              else onClose();
+            }
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.5 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            onClick={onClose}
+            className="fixed inset-0 hidden bg-black sm:block"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={editExpense ? "Edit expense" : "Add an expense"}
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 40 }}
+            transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+            className="relative flex h-dvh w-full flex-col overflow-hidden bg-[var(--sw-bg)] sm:h-[min(720px,92dvh)] sm:max-w-[460px] sm:rounded-[14px] sm:shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
+          >
+            <form id="add-expense-form" onSubmit={handleSubmit} className="relative flex min-h-0 flex-1 flex-col">
+              <AnimatePresence initial={false} mode="popLayout">
+                {view === "main" ? (
+                  <motion.div
+                    key="main"
+                    initial={{ x: "-30%", opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    exit={{ x: "-30%", opacity: 0 }}
+                    transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+                    className="flex min-h-0 flex-1 flex-col"
+                  >
+                    {/* Header: round ✕ · title · round ✓ */}
+                    <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+                      <button type="button" onClick={onClose} aria-label="Cancel" className={ROUND_BTN}>
+                        <X className="h-6 w-6" />
+                      </button>
+                      <h2 className="text-[20px]">
+                        {editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
+                      </h2>
+                      <button type="submit" aria-label="Save" disabled={submitting} className={ROUND_BTN}>
+                        <Check className="h-6 w-6" />
+                      </button>
+                    </div>
+
         {/* With you and: — chips + type-ahead over groups and people */}
         <div className="relative border-b border-[var(--sw-line)] px-4 py-2.5 text-[14px]">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -545,6 +590,7 @@ export function AddExpenseSheet({
                 type="text"
                 value={withQuery}
                 onChange={(e) => setWithQuery(e.target.value)}
+                ref={withRef}
                 onFocus={() => setWithFocus(true)}
                 onBlur={() => setTimeout(() => setWithFocus(false), 150)}
                 placeholder={pickedPeople.length ? "" : "Enter names or a group"}
@@ -615,55 +661,29 @@ export function AddExpenseSheet({
           </AnimatePresence>
         </div>
 
-        {/* Category tile + description + amount */}
-        <div className="relative flex gap-4 px-6 pb-2 pt-5">
-          <button
-            type="button"
-            onClick={() => setShowCategories((v) => !v)}
-            title="Choose a category"
-            className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[38px] shadow-[inset_0_-2px_0_rgba(0,0,0,0.06)] transition-colors hover:bg-[var(--sw-bg-3)]"
-          >
-            {CATEGORY_META[category].emoji}
-          </button>
-          <div className="min-w-0 flex-1 space-y-2">
-            <input
-              type="text"
-              ref={descRef}
-              value={description}
-              onChange={(e) => {
-                setDescription(e.target.value);
-                if (!categoryTouched) setCategory(guessCategory(e.target.value));
-              }}
-              placeholder="Enter a description"
-              className={cn(SW_INPUT, "text-[16px]")}
-            />
-            <div className="flex items-baseline gap-1">
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="appearance-none border-0 bg-transparent text-[24px] text-[var(--sw-muted)] outline-none"
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.symbol}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0.01"
-                ref={amountRef}
-                value={amountStr}
-                onChange={(e) => setAmountStr(e.target.value)}
-                placeholder="0.00"
-                aria-label="Amount"
-                className={cn(SW_INPUT, "text-[30px] font-bold tabular-nums")}
-              />
-            </div>
-          </div>
-
+                    {/* Centre: category + description, currency + amount, the sentence */}
+                    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-4">
+                      <div className="relative flex w-full max-w-[340px] items-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setShowCategories((v) => !v)}
+                          aria-label={`Category: ${CATEGORY_META[category].label}`}
+                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[28px]"
+                        >
+                          {CATEGORY_META[category].emoji}
+                        </button>
+                        <input
+                          type="text"
+                          ref={descRef}
+                          value={description}
+                          onChange={(e) => {
+                            setDescription(e.target.value);
+                            if (!categoryTouched) setCategory(guessCategory(e.target.value));
+                          }}
+                          placeholder="Enter a description"
+                          aria-label="Description"
+                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                        />
           <AnimatePresence>
             {showCategories && (
               <motion.div
@@ -671,7 +691,7 @@ export function AddExpenseSheet({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.15 }}
-                className="absolute left-4 top-[100px] z-20 w-[260px] rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
+                className="absolute left-0 top-[64px] z-20 w-[260px] rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
               >
                 {(Object.keys(CATEGORY_META) as SplitExpenseCategory[]).map((cat) => (
                   <button
@@ -694,8 +714,149 @@ export function AddExpenseSheet({
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+                      </div>
+                      <div className="flex w-full max-w-[340px] items-end gap-3">
+                        <label className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[26px] font-bold">
+                          {symbolOf(currency)}
+                          <select
+                            value={currency}
+                            onChange={(e) => setCurrency(e.target.value)}
+                            aria-label="Currency"
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.01"
+                          min="0.01"
+                          ref={amountRef}
+                          value={amountStr}
+                          onChange={(e) => setAmountStr(e.target.value)}
+                          placeholder="0.00"
+                          aria-label="Amount"
+                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[40px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                        />
+                      </div>
+                      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[18px]">
+                        Paid by
+                        <button
+                          type="button"
+                          onClick={() => setView("payer")}
+                          className="rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold"
+                        >
+                          {payerLabel}
+                        </button>
+                        and split
+                        <button
+                          type="button"
+                          onClick={() => setView("split")}
+                          className="rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold"
+                        >
+                          {splitLabel}
+                        </button>
+                      </p>
+                      {amountCents > 0 && (
+                        <p className="text-[14px] text-[var(--sw-muted)]" aria-live="polite">
+                          {!splitSummary.valid ? (
+                            <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
+                          ) : myNet > 0 ? (
+                            <>
+                              You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
+                            </>
+                          ) : myNet < 0 ? (
+                            <>
+                              You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
+                            </>
+                          ) : splitMethod === "equal" ? (
+                            `${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person`
+                          ) : (
+                            "No change for you"
+                          )}
+                        </p>
+                      )}
+                      {error && (
+                        <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+                          {error}
+                        </p>
+                      )}
+                    </div>
 
+                    {/* Bottom toolbar: date · group · receipt · notes */}
+                    <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+                      <label className="relative flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
+                        <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
+                        {shortDate}
+                        <input
+                          type="date"
+                          value={expenseDate}
+                          onChange={(e) => e.target.value && setExpenseDate(e.target.value)}
+                          aria-label="Date"
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setView("group")}
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
+                      >
+                        <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
+                        <span className="truncate">{selectedGroup?.name ?? "No group"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setView("more")}
+                        aria-label="Receipt"
+                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", receiptUrl && "bg-[var(--sw-tint)]")}
+                      >
+                        <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setView("more")}
+                        aria-label="Notes and repeat"
+                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (notes || isRecurring) && "bg-[var(--sw-tint)]")}
+                      >
+                        <NotebookPen className="h-6 w-6 text-[var(--sw-pos)]" />
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={view}
+                    initial={{ x: "100%" }}
+                    animate={{ x: 0 }}
+                    exit={{ x: "100%" }}
+                    transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+                    className="absolute inset-0 flex flex-col bg-[var(--sw-bg)]"
+                  >
+                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--sw-line)] px-2 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
+                      <button
+                        type="button"
+                        onClick={() => setView("main")}
+                        aria-label="Back"
+                        className="flex items-center gap-0.5 rounded-[6px] px-2 py-1.5 text-[16px] text-[var(--sw-pos)] hover:bg-[var(--sw-bg-2)]"
+                      >
+                        <ChevronLeft className="h-6 w-6" /> Back
+                      </button>
+                      <h2 className="text-[18px] font-bold">{SUB_TITLES[view]}</h2>
+                      <button
+                        type="button"
+                        onClick={() => setView("main")}
+                        className="rounded-[6px] px-3 py-1.5 text-[16px] font-bold text-[var(--sw-pos)] hover:bg-[var(--sw-bg-2)]"
+                      >
+                        Done
+                      </button>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+                      {view === "payer" && (
+                        <>
         {/* ── Paid by ───────────────────────────────────────────── */}
         <div className={SECTION}>
           <p className={LABEL}>
@@ -779,6 +940,10 @@ export function AddExpenseSheet({
           </AnimatePresence>
         </div>
 
+                        </>
+                      )}
+                      {view === "split" && (
+                        <>
         {/* ── Split ─────────────────────────────────────────────── */}
         <div className={SECTION}>
           <p className={LABEL}>
@@ -1041,101 +1206,99 @@ export function AddExpenseSheet({
           </div>
         )}
 
-        {/* Date / notes / repeat pills */}
-        <div className="flex flex-wrap justify-center gap-2 border-t border-[var(--sw-line)] px-4 pb-4 pt-3">
-          <label className={cn(SW_BTN, SW_BTN_GREY, "relative cursor-pointer gap-1.5 rounded-full text-[14px]")}>
-            <Calendar className="h-3.5 w-3.5 text-[var(--sw-muted)]" />
-            {dateLabel}
-            <input
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowMore((v) => !v)}
-            className={cn(SW_BTN, SW_BTN_GREY, "gap-1.5 rounded-full text-[14px]")}
-          >
-            <NotebookPen className="h-3.5 w-3.5 text-[var(--sw-muted)]" />
-            {receiptUrl ? "Notes & receipt" : "Add notes"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsRecurring((v) => !v)}
-            className={cn(
-              SW_BTN,
-              isRecurring ? SW_BTN_TEAL : SW_BTN_GREY,
-              "gap-1.5 rounded-full text-[14px]",
-            )}
-          >
-            <Repeat className="h-3.5 w-3.5" />
-            {isRecurring ? `Repeats ${cadence}` : "Does not repeat"}
-          </button>
+                        </>
+                      )}
+                      {view === "group" && (
+                        <ul className="divide-y divide-[var(--sw-line)]">
+                          {[{ id: "", name: "No group (just people)" }, ...groups.map((g) => ({ id: g.id, name: g.name }))].map((g) => (
+                            <li key={g.id || "none"}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGroupId(g.id);
+                                  const grp = groups.find((x) => x.id === g.id);
+                                  if (grp) setCurrency(grp.defaultCurrency);
+                                  setPickedPeople([]);
+                                  setView("main");
+                                  if (!g.id) setTimeout(() => withRef.current?.focus(), 300);
+                                }}
+                                className={cn(
+                                  "flex w-full items-center gap-3 px-4 py-3 text-left text-[16px] hover:bg-[var(--sw-bg-2)]",
+                                  groupId === g.id && "font-bold text-[var(--sw-pos)]",
+                                )}
+                              >
+                                <Users className="h-5 w-5 text-[var(--sw-orange)]" />
+                                <span className="flex-1 truncate">{g.name}</span>
+                                {groupId === g.id && <Check className="h-5 w-5" />}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {view === "more" && (
+                        <div className="space-y-5 px-4 py-4 text-[14px]">
+                          <label className="block">
+                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Notes</span>
+                            <textarea
+                              value={notes}
+                              onChange={(e) => setNotes(e.target.value)}
+                              placeholder="Add notes"
+                              rows={4}
+                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Receipt link</span>
+                            <input
+                              type="url"
+                              value={receiptUrl}
+                              onChange={(e) => setReceiptUrl(e.target.value)}
+                              placeholder="https://…"
+                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
+                            />
+                            <span className="mt-1 block text-[12px] text-[var(--sw-muted)]">Photo upload isn&rsquo;t available yet — paste a link to the receipt.</span>
+                          </label>
+                          <div>
+                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Repeat</span>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {(["never", "weekly", "biweekly", "monthly", "yearly"] as const).map((c) => {
+                                const on = c === "never" ? !isRecurring : isRecurring && cadence === c;
+                                return (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() => {
+                                      if (c === "never") setIsRecurring(false);
+                                      else {
+                                        setIsRecurring(true);
+                                        setCadence(c);
+                                      }
+                                    }}
+                                    className={cn(
+                                      "rounded-full border px-3 py-1 capitalize",
+                                      on
+                                        ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                        : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)]",
+                                    )}
+                                  >
+                                    {c === "never" ? "Does not repeat" : c}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <button type="submit" hidden aria-hidden />
+            </form>
+          </motion.div>
         </div>
-
-        <AnimatePresence initial={false}>
-          {(showMore || isRecurring) && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="overflow-hidden"
-            >
-              <div className="space-y-2 border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-3">
-                {isRecurring && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
-                    <span className="text-[var(--sw-muted)]">Repeat:</span>
-                    {(["weekly", "biweekly", "monthly", "yearly"] as RecurringCadence[]).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setCadence(c)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-0.5 capitalize",
-                          cadence === c
-                            ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
-                            : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)]",
-                        )}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {showMore && (
-                  <>
-                    <textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Add notes"
-                      rows={3}
-                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1.5 text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                    />
-                    <input
-                      type="url"
-                      value={receiptUrl}
-                      onChange={(e) => setReceiptUrl(e.target.value)}
-                      placeholder="Receipt link (https://…)"
-                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1.5 text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                    />
-                  </>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {error && (
-          <p role="alert" className="mx-4 mb-3 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
-            {error}
-          </p>
-        )}
-        <button type="submit" hidden aria-hidden />
-      </form>
-    </SwModal>
+      )}
+    </AnimatePresence>
   );
 }
 
