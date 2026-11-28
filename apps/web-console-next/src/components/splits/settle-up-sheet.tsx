@@ -126,7 +126,7 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
               className="py-6"
             >
               <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--sw-pos)]" />
-              <p className="mt-2 text-[18px] font-bold">Payment recorded</p>
+              <p className="mt-2 text-[20px] font-bold">Payment recorded</p>
             </motion.div>
           ) : (
             <>
@@ -135,9 +135,9 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
                 <ArrowRight className="h-8 w-8 text-[var(--sw-pos)]" />
                 <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
               </div>
-              <p className="mt-4 text-[18px]">{sentence}</p>
+              <p className="mt-4 text-[20px]">{sentence}</p>
               <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
-                <span className="text-[26px] text-[var(--sw-muted)]">{symbol}</span>
+                <span className="text-[24px] text-[var(--sw-muted)]">{symbol}</span>
                 <input
                   type="number"
                   step="0.01"
@@ -154,10 +154,10 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
                     type="button"
                     onClick={() => setMethod(m.id)}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[13px]",
+                      "rounded-full border px-2.5 py-0.5 text-[14px]",
                       method === m.id
                         ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
-                        : "border-[#ccc] bg-[#f6f6f6] text-[#333]",
+                        : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] text-[var(--sw-fg)]",
                     )}
                   >
                     {m.emoji} {m.label}
@@ -172,7 +172,7 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
                 className={cn(SW_INPUT, "mt-4 text-center text-[14px]")}
               />
               {error && (
-                <p className="mt-3 rounded-[3px] border border-[#eed3d7] bg-[#f2dede] px-3 py-2 text-[13px] text-[#b94a48]">
+                <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
                   {error}
                 </p>
               )}

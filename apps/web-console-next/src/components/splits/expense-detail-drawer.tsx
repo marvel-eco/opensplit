@@ -86,10 +86,10 @@ export function ExpenseDetailInline({
       animate={{ height: "auto", opacity: 1 }}
       exit={{ height: 0, opacity: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="overflow-hidden border-b border-[#ddd] bg-white"
+      className="overflow-hidden border-b border-[var(--sw-line)] bg-[var(--sw-bg)]"
     >
-      <div className="flex gap-4 border-b border-[#eee] bg-[#fafafa] px-4 py-4 sm:pl-14">
-        <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] border border-[#ddd] bg-white text-[38px]">
+      <div className="flex gap-4 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-4 sm:pl-14">
+        <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--sw-line)] bg-[var(--sw-bg)] text-[38px]">
           {cat.emoji}
         </div>
         <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export function ExpenseDetailInline({
             <button
               type="button"
               onClick={onEdit}
-              className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[13px]")}
+              className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[14px]")}
             >
               Edit expense
             </button>
@@ -112,7 +112,7 @@ export function ExpenseDetailInline({
               type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[13px]")}
+              className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[14px]")}
             >
               {deleting ? "Deleting…" : "Delete expense"}
             </button>
@@ -147,16 +147,16 @@ export function ExpenseDetailInline({
         </ul>
 
         <div>
-          <p className="border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+          <p className="border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
             Notes and comments
           </p>
           {expense.notes && (
-            <p className="mt-2 rounded-[3px] bg-[#fcf8e3] px-2.5 py-1.5 text-[13px] text-[#8a6d3b]">
+            <p className="mt-2 rounded-[3px] bg-[var(--sw-note-bg)] px-2.5 py-1.5 text-[14px] text-[var(--sw-note-fg)]">
               {expense.notes}
             </p>
           )}
           {expense.receiptUrl && (
-            <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] text-[var(--sw-link)] hover:underline">
+            <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[14px] text-[var(--sw-link)] hover:underline">
               🧾 View receipt
             </a>
           )}
@@ -165,7 +165,7 @@ export function ExpenseDetailInline({
               <p className="text-[12px] text-[var(--sw-muted)]">Loading…</p>
             ) : (
               comments.map((c) => (
-                <div key={c.id} className="rounded-[3px] border border-[#eee] bg-[#f9f9f9] px-2.5 py-1.5 text-[13px]">
+                <div key={c.id} className="rounded-[3px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[14px]">
                   <p className="text-[12px]">
                     <strong>{c.authorName}</strong>{" "}
                     <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
@@ -181,13 +181,13 @@ export function ExpenseDetailInline({
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Add a comment"
               rows={2}
-              className="w-full rounded-[3px] border border-[#ccc] px-2 py-1.5 text-[13px] outline-none focus:border-[#5bc5a7]"
+              className="w-full rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1.5 text-[14px] outline-none focus:border-[var(--sw-teal)]"
             />
             <div className="mt-1 text-right">
               <button
                 type="submit"
                 disabled={sending || !commentText.trim()}
-                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[13px]")}
+                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[14px]")}
               >
                 Post
               </button>
@@ -251,8 +251,8 @@ export function ExpenseDetailPage({
       animate={{ x: 0 }}
       exit={{ x: "100%" }}
       transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-      className="fixed inset-0 z-[60] flex flex-col bg-white text-[#333]"
-      style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif", colorScheme: "light" }}
+      className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+      style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
     >
       <div className="flex h-[50px] shrink-0 items-center justify-between bg-[var(--sw-teal)] px-2 pt-safe text-white">
         <button type="button" onClick={onBack} aria-label="Back" className="flex items-center p-2">
@@ -270,42 +270,42 @@ export function ExpenseDetailPage({
 
       <div className="flex-1 overflow-y-auto">
         <div className="flex gap-4 px-4 py-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[6px] border border-[#ddd] bg-[#f5f5f5] text-[34px]">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[6px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[34px]">
             {cat.emoji}
           </div>
           <div className="min-w-0">
-            <p className="text-[18px] leading-tight">{expense.description}</p>
-            <p className="text-[28px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
+            <p className="text-[20px] leading-tight">{expense.description}</p>
+            <p className="text-[24px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
             <p className="text-[12px] text-[var(--sw-muted)]">
               Added by {nameOf(expense.createdBy)} on {created}
             </p>
             {groupName && (
-              <span className="mt-1 inline-block rounded-[3px] bg-[#eee] px-1.5 text-[12px] text-[#666]">{groupName}</span>
+              <span className="mt-1 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[12px] text-[var(--sw-fg-2)]">{groupName}</span>
             )}
           </div>
         </div>
 
         {confirmDelete && (
-          <div className="mx-4 mb-3 space-y-2 rounded-[4px] border border-[#eed3d7] bg-[#f2dede] p-3 text-[14px] text-[#b94a48]">
+          <div className="mx-4 mb-3 space-y-2 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[14px] text-[var(--sw-err-fg)]">
             <p>Are you sure you want to delete this expense?</p>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => onDeleteExpense(expense.id)}
-                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[13px]")}
+                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[14px]")}
               >
                 Delete
               </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[13px]")}>
+              <button type="button" onClick={() => setConfirmDelete(false)} className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[14px]")}>
                 Cancel
               </button>
             </div>
           </div>
         )}
 
-        <ul className="border-t border-[#eee] px-4 py-3">
+        <ul className="border-t border-[var(--sw-line)] px-4 py-3">
           {people.map((p) => (
-            <li key={p.uid} className="flex items-center gap-3 py-2 text-[15px]">
+            <li key={p.uid} className="flex items-center gap-3 py-2 text-[16px]">
               <SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#5bc5a7"} size={36} />
               <span>
                 <strong>{nameOf(p.uid)}</strong>
@@ -323,26 +323,26 @@ export function ExpenseDetailPage({
         </ul>
 
         {expense.receiptUrl && (
-          <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[#eee] px-4 py-3 text-[15px] text-[var(--sw-link)]">
+          <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[var(--sw-line)] px-4 py-3 text-[16px] text-[var(--sw-link)]">
             🧾 View receipt
           </a>
         )}
         {expense.notes && (
-          <div className="border-t border-[#eee] px-4 py-3">
+          <div className="border-t border-[var(--sw-line)] px-4 py-3">
             <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Notes</p>
             <p className="mt-1 text-[14px]">{expense.notes}</p>
           </div>
         )}
 
-        <div className="border-t border-[#eee] px-4 py-3">
+        <div className="border-t border-[var(--sw-line)] px-4 py-3">
           <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
           {loadingComments ? (
-            <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Loading…</p>
+            <p className="mt-2 text-[14px] text-[var(--sw-muted)]">Loading…</p>
           ) : comments.length === 0 ? (
-            <p className="mt-2 text-[13px] text-[var(--sw-muted)]">No comments yet.</p>
+            <p className="mt-2 text-[14px] text-[var(--sw-muted)]">No comments yet.</p>
           ) : (
             comments.map((c) => (
-              <div key={c.id} className="mt-2 rounded-[8px] bg-[#f2f2f2] px-3 py-2 text-[14px]">
+              <div key={c.id} className="mt-2 rounded-[8px] bg-[var(--sw-bg-2)] px-3 py-2 text-[14px]">
                 <p className="text-[12px]">
                   <strong>{c.authorName}</strong>{" "}
                   <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
@@ -354,12 +354,12 @@ export function ExpenseDetailPage({
         </div>
       </div>
 
-      <form onSubmit={send} className="flex shrink-0 items-center gap-2 border-t border-[#ddd] bg-white px-3 py-2 pb-safe">
+      <form onSubmit={send} className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-3 py-2 pb-safe">
         <input
           value={commentText}
           onChange={(e) => setCommentText(e.target.value)}
           placeholder="Add a comment"
-          className="min-w-0 flex-1 rounded-full border border-[#ccc] px-4 py-2 text-[15px] outline-none focus:border-[#5bc5a7]"
+          className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] px-4 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
         />
         <button
           type="submit"

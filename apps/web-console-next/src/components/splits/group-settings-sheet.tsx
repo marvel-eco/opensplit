@@ -104,8 +104,8 @@ export function GroupSettingsSheet({
                 type="button"
                 onClick={() => setType(t)}
                 className={cn(
-                  "rounded-full border px-3 py-0.5 text-[13px] capitalize",
-                  type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[#ccc] bg-[#f6f6f6]",
+                  "rounded-full border px-3 py-0.5 text-[14px] capitalize",
+                  type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)]",
                 )}
               >
                 {emoji} {t}
@@ -118,7 +118,7 @@ export function GroupSettingsSheet({
           <select
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
-            className="rounded-[3px] border border-[#ccc] px-1.5 py-0.5 outline-none"
+            className="rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 outline-none"
           >
             {CURRENCIES.map((c) => (
               <option key={c.code} value={c.code}>
@@ -134,7 +134,7 @@ export function GroupSettingsSheet({
               type="checkbox"
               checked={simplify}
               onChange={(e) => setSimplify(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#5bc5a7]"
+              className="mt-0.5 h-4 w-4 accent-[var(--sw-teal)]"
             />
             <span>
               <strong>Simplify group debts</strong>
@@ -145,9 +145,9 @@ export function GroupSettingsSheet({
             </span>
           </label>
         </div>
-        <div className="border-t border-[#eee] pt-4">
+        <div className="border-t border-[var(--sw-line)] pt-4">
           {confirmDelete ? (
-            <div className="space-y-2 rounded-[3px] border border-[#eed3d7] bg-[#f2dede] p-3 text-[#b94a48]">
+            <div className="space-y-2 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[var(--sw-err-fg)]">
               <p>Delete &ldquo;{group?.name}&rdquo;? Its expenses will no longer show in your balances.</p>
               <div className="flex gap-1.5">
                 <button type="button" onClick={remove} disabled={busy} className={cn(SW_BTN, SW_BTN_ORANGE)}>
@@ -167,17 +167,17 @@ export function GroupSettingsSheet({
                   onClose();
                   await onLeave(group.id);
                 }}
-                className="text-[13px] text-[#b94a48] hover:underline"
+                className="text-[14px] text-[var(--sw-err-fg)] hover:underline"
               >
                 Leave this group
               </button>
-              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[13px] text-[#b94a48] hover:underline">
+              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[14px] text-[var(--sw-err-fg)] hover:underline">
                 Delete this group
               </button>
             </div>
           )}
         </div>
-        {error && <p className="text-[13px] text-[#b94a48]">{error}</p>}
+        {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
       </form>
     </SwModal>
   );

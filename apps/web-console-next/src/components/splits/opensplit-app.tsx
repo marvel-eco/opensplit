@@ -54,7 +54,7 @@ import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer"
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { AddFriendSheet } from "./add-friend-sheet";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { SwModal, SW_GLOBAL_CSS, SW_TOKENS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
+import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
@@ -443,8 +443,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
   if (orgLoading || !org) {
     return (
-      <div className="fixed inset-0 z-40 bg-white">
+      <div className="sw-root fixed inset-0 z-40">
+        <style>{SW_GLOBAL_CSS}</style>
         <div className="h-[50px] bg-[var(--sw-teal)]" />
+        <SkeletonRows square />
       </div>
     );
   }
@@ -660,11 +662,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
   return (
     <div
-      className="sw-root fixed inset-0 z-40 flex flex-col overflow-hidden bg-white text-[#333]"
+      className="sw-root fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--sw-bg)] text-[var(--sw-fg)]"
       style={{
-        ...SW_TOKENS,
         fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif",
-        colorScheme: "light",
       }}
     >
       <style>{SW_GLOBAL_CSS}</style>
@@ -680,11 +680,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           <button
             type="button"
             onClick={() => goTab("dashboard")}
-            className="flex items-center gap-2 text-[22px] font-bold tracking-tight"
+            className="flex items-center gap-2 text-[20px] font-bold tracking-tight"
           >
-            <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[4px] bg-white">
+            <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[4px] bg-[var(--sw-bg)]">
               <span className="absolute inset-0 bg-[linear-gradient(135deg,#5bc5a7_0_50%,#1a2b3c_50%_100%)] opacity-90" />
-              <span className="absolute inset-[5px] rotate-45 rounded-[2px] bg-white/90" />
+              <span className="absolute inset-[5px] rotate-45 rounded-[2px] bg-[var(--sw-bg)]/90" />
             </span>
             OpenSplit
           </button>
@@ -706,7 +706,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             className="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-[14px] font-bold hover:bg-black/10"
           >
             <span
-              className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/25 text-[11px]"
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[var(--sw-bg)]/25 text-[12px]"
               aria-hidden
             >
               {actorName.slice(0, 1).toUpperCase()}
@@ -723,7 +723,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.12 }}
-                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-[200px] rounded-[4px] border border-black/20 bg-white py-1 text-[14px] font-normal text-[#333] shadow-[0_5px_10px_rgba(0,0,0,0.2)] before:absolute before:-top-[7px] before:right-4 before:border-x-[7px] before:border-b-[7px] before:border-x-transparent before:border-b-white"
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-[200px] rounded-[4px] border border-black/20 bg-[var(--sw-bg)] py-1 text-[14px] font-normal text-[var(--sw-fg)] shadow-[0_5px_10px_rgba(0,0,0,0.2)] before:absolute before:-top-[7px] before:right-4 before:border-x-[7px] before:border-b-[7px] before:border-x-transparent before:border-b-[var(--sw-bg)]"
                 >
                   {(
                     [
@@ -756,7 +756,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       </header>
 
       {/* ── Phone header (Splitwise app: white bar, icons per tab) ─── */}
-      <header className="flex h-[50px] shrink-0 items-center justify-between border-b border-[#e5e5e5] bg-white px-1 pt-safe text-[#333] md:hidden">
+      <header className="flex h-[50px] shrink-0 items-center justify-between border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-1 pt-safe text-[var(--sw-fg)] md:hidden">
         <div className="flex min-w-0 items-center">
           {(activeTab === "group" || activeTab === "friend" || activeTab === "all" || activeTab === "recurring") && (
             <button
@@ -769,7 +769,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             </button>
           )}
           {(activeTab === "all" || activeTab === "recurring") && (
-            <span className="truncate text-[17px] font-bold">{title}</span>
+            <span className="truncate text-[16px] font-bold">{title}</span>
           )}
         </div>
         <div className="flex items-center text-[var(--sw-pos)]">
@@ -812,9 +812,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-[65] flex flex-col bg-white"
+            className="fixed inset-0 z-[65] flex flex-col bg-[var(--sw-bg)]"
           >
-            <div className="flex items-center gap-2 border-b border-[#ddd] bg-[var(--sw-teal)] px-3 pt-safe text-white">
+            <div className="flex items-center gap-2 border-b border-[var(--sw-line)] bg-[var(--sw-teal)] px-3 pt-safe text-white">
               <Search className="h-5 w-5 shrink-0" />
               <input
                 autoFocus
@@ -824,7 +824,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 placeholder="Search groups, friends, expenses"
                 className="h-[50px] min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/70"
               />
-              <button type="button" onClick={() => setSearchOpen(false)} className="px-2 text-[15px] font-bold">
+              <button type="button" onClick={() => setSearchOpen(false)} className="px-2 text-[16px] font-bold">
                 Cancel
               </button>
             </div>
@@ -838,22 +838,22 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 const es = (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
                 if (!gs.length && !fs.length && !es.length)
                   return <p className="px-4 py-10 text-center text-[14px] text-[var(--sw-muted)]">No results for &ldquo;{searchQ}&rdquo;</p>;
-                const head = (t: string) => <p className="bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{t}</p>;
+                const head = (t: string) => <p className="bg-[var(--sw-bg-3)] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{t}</p>;
                 const close = () => setSearchOpen(false);
                 return (
                   <>
                     {gs.length > 0 && head("Groups")}
                     {gs.map((g) => (
-                      <button key={g.id} type="button" onClick={() => { goGroup(g.id); close(); }} className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]">
+                      <button key={g.id} type="button" onClick={() => { goGroup(g.id); close(); }} className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left hover:bg-[var(--sw-bg-2)]">
                         <GroupAvatar type={g.type} size={36} />
-                        <span className="text-[15px] font-bold">{g.name}</span>
+                        <span className="text-[16px] font-bold">{g.name}</span>
                       </button>
                     ))}
                     {fs.length > 0 && head("Friends")}
                     {fs.map((f) => (
-                      <button key={f.userId} type="button" onClick={() => { goFriend(f.userId); close(); }} className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]">
+                      <button key={f.userId} type="button" onClick={() => { goFriend(f.userId); close(); }} className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left hover:bg-[var(--sw-bg-2)]">
                         <Avatar name={f.displayName} color={f.avatarColor} size={36} />
-                        <span className="text-[15px] font-bold">{f.displayName}</span>
+                        <span className="text-[16px] font-bold">{f.displayName}</span>
                       </button>
                     ))}
                     {es.length > 0 && head("Expenses")}
@@ -867,13 +867,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           setDetailExpense(e);
                           close();
                         }}
-                        className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]"
+                        className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left hover:bg-[var(--sw-bg-2)]"
                       >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-[3px] bg-[var(--sw-bg-3)] text-[20px]">
                           {(CATEGORY_META[e.category] ?? CATEGORY_META.general).emoji}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-bold">{e.description}</span>
+                          <span className="block truncate text-[16px] font-bold">{e.description}</span>
                           <span className="text-[12px] text-[var(--sw-muted)]">
                             {e.expenseDate}
                             {e.groupId ? ` · ${groups.find((g) => g.id === e.groupId)?.name ?? ""}` : ""}
@@ -901,7 +901,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             transition={{ duration: 0.2 }}
             className="shrink-0 overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#d6e9c6] bg-[#dff0d8] px-4 py-2 text-[14px] text-[#468847]">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--sw-ok-line)] bg-[var(--sw-ok-bg)] px-4 py-2 text-[14px] text-[var(--sw-ok-fg)]">
               <span className="mx-auto flex max-w-[1110px] flex-1 items-center gap-2">
                 <Check className="h-4 w-4" />
                 {toast.text}
@@ -915,7 +915,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </button>
                 )}
               </span>
-              <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="text-[18px] leading-none opacity-50 hover:opacity-100">
+              <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="text-[20px] leading-none opacity-50 hover:opacity-100">
                 ×
               </button>
             </div>
@@ -1000,7 +1000,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             )}
 
             {/* Invite box */}
-            <div className="mt-5 overflow-hidden rounded-[3px] border border-[#ddd]">
+            <div className="mt-5 overflow-hidden rounded-[3px] border border-[var(--sw-line)]">
               <div className="bg-[var(--sw-teal)] px-2.5 py-1.5 text-[12px] font-bold text-white">
                 Join a group
               </div>
@@ -1010,7 +1010,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   value={inviteCodeInput}
                   onChange={(e) => setInviteCodeInput(e.target.value)}
                   placeholder="Enter an invite code"
-                  className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[12px] outline-none focus:border-[#5bc5a7]"
+                  className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[12px] outline-none focus:border-[var(--sw-teal)]"
                 />
                 <button type="submit" className={cn(SW_BTN, SW_BTN_GREY, "w-full text-[12px]")}>
                   Join
@@ -1020,16 +1020,16 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           </nav>
 
           {/* ── Center column ───────────────────────────────────── */}
-          <main className="min-h-[calc(100dvh-50px)] min-w-0 flex-1 border-x border-[#ddd] shadow-[0_0_12px_rgba(0,0,0,0.12)]">
+          <main className="min-h-[calc(100dvh-50px)] min-w-0 flex-1 border-x border-[var(--sw-line)] shadow-[0_0_12px_rgba(0,0,0,0.12)]">
             {/* ── Phone group header (Splitwise app) ─────────────── */}
             {activeTab === "group" && selectedGroup && (
               <div className="md:hidden">
                 <div className="h-24 bg-[linear-gradient(135deg,#1f8a6d,#15664f)]" />
                 <div className="px-4">
-                  <div className="-mt-9 inline-block rounded-[6px] border-4 border-white">
+                  <div className="-mt-9 inline-block rounded-[6px] border-4 border-[var(--sw-bg)]">
                     <GroupAvatar type={selectedGroup.type} size={64} />
                   </div>
-                  <h1 className="mt-1 text-[22px] font-bold leading-tight">{selectedGroup.name}</h1>
+                  <h1 className="mt-1 text-[20px] font-bold leading-tight">{selectedGroup.name}</h1>
                   <div className="mt-1 space-y-0.5 text-[14px]">
                     {(() => {
                       const mine = (groupBalancesQuery.data?.transfers ?? []).filter(
@@ -1051,9 +1051,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     })()}
                   </div>
                   <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button type="button" onClick={handleSettleUpClick} className="shrink-0 rounded-[6px] bg-[var(--sw-orange)] px-4 py-2 text-[14px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+                    <Chip variant="primary" onClick={handleSettleUpClick}>
                       Settle up
-                    </button>
+                    </Chip>
                     {(
                       [
                         ["balances", "Balances"],
@@ -1061,27 +1061,19 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         ["charts", "Charts"],
                       ] as const
                     ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setGroupPanel((p) => (p === id ? null : id))}
-                        className={cn(
-                          "shrink-0 rounded-[6px] border px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
-                          groupPanel === id ? "border-[#5bc5a7] bg-[#e8f7f2] text-[#2f8f73]" : "border-[#ddd] bg-white text-[#333]",
-                        )}
-                      >
+                      <Chip key={id} active={groupPanel === id} onClick={() => setGroupPanel((p) => (p === id ? null : id))}>
                         {label}
-                      </button>
+                      </Chip>
                     ))}
-                    <button type="button" onClick={() => handleCopyInvite(selectedGroup.inviteCode)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                    <Chip onClick={() => handleCopyInvite(selectedGroup.inviteCode)}>
                       Invite
-                    </button>
-                    <button type="button" onClick={() => setSettingsGroup(selectedGroup)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                    </Chip>
+                    <Chip onClick={() => setSettingsGroup(selectedGroup)}>
                       Settings
-                    </button>
-                    <button type="button" onClick={() => handleExportCsv(selectedGroup.id)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                    </Chip>
+                    <Chip onClick={() => handleExportCsv(selectedGroup.id)}>
                       Export
-                    </button>
+                    </Chip>
                   </div>
                 </div>
                 <AnimatePresence initial={false}>
@@ -1091,7 +1083,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="overflow-hidden border-y border-[#eee] bg-[#fafafa]"
+                      className="overflow-hidden border-y border-[var(--sw-line)] bg-[var(--sw-bg-2)]"
                     >
                       {groupPanel === "charts" ? (
                         <div className="px-4 py-3">
@@ -1119,7 +1111,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                     type="button"
                                     aria-label={`Remove ${m.displayName} from group`}
                                     onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
-                                    className="ml-auto px-2 text-[18px] leading-none text-[#ccc]"
+                                    className="ml-auto px-2 text-[20px] leading-none text-[var(--sw-line-strong)]"
                                   >
                                     ×
                                   </button>
@@ -1127,12 +1119,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               </div>
                             );
                           })}
-                          <button type="button" onClick={() => setShowAddMember((v) => !v)} className="text-[13px] text-[var(--sw-link)]">
+                          <button type="button" onClick={() => setShowAddMember((v) => !v)} className="text-[14px] text-[var(--sw-link)]">
                             + Add people to group
                           </button>
                           {showAddMember && (
                             <form onSubmit={handleAddMember} className="flex gap-2">
-                              <input autoFocus type="text" value={addMemberName} onChange={(e) => setAddMemberName(e.target.value)} placeholder="Name" className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]" />
+                              <input autoFocus type="text" value={addMemberName} onChange={(e) => setAddMemberName(e.target.value)} placeholder="Name" className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]" />
                               <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>Add</button>
                             </form>
                           )}
@@ -1180,10 +1172,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               <div className="md:hidden">
                 <div className="h-24" style={{ background: `linear-gradient(135deg, ${selectedFriend.avatarColor}, #2e8f75)` }} />
                 <div className="px-4">
-                  <div className="-mt-9 inline-block rounded-full border-4 border-white">
+                  <div className="-mt-9 inline-block rounded-full border-4 border-[var(--sw-bg)]">
                     <Avatar name={selectedFriend.displayName} color={selectedFriend.avatarColor} size={64} />
                   </div>
-                  <h1 className="mt-1 text-[22px] font-bold leading-tight">{selectedFriend.displayName}</h1>
+                  <h1 className="mt-1 text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
                   <div className="mt-1 text-[14px]">
                     {selectedFriend.netBalances.filter((b) => b.amountCents !== 0).length === 0 ? (
                       <p className="text-[var(--sw-muted)]">You are all settled up.</p>
@@ -1201,33 +1193,24 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     )}
                   </div>
                   <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button type="button" onClick={handleSettleUpClick} className="shrink-0 rounded-[6px] bg-[var(--sw-orange)] px-4 py-2 text-[14px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+                    <Chip variant="primary" onClick={handleSettleUpClick}>
                       Settle up
-                    </button>
+                    </Chip>
                     {selectedFriend.netBalances
                       .filter((b) => b.amountCents > 0)
                       .slice(0, 1)
                       .map((b) => (
-                        <button
-                          key={b.currency}
-                          type="button"
-                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
-                          className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                        >
+                        <Chip key={b.currency} onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}>
                           Remind…
-                        </button>
+                        </Chip>
                       ))}
-                    <button type="button" onClick={() => handleExportCsv()} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                    <Chip onClick={() => handleExportCsv()}>
                       Export
-                    </button>
+                    </Chip>
                     {selectedFriend.sharedGroupIds.length === 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
-                        className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold text-[#b94a48] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                      >
+                      <Chip variant="danger" onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}>
                         Remove friend
-                      </button>
+                      </Chip>
                     )}
                   </div>
                 </div>
@@ -1235,7 +1218,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             )}
 
             {/* Top bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ddd] bg-[#eee] px-4 py-3 max-md:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-4 py-3 max-md:hidden">
               <div className="flex min-w-0 items-center gap-3">
                 {activeTab === "group" && selectedGroup && (
                   <GroupAvatar type={selectedGroup.type} size={48} />
@@ -1313,16 +1296,16 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               key={g.id}
                               type="button"
                               onClick={() => goGroup(g.id)}
-                              className="flex w-full items-start gap-4 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                              className="flex w-full items-start gap-4 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                             >
                               <GroupAvatar type={g.type} size={64} rounded={12} />
                               <div className="min-w-0 flex-1 pt-1">
-                                <p className="truncate text-[17px] font-bold">{g.name}</p>
+                                <p className="truncate text-[16px] font-bold">{g.name}</p>
                                 {bals.length === 0 ? (
-                                  <p className="text-[13px] text-[var(--sw-muted)]">settled up</p>
+                                  <p className="text-[14px] text-[var(--sw-muted)]">settled up</p>
                                 ) : (
                                   bals.map((b) => (
-                                    <p key={b.currency} className={cn("text-[13px]", b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                                    <p key={b.currency} className={cn("text-[14px]", b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                                       {b.amountCents > 0 ? "you are owed " : "you owe "}
                                       <strong>{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
                                     </p>
@@ -1356,13 +1339,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         })}
                         {!showSettled && settled.length > 0 && (
                           <div className="px-4 py-5 text-center">
-                            <p className="text-[13px] text-[var(--sw-muted)]">
+                            <p className="text-[14px] text-[var(--sw-muted)]">
                               Hiding groups that have been settled up over one month.
                             </p>
                             <button
                               type="button"
                               onClick={() => setShowSettled(true)}
-                              className="mt-2 rounded-[6px] border border-[#ccc] px-4 py-1.5 text-[14px] font-bold text-[var(--sw-pos)]"
+                              className="mt-2 rounded-[6px] border border-[var(--sw-line-strong)] px-4 py-1.5 text-[14px] font-bold text-[var(--sw-pos)]"
                             >
                               Show {settled.length} settled-up group{settled.length === 1 ? "" : "s"}
                             </button>
@@ -1372,7 +1355,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           <button
                             type="button"
                             onClick={() => setCreateGroupOpen(true)}
-                            className="inline-flex items-center gap-2 rounded-[6px] border border-[#5bc5a7] px-4 py-2 text-[15px] font-bold text-[var(--sw-pos)]"
+                            className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--sw-teal)] px-4 py-2 text-[16px] font-bold text-[var(--sw-pos)]"
                           >
                             <Users className="h-4 w-4" /> Start a new group
                           </button>
@@ -1416,11 +1399,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               key={f.userId}
                               type="button"
                               onClick={() => goFriend(f.userId)}
-                              className="flex w-full items-center gap-4 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                              className="flex w-full items-center gap-4 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                             >
                               <Avatar name={f.displayName} color={f.avatarColor} size={48} />
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-[17px] font-bold">{f.displayName}</p>
+                                <p className="truncate text-[16px] font-bold">{f.displayName}</p>
                                 {(() => {
                                   const lines = f.sharedGroupIds.flatMap((gid) =>
                                     (transfersByGroup.get(gid) ?? [])
@@ -1447,12 +1430,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 })()}
                               </div>
                               {!b ? (
-                                <span className="text-[13px] text-[var(--sw-muted)]">settled up</span>
+                                <span className="text-[14px] text-[var(--sw-muted)]">settled up</span>
                               ) : (
                                 <span className={cn("text-right text-[12px] leading-tight", b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                                   {b.amountCents > 0 ? "owes you" : "you owe"}
                                   <br />
-                                  <strong className="text-[15px]">{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
+                                  <strong className="text-[16px]">{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
                                 </span>
                               )}
                             </button>
@@ -1460,11 +1443,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         })}
                         {!showSettled && settled.length > 0 && (
                           <div className="px-4 py-5 text-center">
-                            <p className="text-[13px] text-[var(--sw-muted)]">Hiding friends you have settled up with.</p>
+                            <p className="text-[14px] text-[var(--sw-muted)]">Hiding friends you have settled up with.</p>
                             <button
                               type="button"
                               onClick={() => setShowSettled(true)}
-                              className="mt-2 rounded-[6px] border border-[#ccc] px-4 py-1.5 text-[14px] font-bold text-[var(--sw-pos)]"
+                              className="mt-2 rounded-[6px] border border-[var(--sw-line-strong)] px-4 py-1.5 text-[14px] font-bold text-[var(--sw-pos)]"
                             >
                               Show {settled.length} settled-up friend{settled.length === 1 ? "" : "s"}
                             </button>
@@ -1474,7 +1457,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           <button
                             type="button"
                             onClick={() => setAddFriendOpen(true)}
-                            className="inline-flex items-center gap-2 rounded-[6px] border border-[#5bc5a7] px-4 py-2 text-[15px] font-bold text-[var(--sw-pos)]"
+                            className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--sw-teal)] px-4 py-2 text-[16px] font-bold text-[var(--sw-pos)]"
                           >
                             <UserPlus className="h-4 w-4" /> Add more friends
                           </button>
@@ -1489,11 +1472,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── ACCOUNT TAB ───────────────────────────────────── */}
             {activeTab === "account" && (
               <div className="pb-28">
-                <h2 className="px-4 pb-1 pt-4 text-[22px] font-bold md:hidden">Account</h2>
-                <div className="flex items-center gap-4 border-b border-[#eee] px-4 py-4">
+                <h2 className="px-4 pb-1 pt-4 text-[20px] font-bold md:hidden">Account</h2>
+                <div className="flex items-center gap-4 border-b border-[var(--sw-line)] px-4 py-4">
                   <Avatar name={actorName} color="#5bc5a7" size={64} />
                   <div className="min-w-0">
-                    <p className="truncate text-[18px] font-bold">{actorName}</p>
+                    <p className="truncate text-[20px] font-bold">{actorName}</p>
                     <p className="truncate text-[14px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
                   </div>
                 </div>
@@ -1512,7 +1495,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         value={inviteCodeInput}
                         onChange={(e) => setInviteCodeInput(e.target.value)}
                         placeholder="Invite code"
-                        className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]"
+                        className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
                       />
                       <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>
                         Join
@@ -1529,7 +1512,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── DASHBOARD ─────────────────────────────────────── */}
             {activeTab === "dashboard" && !isPhone && (
               <>
-                <div className="grid grid-cols-3 border-b border-[#ddd] bg-[#eee] py-2 text-center">
+                <div className="grid grid-cols-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] py-2 text-center">
                   <SummaryCell label="total balance">
                     {!balances || balances.overallBalances.length === 0 ? (
                       <span className="text-[var(--sw-muted)]">$0.00</span>
@@ -1574,8 +1557,8 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2">
-                    <div className="border-r border-[#ddd]">
-                      <h3 className="px-4 pb-2 pt-4 text-[13px] font-bold uppercase text-[var(--sw-muted)]">
+                    <div className="border-r border-[var(--sw-line)]">
+                      <h3 className="px-4 pb-2 pt-4 text-[14px] font-bold uppercase text-[var(--sw-muted)]">
                         You owe
                       </h3>
                       {oweFriends.length === 0 ? (
@@ -1595,7 +1578,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       )}
                     </div>
                     <div>
-                      <h3 className="px-4 pb-2 pt-4 text-right text-[13px] font-bold uppercase text-[var(--sw-muted)]">
+                      <h3 className="px-4 pb-2 pt-4 text-right text-[14px] font-bold uppercase text-[var(--sw-muted)]">
                         You are owed
                       </h3>
                       {owedFriends.length === 0 ? (
@@ -1627,7 +1610,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 <SkeletonRows square />
               ) : monthBuckets.length === 0 ? (
                 <div className="px-8 py-16 text-center">
-                  <p className="text-[18px] font-bold text-[var(--sw-muted)]">
+                  <p className="text-[20px] font-bold text-[var(--sw-muted)]">
                     {activeTab === "group" ? "You have not added any expenses yet" : "No expenses yet"}
                   </p>
                   <p className="mt-1 text-[14px] text-[var(--sw-muted)]">
@@ -1638,7 +1621,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               ) : (
                 monthBuckets.map((bucket) => (
                   <div key={bucket.monthKey}>
-                    <div className="sticky top-0 z-10 border-b border-[#ddd] bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+                    <div className="sticky top-0 z-10 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
                       {bucket.label}
                     </div>
                     {bucket.items.map((it) => {
@@ -1655,28 +1638,28 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                             <button
                               type="button"
                               onClick={() => setOpenPaymentId(open ? null : pay.id)}
-                              className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2 text-left transition-colors hover:bg-[#f6f6f6]"
+                              className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
                             >
                               <div className="w-8 shrink-0 text-center leading-none text-[var(--sw-muted)]">
-                                <div className="text-[10px] uppercase">{month}</div>
+                                <div className="text-[12px] uppercase">{month}</div>
                                 <div className="text-[20px]">{day}</div>
                               </div>
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#e8f7f2] text-[18px]">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[var(--sw-tint)] text-[20px]">
                                 💵
                               </div>
-                              <p className="min-w-0 flex-1 truncate text-[14px] text-[#666]">
+                              <p className="min-w-0 flex-1 truncate text-[14px] text-[var(--sw-fg-2)]">
                                 {from} paid {to} {formatCents(pay.amountCents, pay.currency)}
                               </p>
                               <div className="w-[110px] shrink-0 text-right">
                                 {fromMe ? (
                                   <>
                                     <p className="text-[12px] text-[var(--sw-muted)]">you paid</p>
-                                    <p className="text-[15px] font-bold text-[var(--sw-pos)]">{formatCents(pay.amountCents, pay.currency)}</p>
+                                    <p className="text-[16px] font-bold text-[var(--sw-pos)]">{formatCents(pay.amountCents, pay.currency)}</p>
                                   </>
                                 ) : toMe ? (
                                   <>
                                     <p className="text-[12px] text-[var(--sw-muted)]">you received</p>
-                                    <p className="text-[15px] font-bold text-[var(--sw-neg)]">{formatCents(pay.amountCents, pay.currency)}</p>
+                                    <p className="text-[16px] font-bold text-[var(--sw-neg)]">{formatCents(pay.amountCents, pay.currency)}</p>
                                   </>
                                 ) : (
                                   <p className="text-[12px] text-[var(--sw-muted)]">not involved</p>
@@ -1690,15 +1673,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                   animate={{ height: "auto", opacity: 1 }}
                                   exit={{ height: 0, opacity: 0 }}
                                   transition={{ duration: 0.2, ease: "easeOut" }}
-                                  className="overflow-hidden border-b border-[#ddd] bg-[#fafafa]"
+                                  className="overflow-hidden border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)]"
                                 >
                                   <div className="space-y-1 px-4 py-3 text-[14px] sm:pl-14">
-                                    <p className="text-[18px] font-bold">{formatCents(pay.amountCents, pay.currency)}</p>
-                                    <p className="text-[13px] text-[var(--sw-muted)]">
+                                    <p className="text-[20px] font-bold">{formatCents(pay.amountCents, pay.currency)}</p>
+                                    <p className="text-[14px] text-[var(--sw-muted)]">
                                       {from} paid {to} via <span className="capitalize">{pay.paymentMethod}</span> on{" "}
                                       {new Date(pay.settledAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
                                     </p>
-                                    {pay.note && <p className="text-[13px]">&ldquo;{pay.note}&rdquo;</p>}
+                                    {pay.note && <p className="text-[14px]">&ldquo;{pay.note}&rdquo;</p>}
                                     <PaymentComments
                                       comments={paymentCommentsQuery.data ?? []}
                                       loading={paymentCommentsQuery.loading}
@@ -1710,7 +1693,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                     <button
                                       type="button"
                                       onClick={() => handleDeletePayment(pay.id)}
-                                      className={cn(SW_BTN, SW_BTN_GREY, "mt-2 px-3 py-1 text-[13px]")}
+                                      className={cn(SW_BTN, SW_BTN_GREY, "mt-2 px-3 py-1 text-[14px]")}
                                     >
                                       Delete payment
                                     </button>
@@ -1740,29 +1723,29 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         <button
                           type="button"
                           onClick={() => setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
-                          className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2 text-left transition-colors hover:bg-[#f6f6f6]"
+                          className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
                         >
                           <div className="w-8 shrink-0 text-center leading-none text-[var(--sw-muted)]">
-                            <div className="text-[10px] uppercase">{month}</div>
+                            <div className="text-[12px] uppercase">{month}</div>
                             <div className="text-[20px]">{day}</div>
                           </div>
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[var(--sw-bg-3)] text-[20px]">
                             {cat.emoji}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[15px] font-bold">{exp.description}</p>
+                            <p className="truncate text-[16px] font-bold">{exp.description}</p>
                             <p className="truncate text-[12px] text-[var(--sw-muted)] sm:hidden">
                               {payerIsMe ? "You" : payerName} paid {formatCents(exp.amountCents, exp.currency)}
                             </p>
                             {groupName && (
-                              <span className="mt-0.5 inline-block rounded-[3px] bg-[#eee] px-1.5 text-[11px] text-[#666]">
+                              <span className="mt-0.5 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[12px] text-[var(--sw-fg-2)]">
                                 {groupName}
                               </span>
                             )}
                           </div>
                           <div className="hidden w-[110px] shrink-0 text-right sm:block">
                             <p className="text-[12px] text-[var(--sw-muted)]">{payerName} paid</p>
-                            <p className="text-[15px] font-bold">
+                            <p className="text-[16px] font-bold">
                               {formatCents(exp.amountCents, exp.currency)}
                             </p>
                           </div>
@@ -1770,7 +1753,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                             {actorNet > 0 ? (
                               <>
                                 <p className="text-[12px] text-[var(--sw-muted)]">you lent</p>
-                                <p className="text-[15px] font-bold text-[var(--sw-pos)]">
+                                <p className="text-[16px] font-bold text-[var(--sw-pos)]">
                                   {formatCents(actorNet, exp.currency)}
                                 </p>
                               </>
@@ -1779,7 +1762,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 <p className="text-[12px] text-[var(--sw-muted)]">
                                   {memberNames.get(exp.paidByUserId) ?? "they"} lent you
                                 </p>
-                                <p className="text-[15px] font-bold text-[var(--sw-neg)]">
+                                <p className="text-[16px] font-bold text-[var(--sw-neg)]">
                                   {formatCents(-actorNet, exp.currency)}
                                 </p>
                               </>
@@ -1820,7 +1803,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
             {/* ── ACTIVITY ──────────────────────────────────────── */}
             {activeTab === "activity" && isPhone && (
-              <h2 className="px-4 pb-1 pt-4 text-[22px] font-bold">Recent activity</h2>
+              <h2 className="px-4 pb-1 pt-4 text-[20px] font-bold">Recent activity</h2>
             )}
             {activeTab === "activity" &&
               ((activityQuery.data ?? []).length === 0 ? (
@@ -1838,7 +1821,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   return (
                     <React.Fragment key={item.id}>
 {dayLabel(item.createdAt) !== (idx > 0 ? dayLabel(arr[idx - 1]!.createdAt) : "") && (
-<div className="sticky top-0 z-10 border-b border-[#ddd] bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{dayLabel(item.createdAt)}</div>
+<div className="sticky top-0 z-10 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{dayLabel(item.createdAt)}</div>
 )}
 <button
                       
@@ -1847,10 +1830,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         if (exp) setDetailExpense(exp);
                         else if (item.groupId) goGroup(item.groupId);
                       }}
-                      className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                     >
                       <div className="relative shrink-0">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#eee] text-[22px]">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-[8px] bg-[var(--sw-bg-3)] text-[20px]">
                           {item.kind === "settlement"
                             ? "💵"
                             : item.kind === "comment"
@@ -1859,11 +1842,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 ? (CATEGORY_META[exp.category] ?? CATEGORY_META.general).emoji
                                 : "🧾"}
                         </div>
-                        <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-white">
+                        <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
                           <Avatar name={me ? actorName : item.actorName} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={20} />
                         </span>
                       </div>
-                      <div className="min-w-0 flex-1 text-[15px] leading-snug">
+                      <div className="min-w-0 flex-1 text-[16px] leading-snug">
                         <p>
                           {item.title.startsWith(item.actorName) ? (
                             <>
@@ -1881,7 +1864,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           .
                         </p>
                         {item.kind === "comment" && (
-                          <p className="truncate text-[14px] text-[#666]">&ldquo;{item.subtitle}&rdquo;</p>
+                          <p className="truncate text-[14px] text-[var(--sw-fg-2)]">&ldquo;{item.subtitle}&rdquo;</p>
                         )}
                         {net !== null && net !== 0 && exp ? (
                           <p className={cn("text-[14px]", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
@@ -1921,16 +1904,16 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <div
                     key={rule.id}
                     className={cn(
-                      "flex flex-wrap items-center gap-3 border-b border-[#eee] px-4 py-3",
-                      !rule.active && "bg-[#fafafa]",
+                      "flex flex-wrap items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3",
+                      !rule.active && "bg-[var(--sw-bg-2)]",
                     )}
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">🔁</div>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[var(--sw-bg-3)] text-[20px]">🔁</div>
                     <div className="min-w-0 flex-1">
-                      <p className={cn("text-[15px] font-bold", !rule.active && "text-[var(--sw-muted)]")}>
+                      <p className={cn("text-[16px] font-bold", !rule.active && "text-[var(--sw-muted)]")}>
                         {rule.description}
                         {!rule.active && (
-                          <span className="ml-2 rounded-[3px] bg-[#eee] px-1.5 py-0.5 text-[11px] font-normal uppercase text-[var(--sw-muted)]">
+                          <span className="ml-2 rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 py-0.5 text-[12px] font-normal uppercase text-[var(--sw-muted)]">
                             paused
                           </span>
                         )}
@@ -1941,15 +1924,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           type="date"
                           value={rule.nextRunDate}
                           onChange={(e) => e.target.value && handleRecurring(rule.id, { nextRunDate: e.target.value })}
-                          className="rounded-[3px] border border-[#ddd] px-1 text-[12px] text-[#333] outline-none focus:border-[#5bc5a7]"
+                          className="rounded-[3px] border border-[var(--sw-line)] px-1 text-[12px] text-[var(--sw-fg)] outline-none focus:border-[var(--sw-teal)]"
                         />
                       </p>
                     </div>
-                    <span className="text-[15px] font-bold">{formatCents(rule.amountCents, rule.currency)}</span>
+                    <span className="text-[16px] font-bold">{formatCents(rule.amountCents, rule.currency)}</span>
                     <button
                       type="button"
                       onClick={() => handleRecurring(rule.id, { active: !rule.active })}
-                      className={cn(SW_BTN, rule.active ? SW_BTN_GREY : SW_BTN_TEAL, "px-3 py-1 text-[13px]")}
+                      className={cn(SW_BTN, rule.active ? SW_BTN_GREY : SW_BTN_TEAL, "px-3 py-1 text-[14px]")}
                     >
                       {rule.active ? "Pause" : "Resume"}
                     </button>
@@ -1959,7 +1942,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           </main>
 
           {/* ── Right sidebar ───────────────────────────────────── */}
-          <aside className="sticky top-0 hidden w-[220px] shrink-0 px-4 pt-4 text-[13px] lg:block">
+          <aside className="sticky top-0 hidden w-[220px] shrink-0 px-4 pt-4 text-[14px] lg:block">
             {activeTab === "group" && selectedGroup ? (
               <>
                 <div className="mb-3 flex items-center justify-between">
@@ -2005,7 +1988,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           title={`Remove ${m.displayName} from group`}
                           aria-label={`Remove ${m.displayName} from group`}
                           onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
-                          className="ml-auto text-[16px] leading-none text-[#ccc] hover:text-[#b94a48]"
+                          className="ml-auto text-[16px] leading-none text-[var(--sw-line-strong)] hover:text-[var(--sw-err-fg)]"
                         >
                           ×
                         </button>
@@ -2021,7 +2004,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       value={addMemberName}
                       onChange={(e) => setAddMemberName(e.target.value)}
                       placeholder="Name"
-                      className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[13px] outline-none focus:border-[#5bc5a7]"
+                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
                     />
                     <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
                       Add person
@@ -2036,11 +2019,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     <UserPlus className="h-3.5 w-3.5" /> Add people to group
                   </button>
                 )}
-                <div className="mt-6 border-t border-[#eee] pt-3">
+                <div className="mt-6 border-t border-[var(--sw-line)] pt-3">
                   <CategoryChart expenses={allExpenses} compact />
                 </div>
                 {groupBalancesQuery.data?.totalSpent.length ? (
-                  <p className="mt-4 border-t border-[#eee] pt-3 text-[12px] text-[var(--sw-muted)]">
+                  <p className="mt-4 border-t border-[var(--sw-line)] pt-3 text-[12px] text-[var(--sw-muted)]">
                     Total spent: {formatBalancesList(groupBalancesQuery.data.totalSpent)}
                   </p>
                 ) : null}
@@ -2086,12 +2069,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <button
                     type="button"
                     onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
-                    className="mt-6 block text-[12px] text-[#b94a48] hover:underline"
+                    className="mt-6 block text-[12px] text-[var(--sw-err-fg)] hover:underline"
                   >
                     Remove this friend
                   </button>
                 ) : (
-                  <p className="mt-6 text-[11px] text-[var(--sw-muted)]">
+                  <p className="mt-6 text-[12px] text-[var(--sw-muted)]">
                     You share {selectedFriend.sharedGroupIds.length} group
                     {selectedFriend.sharedGroupIds.length === 1 ? "" : "s"} with {selectedFriend.displayName}. Remove
                     them from those groups to remove them as a friend.
@@ -2106,7 +2089,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   onClick={() => setShortcutsOpen(true)}
                   className="mb-2 text-[12px] text-[var(--sw-link)] hover:underline"
                 >
-                  Keyboard shortcuts <kbd className="rounded-[3px] border border-[#ccc] px-1 text-[11px]">?</kbd>
+                  Keyboard shortcuts <kbd className="rounded-[3px] border border-[var(--sw-line-strong)] px-1 text-[12px]">?</kbd>
                 </button>
                 <p className="text-[12px] leading-relaxed text-[var(--sw-muted)]">
                   Unlimited expenses, debt simplification, and CSV export — no daily limits.
@@ -2132,7 +2115,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       value={inviteCodeInput}
                       onChange={(e) => setInviteCodeInput(e.target.value)}
                       placeholder="Invite code"
-                      className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[12px] outline-none"
+                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[12px] outline-none"
                     />
                     <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
                       Join group
@@ -2149,11 +2132,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       <button
         type="button"
         onClick={() => setAddExpenseOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[15px] font-bold text-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] active:brightness-95 md:hidden"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[16px] font-bold text-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] active:brightness-95 md:hidden"
       >
         <ReceiptText className="h-5 w-5" /> Add expense
       </button>
-      <nav className="grid shrink-0 grid-cols-4 border-t border-[#ddd] bg-white pb-safe md:hidden">
+      <nav className="grid shrink-0 grid-cols-4 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] pb-safe md:hidden">
         {(
           [
             ["groups", "Groups", Users],
@@ -2173,7 +2156,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               type="button"
               onClick={() => goTab(id)}
               className={cn(
-                "flex flex-col items-center gap-0.5 py-2 text-[11px]",
+                "flex flex-col items-center gap-0.5 py-2 text-[12px]",
                 active ? "font-bold text-[var(--sw-pos)]" : "text-[var(--sw-muted)]",
               )}
             >
@@ -2253,7 +2236,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             <React.Fragment key={k}>
               <dt>
                 {k.split(" ").map((part) => (
-                  <kbd key={part} className="mr-1 rounded-[3px] border border-[#ccc] bg-[#f6f6f6] px-1.5 py-0.5 font-mono text-[12px] shadow-[inset_0_-1px_0_#ccc]">
+                  <kbd key={part} className="mr-1 rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-0.5 font-mono text-[12px] shadow-[inset_0_-1px_0_#ccc]">
                     {part}
                   </kbd>
                 ))}
@@ -2285,16 +2268,16 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     setSettleChoices(null);
                     setSettlePrefill(o);
                   }}
-                  className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-3 text-left hover:bg-[#f6f6f6]"
+                  className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
                 >
                   <Avatar name={other} color={memberColors.get(otherId) ?? "#5bc5a7"} size={40} />
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
+                  <span className="min-w-0 flex-1 truncate text-[16px] font-bold">
                     {o.fromUserId !== actorUserId && o.toUserId !== actorUserId ? `${o.fromName} → ${o.toName}` : other}
                   </span>
                   <span className={cn("text-right text-[12px] leading-tight", iPay ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
                     {o.fromUserId !== actorUserId && o.toUserId !== actorUserId ? "owes" : iPay ? "you owe" : "owes you"}
                     <br />
-                    <strong className="text-[15px]">{formatCents(o.amountCents, o.currency)}</strong>
+                    <strong className="text-[16px]">{formatCents(o.amountCents, o.currency)}</strong>
                   </span>
                 </button>
               </li>
@@ -2338,10 +2321,10 @@ function SideLink({
       onClick={onClick}
       className={cn(
         "flex w-full items-center gap-2 border-l-[5px] px-2 text-left transition-colors",
-        small ? "py-[3px] text-[13px]" : "py-1 font-bold",
+        small ? "py-[3px] text-[14px]" : "py-1 font-bold",
         active
-          ? "border-[#5bc5a7] font-bold text-[var(--sw-pos)]"
-          : "border-transparent text-[#666] hover:bg-[#f6f6f6]",
+          ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]"
+          : "border-transparent text-[var(--sw-fg-2)] hover:bg-[var(--sw-bg-2)]",
       )}
     >
       {children}
@@ -2351,7 +2334,7 @@ function SideLink({
 
 function SideHeader({ label, onAdd }: { label: string; onAdd: () => void }) {
   return (
-    <div className="mt-4 flex items-center justify-between rounded-[2px] bg-[#eee] px-2 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+    <div className="mt-4 flex items-center justify-between rounded-[2px] bg-[var(--sw-bg-3)] px-2 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
       {label}
       <button
         type="button"
@@ -2374,9 +2357,9 @@ function SummaryCell({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("px-2", bordered && "border-x border-[#ddd]")}>
-      <p className="text-[13px] text-[var(--sw-muted)]">{label}</p>
-      <p className="text-[15px] font-bold">{children}</p>
+    <div className={cn("px-2", bordered && "border-x border-[var(--sw-line)]")}>
+      <p className="text-[14px] text-[var(--sw-muted)]">{label}</p>
+      <p className="text-[16px] font-bold">{children}</p>
     </div>
   );
 }
@@ -2426,12 +2409,12 @@ function DashPerson({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-[#f6f6f6]"
+      className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-[var(--sw-bg-2)]"
     >
       <Avatar name={name} color={color} size={40} />
       <div className="min-w-0">
-        <p className="truncate text-[15px] font-bold">{name}</p>
-        <p className={cn("text-[13px]", tone === "owe" ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
+        <p className="truncate text-[16px] font-bold">{name}</p>
+        <p className={cn("text-[14px]", tone === "owe" ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
           {line}
         </p>
         {details.length > 1 &&
@@ -2457,7 +2440,7 @@ function OverallLine({
   const nonzero = balances.filter((b) => b.amountCents !== 0);
   return (
     <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
-      <p className="text-[17px]">
+      <p className="text-[16px]">
         {nonzero.length === 0 ? (
           <span>You are all settled up!</span>
         ) : (
@@ -2475,7 +2458,7 @@ function OverallLine({
         type="button"
         onClick={onFilter}
         aria-label={filterOn ? "Hide settled up" : "Show all"}
-        className={cn("rounded-full p-1.5", filterOn ? "bg-[#e8f7f2] text-[var(--sw-pos)]" : "text-[var(--sw-pos)]")}
+        className={cn("rounded-full p-1.5", filterOn ? "bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "text-[var(--sw-pos)]")}
       >
         <SlidersHorizontal className="h-5 w-5" />
       </button>
@@ -2499,12 +2482,12 @@ function EmptyTab({
   return (
     <div className="px-8 py-14 text-center">
       <div className="text-[48px]">{emoji}</div>
-      <p className="mt-2 text-[18px] font-bold">{title}</p>
+      <p className="mt-2 text-[20px] font-bold">{title}</p>
       <p className="mx-auto mt-1 max-w-xs text-[14px] text-[var(--sw-muted)]">{body}</p>
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 rounded-[6px] bg-[var(--sw-teal)] px-5 py-2.5 text-[15px] font-bold text-white"
+        className="mt-5 rounded-[6px] bg-[var(--sw-teal)] px-5 py-2.5 text-[16px] font-bold text-white"
       >
         {action}
       </button>
@@ -2516,7 +2499,7 @@ function AccountSection({ title, children }: { title: string; children: React.Re
   return (
     <div className="mt-4">
       <p className="px-4 pb-1 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">{title}</p>
-      <div className="border-y border-[#eee]">{children}</div>
+      <div className="border-y border-[var(--sw-line)]">{children}</div>
     </div>
   );
 }
@@ -2526,11 +2509,11 @@ function AccountRow({ icon, label, onClick }: { icon: string; label: string; onC
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 border-b border-[#f2f2f2] px-4 py-3 text-left text-[16px] last:border-0 active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+      className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[16px] last:border-0 active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
     >
-      <span className="w-6 text-center text-[18px]">{icon}</span>
+      <span className="w-6 text-center text-[20px]">{icon}</span>
       <span className="flex-1">{label}</span>
-      <span className="text-[#ccc]">›</span>
+      <span className="text-[var(--sw-line-strong)]">›</span>
     </button>
   );
 }
@@ -2538,7 +2521,7 @@ function AccountRow({ icon, label, onClick }: { icon: string; label: string; onC
 /** Splitwise "Charts": spending by category, from the loaded expenses (main currency only). */
 function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compact?: boolean }) {
   if (expenses.length === 0)
-    return <p className="text-[13px] text-[var(--sw-muted)]">Add expenses to see spending by category.</p>;
+    return <p className="text-[14px] text-[var(--sw-muted)]">Add expenses to see spending by category.</p>;
   const byCur = new Map<string, number>();
   for (const e of expenses) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
   const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
@@ -2564,14 +2547,14 @@ function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compac
                   {!compact && <span className="ml-1 font-normal text-[var(--sw-muted)]">{Math.round((cents / sum) * 100)}%</span>}
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#eee]">
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
                 <div className="h-full rounded-full bg-[var(--sw-teal)]" style={{ width: `${Math.max(4, (cents / max) * 100)}%` }} />
               </div>
             </li>
           );
         })}
       </ul>
-      {byCur.size > 1 && <p className="mt-2 text-[11px] text-[var(--sw-muted)]">Showing {currency} expenses only.</p>}
+      {byCur.size > 1 && <p className="mt-2 text-[12px] text-[var(--sw-muted)]">Showing {currency} expenses only.</p>}
     </div>
   );
 }
@@ -2589,12 +2572,12 @@ function PaymentComments({
   const [busy, setBusy] = React.useState(false);
   return (
     <div className="mt-3 max-w-md">
-      <p className="border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
+      <p className="border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
       {loading ? (
         <p className="mt-2 text-[12px] text-[var(--sw-muted)]">Loading…</p>
       ) : (
         comments.map((c) => (
-          <div key={c.id} className="mt-2 rounded-[3px] border border-[#eee] bg-white px-2.5 py-1.5 text-[13px]">
+          <div key={c.id} className="mt-2 rounded-[3px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-2.5 py-1.5 text-[14px]">
             <p className="text-[12px]">
               <strong>{c.authorName}</strong>{" "}
               <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
@@ -2621,9 +2604,9 @@ function PaymentComments({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Add a comment"
-          className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[13px] outline-none focus:border-[#5bc5a7]"
+          className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
         />
-        <button type="submit" disabled={busy || !text.trim()} className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[13px]")}>
+        <button type="submit" disabled={busy || !text.trim()} className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[14px]")}>
           Post
         </button>
       </form>
@@ -2637,10 +2620,10 @@ function SkeletonRows({ square, count = 3 }: { square?: boolean; count?: number 
     <div aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex animate-pulse items-center gap-4 px-4 py-3 motion-reduce:animate-none">
-          <div className={cn("h-12 w-12 shrink-0 bg-[#eee]", square ? "rounded-[10px]" : "rounded-full")} />
+          <div className={cn("h-12 w-12 shrink-0 bg-[var(--sw-bg-3)]", square ? "rounded-[10px]" : "rounded-full")} />
           <div className="flex-1 space-y-2">
-            <div className="h-3.5 w-2/5 rounded bg-[#eee]" />
-            <div className="h-3 w-1/4 rounded bg-[#f2f2f2]" />
+            <div className="h-3.5 w-2/5 rounded bg-[var(--sw-bg-3)]" />
+            <div className="h-3 w-1/4 rounded bg-[var(--sw-bg-2)]" />
           </div>
         </div>
       ))}

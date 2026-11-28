@@ -67,7 +67,7 @@ export function AddFriendSheet({
         <form id="add-friend-form" onSubmit={submit} className="space-y-4 px-6 py-5 text-[14px]">
           <div>
             <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Name</p>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" className={cn(SW_INPUT, "text-[18px]")} />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" className={cn(SW_INPUT, "text-[20px]")} />
           </div>
           <div>
             <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Email (optional)</p>
@@ -78,7 +78,7 @@ export function AddFriendSheet({
             <select
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
-              className="flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 outline-none focus:border-[#5bc5a7]"
+              className="flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 outline-none focus:border-[var(--sw-teal)]"
             >
               <option value="">No group, just a friend</option>
               {groups.map((g) => (
@@ -88,7 +88,7 @@ export function AddFriendSheet({
               ))}
             </select>
           </label>
-          {error && <p className="text-[13px] text-[#b94a48]">{error}</p>}
+          {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
         </form>
     </SwModal>
   );

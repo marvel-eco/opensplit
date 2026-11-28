@@ -88,7 +88,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               autoFocus
               onChange={(e) => setName(e.target.value)}
               placeholder="Funkytown"
-              className={cn(SW_INPUT, "mt-1 text-[22px]")}
+              className={cn(SW_INPUT, "mt-1 text-[20px]")}
             />
           </div>
         </div>
@@ -102,7 +102,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="overflow-hidden"
             >
-              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+              <p className="mt-6 border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
                 Group members
               </p>
               <div className="mt-2 flex items-center gap-2 text-[14px]">
@@ -121,7 +121,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                       setMembers((prev) => prev.map((x, i) => (i === idx ? { ...x, displayName: e.target.value } : x)))
                     }
                     placeholder="Name"
-                    className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]"
+                    className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
                   />
                   <input
                     type="email"
@@ -130,12 +130,12 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                       setMembers((prev) => prev.map((x, i) => (i === idx ? { ...x, email: e.target.value } : x)))
                     }
                     placeholder="Email address (optional)"
-                    className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]"
+                    className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
                   />
                   <button
                     type="button"
                     onClick={() => setMembers((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-[#ccc] hover:text-[#b94a48]"
+                    className="text-[var(--sw-line-strong)] hover:text-[var(--sw-err-fg)]"
                     aria-label="Remove"
                   >
                     <X className="h-4 w-4" />
@@ -145,12 +145,12 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               <button
                 type="button"
                 onClick={() => setMembers((prev) => [...prev, { displayName: "", email: "" }])}
-                className="mt-2 text-[13px] text-[var(--sw-link)] hover:underline"
+                className="mt-2 text-[14px] text-[var(--sw-link)] hover:underline"
               >
                 + Add a person
               </button>
 
-              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+              <p className="mt-6 border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
                 Group type
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -160,8 +160,8 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                     type="button"
                     onClick={() => setType(t)}
                     className={cn(
-                      "rounded-full border px-3 py-0.5 text-[13px] capitalize",
-                      type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[#ccc] bg-[#f6f6f6]",
+                      "rounded-full border px-3 py-0.5 text-[14px] capitalize",
+                      type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)]",
                     )}
                   >
                     {GROUP_EMOJI[t]} {t}
@@ -174,7 +174,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                   <select
                     value={defaultCurrency}
                     onChange={(e) => setDefaultCurrency(e.target.value)}
-                    className="rounded-[3px] border border-[#ccc] px-1.5 py-0.5 outline-none"
+                    className="rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 outline-none"
                   >
                     {CURRENCIES.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -188,7 +188,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                     type="checkbox"
                     checked={simplifyDebts}
                     onChange={(e) => setSimplifyDebts(e.target.checked)}
-                    className="h-4 w-4 accent-[#5bc5a7]"
+                    className="h-4 w-4 accent-[var(--sw-teal)]"
                   />
                   Simplify group debts
                 </label>
@@ -198,7 +198,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
         </AnimatePresence>
 
         {error && (
-          <p className="mt-3 rounded-[3px] border border-[#eed3d7] bg-[#f2dede] px-3 py-2 text-[13px] text-[#b94a48]">
+          <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
             {error}
           </p>
         )}
