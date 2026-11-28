@@ -276,7 +276,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const everyExpenseQuery = useApiQuery(
     qk.splitExpenses(orgId),
     () => wrap(async () => (await client.splits.listExpenses(orgId, {})).expenses),
-    { enabled: !!orgId && (searchOpen || activeTab === "activity") },
+    { enabled: !!orgId && (searchOpen || activeTab === "activity" || activeTab === "friends") },
   );
 
   const settlementsQuery = useApiQuery(
@@ -1718,6 +1718,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {activeTab === "friends" && (
               <div>
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends" />
+                <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} />
                 {balancesQuery.loading ? (
                   <SkeletonRows />
                 ) : friends.length === 0 ? (
@@ -3776,6 +3777,59 @@ function AiAssistantsPage() {
         <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[14px] text-[var(--sw-muted)]">
           None yet. Anything you connect shows here, and you can revoke it at any time.
         </p>
+      </div>
+    </div>
+  );
+}
+
+/** Home insights: your share this month vs last, where it went, how many bills. Flat, one strip. */
+function HomeInsights({ expenses, me }: { expenses: SplitExpense[]; me: string }) {
+  const mine = expenses.filter((e) => !e.deletedAt && e.shares.some((x) => x.userId === me && x.owedCents > 0));
+  if (mine.length === 0) return null;
+  const byCur = new Map<string, number>();
+  for (const e of mine) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
+  const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  const now = new Date();
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const thisM = ym(now);
+  const lastM = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  let cur = 0, prev = 0, count = 0;
+  const cats = new Map<string, number>();
+  for (const e of mine) {
+    if (e.currency !== currency) continue;
+    const share = e.shares.find((x) => x.userId === me)!.owedCents;
+    const m = e.expenseDate.slice(0, 7);
+    if (m === thisM) {
+      cur += share;
+      count++;
+      cats.set(e.category, (cats.get(e.category) ?? 0) + share);
+    } else if (m === lastM) prev += share;
+  }
+  const top = [...cats.entries()].sort((a, b) => b[1] - a[1])[0];
+  const topMeta = top ? (CATEGORY_META[top[0] as keyof typeof CATEGORY_META] ?? CATEGORY_META.general) : null;
+  const delta = prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null;
+  const month = now.toLocaleDateString(undefined, { month: "long" });
+  return (
+    <div className="grid grid-cols-3 divide-x divide-[var(--sw-line)] border-b border-[var(--sw-line)] px-1 pb-3">
+      <div className="px-3">
+        <p className="text-[12px] text-[var(--sw-muted)]">Your share</p>
+        <p className="text-[16px] font-bold">{formatCents(cur, currency)}</p>
+        {delta === null && <p className="text-[12px] text-[var(--sw-muted)]">in {month}</p>}
+        {delta !== null && (
+          <p className={cn("text-[12px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
+            {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}% vs last month
+          </p>
+        )}
+      </div>
+      <div className="px-3">
+        <p className="text-[12px] text-[var(--sw-muted)]">Most on</p>
+        <p className="truncate text-[16px] font-bold">{topMeta ? `${topMeta.emoji} ${topMeta.label}` : "—"}</p>
+        {top && <p className="text-[12px] text-[var(--sw-muted)]">{formatCents(top[1], currency)}</p>}
+      </div>
+      <div className="px-3">
+        <p className="text-[12px] text-[var(--sw-muted)]">Expenses</p>
+        <p className="text-[16px] font-bold">{count}</p>
+        <p className="text-[12px] text-[var(--sw-muted)]">this month</p>
       </div>
     </div>
   );
