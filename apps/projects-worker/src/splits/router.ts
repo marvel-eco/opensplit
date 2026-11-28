@@ -33,7 +33,18 @@ import type {
   SplitSettlementComment,
   SplitExpenseChange,
   SplitExpenseHistoryEntry,
+  SplitwiseImportPreview,
+  SplitwiseImportRequest,
 } from "@saas/contracts/splits";
+import {
+  SplitwiseCsvError,
+  mapCategory,
+  parseSplitwiseCsv,
+  rebuildRow,
+  toSplitwiseCsv,
+  type ExportLine,
+  type ParsedSplitwiseCsv,
+} from "./splitwise-csv.js";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
@@ -645,6 +656,13 @@ export async function handleSplitsRoute(
   }
 
   // ── Export ─────────────────────────────────────────────────────────────
+  if (subPath === "/import/splitwise") {
+    if (request.method === "POST") {
+      return importSplitwise(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
   if (subPath === "/export") {
     if (request.method === "GET") {
       return exportLedger(url, db, orgUuid, requestId);
@@ -713,6 +731,7 @@ async function createGroup(
   actorDisplayName: string,
   actorEmail: string | null,
   requestId: string,
+  presetGroupId?: string,
 ): Promise<Response> {
   let body: CreateSplitGroupRequest;
   try {
@@ -731,7 +750,7 @@ async function createGroup(
   const defaultCurrency = normalizeCurrency(body.defaultCurrency, "USD");
   const simplifyDebts = body.simplifyDebts === false ? 0 : 1;
 
-  const groupId = prefixedId("grp");
+  const groupId = presetGroupId ?? prefixedId("grp");
   const inviteCode = inviteToken();
   const now = new Date().toISOString();
   const creatorId = actor.subjectId;
@@ -2093,8 +2112,15 @@ async function exportLedger(
   orgUuid: string,
   requestId: string,
 ): Promise<Response> {
-  const format = url.searchParams.get("format") === "csv" ? "csv" : "json";
+  const rawFormat = url.searchParams.get("format");
+  const format = rawFormat === "csv" ? "csv" : "json";
   const groupId = url.searchParams.get("groupId");
+  if (rawFormat === "splitwise") {
+    if (!groupId) {
+      return validationError(requestId, { groupId: ["Splitwise-format export is per group; pass groupId"] });
+    }
+    return exportSplitwise(db, orgUuid, groupId, requestId);
+  }
 
   const expRes = groupId
     ? await db
@@ -2447,4 +2473,304 @@ async function createSettlementComment(
     .bind(row.id, orgUuid, row.settlement_id, row.author_user_id, row.author_name, row.body, row.created_at)
     .run();
   return successResponse({ comment: mapSettlementComment(row) }, requestId, 201);
+}
+
+// ── Splitwise CSV import / export ───────────────────────────────────────────
+
+/** Cap rows per import so one request stays well inside Worker/D1 limits. */
+const MAX_IMPORT_ROWS = 5000;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+function previewOf(parsed: ParsedSplitwiseCsv): SplitwiseImportPreview {
+  const balances: Record<string, Record<string, number>> = {};
+  for (const m of parsed.members) balances[m] = {};
+  for (const r of parsed.rows) {
+    for (const [m, v] of Object.entries(r.nets)) {
+      balances[m]![r.currency] = (balances[m]![r.currency] ?? 0) + v;
+    }
+  }
+  const currencies = [...new Set(parsed.rows.map((r) => r.currency))];
+  let totalsMatch: boolean | null = null;
+  if (Object.keys(parsed.totals).length > 0) {
+    totalsMatch = Object.entries(parsed.totals).every(([cur, t]) =>
+      parsed.members.every((m) => Math.abs((balances[m]![cur] ?? 0) - (t[m] ?? 0)) <= parsed.rows.length),
+    );
+  }
+  const dates = parsed.rows.map((r) => r.date).sort();
+  return {
+    members: parsed.members,
+    expenseCount: parsed.rows.filter((r) => !r.isPayment).length,
+    paymentCount: parsed.rows.filter((r) => r.isPayment).length,
+    currencies,
+    firstDate: dates[0] ?? null,
+    lastDate: dates.at(-1) ?? null,
+    balances,
+    totalsMatch,
+    warnings: parsed.warnings,
+  };
+}
+
+async function importSplitwise(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  actorEmail: string | null,
+  requestId: string,
+): Promise<Response> {
+  let body: SplitwiseImportRequest;
+  try {
+    body = (await request.json()) as SplitwiseImportRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  if (!body || typeof body.csv !== "string" || !body.csv.trim()) {
+    return validationError(requestId, { csv: ["Attach the CSV file exported from Splitwise"] });
+  }
+  if (body.csv.length > MAX_IMPORT_BYTES) {
+    return validationError(requestId, { csv: ["The file is larger than 5 MB"] });
+  }
+
+  let parsed: ParsedSplitwiseCsv;
+  try {
+    parsed = parseSplitwiseCsv(body.csv);
+  } catch (err) {
+    if (err instanceof SplitwiseCsvError) return validationError(requestId, { csv: [err.message] });
+    throw err;
+  }
+  if (parsed.rows.length > MAX_IMPORT_ROWS) {
+    return validationError(requestId, { csv: [`The file has ${parsed.rows.length} rows; the limit is ${MAX_IMPORT_ROWS}`] });
+  }
+  const preview = previewOf(parsed);
+  if (body.dryRun) return successResponse({ preview }, requestId);
+
+  // ── Mapping: every column needs a person; at most one is "me". ──
+  const mapping = body.mapping ?? {};
+  const missing = parsed.members.filter((m) => !mapping[m]);
+  if (missing.length) {
+    return validationError(requestId, { mapping: [`Choose who these people are: ${missing.join(", ")}`] });
+  }
+  const meCols = parsed.members.filter((m) => mapping[m]!.kind === "me");
+  if (meCols.length > 1) return validationError(requestId, { mapping: ["Only one person can be you"] });
+
+  const idByName = new Map<string, string>();
+  const newMembers: Array<{ userId: string; displayName: string; email?: string }> = [];
+  for (const name of parsed.members) {
+    const m = mapping[name]!;
+    if (m.kind === "me") idByName.set(name, actor.subjectId);
+    else if (m.kind === "user") {
+      if (typeof m.userId !== "string" || !m.userId.trim()) {
+        return validationError(requestId, { mapping: [`Pick an existing person for ${name}`] });
+      }
+      idByName.set(name, m.userId.trim());
+    } else {
+      const userId = prefixedId("frn");
+      idByName.set(name, userId);
+      const email = typeof m.email === "string" && m.email.trim() ? m.email.trim().toLowerCase() : undefined;
+      newMembers.push({ userId, displayName: name.slice(0, 80), ...(email ? { email } : {}) });
+    }
+  }
+  if (new Set(idByName.values()).size !== idByName.size) {
+    return validationError(requestId, { mapping: ["Two people in the file are mapped to the same person"] });
+  }
+  const existingIds = parsed.members.filter((n) => mapping[n]!.kind === "user").map((n) => idByName.get(n)!);
+  if (existingIds.length) {
+    const known = new Set<string>();
+    const [members, friends] = await Promise.all([
+      db.prepare(`SELECT user_id FROM split_group_members WHERE org_id = ?`).bind(orgUuid).all<{ user_id: string }>(),
+      db.prepare(`SELECT user_id FROM split_friends WHERE org_id = ?`).bind(orgUuid).all<{ user_id: string }>(),
+    ]);
+    for (const r of [...(members.results ?? []), ...(friends.results ?? [])]) known.add(r.user_id);
+    const unknown = existingIds.filter((id) => !known.has(id));
+    if (unknown.length) return validationError(requestId, { mapping: ["One of the chosen people no longer exists"] });
+  }
+  const idOf = (name: string) => idByName.get(name)!;
+
+  // ── Validate every row before writing anything. ──
+  const groupId = prefixedId("grp");
+  const now = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  let expensesImported = 0;
+  let paymentsImported = 0;
+  for (const row of parsed.rows) {
+    const rebuilt = rebuildRow(row, idOf);
+    const currency = normalizeCurrency(row.currency, "USD");
+    if (rebuilt.kind === "payments") {
+      for (const p of rebuilt.payments) {
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO split_settlements (id, org_id, group_id, from_user_id, to_user_id, currency, amount_cents, payment_method, note, settled_at, created_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'other', ?, ?, ?)`,
+            )
+            .bind(prefixedId("stl"), orgUuid, groupId, p.fromUserId, p.toUserId, currency, p.amountCents, "Imported from Splitwise", `${row.date}T12:00:00.000Z`, actor.subjectId),
+        );
+        paymentsImported++;
+      }
+      continue;
+    }
+    const split = computeExpenseSplit(rebuilt.amountCents, "exact", rebuilt.participants, rebuilt.payers);
+    if (!split.ok) {
+      return validationError(requestId, { csv: [`Line ${row.line} ("${row.description}") could not be imported: ${split.message}`] });
+    }
+    const expenseId = prefixedId("exp");
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO split_expenses (
+             id, org_id, group_id, description, category, currency, amount_cents,
+             split_method, paid_by_user_id, expense_date, notes, receipt_url,
+             created_by, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, 'exact', ?, ?, ?, NULL, ?, ?, ?)`,
+        )
+        .bind(expenseId, orgUuid, groupId, row.description.slice(0, 200), mapCategory(row.category), currency, rebuilt.amountCents, split.primaryPayerUserId, row.date, row.costCents !== rebuilt.amountCents ? `Imported from Splitwise (cost ${(row.costCents / 100).toFixed(2)})` : null, actor.subjectId, now, now),
+    );
+    for (const p of split.payers) {
+      statements.push(
+        db
+          .prepare(`INSERT INTO split_expense_payers (id, org_id, expense_id, user_id, paid_cents) VALUES (?, ?, ?, ?, ?)`)
+          .bind(prefixedId("epr"), orgUuid, expenseId, p.userId, p.paidCents),
+      );
+    }
+    for (const sh of split.shares) {
+      statements.push(
+        db
+          .prepare(`INSERT INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents, share_input) VALUES (?, ?, ?, ?, ?, ?)`)
+          .bind(prefixedId("esh"), orgUuid, expenseId, sh.userId, sh.owedCents, sh.shareInput),
+      );
+    }
+    expensesImported++;
+  }
+
+  // ── Group + members, then rows in batches; delete the group if a batch fails. ──
+  const mainCurrency = preview.currencies[0] ?? "USD";
+  const groupRes = await createGroup(
+    new Request("https://internal/import", {
+      method: "POST",
+      body: JSON.stringify({
+        name: (body.groupName?.trim() || "Imported from Splitwise").slice(0, 100),
+        type: body.groupType ?? "other",
+        defaultCurrency: mainCurrency,
+        simplifyDebts: true,
+        members: [
+          ...parsed.members
+            .filter((n) => mapping[n]!.kind === "user")
+            .map((n) => ({ userId: idOf(n), displayName: n })),
+          ...newMembers,
+        ],
+      }),
+    }),
+    db,
+    orgUuid,
+    actor,
+    actorDisplayName,
+    actorEmail,
+    requestId,
+    groupId,
+  );
+  if (groupRes.status >= 300) return groupRes;
+
+  try {
+    for (let i = 0; i < statements.length; i += 200) {
+      await db.batch(statements.slice(i, i + 200));
+    }
+  } catch (err) {
+    await db.batch([
+      db.prepare(`DELETE FROM split_expense_payers WHERE expense_id IN (SELECT id FROM split_expenses WHERE group_id = ?)`).bind(groupId),
+      db.prepare(`DELETE FROM split_expense_shares WHERE expense_id IN (SELECT id FROM split_expenses WHERE group_id = ?)`).bind(groupId),
+      db.prepare(`DELETE FROM split_expenses WHERE group_id = ? AND org_id = ?`).bind(groupId, orgUuid),
+      db.prepare(`DELETE FROM split_settlements WHERE group_id = ? AND org_id = ?`).bind(groupId, orgUuid),
+      db.prepare(`DELETE FROM split_group_members WHERE group_id = ? AND org_id = ?`).bind(groupId, orgUuid),
+      db.prepare(`DELETE FROM split_groups WHERE id = ? AND org_id = ?`).bind(groupId, orgUuid),
+    ]);
+    throw err;
+  }
+
+  // ── Check: imported balances equal the file's. ──
+  const [expRes, stlRes] = await Promise.all([
+    db.prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<ExpenseRow>(),
+    db.prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<SettlementRow>(),
+  ]);
+  const net = computeNetBalancesByCurrency(
+    await hydrateExpenses(db, expRes.results ?? []),
+    (stlRes.results ?? []).map(mapSettlement),
+  );
+  const balancesMatch = parsed.members.every((name) =>
+    preview.currencies.every(
+      (cur) => (net.get(cur)?.get(idOf(name)) ?? 0) === (preview.balances[name]![cur] ?? 0),
+    ),
+  );
+
+  const groupJson = (await groupRes.json()) as { data: { group: unknown } };
+  return successResponse(
+    { group: groupJson.data.group, expensesImported, paymentsImported, balancesMatch, warnings: parsed.warnings },
+    requestId,
+    201,
+  );
+}
+
+async function exportSplitwise(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const group = await db
+    .prepare(`SELECT * FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<GroupRow>();
+  if (!group) return errorResponse("not_found", "Group not found", 404, requestId);
+
+  const [membersRes, expRes, stlRes] = await Promise.all([
+    db.prepare(`SELECT * FROM split_group_members WHERE group_id = ? ORDER BY joined_at ASC`).bind(groupId).all<MemberRow>(),
+    db.prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<ExpenseRow>(),
+    db.prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<SettlementRow>(),
+  ]);
+  const expenses = await hydrateExpenses(db, expRes.results ?? []);
+  const settlements = (stlRes.results ?? []).map(mapSettlement);
+
+  // Columns: current members, plus anyone who appears in the ledger but has left.
+  const names = new Map<string, string>();
+  for (const m of membersRes.results ?? []) names.set(m.user_id, m.display_name);
+  const seen = (uid: string) => {
+    if (!names.has(uid)) names.set(uid, uid);
+  };
+  const lines: ExportLine[] = [];
+  for (const e of expenses) {
+    const nets: Record<string, number> = {};
+    for (const p of e.payers) nets[p.userId] = (nets[p.userId] ?? 0) + p.paidCents;
+    for (const sh of e.shares) nets[sh.userId] = (nets[sh.userId] ?? 0) - sh.owedCents;
+    Object.keys(nets).forEach(seen);
+    lines.push({ date: e.expenseDate, description: e.description, category: e.category, amountCents: e.amountCents, currency: e.currency, nets });
+  }
+  for (const st of settlements) {
+    seen(st.fromUserId);
+    seen(st.toUserId);
+    lines.push({
+      date: st.settledAt.slice(0, 10),
+      description: `${names.get(st.fromUserId)} paid ${names.get(st.toUserId)}`,
+      category: "payment",
+      amountCents: st.amountCents,
+      currency: st.currency,
+      nets: { [st.fromUserId]: st.amountCents, [st.toUserId]: -st.amountCents },
+    });
+  }
+  // Disambiguate duplicate display names so the file re-imports cleanly.
+  const used = new Map<string, number>();
+  const members = [...names.entries()].map(([userId, name]) => {
+    const n = (used.get(name) ?? 0) + 1;
+    used.set(name, n);
+    return { userId, name: n === 1 ? name : `${name} (${n})` };
+  });
+
+  const safeName = group.name.replace(/[^\w.-]+/g, "_").slice(0, 60) || "group";
+  return new Response(toSplitwiseCsv(members, lines), {
+    status: 200,
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${safeName}_splitwise.csv"`,
+      "x-request-id": requestId,
+    },
+  });
 }

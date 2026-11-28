@@ -258,3 +258,99 @@ describe("OpenSplit: expense edit history", () => {
     expect(h[1].actorName).toBe("me");
   });
 });
+
+describe("OpenSplit: Splitwise import and export", () => {
+  const CSV = [
+    "Date,Description,Category,Cost,Currency,Me Myself,Rahul,Priya",
+    "",
+    "2026-01-05,Dinner,Dining out,60.00,USD,40.00,-20.00,-20.00",
+    "2026-01-06,Cab,Taxi,30.00,USD,-10.00,20.00,-10.00",
+    "2026-01-07,Rahul paid Me Myself,Payment,10.00,USD,-10.00,10.00,0.00",
+    "",
+    "2026-01-07,Total balance, , ,USD,20.00,10.00,-30.00",
+  ].join("\n");
+
+  it("previews without writing anything", async () => {
+    const db = d1();
+    const res = await call(db, "POST", "/import/splitwise", { csv: CSV, dryRun: true });
+    expect(res.status).toBe(200);
+    expect(res.data.preview).toMatchObject({
+      members: ["Me Myself", "Rahul", "Priya"],
+      expenseCount: 2,
+      paymentCount: 1,
+      currencies: ["USD"],
+      totalsMatch: true,
+    });
+    expect((await call(db, "GET", "/groups")).data.groups).toHaveLength(0);
+  });
+
+  it("imports a group whose balances match the file, then exports and re-imports it", async () => {
+    const db = d1();
+    const priya = (await call(db, "POST", "/friends", { displayName: "Priya", email: "p@example.com" })).data.friend;
+    const res = await call(db, "POST", "/import/splitwise", {
+      csv: CSV,
+      groupName: "Goa",
+      groupType: "trip",
+      mapping: {
+        "Me Myself": { kind: "me" },
+        Rahul: { kind: "new", email: "rahul@example.com" },
+        Priya: { kind: "user", userId: priya.userId },
+      },
+    });
+    expect(res.status).toBe(201);
+    expect(res.data).toMatchObject({ expensesImported: 2, paymentsImported: 1, balancesMatch: true });
+    const group = res.data.group;
+
+    const balances = (await call(db, "GET", `/groups/${group.id}/balances`)).data;
+    const byName = Object.fromEntries(
+      balances.members.map((m: { userId: string; displayName: string; balances: Array<{ amountCents: number }> }) => [
+        m.userId === ME ? "me" : m.displayName,
+        m.balances[0]?.amountCents ?? 0,
+      ]),
+    );
+    expect(byName).toMatchObject({ me: 2000, Rahul: 1000, Priya: -3000 });
+
+    // Export in Splitwise format and import that file into a fresh group.
+    const exported = await handleExport(db, group.id);
+    expect(exported.status).toBe(200);
+    const csv2 = await exported.text();
+    const names = parseFirstLine(csv2);
+    const again = await call(db, "POST", "/import/splitwise", {
+      csv: csv2,
+      groupName: "Goa (copy)",
+      mapping: Object.fromEntries(names.map((n) => [n, { kind: "new" }])),
+    });
+    expect(again.status).toBe(201);
+    expect(again.data.balancesMatch).toBe(true);
+  });
+
+  it("rejects a non-Splitwise file, missing mapping and two 'me' columns", async () => {
+    const db = d1();
+    expect((await call(db, "POST", "/import/splitwise", { csv: "a,b\n1,2", dryRun: true })).status).toBe(422);
+    expect((await call(db, "POST", "/import/splitwise", { csv: CSV, mapping: { Rahul: { kind: "new" } } })).status).toBe(422);
+    const twoMe = await call(db, "POST", "/import/splitwise", {
+      csv: CSV,
+      mapping: { "Me Myself": { kind: "me" }, Rahul: { kind: "me" }, Priya: { kind: "new" } },
+    });
+    expect(twoMe.status).toBe(422);
+    expect((await call(db, "GET", "/groups")).data.groups).toHaveLength(0);
+  });
+
+  it("requires a group for Splitwise-format export", async () => {
+    const db = d1();
+    expect((await call(db, "GET", "/export?format=splitwise")).status).toBe(422);
+  });
+});
+
+async function handleExport(db: D1Database, groupId: string) {
+  return handleSplitsRoute(
+    new Request(`https://api.test/v1/organizations/${ORG}/splits/export?format=splitwise&groupId=${groupId}`),
+    env(db),
+    "req_test",
+    { subjectId: ME, subjectType: "user" },
+  );
+}
+
+function parseFirstLine(csv: string): string[] {
+  return csv.split("\n")[0]!.split(",").slice(5).map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"'));
+}

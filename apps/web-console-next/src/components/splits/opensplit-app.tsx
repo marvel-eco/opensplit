@@ -54,6 +54,7 @@ import { CreateGroupSheet } from "./create-group-sheet";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { AddFriendSheet } from "./add-friend-sheet";
+import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
@@ -81,6 +82,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [openPaymentId, setOpenPaymentId] = React.useState<string | null>(null);
   const [showSettled, setShowSettled] = React.useState(false);
   const [addFriendOpen, setAddFriendOpen] = React.useState(false);
+  const [importOpen, setImportOpen] = React.useState(false);
   const [isPhone, setIsPhone] = React.useState(false);
   React.useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -387,7 +389,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     );
   };
 
-  const errText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+  const errText = (err: unknown, fallback: string) => apiMessage(err, fallback);
 
   const handleRemoveMember = async (groupId: string, userId: string, name: string) => {
     const leaving = userId === actorUserId;
@@ -489,8 +491,8 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     showToast(`Copied invite code: ${inviteCode}`);
   };
 
-  const handleExportCsv = async (groupId?: string) => {
-    const qs = new URLSearchParams({ format: "csv" });
+  const handleExportCsv = async (groupId?: string, format: "csv" | "splitwise" = "csv") => {
+    const qs = new URLSearchParams({ format });
     if (groupId) qs.set("groupId", groupId);
     const url = `${target.url}/v1/organizations/${encodeURIComponent(orgId)}/splits/export?${qs.toString()}`;
     const res = await fetch(url, {
@@ -501,7 +503,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     const dlUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = dlUrl;
-    a.download = groupId ? `opensplit-${groupId}.csv` : "opensplit-ledger.csv";
+    a.download =
+      format === "splitwise"
+        ? `${(groups.find((g) => g.id === groupId)?.name ?? "group").replace(/[^\w.-]+/g, "_")}_splitwise.csv`
+        : groupId
+          ? `opensplit-${groupId}.csv`
+          : "opensplit-ledger.csv";
     a.click();
     URL.revokeObjectURL(dlUrl);
     showToast("Exported CSV ledger");
@@ -813,7 +820,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       ["Your account", () => goTab("account")],
                       ["Create a group", () => setCreateGroupOpen(true)],
                       ["Join with invite code", () => setShowJoinInvite(true)],
+                      ["Import from Splitwise", () => setImportOpen(true)],
                       ["Export as CSV", () => handleExportCsv(selectedGroupId ?? undefined)],
+                      ...(selectedGroupId
+                        ? ([["Export group for Splitwise", () => handleExportCsv(selectedGroupId, "splitwise")]] as const)
+                        : []),
                       ["Back to console", () => (window.location.href = `/orgs/${orgSlug}`)],
                     ] as const
                   ).map(([label, fn]) => (
@@ -1179,7 +1190,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     <Chip onClick={() => setSettingsGroup(selectedGroup)}>
                       Settings
                     </Chip>
-                    <Chip onClick={() => handleExportCsv(selectedGroup.id)}>
+                    <Chip onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}>
                       Export
                     </Chip>
                   </div>
@@ -1593,6 +1604,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
                   <AccountRow icon="🔁" label="Recurring expenses" onClick={() => goTab("recurring")} />
                   <AccountRow icon="📤" label="Export all expenses as CSV" onClick={() => handleExportCsv()} />
+                  <AccountRow icon="📥" label="Import a group from Splitwise" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
                   <AccountRow icon="➕" label="Create a group" onClick={() => setCreateGroupOpen(true)} />
@@ -1676,6 +1688,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         Add a friend
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setImportOpen(true)}
+                      className="mt-4 text-[14px] text-[var(--sw-link)] hover:underline"
+                    >
+                      Coming from Splitwise? Import a group
+                    </button>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2">
@@ -2173,6 +2192,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 ) : null}
                 <button
                   type="button"
+                  onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}
+                  className="mt-3 block text-[12px] text-[var(--sw-link)] hover:underline"
+                >
+                  Export for Splitwise (CSV)
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                   className="mt-3 inline-flex items-center gap-1 text-[12px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
                 >
@@ -2441,6 +2467,24 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       >
         <p className="px-5 py-4 text-[14px]">{confirmState?.body}</p>
       </SwModal>
+
+      <ImportSplitwiseSheet
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        actorName={actorName}
+        people={allParticipants.filter((p) => p.userId !== actorUserId)}
+        onPreview={async (csv) => (await client.splits.previewSplitwiseImport(orgId, csv)).preview}
+        onImport={(args) => client.splits.importSplitwise(orgId, args)}
+        onDone={async (r) => {
+          await invalidateAll();
+          goGroup(r.group.id);
+          if (r.balancesMatch) {
+            showToast(`Imported ${r.expensesImported} expenses and ${r.paymentsImported} payments — balances match Splitwise`);
+          } else {
+            showError(`Imported ${r.expensesImported} expenses, but balances differ from the file. Check the group.`);
+          }
+        }}
+      />
 
       <GroupSettingsSheet
         group={settingsGroup}

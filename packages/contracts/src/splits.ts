@@ -384,3 +384,45 @@ export interface SplitExpenseHistoryEntry {
 export interface ListSplitExpenseHistoryResponse {
   history: SplitExpenseHistoryEntry[];
 }
+
+// ── Splitwise CSV import ─────────────────────────────────────────────────────
+
+/** How one person (a column in the Splitwise file) maps into OpenSplit. */
+export type SplitwiseImportMapping =
+  | { kind: "me" }
+  | { kind: "user"; userId: string }
+  | { kind: "new"; email?: string | null };
+
+export interface SplitwiseImportRequest {
+  /** The raw CSV text from Splitwise's "Export as spreadsheet". */
+  csv: string;
+  /** Preview only: parse and summarise, write nothing. */
+  dryRun?: boolean;
+  groupName?: string;
+  groupType?: SplitGroupType;
+  /** Splitwise column name → mapping. Required unless dryRun. */
+  mapping?: Record<string, SplitwiseImportMapping>;
+}
+
+export interface SplitwiseImportPreview {
+  members: string[];
+  expenseCount: number;
+  paymentCount: number;
+  currencies: string[];
+  firstDate: string | null;
+  lastDate: string | null;
+  /** Per-person final balance computed from the rows, by currency (cents). */
+  balances: Record<string, Record<string, number>>;
+  /** Whether those balances equal Splitwise's own "Total balance" row (null when the file has none). */
+  totalsMatch: boolean | null;
+  warnings: string[];
+}
+
+export interface SplitwiseImportResult {
+  group: SplitGroup;
+  expensesImported: number;
+  paymentsImported: number;
+  /** Whether the imported group's balances equal the file's. */
+  balancesMatch: boolean;
+  warnings: string[];
+}

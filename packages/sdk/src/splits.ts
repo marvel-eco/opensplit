@@ -1,4 +1,7 @@
 import type {
+  SplitwiseImportPreview,
+  SplitwiseImportRequest,
+  SplitwiseImportResult,
   ListSplitExpenseHistoryResponse,
   ListSplitSettlementCommentsResponse,
   SplitSettlementCommentResponse,
@@ -388,6 +391,30 @@ export class SplitsClient {
   ): Promise<ListSplitExpenseHistoryResponse> {
     return this.transport.request<ListSplitExpenseHistoryResponse>(
       { method: "GET", path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}/history` },
+      opts,
+    );
+  }
+
+  /** Preview a Splitwise CSV export without writing anything. */
+  previewSplitwiseImport(
+    orgId: string,
+    csv: string,
+    opts: RequestOptions = {},
+  ): Promise<{ preview: SplitwiseImportPreview }> {
+    return this.transport.request<{ preview: SplitwiseImportPreview }>(
+      { method: "POST", path: `${this.base(orgId)}/import/splitwise`, body: { csv, dryRun: true } },
+      opts,
+    );
+  }
+
+  /** Import a Splitwise CSV export as a new group. */
+  importSplitwise(
+    orgId: string,
+    body: Omit<SplitwiseImportRequest, "dryRun">,
+    opts: RequestOptions = {},
+  ): Promise<SplitwiseImportResult> {
+    return this.transport.request<SplitwiseImportResult>(
+      { method: "POST", path: `${this.base(orgId)}/import/splitwise`, body },
       opts,
     );
   }
