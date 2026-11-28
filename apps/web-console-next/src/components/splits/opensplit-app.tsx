@@ -1717,8 +1717,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── FRIENDS TAB (Splitwise app) ────────────────────── */}
             {activeTab === "friends" && (
               <div>
-                <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends" />
-                <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} />
+                <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
+                  <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} />
+                </OverallLine>
                 {balancesQuery.loading ? (
                   <SkeletonRows />
                 ) : friends.length === 0 ? (
@@ -3581,7 +3582,9 @@ function OverallLine({
   filter,
   onFilter,
   noun,
+  children,
 }: {
+  children?: React.ReactNode;
   balances: Array<{ currency: string; amountCents: number }>;
   filter: "all" | "outstanding" | "owe" | "owed";
   onFilter: (f: "all" | "outstanding" | "owe" | "owed") => void;
@@ -3596,8 +3599,8 @@ function OverallLine({
     ["owed", noun === "friends" ? "Friends who owe you" : "Groups that owe you"],
   ] as const;
   return (
-    <div className="relative flex items-center justify-between gap-3 px-4 pb-3 pt-6">
-      <p className="text-[20px] font-bold">
+    <div className={cn("relative flex items-center justify-between gap-3 px-4", children ? "pb-2 pt-3" : "pb-3 pt-6")}>
+      {children ? <div className="min-w-0 flex-1">{children}</div> : <p className="text-[20px] font-bold">
         {nonzero.length === 0 ? (
           <span>You are all settled up!</span>
         ) : (
@@ -3619,7 +3622,7 @@ function OverallLine({
               </span>
             ))
         )}
-      </p>
+      </p>}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -3785,7 +3788,7 @@ function AiAssistantsPage() {
 /** Home insights: your share this month vs last, where it went, how many bills. Flat, one strip. */
 function HomeInsights({ expenses, me }: { expenses: SplitExpense[]; me: string }) {
   const mine = expenses.filter((e) => !e.deletedAt && e.shares.some((x) => x.userId === me && x.owedCents > 0));
-  if (mine.length === 0) return null;
+  if (mine.length === 0) return <div className="h-6" />;
   const byCur = new Map<string, number>();
   for (const e of mine) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
   const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
@@ -3800,18 +3803,17 @@ function HomeInsights({ expenses, me }: { expenses: SplitExpense[]; me: string }
   }
   const max = Math.max(1, ...totals.values());
   return (
-    <div className="flex items-end gap-2 px-4 pb-3" aria-label="Your share by month">
+    <div className="flex items-end gap-1.5" aria-label="Your share by month">
       {months.map((d, i) => {
         const v = totals.get(key(d))!;
         const last = i === months.length - 1;
         return (
           <div key={key(d)} className="flex flex-1 flex-col items-center gap-1" title={formatCents(v, currency)}>
-            {last && <span className="text-[12px] font-bold">{formatCents(v, currency)}</span>}
             <div
               className={cn("w-full rounded-[4px]", last ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-bg-3)]")}
-              style={{ height: `${Math.max(3, (v / max) * 40)}px` }}
+              style={{ height: `${Math.max(2, (v / max) * 22)}px` }}
             />
-            <span className={cn("text-[11px]", last ? "font-bold" : "text-[var(--sw-muted)]")}>
+            <span className={cn("text-[10px] leading-none", last ? "font-bold" : "text-[var(--sw-muted)]")}>
               {d.toLocaleDateString(undefined, { month: "narrow" })}
             </span>
           </div>
