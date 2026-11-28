@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, NotebookPen, Plus, Repeat } from "lucide-react";
-import { SwAvatar, SwModal, SwSidePanel, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT, SW_PILL } from "./sw-ui";
+import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
 import type {
   CreateSplitExpenseRequest,
   RecurringCadence,
@@ -40,13 +40,6 @@ interface AddExpenseSheetProps {
   ) => Promise<void>;
 }
 
-const SPLIT_METHODS: Array<{ id: SplitMethod; label: string; short: string }> = [
-  { id: "equal", label: "Equally", short: "=" },
-  { id: "exact", label: "Exact", short: "$1.23" },
-  { id: "percentage", label: "Percent", short: "%" },
-  { id: "shares", label: "Shares", short: "1×" },
-  { id: "itemized", label: "Itemized", short: "List" },
-];
 
 export function AddExpenseSheet({
   open,
@@ -380,317 +373,138 @@ export function AddExpenseSheet({
   };
 
 
-  const [panel, setPanel] = React.useState<"payer" | "split" | null>(null);
   const [showCategories, setShowCategories] = React.useState(false);
   const [showMore, setShowMore] = React.useState(false);
   React.useEffect(() => {
     if (!open) {
-      setPanel(null);
       setShowCategories(false);
       setShowMore(false);
     }
   }, [open]);
 
-  const multiCount = Object.values(payMap).filter((v) => (Number.parseFloat(v) || 0) > 0).length;
-  const payerName = multiPay
-    ? `${multiCount || 2} people`
-    : paidByUserId === actorUserId
-      ? "you"
-      : (availableMembers.find((m) => m.userId === paidByUserId)?.displayName ?? "someone");
-  const splitWord =
-    splitMethod === "equal" && selectedIds.length === availableMembers.length
-      ? "equally"
-      : "unequally";
   const dateLabel = new Date(`${expenseDate}T00:00:00`).toLocaleDateString(undefined, {
     month: "long",
     day: "numeric",
     year: "numeric",
   });
+  const cleanName = (m: ParticipantOption) => (m.userId === actorUserId ? "You" : m.displayName.replace(/ \(You\)$/, ""));
+  const firstName = (m: ParticipantOption) => cleanName(m).split(" ")[0]!;
+  const toNum = (v: string | undefined) => Number.parseFloat(v ?? "") || 0;
+  const toC = (v: string | undefined) => Math.round(toNum(v) * 100);
 
-  // Live "who owes what" preview from the current inputs (client-side estimate).
-  const preview = React.useMemo(() => {
-    if (amountCents <= 0 || !splitSummary.valid) return [];
+  // What each included person owes under the current method (cents, unrounded for equal/percent/shares).
+  const owedById = React.useMemo(() => {
     const owed = new Map<string, number>();
     const ids = selectedIds;
-    if (splitMethod === "equal") ids.forEach((id) => owed.set(id, amountCents / ids.length));
-    else if (splitMethod === "exact")
-      ids.forEach((id) => owed.set(id, Math.round((Number.parseFloat(exactMap[id] ?? "0") || 0) * 100)));
-    else if (splitMethod === "percentage")
-      ids.forEach((id) => owed.set(id, (amountCents * (Number.parseFloat(pctMap[id] ?? "0") || 0)) / 100));
+    if (amountCents <= 0 && splitMethod !== "exact" && splitMethod !== "itemized") return owed;
+    if (splitMethod === "equal") ids.forEach((id) => owed.set(id, amountCents / Math.max(1, ids.length)));
+    else if (splitMethod === "exact") ids.forEach((id) => owed.set(id, toC(exactMap[id])));
+    else if (splitMethod === "percentage") ids.forEach((id) => owed.set(id, (amountCents * toNum(pctMap[id])) / 100));
     else if (splitMethod === "shares") {
-      const total = ids.reduce((a, id) => a + (Number.parseFloat(sharesMap[id] ?? "1") || 0), 0) || 1;
-      ids.forEach((id) => owed.set(id, (amountCents * (Number.parseFloat(sharesMap[id] ?? "1") || 0)) / total));
-    } else
-      ids.forEach((id) =>
-        owed.set(id, (itemMap[id] ?? []).reduce((a, it) => a + Math.round((Number.parseFloat(it.amount) || 0) * 100), 0)),
-      );
+      const total = ids.reduce((a, id) => a + toNum(sharesMap[id] ?? "1"), 0) || 1;
+      ids.forEach((id) => owed.set(id, (amountCents * toNum(sharesMap[id] ?? "1")) / total));
+    } else ids.forEach((id) => owed.set(id, (itemMap[id] ?? []).reduce((a, it) => a + toC(it.amount), 0)));
+    return owed;
+  }, [amountCents, selectedIds, splitMethod, exactMap, pctMap, sharesMap, itemMap]);
+
+  // Live "who gets back / owes what" from the current inputs.
+  const preview = React.useMemo(() => {
+    if (amountCents <= 0 || !splitSummary.valid) return [];
     const paid = new Map<string, number>();
-    if (multiPay)
-      Object.entries(payMap).forEach(([id, v]) => paid.set(id, Math.round((Number.parseFloat(v) || 0) * 100)));
+    if (multiPay) Object.entries(payMap).forEach(([id, v]) => paid.set(id, toC(v)));
     else paid.set(paidByUserId, amountCents);
-    const everyone = new Set([...owed.keys(), ...paid.keys()]);
+    const everyone = new Set([...owedById.keys(), ...paid.keys()]);
     return [...everyone]
-      .map((userId) => ({
-        userId,
-        name: availableMembers.find((m) => m.userId === userId)?.displayName.replace(/ \(You\)$/, "") ?? "Someone",
-        net: Math.round((paid.get(userId) ?? 0) - (owed.get(userId) ?? 0)),
-      }))
+      .map((userId) => {
+        const m = availableMembers.find((x) => x.userId === userId);
+        return {
+          userId,
+          name: m ? cleanName(m) : "Someone",
+          net: Math.round((paid.get(userId) ?? 0) - (owedById.get(userId) ?? 0)),
+        };
+      })
       .filter((p) => p.net !== 0)
       .sort((a, b) => (a.userId === actorUserId ? -1 : b.userId === actorUserId ? 1 : b.net - a.net));
-  }, [amountCents, splitSummary.valid, selectedIds, splitMethod, exactMap, pctMap, sharesMap, itemMap, multiPay, payMap, paidByUserId, availableMembers, actorUserId]);
+  }, [amountCents, splitSummary.valid, owedById, multiPay, payMap, paidByUserId, availableMembers, actorUserId]);
+  const myNet = preview.find((p) => p.userId === actorUserId)?.net ?? 0;
 
-  const paidSumCents = Object.values(payMap).reduce(
-    (a, v) => a + Math.round((Number.parseFloat(v) || 0) * 100),
-    0,
-  );
-  const payerPanel = (
-    <SwSidePanel title="Choose payer" onClose={() => setPanel(null)}>
-      <ul>
-        {availableMembers.map((m) => (
-          <li key={m.userId}>
-            <button
-              type="button"
-              onClick={() => {
-                setMultiPay(false);
-                setPaidByUserId(m.userId);
-                setPanel(null);
-              }}
-              className={cn(
-                "flex w-full items-center gap-2.5 border-b border-[var(--sw-line)] px-4 py-2.5 text-left text-[14px] hover:bg-[var(--sw-bg-2)]",
-                !multiPay && paidByUserId === m.userId && "bg-[var(--sw-tint)] font-bold",
-              )}
-            >
-              <SwAvatar name={m.displayName} color={m.avatarColor} size={28} />
-              {m.displayName}
-            </button>
-          </li>
-        ))}
-        <li>
-          <button
-            type="button"
-            onClick={() => setMultiPay(true)}
-            className={cn(
-              "flex w-full items-center gap-2.5 border-b border-[var(--sw-line)] px-4 py-2.5 text-left text-[14px] hover:bg-[var(--sw-bg-2)]",
-              multiPay && "bg-[var(--sw-tint)] font-bold",
-            )}
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[14px]">👥</span>
-            Multiple people
-          </button>
-        </li>
-      </ul>
-      {multiPay && (
-        <div className="space-y-2 px-4 py-3">
-          {availableMembers.map((m) => (
-            <label key={m.userId} className="flex items-center gap-2 text-[14px]">
-              <SwAvatar name={m.displayName} color={m.avatarColor} size={22} />
-              <span className="min-w-0 flex-1 truncate">{m.displayName}</span>
-              <span className="text-[var(--sw-muted)]">$</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={payMap[m.userId] ?? ""}
-                onChange={(e) => setPayMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                className="w-20 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-right outline-none focus:border-[var(--sw-teal)]"
-              />
-            </label>
-          ))}
-          <p
-            className={cn(
-              "rounded-[3px] px-3 py-1.5 text-center text-[14px]",
-              amountCents > 0 && paidSumCents === amountCents
-                ? "bg-[var(--sw-tint)] text-[var(--sw-pos)]"
-                : "bg-[var(--sw-err-bg)] text-[var(--sw-neg)]",
-            )}
-          >
-            {formatCents(paidSumCents, currency)} of {formatCents(amountCents, currency)}
-            {amountCents > 0 && paidSumCents !== amountCents &&
-              ` · ${formatCents(Math.abs(amountCents - paidSumCents), currency)} ${amountCents > paidSumCents ? "left" : "over"}`}
-          </p>
-        </div>
-      )}
-    </SwSidePanel>
-  );
+  const paidSumCents = Object.values(payMap).reduce((a, v) => a + toC(v), 0);
 
-  const splitPanel = (
-    <SwSidePanel title="Choose split options" onClose={() => setPanel(null)}>
-      <div className="flex justify-center gap-1 border-b border-[var(--sw-line)] px-3 py-3">
-        {SPLIT_METHODS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            title={m.label}
-            onClick={() => setSplitMethod(m.id)}
-            className={cn(
-              "min-w-[44px] rounded-[4px] border px-2 py-1 text-[14px] font-bold transition-colors",
-              splitMethod === m.id
-                ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)]"
-                : "border-[var(--sw-line-strong)] bg-[var(--sw-btn-grey)] text-[var(--sw-fg)]",
-            )}
-          >
-            {m.short}
-          </button>
-        ))}
-      </div>
-      <p className="px-4 pt-3 text-[14px] font-bold">
-        {splitMethod === "equal"
-          ? "Split equally"
-          : splitMethod === "exact"
-            ? "Split by exact amounts"
-            : splitMethod === "percentage"
-              ? "Split by percentages"
-              : splitMethod === "shares"
-                ? "Split by shares"
-                : "Split by items"}
-      </p>
-      <ul className="px-4 py-2">
-        {availableMembers.map((member) => {
-          const checked = selectedIds.includes(member.userId);
-          return (
-            <li key={member.userId} className="border-b border-[var(--sw-line)] py-2 last:border-0">
-              <div className="flex items-center gap-2.5 text-[14px]">
-                {splitMethod === "equal" && (
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleParticipant(member.userId)}
-                    className="h-4 w-4 accent-[var(--sw-teal)]"
-                  />
-                )}
-                <SwAvatar name={member.displayName} color={member.avatarColor} size={24} />
-                <span className="min-w-0 flex-1 truncate">{member.displayName}</span>
-                {splitMethod === "equal" && checked && amountCents > 0 && (
-                  <span className="text-[var(--sw-muted)]">
-                    {formatCents(Math.round(amountCents / selectedIds.length), currency)}
-                  </span>
-                )}
-                {splitMethod === "exact" && (
-                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
-                    $
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={exactMap[member.userId] ?? ""}
-                      onChange={(e) => setExactMap((p) => ({ ...p, [member.userId]: e.target.value }))}
-                      className="w-20 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-right text-[var(--sw-fg)] outline-none focus:border-[var(--sw-teal)]"
-                    />
-                  </span>
-                )}
-                {splitMethod === "percentage" && (
-                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
-                      placeholder="0"
-                      value={pctMap[member.userId] ?? ""}
-                      onChange={(e) => setPctMap((p) => ({ ...p, [member.userId]: e.target.value }))}
-                      className="w-16 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-right text-[var(--sw-fg)] outline-none focus:border-[var(--sw-teal)]"
-                    />
-                    %
-                  </span>
-                )}
-                {splitMethod === "shares" && (
-                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      value={sharesMap[member.userId] ?? "1"}
-                      onChange={(e) => setSharesMap((p) => ({ ...p, [member.userId]: e.target.value }))}
-                      className="w-14 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-right text-[var(--sw-fg)] outline-none focus:border-[var(--sw-teal)]"
-                    />
-                    share(s)
-                  </span>
-                )}
-              </div>
-              {splitMethod === "itemized" && (
-                <div className="mt-2 space-y-1 pl-9">
-                  {(itemMap[member.userId] ?? []).map((item, idx) => (
-                    <div key={idx} className="flex gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="Item"
-                        value={item.label}
-                        onChange={(e) =>
-                          setItemMap((prev) => {
-                            const copy = [...(prev[member.userId] ?? [])];
-                            copy[idx] = { ...copy[idx]!, label: e.target.value };
-                            return { ...prev, [member.userId]: copy };
-                          })
-                        }
-                        className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                      />
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={item.amount}
-                        onChange={(e) =>
-                          setItemMap((prev) => {
-                            const copy = [...(prev[member.userId] ?? [])];
-                            copy[idx] = { ...copy[idx]!, amount: e.target.value };
-                            return { ...prev, [member.userId]: copy };
-                          })
-                        }
-                        className="w-20 rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 text-right text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                      />
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setItemMap((prev) => ({
-                        ...prev,
-                        [member.userId]: [...(prev[member.userId] ?? []), { label: "", amount: "" }],
-                      }))
-                    }
-                    className="inline-flex items-center gap-1 text-[12px] text-[var(--sw-link)] hover:underline"
-                  >
-                    <Plus className="h-3 w-3" /> add item
-                  </button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div
-        className={cn(
-          "mx-4 mb-4 rounded-[3px] px-3 py-1.5 text-center text-[14px]",
-          splitSummary.valid ? "bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "bg-[var(--sw-err-bg)] text-[var(--sw-neg)]",
-        )}
-      >
-        {splitSummary.label}
-      </div>
-    </SwSidePanel>
-  );
+  // Progress for methods that must add up: assigned vs target.
+  const progress = (() => {
+    if (splitMethod === "exact" || splitMethod === "itemized") {
+      const done = [...owedById.values()].reduce((a, b) => a + b, 0);
+      return { done, target: amountCents, unit: "money" as const };
+    }
+    if (splitMethod === "percentage") {
+      const done = selectedIds.reduce((a, id) => a + Math.round(toNum(pctMap[id]) * 100), 0);
+      return { done, target: 10000, unit: "pct" as const };
+    }
+    return null;
+  })();
+  const fmtProgress = (v: number, unit: "money" | "pct") =>
+    unit === "money" ? formatCents(v, currency) : `${(v / 100).toFixed(v % 100 === 0 ? 0 : 2)}%`;
+
+  /** Share whatever is unassigned evenly between people left blank (or everyone if none are blank). */
+  const splitRestEvenly = () => {
+    if (!progress) return;
+    const left = progress.target - progress.done;
+    if (left <= 0 || selectedIds.length === 0) return;
+    const map = splitMethod === "percentage" ? pctMap : exactMap;
+    const blank = selectedIds.filter((id) => toNum(map[id]) === 0);
+    const who = blank.length ? blank : selectedIds;
+    const each = Math.floor(left / who.length);
+    let extra = left - each * who.length;
+    const next = { ...map };
+    for (const id of who) {
+      const add = each + (extra > 0 ? 1 : 0);
+      if (extra > 0) extra--;
+      next[id] = ((Math.round(toNum(map[id]) * 100) + add) / 100).toFixed(2);
+    }
+    if (splitMethod === "percentage") setPctMap(next);
+    else setExactMap(next);
+  };
+
+  const METHOD_TABS: Array<{ id: SplitMethod; label: string; hint: string }> = [
+    { id: "equal", label: "Equally", hint: "Everyone ticked pays the same" },
+    { id: "exact", label: "Amounts", hint: "Type what each person owes" },
+    { id: "percentage", label: "Percent", hint: "Each person's share as a %" },
+    { id: "shares", label: "Shares", hint: "e.g. 2 shares for a couple, 1 for a single" },
+    { id: "itemized", label: "Items", hint: "List what each person had" },
+  ];
+  const SECTION = "border-t border-[var(--sw-line)] px-4 py-3";
+  const LABEL = "mb-2 flex items-center justify-between text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+  const SMALL_INPUT =
+    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[14px] tabular-nums outline-none focus:border-[var(--sw-teal)]";
 
   return (
     <SwModal
       open={open}
       onClose={onClose}
       title={editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
-      width={440}
+      width={480}
       formId="add-expense-form"
-      side={panel === "payer" ? payerPanel : panel === "split" ? splitPanel : null}
       footer={
         <>
+          <span className="mr-auto self-center text-[14px]" aria-live="polite">
+            {amountCents > 0 && splitSummary.valid ? (
+              myNet > 0 ? (
+                <>
+                  You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
+                </>
+              ) : myNet < 0 ? (
+                <>
+                  You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
+                </>
+              ) : (
+                <span className="text-[var(--sw-muted)]">No change for you</span>
+              )
+            ) : null}
+          </span>
           <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
             Cancel
           </button>
-          <button
-            type="submit"
-            form="add-expense-form"
-            disabled={submitting}
-            className={cn(SW_BTN, SW_BTN_TEAL)}
-          >
+          <button type="submit" form="add-expense-form" disabled={submitting} className={cn(SW_BTN, SW_BTN_TEAL)}>
             {submitting ? "Saving…" : "Save"}
           </button>
         </>
@@ -882,49 +696,353 @@ export function AddExpenseSheet({
           </AnimatePresence>
         </div>
 
-        {/* Paid by X and split Y */}
-        <div className="px-4 pb-1 pt-3 text-center text-[14px] leading-7">
-          Paid by
-          <button
-            type="button"
-            onClick={() => setPanel((p) => (p === "payer" ? null : "payer"))}
-            className={SW_PILL}
+        {/* ── Paid by ───────────────────────────────────────────── */}
+        <div className={SECTION}>
+          <p className={LABEL}>
+            <span>Paid by</span>
+            {multiPay && amountCents > 0 && (
+              <span className={cn("normal-case tracking-normal", paidSumCents === amountCents ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                {formatCents(paidSumCents, currency)} of {formatCents(amountCents, currency)}
+              </span>
+            )}
+          </p>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Who paid">
+            {availableMembers.map((m) => {
+              const on = !multiPay && paidByUserId === m.userId;
+              return (
+                <button
+                  key={m.userId}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    setMultiPay(false);
+                    setPaidByUserId(m.userId);
+                  }}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[14px] transition-colors",
+                    on
+                      ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                      : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] hover:bg-[var(--sw-bg-2)]",
+                  )}
+                >
+                  <SwAvatar name={cleanName(m)} color={m.avatarColor} size={24} />
+                  {firstName(m)}
+                </button>
+              );
+            })}
+            {availableMembers.length > 1 && (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={multiPay}
+                onClick={() => setMultiPay(true)}
+                className={cn(
+                  "shrink-0 rounded-full border px-3 py-1 text-[14px] transition-colors",
+                  multiPay
+                    ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                    : "border-dashed border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
+                )}
+              >
+                Several people
+              </button>
+            )}
+          </div>
+          <AnimatePresence initial={false}>
+            {multiPay && (
+              <motion.ul
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="mt-2 space-y-1.5 overflow-hidden"
+              >
+                {availableMembers.map((m) => (
+                  <li key={m.userId} className="flex items-center gap-2 text-[14px]">
+                    <SwAvatar name={cleanName(m)} color={m.avatarColor} size={24} />
+                    <span className="min-w-0 flex-1 truncate">{cleanName(m)} paid</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      aria-label={`${cleanName(m)} paid`}
+                      value={payMap[m.userId] ?? ""}
+                      onChange={(e) => setPayMap((p) => ({ ...p, [m.userId]: e.target.value }))}
+                      className={SMALL_INPUT}
+                    />
+                  </li>
+                ))}
+              </motion.ul>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* ── Split ─────────────────────────────────────────────── */}
+        <div className={SECTION}>
+          <p className={LABEL}>
+            <span>Split</span>
+            {splitMethod === "equal" && availableMembers.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.length === availableMembers.length
+                      ? [paidByUserId]
+                      : availableMembers.map((m) => m.userId),
+                  )
+                }
+                className="normal-case tracking-normal text-[var(--sw-link)] hover:underline"
+              >
+                {selectedIds.length === availableMembers.length ? "Only the payer" : "Everyone"}
+              </button>
+            )}
+          </p>
+          <div
+            role="tablist"
+            aria-label="How to split"
+            className="grid grid-cols-5 gap-1 rounded-[8px] bg-[var(--sw-bg-3)] p-1"
           >
-            {payerName}
-          </button>
-          and split
-          <button
-            type="button"
-            onClick={() => setPanel((p) => (p === "split" ? null : "split"))}
-            className={SW_PILL}
-          >
-            {splitWord}
-          </button>
-          .
-          {preview.length > 0 ? (
-            <ul className="mx-auto mt-1 max-w-xs space-y-0.5 text-left text-[14px]" aria-live="polite">
-              {preview.slice(0, 4).map((p) => (
+            {METHOD_TABS.map((t) => {
+              const on = splitMethod === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  title={t.hint}
+                  onClick={() => setSplitMethod(t.id)}
+                  className={cn(
+                    "relative rounded-[6px] py-1.5 text-[12px] font-bold transition-colors sm:text-[14px]",
+                    on ? "text-[var(--sw-fg)]" : "text-[var(--sw-muted)] hover:text-[var(--sw-fg)]",
+                  )}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="splitTab"
+                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                      className="absolute inset-0 rounded-[6px] bg-[var(--sw-bg)] shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
+                    />
+                  )}
+                  <span className="relative">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[12px] text-[var(--sw-muted)]">
+            {METHOD_TABS.find((t) => t.id === splitMethod)?.hint}
+          </p>
+
+          <ul className="mt-2 divide-y divide-[var(--sw-line)]">
+            {availableMembers.map((m) => {
+              const included = selectedIds.includes(m.userId);
+              const owed = owedById.get(m.userId) ?? 0;
+              return (
+                <li key={m.userId} className={cn("py-2", !included && splitMethod === "equal" && "opacity-60")}>
+                  <div className="flex items-center gap-2.5 text-[14px]">
+                    {splitMethod === "equal" ? (
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={included}
+                          onChange={() => toggleParticipant(m.userId)}
+                          className="h-4 w-4 accent-[var(--sw-teal)]"
+                        />
+                        <SwAvatar name={cleanName(m)} color={m.avatarColor} size={28} />
+                        <span className="truncate">{cleanName(m)}</span>
+                      </label>
+                    ) : (
+                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <SwAvatar name={cleanName(m)} color={m.avatarColor} size={28} />
+                        <span className="truncate">{cleanName(m)}</span>
+                      </span>
+                    )}
+
+                    {splitMethod === "exact" && (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        aria-label={`${cleanName(m)} owes`}
+                        value={exactMap[m.userId] ?? ""}
+                        onChange={(e) => setExactMap((p) => ({ ...p, [m.userId]: e.target.value }))}
+                        className={SMALL_INPUT}
+                      />
+                    )}
+                    {splitMethod === "percentage" && (
+                      <span className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.01"
+                          min="0"
+                          max="100"
+                          placeholder="0"
+                          aria-label={`${cleanName(m)} percent`}
+                          value={pctMap[m.userId] ?? ""}
+                          onChange={(e) => setPctMap((p) => ({ ...p, [m.userId]: e.target.value }))}
+                          className={cn(SMALL_INPUT, "w-16")}
+                        />
+                        <span className="text-[var(--sw-muted)]">%</span>
+                      </span>
+                    )}
+                    {splitMethod === "shares" && (
+                      <span className="flex items-center rounded-full border border-[var(--sw-line-strong)]">
+                        <button
+                          type="button"
+                          aria-label={`Fewer shares for ${cleanName(m)}`}
+                          onClick={() =>
+                            setSharesMap((p) => ({ ...p, [m.userId]: String(Math.max(0, toNum(p[m.userId] ?? "1") - 1)) }))
+                          }
+                          className="h-7 w-7 rounded-l-full text-[16px] hover:bg-[var(--sw-bg-2)]"
+                        >
+                          −
+                        </button>
+                        <span className="w-7 text-center font-bold tabular-nums">{toNum(sharesMap[m.userId] ?? "1")}</span>
+                        <button
+                          type="button"
+                          aria-label={`More shares for ${cleanName(m)}`}
+                          onClick={() => setSharesMap((p) => ({ ...p, [m.userId]: String(toNum(p[m.userId] ?? "1") + 1) }))}
+                          className="h-7 w-7 rounded-r-full text-[16px] hover:bg-[var(--sw-bg-2)]"
+                        >
+                          +
+                        </button>
+                      </span>
+                    )}
+
+                    <span
+                      className={cn(
+                        "w-20 shrink-0 text-right tabular-nums",
+                        owed > 0 ? "font-bold" : "text-[var(--sw-muted)]",
+                      )}
+                    >
+                      {splitMethod === "exact" ? "" : formatCents(Math.round(owed), currency)}
+                    </span>
+                  </div>
+
+                  {splitMethod === "itemized" && (
+                    <div className="mt-1.5 space-y-1 pl-10">
+                      {(itemMap[m.userId] ?? []).map((item, idx) => (
+                        <div key={idx} className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="What they had"
+                            value={item.label}
+                            onChange={(e) =>
+                              setItemMap((prev) => {
+                                const copy = [...(prev[m.userId] ?? [])];
+                                copy[idx] = { ...copy[idx]!, label: e.target.value };
+                                return { ...prev, [m.userId]: copy };
+                              })
+                            }
+                            className="min-w-0 flex-1 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
+                          />
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            value={item.amount}
+                            onChange={(e) =>
+                              setItemMap((prev) => {
+                                const copy = [...(prev[m.userId] ?? [])];
+                                copy[idx] = { ...copy[idx]!, amount: e.target.value };
+                                return { ...prev, [m.userId]: copy };
+                              })
+                            }
+                            className={SMALL_INPUT}
+                          />
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setItemMap((prev) => ({
+                            ...prev,
+                            [m.userId]: [...(prev[m.userId] ?? []), { label: "", amount: "" }],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 text-[12px] text-[var(--sw-link)] hover:underline"
+                      >
+                        <Plus className="h-3 w-3" /> Add an item
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {progress && progress.target > 0 && (
+            <div className="mt-2">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--sw-bg-3)]" aria-hidden>
+                <motion.div
+                  className={cn(
+                    "h-full rounded-full",
+                    progress.done === progress.target
+                      ? "bg-[var(--sw-teal)]"
+                      : progress.done > progress.target
+                        ? "bg-[var(--sw-orange)]"
+                        : "bg-[var(--sw-pos)]",
+                  )}
+                  animate={{ width: `${Math.min(100, (progress.done / progress.target) * 100)}%` }}
+                  transition={{ duration: 0.2 }}
+                />
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[12px]">
+                <span
+                  className={cn(
+                    progress.done === progress.target
+                      ? "text-[var(--sw-pos)]"
+                      : progress.done > progress.target
+                        ? "text-[var(--sw-neg)]"
+                        : "text-[var(--sw-muted)]",
+                  )}
+                >
+                  {progress.done === progress.target
+                    ? "✓ All assigned"
+                    : progress.done > progress.target
+                      ? `${fmtProgress(progress.done - progress.target, progress.unit)} too much`
+                      : `${fmtProgress(progress.done, progress.unit)} of ${fmtProgress(progress.target, progress.unit)} · ${fmtProgress(progress.target - progress.done, progress.unit)} left`}
+                </span>
+                {progress.done < progress.target && splitMethod !== "itemized" && (
+                  <button type="button" onClick={splitRestEvenly} className="font-bold text-[var(--sw-link)] hover:underline">
+                    Split the rest evenly
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Result ────────────────────────────────────────────── */}
+        {preview.length > 0 && (
+          <div className={SECTION} aria-live="polite">
+            <p className={LABEL}>
+              <span>Result</span>
+            </p>
+            <ul className="space-y-1 text-[14px]">
+              {preview.map((p) => (
                 <li key={p.userId} className="flex justify-between gap-3">
                   <span className="truncate">
-                    {p.userId === actorUserId ? "You" : p.name}{" "}
-                    {p.net > 0 ? "get back" : p.userId === actorUserId ? "owe" : "owes"}
+                    {p.name} {p.net > 0 ? "get" + (p.userId === actorUserId ? "" : "s") + " back" : p.userId === actorUserId ? "owe" : "owes"}
                   </span>
-                  <span className={cn("font-bold", p.net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                  <span className={cn("font-bold tabular-nums", p.net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                     {formatCents(Math.abs(p.net), currency)}
                   </span>
                 </li>
               ))}
-              {preview.length > 4 && (
-                <li className="text-[12px] text-[var(--sw-muted)]">and {preview.length - 4} more</li>
-              )}
             </ul>
-          ) : (
-            <div className="text-[14px] text-[var(--sw-muted)]">({splitSummary.label})</div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Date / notes / repeat pills */}
-        <div className="flex flex-wrap justify-center gap-2 px-4 pb-4 pt-2">
+        <div className="flex flex-wrap justify-center gap-2 border-t border-[var(--sw-line)] px-4 pb-4 pt-3">
           <label className={cn(SW_BTN, SW_BTN_GREY, "relative cursor-pointer gap-1.5 rounded-full text-[14px]")}>
             <Calendar className="h-3.5 w-3.5 text-[var(--sw-muted)]" />
             {dateLabel}
@@ -1011,7 +1129,7 @@ export function AddExpenseSheet({
         </AnimatePresence>
 
         {error && (
-          <p className="mx-4 mb-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+          <p role="alert" className="mx-4 mb-3 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
             {error}
           </p>
         )}
