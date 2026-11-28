@@ -425,6 +425,22 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     showToast("Exported CSV ledger");
   };
 
+  // Desktop keyboard shortcuts. The handler is refreshed every render (below);
+  // the listener is registered once.
+  const shortcutRef = React.useRef<(e: KeyboardEvent) => void>(() => {});
+  const gPending = React.useRef(false);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcutRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Phone pull-to-refresh on the main scroller.
+  const [pull, setPull] = React.useState(0);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const pullStart = React.useRef<number | null>(null);
+
   if (orgLoading || !org) {
     return (
       <div className="fixed inset-0 z-40 bg-white">
@@ -565,6 +581,57 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     }
     await navigator.clipboard.writeText(text);
     showToast(`Reminder for ${name} copied — paste it into a message`);
+  };
+
+  shortcutRef.current = (e: KeyboardEvent) => {
+    if (isPhone || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const modalOpen =
+      addExpenseOpen || !!settlePrefill || createGroupOpen || searchOpen || !!settingsGroup || addFriendOpen || !!settleChoices;
+    if (e.key === "Escape" && shortcutsOpen) return setShortcutsOpen(false);
+    if (modalOpen) return;
+    if (gPending.current) {
+      gPending.current = false;
+      const dest = ({ d: "dashboard", a: "activity", e: "all", r: "recurring" } as const)[e.key as "d" | "a" | "e" | "r"];
+      if (dest) {
+        e.preventDefault();
+        goTab(dest);
+      }
+      return;
+    }
+    switch (e.key) {
+      case "a":
+        e.preventDefault();
+        setAddExpenseOpen(true);
+        break;
+      case "s":
+        e.preventDefault();
+        handleSettleUpClick();
+        break;
+      case "/":
+        e.preventDefault();
+        setSearchQ("");
+        setSearchOpen(true);
+        break;
+      case "?":
+        setShortcutsOpen((v) => !v);
+        break;
+      case "g":
+        gPending.current = true;
+        setTimeout(() => (gPending.current = false), 1000);
+        break;
+    }
+  };
+
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await invalidateAll();
+    } finally {
+      setRefreshing(false);
+      setPull(0);
+    }
   };
 
   const owedFriends = friends.filter((f) => (f.netBalances[0]?.amountCents ?? 0) > 0);
@@ -856,7 +923,32 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         )}
       </AnimatePresence>
 
-      <div className="flex-1 overflow-y-auto">
+      <div
+        className="flex-1 overflow-y-auto overscroll-y-contain"
+        onTouchStart={(e) => {
+          pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
+        }}
+        onTouchMove={(e) => {
+          if (pullStart.current === null || refreshing) return;
+          const d = e.touches[0]!.clientY - pullStart.current;
+          setPull(d > 0 ? Math.min(90, d * 0.5) : 0);
+        }}
+        onTouchEnd={() => {
+          if (pullStart.current === null) return;
+          pullStart.current = null;
+          if (pull >= 60) void refreshAll();
+          else setPull(0);
+        }}
+      >
+        {(pull > 0 || refreshing) && (
+          <div
+            className="flex items-end justify-center overflow-hidden text-[12px] text-[var(--sw-muted)] md:hidden"
+            style={{ height: refreshing ? 40 : pull }}
+            aria-live="polite"
+          >
+            <span className="pb-2">{refreshing ? "Refreshing…" : pull >= 60 ? "Release to refresh" : "Pull to refresh"}</span>
+          </div>
+        )}
         <div className="mx-auto flex max-w-[1110px] items-start">
           {/* ── Left navigation ─────────────────────────────────── */}
           <nav className="sticky top-0 hidden w-[200px] shrink-0 pt-4 pr-3 text-[14px] md:block">
@@ -1736,7 +1828,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   There is no activity in your account yet.
                 </p>
               ) : (
-                (activityQuery.data ?? []).map((item) => {
+                (activityQuery.data ?? []).map((item, idx, arr) => {
                   const me = item.actorUserId === actorUserId;
                   const exp = item.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
                   const net = exp
@@ -1744,8 +1836,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       (exp.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0)
                     : null;
                   return (
-                    <button
-                      key={item.id}
+                    <React.Fragment key={item.id}>
+{dayLabel(item.createdAt) !== (idx > 0 ? dayLabel(arr[idx - 1]!.createdAt) : "") && (
+<div className="sticky top-0 z-10 border-b border-[#ddd] bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{dayLabel(item.createdAt)}</div>
+)}
+<button
+                      
                       type="button"
                       onClick={() => {
                         if (exp) setDetailExpense(exp);
@@ -1808,6 +1904,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         </p>
                       </div>
                     </button>
+</React.Fragment>
                   );
                 })
               ))}
@@ -2004,6 +2101,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             ) : (
               <>
                 <h3 className="mb-2 text-[12px] font-bold uppercase text-[var(--sw-muted)]">OpenSplit</h3>
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(true)}
+                  className="mb-2 text-[12px] text-[var(--sw-link)] hover:underline"
+                >
+                  Keyboard shortcuts <kbd className="rounded-[3px] border border-[#ccc] px-1 text-[11px]">?</kbd>
+                </button>
                 <p className="text-[12px] leading-relaxed text-[var(--sw-muted)]">
                   Unlimited expenses, debt simplification, and CSV export — no daily limits.
                 </p>
@@ -2132,6 +2236,34 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           showToast(`Added ${displayName}`);
         }}
       />
+      <SwModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Keyboard shortcuts" width={360}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 py-4 text-[14px]">
+          {(
+            [
+              ["a", "Add an expense"],
+              ["s", "Settle up"],
+              ["/", "Search"],
+              ["g d", "Go to Dashboard"],
+              ["g a", "Go to Recent activity"],
+              ["g e", "Go to All expenses"],
+              ["g r", "Go to Recurring"],
+              ["?", "Show or hide this list"],
+            ] as const
+          ).map(([k, label]) => (
+            <React.Fragment key={k}>
+              <dt>
+                {k.split(" ").map((part) => (
+                  <kbd key={part} className="mr-1 rounded-[3px] border border-[#ccc] bg-[#f6f6f6] px-1.5 py-0.5 font-mono text-[12px] shadow-[inset_0_-1px_0_#ccc]">
+                    {part}
+                  </kbd>
+                ))}
+              </dt>
+              <dd>{label}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      </SwModal>
+
       <GroupSettingsSheet
         group={settingsGroup}
         onClose={() => setSettingsGroup(null)}
@@ -2514,4 +2646,20 @@ function SkeletonRows({ square, count = 3 }: { square?: boolean; count?: number 
       ))}
     </div>
   );
+}
+
+/** "Today", "Yesterday", or a date, for activity day headers. */
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(today) - startOf(d)) / 864e5);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, {
+    weekday: days < 7 ? "long" : undefined,
+    month: "long",
+    day: "numeric",
+    year: d.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  });
 }
