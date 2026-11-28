@@ -125,19 +125,19 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
               animate={{ scale: 1, opacity: 1 }}
               className="py-6"
             >
-              <CheckCircle2 className="mx-auto h-14 w-14 text-[#5bc5a7]" />
+              <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--sw-pos)]" />
               <p className="mt-2 text-[18px] font-bold">Payment recorded</p>
             </motion.div>
           ) : (
             <>
               <div className="flex items-center justify-center gap-4">
                 <SwAvatar name={prefill.fromName} color={fromYou ? "#5bc5a7" : "#ff652f"} size={64} />
-                <ArrowRight className="h-8 w-8 text-[#5bc5a7]" />
+                <ArrowRight className="h-8 w-8 text-[var(--sw-pos)]" />
                 <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
               </div>
               <p className="mt-4 text-[18px]">{sentence}</p>
               <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
-                <span className="text-[26px] text-[#999]">{symbol}</span>
+                <span className="text-[26px] text-[var(--sw-muted)]">{symbol}</span>
                 <input
                   type="number"
                   step="0.01"
@@ -156,7 +156,7 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
                     className={cn(
                       "rounded-full border px-2.5 py-0.5 text-[13px]",
                       method === m.id
-                        ? "border-[#48be9d] bg-[#5bc5a7] text-white"
+                        ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
                         : "border-[#ccc] bg-[#f6f6f6] text-[#333]",
                     )}
                   >

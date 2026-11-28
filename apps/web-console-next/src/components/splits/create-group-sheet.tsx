@@ -77,11 +77,11 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
     >
       <form id="create-group-form" onSubmit={handleSubmit} className="px-6 pb-5 pt-5">
         <div className="flex gap-4">
-          <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#5bc5a7] to-[#3a9e84] text-[36px] text-white">
+          <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#1f8a6d] to-[#15664f] text-[36px] text-white">
             {GROUP_EMOJI[type]}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-bold uppercase text-[#999]">My group shall be called…</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">My group shall be called…</p>
             <input
               type="text"
               value={name}
@@ -102,7 +102,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="overflow-hidden"
             >
-              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[#999]">
+              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
                 Group members
               </p>
               <div className="mt-2 flex items-center gap-2 text-[14px]">
@@ -145,12 +145,12 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               <button
                 type="button"
                 onClick={() => setMembers((prev) => [...prev, { displayName: "", email: "" }])}
-                className="mt-2 text-[13px] text-[#0088cc] hover:underline"
+                className="mt-2 text-[13px] text-[var(--sw-link)] hover:underline"
               >
                 + Add a person
               </button>
 
-              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[#999]">
+              <p className="mt-6 border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
                 Group type
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -161,7 +161,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                     onClick={() => setType(t)}
                     className={cn(
                       "rounded-full border px-3 py-0.5 text-[13px] capitalize",
-                      type === t ? "border-[#48be9d] bg-[#5bc5a7] text-white" : "border-[#ccc] bg-[#f6f6f6]",
+                      type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[#ccc] bg-[#f6f6f6]",
                     )}
                   >
                     {GROUP_EMOJI[t]} {t}

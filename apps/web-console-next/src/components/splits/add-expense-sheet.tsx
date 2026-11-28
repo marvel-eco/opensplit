@@ -435,7 +435,7 @@ export function AddExpenseSheet({
             <label key={m.userId} className="flex items-center gap-2 text-[14px]">
               <SwAvatar name={m.displayName} color={m.avatarColor} size={22} />
               <span className="min-w-0 flex-1 truncate">{m.displayName}</span>
-              <span className="text-[#999]">$</span>
+              <span className="text-[var(--sw-muted)]">$</span>
               <input
                 type="number"
                 step="0.01"
@@ -476,7 +476,7 @@ export function AddExpenseSheet({
             className={cn(
               "min-w-[44px] rounded-[4px] border px-2 py-1 text-[13px] font-bold transition-colors",
               splitMethod === m.id
-                ? "border-[#48be9d] bg-[#5bc5a7] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)]"
+                ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)]"
                 : "border-[#ccc] bg-[linear-gradient(#fff,#e6e6e6)] text-[#333]",
             )}
           >
@@ -512,12 +512,12 @@ export function AddExpenseSheet({
                 <SwAvatar name={member.displayName} color={member.avatarColor} size={24} />
                 <span className="min-w-0 flex-1 truncate">{member.displayName}</span>
                 {splitMethod === "equal" && checked && amountCents > 0 && (
-                  <span className="text-[#999]">
+                  <span className="text-[var(--sw-muted)]">
                     {formatCents(Math.round(amountCents / selectedIds.length), currency)}
                   </span>
                 )}
                 {splitMethod === "exact" && (
-                  <span className="flex items-center gap-1 text-[#999]">
+                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
                     $
                     <input
                       type="number"
@@ -531,7 +531,7 @@ export function AddExpenseSheet({
                   </span>
                 )}
                 {splitMethod === "percentage" && (
-                  <span className="flex items-center gap-1 text-[#999]">
+                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
                     <input
                       type="number"
                       step="0.01"
@@ -546,7 +546,7 @@ export function AddExpenseSheet({
                   </span>
                 )}
                 {splitMethod === "shares" && (
-                  <span className="flex items-center gap-1 text-[#999]">
+                  <span className="flex items-center gap-1 text-[var(--sw-muted)]">
                     <input
                       type="number"
                       step="0.5"
@@ -601,7 +601,7 @@ export function AddExpenseSheet({
                         [member.userId]: [...(prev[member.userId] ?? []), { label: "", amount: "" }],
                       }))
                     }
-                    className="inline-flex items-center gap-1 text-[12px] text-[#0088cc] hover:underline"
+                    className="inline-flex items-center gap-1 text-[12px] text-[var(--sw-link)] hover:underline"
                   >
                     <Plus className="h-3 w-3" /> add item
                   </button>
@@ -656,7 +656,7 @@ export function AddExpenseSheet({
             {selectedGroup && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#ccc] bg-[#f6f6f6] py-0.5 pl-2 pr-1 text-[13px]">
                 All of {selectedGroup.name}
-                <button type="button" onClick={() => setGroupId("")} aria-label="Remove group" className="rounded-full px-1 text-[#999] hover:text-[#333]">
+                <button type="button" onClick={() => setGroupId("")} aria-label="Remove group" className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[#333]">
                   ×
                 </button>
               </span>
@@ -670,7 +670,7 @@ export function AddExpenseSheet({
                     type="button"
                     onClick={() => setPickedPeople((prev) => prev.filter((x) => x.userId !== p.userId))}
                     aria-label={`Remove ${p.displayName}`}
-                    className="rounded-full px-1 text-[#999] hover:text-[#333]"
+                    className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[#333]"
                   >
                     ×
                   </button>
@@ -684,7 +684,7 @@ export function AddExpenseSheet({
                 onFocus={() => setWithFocus(true)}
                 onBlur={() => setTimeout(() => setWithFocus(false), 150)}
                 placeholder={pickedPeople.length ? "" : "Enter names or a group"}
-                className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[14px] outline-none placeholder:text-[#aaa]"
+                className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[14px] outline-none placeholder:text-[var(--sw-muted)]"
               />
             )}
           </div>
@@ -707,7 +707,7 @@ export function AddExpenseSheet({
                       (!q || p.displayName.toLowerCase().includes(q)),
                   );
                   if (!gs.length && !ps.length)
-                    return <li className="px-3 py-2 text-[13px] text-[#999]">No matches</li>;
+                    return <li className="px-3 py-2 text-[13px] text-[var(--sw-muted)]">No matches</li>;
                   return (
                     <>
                       {gs.map((g) => (
@@ -722,7 +722,7 @@ export function AddExpenseSheet({
                               setWithQuery("");
                               setWithFocus(false);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[#5bc5a7] hover:text-white"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white"
                           >
                             <span className="text-[16px]">👥</span> All of {g.name}
                           </button>
@@ -737,7 +737,7 @@ export function AddExpenseSheet({
                               setPickedPeople((prev) => [...prev, p]);
                               setWithQuery("");
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[#5bc5a7] hover:text-white"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white"
                           >
                             <SwAvatar name={p.displayName} color={p.avatarColor} size={22} /> {p.displayName}
                           </button>
@@ -774,7 +774,7 @@ export function AddExpenseSheet({
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="appearance-none border-0 bg-transparent text-[26px] text-[#999] outline-none"
+                className="appearance-none border-0 bg-transparent text-[26px] text-[var(--sw-muted)] outline-none"
               >
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -813,7 +813,7 @@ export function AddExpenseSheet({
                       setShowCategories(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[14px] hover:bg-[#5bc5a7] hover:text-white",
+                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white",
                       category === cat && "font-bold",
                     )}
                   >
@@ -845,7 +845,7 @@ export function AddExpenseSheet({
             {splitWord}
           </button>
           .
-          <div className="text-[13px] text-[#999]">
+          <div className="text-[13px] text-[var(--sw-muted)]">
             {splitMethod === "equal" && amountCents > 0
               ? `(${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person)`
               : `(${splitSummary.label})`}
@@ -855,7 +855,7 @@ export function AddExpenseSheet({
         {/* Date / notes / repeat pills */}
         <div className="flex flex-wrap justify-center gap-2 px-4 pb-4 pt-2">
           <label className={cn(SW_BTN, SW_BTN_GREY, "relative cursor-pointer gap-1.5 rounded-full text-[13px]")}>
-            <Calendar className="h-3.5 w-3.5 text-[#999]" />
+            <Calendar className="h-3.5 w-3.5 text-[var(--sw-muted)]" />
             {dateLabel}
             <input
               type="date"
@@ -869,7 +869,7 @@ export function AddExpenseSheet({
             onClick={() => setShowMore((v) => !v)}
             className={cn(SW_BTN, SW_BTN_GREY, "gap-1.5 rounded-full text-[13px]")}
           >
-            <NotebookPen className="h-3.5 w-3.5 text-[#999]" />
+            <NotebookPen className="h-3.5 w-3.5 text-[var(--sw-muted)]" />
             {receiptUrl ? "Notes & receipt" : "Add notes"}
           </button>
           <button
@@ -898,7 +898,7 @@ export function AddExpenseSheet({
               <div className="space-y-2 border-t border-[#eee] bg-[#fafafa] px-4 py-3">
                 {isRecurring && (
                   <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
-                    <span className="text-[#999]">Repeat:</span>
+                    <span className="text-[var(--sw-muted)]">Repeat:</span>
                     {(["weekly", "biweekly", "monthly", "yearly"] as RecurringCadence[]).map((c) => (
                       <button
                         key={c}
@@ -907,7 +907,7 @@ export function AddExpenseSheet({
                         className={cn(
                           "rounded-full border px-2.5 py-0.5 capitalize",
                           cadence === c
-                            ? "border-[#48be9d] bg-[#5bc5a7] text-white"
+                            ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
                             : "border-[#ccc] bg-white",
                         )}
                       >

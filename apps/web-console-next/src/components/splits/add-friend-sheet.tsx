@@ -66,11 +66,11 @@ export function AddFriendSheet({
     >
         <form id="add-friend-form" onSubmit={submit} className="space-y-4 px-6 py-5 text-[14px]">
           <div>
-            <p className="text-[12px] font-bold uppercase text-[#999]">Name</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Name</p>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" className={cn(SW_INPUT, "text-[18px]")} />
           </div>
           <div>
-            <p className="text-[12px] font-bold uppercase text-[#999]">Email (optional)</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Email (optional)</p>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={cn(SW_INPUT, "text-[16px]")} />
           </div>
           <label className="flex items-center gap-2">

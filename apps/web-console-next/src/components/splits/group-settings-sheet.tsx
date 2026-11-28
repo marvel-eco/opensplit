@@ -92,11 +92,11 @@ export function GroupSettingsSheet({
     >
       <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[14px]">
         <div>
-          <p className="text-[12px] font-bold uppercase text-[#999]">Group name</p>
+          <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group name</p>
           <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[20px]")} />
         </div>
         <div>
-          <p className="mb-1.5 text-[12px] font-bold uppercase text-[#999]">Group type</p>
+          <p className="mb-1.5 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group type</p>
           <div className="flex flex-wrap gap-1.5">
             {TYPES.map(([t, emoji]) => (
               <button
@@ -105,7 +105,7 @@ export function GroupSettingsSheet({
                 onClick={() => setType(t)}
                 className={cn(
                   "rounded-full border px-3 py-0.5 text-[13px] capitalize",
-                  type === t ? "border-[#48be9d] bg-[#5bc5a7] text-white" : "border-[#ccc] bg-[#f6f6f6]",
+                  type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[#ccc] bg-[#f6f6f6]",
                 )}
               >
                 {emoji} {t}
@@ -128,7 +128,7 @@ export function GroupSettingsSheet({
           </select>
         </label>
         <div>
-          <p className="mb-1 text-[12px] font-bold uppercase text-[#999]">Advanced settings</p>
+          <p className="mb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Advanced settings</p>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -139,7 +139,7 @@ export function GroupSettingsSheet({
             <span>
               <strong>Simplify group debts</strong>
               <br />
-              <span className="text-[12px] text-[#999]">
+              <span className="text-[12px] text-[var(--sw-muted)]">
                 Automatically combines debts to reduce the total number of repayments between group members.
               </span>
             </span>

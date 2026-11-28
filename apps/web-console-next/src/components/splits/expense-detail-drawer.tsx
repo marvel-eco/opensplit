@@ -97,7 +97,7 @@ export function ExpenseDetailInline({
           <p className="text-[24px] font-bold leading-tight">
             {formatCents(expense.amountCents, expense.currency)}
           </p>
-          <p className="text-[12px] text-[#999]">
+          <p className="text-[12px] text-[var(--sw-muted)]">
             Added by {nameOf(expense.createdBy)} on {created}
           </p>
           <div className="mt-2 flex gap-1.5">
@@ -147,7 +147,7 @@ export function ExpenseDetailInline({
         </ul>
 
         <div>
-          <p className="border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[#999]">
+          <p className="border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
             Notes and comments
           </p>
           {expense.notes && (
@@ -156,19 +156,19 @@ export function ExpenseDetailInline({
             </p>
           )}
           {expense.receiptUrl && (
-            <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] text-[#0088cc] hover:underline">
+            <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] text-[var(--sw-link)] hover:underline">
               🧾 View receipt
             </a>
           )}
           <div className="mt-2 space-y-2">
             {loadingComments ? (
-              <p className="text-[12px] text-[#999]">Loading…</p>
+              <p className="text-[12px] text-[var(--sw-muted)]">Loading…</p>
             ) : (
               comments.map((c) => (
                 <div key={c.id} className="rounded-[3px] border border-[#eee] bg-[#f9f9f9] px-2.5 py-1.5 text-[13px]">
                   <p className="text-[12px]">
                     <strong>{c.authorName}</strong>{" "}
-                    <span className="text-[#999]">{new Date(c.createdAt).toLocaleDateString()}</span>
+                    <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
                   </p>
                   <p>{c.body}</p>
                 </div>
@@ -254,7 +254,7 @@ export function ExpenseDetailPage({
       className="fixed inset-0 z-[60] flex flex-col bg-white text-[#333]"
       style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif", colorScheme: "light" }}
     >
-      <div className="flex h-[50px] shrink-0 items-center justify-between bg-[#5bc5a7] px-2 pt-safe text-white">
+      <div className="flex h-[50px] shrink-0 items-center justify-between bg-[var(--sw-teal)] px-2 pt-safe text-white">
         <button type="button" onClick={onBack} aria-label="Back" className="flex items-center p-2">
           <ChevronLeft className="h-6 w-6" />
         </button>
@@ -276,7 +276,7 @@ export function ExpenseDetailPage({
           <div className="min-w-0">
             <p className="text-[18px] leading-tight">{expense.description}</p>
             <p className="text-[28px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
-            <p className="text-[12px] text-[#999]">
+            <p className="text-[12px] text-[var(--sw-muted)]">
               Added by {nameOf(expense.createdBy)} on {created}
             </p>
             {groupName && (
@@ -323,29 +323,29 @@ export function ExpenseDetailPage({
         </ul>
 
         {expense.receiptUrl && (
-          <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[#eee] px-4 py-3 text-[15px] text-[#0088cc]">
+          <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[#eee] px-4 py-3 text-[15px] text-[var(--sw-link)]">
             🧾 View receipt
           </a>
         )}
         {expense.notes && (
           <div className="border-t border-[#eee] px-4 py-3">
-            <p className="text-[12px] font-bold uppercase text-[#999]">Notes</p>
+            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Notes</p>
             <p className="mt-1 text-[14px]">{expense.notes}</p>
           </div>
         )}
 
         <div className="border-t border-[#eee] px-4 py-3">
-          <p className="text-[12px] font-bold uppercase text-[#999]">Comments</p>
+          <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
           {loadingComments ? (
-            <p className="mt-2 text-[13px] text-[#999]">Loading…</p>
+            <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Loading…</p>
           ) : comments.length === 0 ? (
-            <p className="mt-2 text-[13px] text-[#999]">No comments yet.</p>
+            <p className="mt-2 text-[13px] text-[var(--sw-muted)]">No comments yet.</p>
           ) : (
             comments.map((c) => (
               <div key={c.id} className="mt-2 rounded-[8px] bg-[#f2f2f2] px-3 py-2 text-[14px]">
                 <p className="text-[12px]">
                   <strong>{c.authorName}</strong>{" "}
-                  <span className="text-[#999]">{new Date(c.createdAt).toLocaleDateString()}</span>
+                  <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
                 </p>
                 <p>{c.body}</p>
               </div>
@@ -365,7 +365,7 @@ export function ExpenseDetailPage({
           type="submit"
           disabled={sending || !commentText.trim()}
           aria-label="Send comment"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5bc5a7] text-white disabled:opacity-40"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white disabled:opacity-40"
         >
           <Send className="h-4 w-4" />
         </button>
