@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { Check, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import {
@@ -25,7 +25,7 @@ import {
   type ItemShare,
   type ShareMode,
 } from "@/lib/itemized";
-import { PatternAvatar } from "./kit";
+import { PatternAvatar, ROUND_BTN } from "./kit";
 
 export interface ItemPerson {
   userId: string;
@@ -74,7 +74,7 @@ export function ItemizedEditor({
       return n;
     });
     setCurrent(index);
-    setTimeout(() => setOpen({ kind: "who" }), 380);
+    setTimeout(() => setOpen({ kind: "who" }), 220);
   };
   const track = React.useRef<HTMLDivElement>(null);
   const fmt = (c: number) => formatCents(c, currency);
@@ -788,18 +788,18 @@ function EntryCard({
           className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[32px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
         />
       </div>
-      <div className="mt-auto flex gap-2">
+      <div className="mt-auto flex items-center justify-end gap-3">
         {onCancel && (
-          <button type="button" onClick={onCancel} className="h-12 flex-1 rounded-full bg-[var(--sw-bg-3)] text-[16px] font-bold">
+          <button type="button" onClick={onCancel} className="px-3 py-2 text-[16px] text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
             Cancel
           </button>
         )}
         <button
           type="submit"
           disabled={!ready}
-          className="h-12 flex-[2] rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white disabled:opacity-40"
+          className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[16px] font-bold disabled:opacity-40", ready && "text-[var(--sw-pos)]")}
         >
-          Continue
+          <Check className="h-5 w-5" /> Add
         </button>
       </div>
     </motion.form>
