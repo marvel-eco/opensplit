@@ -1724,7 +1724,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   }}
                 />
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
-                  <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Friends</p>
+                  <p className="text-[12px] text-[var(--sw-muted)]">Friends</p>
                 </OverallLine>
                 {balancesQuery.loading ? (
                   <SkeletonRows />
@@ -1757,16 +1757,16 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                             key={f.userId}
                             type="button"
                             onClick={() => goFriend(f.userId)}
-                            className="flex w-full items-center gap-4 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
+                            className="flex w-full items-center gap-3 px-4 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                           >
-                            <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={56} />
-                            <p className="min-w-0 flex-1 truncate text-[20px]">{f.displayName}</p>
+                            <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={36} />
+                            <p className="min-w-0 flex-1 truncate text-[16px]">{f.displayName}</p>
                             {!b ? (
-                              <span className="text-[16px] text-[var(--sw-muted)]">settled up</span>
+                              <span className="text-[12px] text-[var(--sw-muted)]">settled up</span>
                             ) : (
                               <span className={cn("text-right leading-tight", b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                                <span className="block text-[14px]">{b.amountCents > 0 ? "owes you" : "you owe"}</span>
-                                <span className="text-[20px]">{formatCents(Math.abs(b.amountCents), b.currency)}</span>
+                                <span className="block text-[12px]">{b.amountCents > 0 ? "owes you" : "you owe"}</span>
+                                <span className="text-[16px] font-bold tabular-nums">{formatCents(Math.abs(b.amountCents), b.currency)}</span>
                               </span>
                             )}
                           </button>
@@ -3609,9 +3609,9 @@ function OverallLine({
         onClick={() => setOpen((v) => !v)}
         aria-label="Filter"
         aria-expanded={open}
-        className={cn("rounded-full p-2", filter !== "all" && "bg-[var(--sw-tint)] text-[var(--sw-pos)]")}
+        className={cn("rounded-full", children ? "p-1.5" : "p-2", filter !== "all" && "bg-[var(--sw-tint)] text-[var(--sw-pos)]")}
       >
-        <SlidersHorizontal className="h-6 w-6" />
+        <SlidersHorizontal className={children ? "h-5 w-5" : "h-6 w-6"} />
       </button>
       <AnimatePresence>
         {open && (

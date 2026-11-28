@@ -109,7 +109,6 @@ export function HomeInsights({
       ]
         .filter(Boolean)
         .join(" · ") || "Across your groups";
-  const maxPerson = Math.max(1, ...people.map((p) => Math.abs(p.amt)));
 
   return (
     <div className="pb-4">
@@ -171,55 +170,19 @@ export function HomeInsights({
         <div className="mx-4 mt-4 grid grid-cols-3 divide-x divide-[var(--sw-line)] rounded-xl bg-[var(--sw-bg-2)] py-2.5 text-center">
           <div>
             <p className="text-[16px] font-bold tabular-nums">{monthExpenses}</p>
-            <p className="text-[11px] text-[var(--sw-muted)]">expenses</p>
+            <p className="text-[12px] text-[var(--sw-muted)]">expenses</p>
           </div>
           <div>
             <p className="text-[16px] font-bold tabular-nums">{formatCents(avg, currency)}</p>
-            <p className="text-[11px] text-[var(--sw-muted)]">avg share</p>
+            <p className="text-[12px] text-[var(--sw-muted)]">avg share</p>
           </div>
           <div>
             <p className="truncate px-1 text-[16px] font-bold">{topMeta ? topMeta.emoji : "—"}</p>
-            <p className="truncate px-1 text-[11px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
+            <p className="truncate px-1 text-[12px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
           </div>
         </div>
       )}
 
-      {/* People: balance bars, no chrome */}
-      {people.length > 0 && (
-        <div className="px-4 pt-4">
-          <p className="text-[12px] text-[var(--sw-muted)]">Balances</p>
-          <ul className="mt-1">
-            {people
-              .sort((a, b) => b.amt - a.amt)
-              .slice(0, 8)
-              .map(({ f, amt }, i) => (
-                <li key={f.userId}>
-                  <button type="button" onClick={() => onFriend(f.userId)} className="flex w-full items-center gap-2.5 py-1.5 text-left">
-                    <span
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                      style={{ background: f.avatarColor }}
-                    >
-                      {f.displayName.trim().charAt(0).toUpperCase()}
-                    </span>
-                    <span className="w-[84px] shrink-0 truncate text-[13px]">{f.displayName}</span>
-                    <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
-                      <motion.span
-                        className={cn("absolute inset-y-0 left-0 rounded-full", amt > 0 ? "bg-[var(--sw-pos)]" : "bg-[var(--sw-neg)]")}
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(Math.abs(amt) / maxPerson) * 100}%` }}
-                        transition={{ duration: 0.8, delay: 0.4 + i * 0.06, ease: EASE }}
-                      />
-                    </span>
-                    <span className={cn("w-[84px] shrink-0 text-right text-[13px] tabular-nums", amt > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                      {formatCents(Math.abs(amt), currency)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </div>
-      )}
-      <div className="mx-4 mt-4 border-t border-[var(--sw-line)]" />
     </div>
   );
 }
@@ -265,7 +228,7 @@ function Curve({ values, labels }: { values: number[]; labels: string[] }) {
           transition={{ duration: 1.1, ease: EASE }}
         />
       </svg>
-      <div className="mt-1 flex justify-between text-[11px] text-[var(--sw-muted)]">
+      <div className="mt-1 flex justify-between text-[12px] text-[var(--sw-muted)]">
         {labels.map((l, i) => (
           <span key={l + i} className={i === labels.length - 1 ? "font-bold text-[var(--sw-fg)]" : ""}>
             {l}
