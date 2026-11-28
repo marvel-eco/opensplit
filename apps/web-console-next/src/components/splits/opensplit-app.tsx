@@ -30,6 +30,16 @@ import {
   Tag,
   User as UserIcon,
   UserPlus,
+  Sparkles,
+  Wallet,
+  Receipt,
+  Upload,
+  KeyRound,
+  Coins,
+  Info,
+  Home as HomeIcon,
+  Handshake,
+  LogOut,
 } from "lucide-react";
 import type {
   CreateSplitExpenseRequest,
@@ -95,7 +105,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | null
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -1761,29 +1771,28 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               </div>
             )}
 
-            {/* ── ACCOUNT TAB (Splitwise layout; each row opens a page) ─── */}
+            {/* ── ACCOUNT TAB: inset grouped lists, coloured icon tiles ─── */}
             {activeTab === "account" && (
-              <div className="pb-8">
-                <h2 className="px-4 pb-2 pt-5 text-[32px] md:hidden">Account</h2>
+              <div className="mx-auto max-w-[640px] px-4 pb-10">
+                <h2 className="pb-3 pt-5 text-[32px] font-bold md:hidden">Account</h2>
                 <button
                   type="button"
                   onClick={() => {
                     setNameDraft(profileQuery.data?.displayName ?? actorName);
                     setAccountPage("profile");
                   }}
-                  className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-[var(--sw-bg-2)]"
+                  className="flex w-full items-center gap-4 rounded-2xl bg-[var(--sw-bg-2)] p-4 text-left active:opacity-80"
                 >
-                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={isPhone ? 80 : 64} />
+                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={60} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[22px]">{actorName}</p>
-                    <p className="truncate text-[16px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
+                    <p className="truncate text-[20px] font-bold">{actorName}</p>
+                    <p className="truncate text-[14px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
                   </div>
-                  <span className="text-[18px] font-bold text-[var(--sw-pos)]">Edit</span>
+                  <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
                 </button>
-                <div className="border-y border-[var(--sw-line)]">
-                  <AccountRow
-                    icon={<QrCode className="h-7 w-7" />}
-                    label="Scan code"
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
                     onClick={async () => {
                       const mine = upiOf(actorUserId);
                       setMyQr(
@@ -1796,11 +1805,21 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       );
                       setAccountPage("code");
                     }}
-                  />
+                    className="flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] p-3 text-left text-[16px] font-bold active:opacity-80"
+                  >
+                    <IconTile color="#1cc29f"><QrCode className="h-5 w-5" /></IconTile> Your code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountPage("ai")}
+                    className="flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] p-3 text-left text-[16px] font-bold active:opacity-80"
+                  >
+                    <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile> AI assistants
+                  </button>
                 </div>
                 <AccountSection title="Payments">
                   <AccountRow
-                    icon="📱"
+                    icon={<IconTile color="#3b82f6"><Wallet className="h-5 w-5" /></IconTile>}
                     label="UPI ID"
                     detail={upiOf(actorUserId) ?? "Not set"}
                     onClick={() => {
@@ -1809,36 +1828,36 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       setAccountPage("payments");
                     }}
                   />
+                  <AccountRow icon={<IconTile color="#1cc29f"><Handshake className="h-5 w-5" /></IconTile>} label="Settle all balances" onClick={() => handleSettleUpClick()} />
                 </AccountSection>
                 <AccountSection title="Your money">
-                  <AccountRow icon="🤝" label="Settle all balances" onClick={() => handleSettleUpClick()} />
-                  <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
-                  <AccountRow icon="🔁" label="Recurring expenses" onClick={() => goTab("recurring")} />
-                  <AccountRow icon="📤" label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
-                  <AccountRow icon="📥" label="Import from Splitwise" onClick={() => setImportOpen(true)} />
+                  <AccountRow icon={<IconTile color="#f59e0b"><Receipt className="h-5 w-5" /></IconTile>} label="All expenses" onClick={() => goTab("all")} />
+                  <AccountRow icon={<IconTile color="#ec4899"><Repeat className="h-5 w-5" /></IconTile>} label="Recurring expenses" onClick={() => goTab("recurring")} />
+                  <AccountRow icon={<IconTile color="#64748b"><Upload className="h-5 w-5" /></IconTile>} label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
+                  <AccountRow icon={<IconTile color="#0ea5e9"><Download className="h-5 w-5" /></IconTile>} label="Import from Splitwise" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
-                  <AccountRow icon="➕" label="Create a group" onClick={() => setCreateGroupOpen(true)} />
-                  <AccountRow icon="🔑" label="Join with an invite code" onClick={() => setAccountPage("join")} />
+                  <AccountRow icon={<IconTile color="#1cc29f"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
+                  <AccountRow icon={<IconTile color="#a855f7"><KeyRound className="h-5 w-5" /></IconTile>} label="Join with an invite code" onClick={() => setAccountPage("join")} />
                 </AccountSection>
                 <AccountSection title="Preferences">
                   <AccountRow
-                    icon={<SunMoon className="h-6 w-6" />}
+                    icon={<IconTile color="#6366f1"><SunMoon className="h-5 w-5" /></IconTile>}
                     label="Appearance"
                     detail={theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}
                     onClick={() => setAccountPage("appearance")}
                   />
                   <AccountRow
-                    icon="💱"
+                    icon={<IconTile color="#10b981"><Coins className="h-5 w-5" /></IconTile>}
                     label="Default currency"
                     detail={defaultCurrency ?? "Not set"}
                     onClick={() => setAccountPage("currency")}
                   />
-                  <AccountRow icon={<Shield className="h-6 w-6" />} label="Security" onClick={() => (window.location.href = "/account/security")} />
+                  <AccountRow icon={<IconTile color="#ef4444"><Shield className="h-5 w-5" /></IconTile>} label="Security" onClick={() => (window.location.href = "/account/security")} />
                 </AccountSection>
                 <AccountSection title="More">
-                  <AccountRow icon="ℹ️" label="About OpenSplit" onClick={() => setAccountPage("about")} />
-                  <AccountRow icon="🏠" label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
+                  <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About OpenSplit" onClick={() => setAccountPage("about")} />
+                  <AccountRow icon={<IconTile color="#64748b"><HomeIcon className="h-5 w-5" /></IconTile>} label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
                 </AccountSection>
                 <button
                   type="button"
@@ -1852,9 +1871,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     setToken(null);
                     window.location.href = "/login";
                   }}
-                  className="mx-4 mt-8 block text-[18px] font-bold text-[var(--sw-err-fg)]"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sw-bg-2)] py-3 text-[16px] font-bold text-[var(--sw-err-fg)] active:opacity-80"
                 >
-                  Log out
+                  <LogOut className="h-5 w-5" /> Log out
                 </button>
               </div>
             )}
@@ -2653,6 +2672,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   appearance: "Appearance",
                   currency: "Default currency",
                   about: "About OpenSplit",
+                  ai: "AI assistants",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -2872,6 +2892,8 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </ul>
                 </div>
               )}
+
+              {accountPage === "ai" && <AiAssistantsPage />}
 
               {accountPage === "about" && (
                 <div className="space-y-3 text-[16px] text-[var(--sw-fg-2)]">
@@ -3665,9 +3687,17 @@ function EmptyTab({
 function AccountSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-6">
-      <p className="px-4 pb-2 text-[16px] font-bold">{title}</p>
-      <div className="border-y border-[var(--sw-line)]">{children}</div>
+      <p className="px-1 pb-2 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">{title}</p>
+      <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">{children}</div>
     </div>
+  );
+}
+
+function IconTile({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: color }}>
+      {children}
+    </span>
   );
 }
 
@@ -3686,13 +3716,61 @@ function AccountRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-4 border-b border-[var(--sw-line)] px-4 py-4 text-left text-[18px] last:border-0 active:bg-[var(--sw-bg-2)] md:py-3 md:text-[16px] md:hover:bg-[var(--sw-bg-2)]"
+      className="group flex w-full items-center gap-3 pl-3 text-left text-[16px] active:bg-[var(--sw-line)] md:hover:bg-[var(--sw-line)]"
     >
-      <span className="flex w-8 justify-center text-[22px]">{icon}</span>
-      <span className="flex-1">{label}</span>
-      {detail && <span className="max-w-[45%] truncate text-[16px] text-[var(--sw-muted)]">{detail}</span>}
-      <ChevronRight className="h-6 w-6 text-[var(--sw-muted)]" />
+      {icon}
+      <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-[var(--sw-line)] py-3 pr-3 group-last:border-0">
+        <span className="flex-1 truncate">{label}</span>
+        {detail && <span className="max-w-[45%] truncate text-[14px] text-[var(--sw-muted)]">{detail}</span>}
+        <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
+      </span>
     </button>
+  );
+}
+
+/**
+ * AI assistants: where the Gemini (MCP) connection will be managed. The MCP
+ * server isn't built yet, so this shows what it will do and a disabled connect.
+ */
+function AiAssistantsPage() {
+  const can = [
+    "See your groups, friends and balances",
+    "Add expenses, including itemized bills with tax and discounts",
+    "Record settle-ups",
+    "Save receipt photos to an expense",
+  ];
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4 rounded-2xl bg-[var(--sw-bg-2)] p-4">
+        <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold">Gemini</p>
+          <p className="text-[14px] text-[var(--sw-muted)]">Not connected</p>
+        </div>
+        <button type="button" disabled className="rounded-full bg-[var(--sw-teal)] px-4 py-2 text-[14px] font-bold text-white opacity-50">
+          Connect
+        </button>
+      </div>
+      <p className="rounded-xl bg-[var(--sw-bg-2)] px-4 py-3 text-[14px] text-[var(--sw-muted)]">
+        Coming soon. Connecting Gemini will need the OpenSplit MCP server, which isn&apos;t live yet.
+      </p>
+      <div>
+        <p className="px-1 pb-2 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Once connected, Gemini can</p>
+        <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+          {can.map((c) => (
+            <li key={c} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-[16px] last:border-0">
+              <Check className="h-5 w-5 shrink-0 text-[var(--sw-pos)]" /> {c}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="px-1 pb-2 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Connected apps</p>
+        <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[14px] text-[var(--sw-muted)]">
+          None yet. Anything you connect shows here, and you can revoke it at any time.
+        </p>
+      </div>
+    </div>
   );
 }
 
