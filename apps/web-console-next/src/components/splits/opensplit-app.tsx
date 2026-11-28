@@ -75,6 +75,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { HomeInsights } from "./home-insights";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
@@ -1717,8 +1718,20 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── FRIENDS TAB (Splitwise app) ────────────────────── */}
             {activeTab === "friends" && (
               <div>
+                <HomeInsights
+                  me={actorUserId}
+                  balances={balances?.overallBalances ?? []}
+                  expenses={everyExpenseQuery.data ?? []}
+                  friends={friends}
+                  onFriend={(id) => goFriend(id)}
+                  onExpense={(e) => {
+                    if (e.groupId) goGroup(e.groupId);
+                    else goTab("all");
+                    setDetailExpense(e);
+                  }}
+                />
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
-                  <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} balances={balances?.overallBalances ?? []} />
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Friends</p>
                 </OverallLine>
                 {balancesQuery.loading ? (
                   <SkeletonRows />
@@ -3781,96 +3794,6 @@ function AiAssistantsPage() {
           None yet. Anything you connect shows here, and you can revoke it at any time.
         </p>
       </div>
-    </div>
-  );
-}
-
-/** Home insights: your share this month vs last, where it went, how many bills. Flat, one strip. */
-function HomeInsights({
-  expenses,
-  me,
-  balances,
-}: {
-  expenses: SplitExpense[];
-  me: string;
-  balances: Array<{ currency: string; amountCents: number }>;
-}) {
-  const owed = balances.filter((b) => b.amountCents > 0);
-  const owe = balances.filter((b) => b.amountCents < 0);
-  const side = (list: typeof balances, pos: boolean) =>
-    list.length > 0 && (
-      <div className="flex items-center gap-1.5">
-        <span
-          className={cn(
-            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white",
-            pos ? "bg-[var(--sw-pos)]" : "bg-[var(--sw-neg)]",
-          )}
-          aria-label={pos ? "You are owed" : "You owe"}
-        >
-          {pos ? "↓" : "↑"}
-        </span>
-        <span className={cn("flex min-w-0 flex-wrap gap-x-2 text-[16px] font-bold leading-tight", pos ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-          {list.map((b) => (
-            <span key={b.currency} className="whitespace-nowrap">{formatCents(Math.abs(b.amountCents), b.currency)}</span>
-          ))}
-        </span>
-      </div>
-    );
-  const summary = (
-    <div className="min-w-0 flex-1 space-y-1">
-      {owed.length === 0 && owe.length === 0 ? (
-        <span className="text-[16px] font-bold text-[var(--sw-pos)]">✓ All settled</span>
-      ) : (
-        <>
-          {side(owed, true)}
-          {side(owe, false)}
-        </>
-      )}
-    </div>
-  );
-  return (
-    <div className="flex items-center gap-3">
-      {summary}
-      <div className="w-[104px] shrink-0">
-        <MonthBars expenses={expenses} me={me} />
-      </div>
-    </div>
-  );
-}
-
-function MonthBars({ expenses, me }: { expenses: SplitExpense[]; me: string }) {
-  const mine = expenses.filter((e) => !e.deletedAt && e.shares.some((x) => x.userId === me && x.owedCents > 0));
-  if (mine.length === 0) return <div className="h-6" />;
-  const byCur = new Map<string, number>();
-  for (const e of mine) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
-  const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-  const now = new Date();
-  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
-  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const totals = new Map(months.map((d) => [key(d), 0]));
-  for (const e of mine) {
-    if (e.currency !== currency) continue;
-    const k = e.expenseDate.slice(0, 7);
-    if (totals.has(k)) totals.set(k, totals.get(k)! + e.shares.find((x) => x.userId === me)!.owedCents);
-  }
-  const max = Math.max(1, ...totals.values());
-  return (
-    <div className="flex items-end gap-1.5" aria-label="Your share by month">
-      {months.map((d, i) => {
-        const v = totals.get(key(d))!;
-        const last = i === months.length - 1;
-        return (
-          <div key={key(d)} className="flex flex-1 flex-col items-center gap-1" title={formatCents(v, currency)}>
-            <div
-              className={cn("w-full rounded-[4px]", last ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-bg-3)]")}
-              style={{ height: `${Math.max(2, (v / max) * 22)}px` }}
-            />
-            <span className={cn("text-[10px] leading-none", last ? "font-bold" : "text-[var(--sw-muted)]")}>
-              {d.toLocaleDateString(undefined, { month: "narrow" })}
-            </span>
-          </div>
-        );
-      })}
     </div>
   );
 }
