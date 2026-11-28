@@ -70,7 +70,6 @@ import { SettleUpSheet, type SettleUpPrefill } from "./settle-up-sheet";
 import { CreateGroupSheet } from "./create-group-sheet";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
-import { AddFriendSheet } from "./add-friend-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
@@ -154,7 +153,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     scrollerRef.current?.scrollTo({ top: 0 });
   }, [activeTab, selectedGroupId, selectedFriendId]);
   const [listFilter, setListFilter] = React.useState<"all" | "outstanding" | "owe" | "owed">("all");
-  const [addFriendOpen, setAddFriendOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
   const [joinChoice, setJoinChoice] = React.useState<{
     code: string;
@@ -833,7 +831,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const modalOpen =
-      addExpenseOpen || !!settlePrefill || createGroupOpen || searchOpen || !!settingsGroup || addFriendOpen || !!settleChoices;
+      addExpenseOpen || !!settlePrefill || createGroupOpen || searchOpen || !!settingsGroup || !!settleChoices;
     if (e.key === "Escape" && shortcutsOpen) return setShortcutsOpen(false);
     if (modalOpen) return;
     if (gPending.current) {
@@ -1029,11 +1027,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           {(activeTab === "groups" || activeTab === "dashboard") && (
             <button type="button" onClick={() => setCreateGroupOpen(true)} className={PILL_BTN}>
               Create group
-            </button>
-          )}
-          {activeTab === "friends" && (
-            <button type="button" onClick={() => setAddFriendOpen(true)} className={PILL_BTN}>
-              Add friends
             </button>
           )}
         </header>
@@ -1739,9 +1732,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <EmptyTab
                     emoji="🙋"
                     title="No friends yet"
-                    body="Add a friend or a group and they show up here with what you owe each other."
-                    action="Add friends"
-                    onAction={() => setAddFriendOpen(true)}
+                    body="Add someone to a group and they show up here with what you owe each other."
+                    action="Create a group"
+                    onAction={() => setCreateGroupOpen(true)}
                   />
                 ) : (
                   <>
@@ -1779,15 +1772,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           </button>
                         );
                       })}
-                    <div className="px-4 pb-6 pt-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setAddFriendOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-full border border-[var(--sw-teal)] px-5 py-2 text-[16px] font-bold text-[var(--sw-pos)]"
-                      >
-                        <UserPlus className="h-4 w-4" /> Add more friends
-                      </button>
-                    </div>
+                    <div className="h-6" />
                   </>
                 )}
               </div>
@@ -1953,9 +1938,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         className={cn(SW_BTN, SW_BTN_ORANGE)}
                       >
                         Start a new group
-                      </button>
-                      <button type="button" onClick={() => setAddFriendOpen(true)} className={cn(SW_BTN, SW_BTN_GREY)}>
-                        Add a friend
                       </button>
                     </div>
                     <button
@@ -3204,20 +3186,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         )}
       </AnimatePresence>
 
-      <AddFriendSheet
-        open={addFriendOpen}
-        groups={groups}
-        onClose={() => setAddFriendOpen(false)}
-        onAdd={async (groupId, displayName, email) => {
-          if (groupId) {
-            await client.splits.addGroupMember(orgId, groupId, { displayName, ...(email ? { email } : {}) });
-          } else {
-            await client.splits.addFriend(orgId, { displayName, email });
-          }
-          await invalidateAll();
-          showToast(`Added ${displayName}`);
-        }}
-      />
       <SwModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Keyboard shortcuts" width={360}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 py-4 text-[14px]">
           {(
