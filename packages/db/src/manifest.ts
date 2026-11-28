@@ -192,5 +192,14 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit expense ledger foundation (OS1) — split_groups, split_group_members, split_expenses, split_expense_payers, split_expense_shares, split_settlements, split_comments, and split_recurring_rules",
     },
+    {
+      id: "210_opensplit_friends",
+      context: "projects",
+      path: "210_opensplit_friends/up.sql",
+      checksum:
+        "afc0164b83406606b2a915e3a6f5acbf55a2a908a32eaaff3f2b41afee0f1d08",
+      description:
+        "OpenSplit standalone friends — split_friends gives a person a user_id without a shared group",
+    },
   ],
 };

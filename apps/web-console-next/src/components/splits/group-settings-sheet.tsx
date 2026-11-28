@@ -1,0 +1,184 @@
+"use client";
+
+import * as React from "react";
+import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/contracts/splits";
+import { CURRENCIES } from "@/lib/splits-format";
+import { cn } from "@/lib/cn";
+import { SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
+
+const TYPES: Array<[SplitGroupType, string]> = [
+  ["trip", "✈️"],
+  ["home", "🏠"],
+  ["couple", "💛"],
+  ["other", "📋"],
+];
+
+/** Splitwise "Group settings": rename, type, currency, simplify debts, delete. */
+export function GroupSettingsSheet({
+  group,
+  onClose,
+  onSave,
+  onDelete,
+  onLeave,
+}: {
+  group: SplitGroup | null;
+  onClose: () => void;
+  onSave: (groupId: string, body: UpdateSplitGroupRequest) => Promise<void>;
+  onDelete: (groupId: string) => Promise<void>;
+  onLeave: (groupId: string) => Promise<void>;
+}) {
+  const [name, setName] = React.useState("");
+  const [type, setType] = React.useState<SplitGroupType>("other");
+  const [currency, setCurrency] = React.useState("USD");
+  const [simplify, setSimplify] = React.useState(true);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!group) return;
+    setName(group.name);
+    setType(group.type);
+    setCurrency(group.defaultCurrency);
+    setSimplify(group.simplifyDebts);
+    setConfirmDelete(false);
+    setError(null);
+  }, [group]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!group || !name.trim()) return setError("Enter a group name");
+    setBusy(true);
+    try {
+      await onSave(group.id, { name: name.trim(), type, icon: type, defaultCurrency: currency, simplifyDebts: simplify });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!group) return;
+    setBusy(true);
+    try {
+      await onDelete(group.id);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SwModal
+      open={!!group}
+      onClose={onClose}
+      title="Group settings"
+      formId="group-settings-form"
+      width={420}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
+            Cancel
+          </button>
+          <button type="submit" form="group-settings-form" disabled={busy} className={cn(SW_BTN, SW_BTN_TEAL)}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[14px]">
+        <div>
+          <p className="text-[12px] font-bold uppercase text-[#999]">Group name</p>
+          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[20px]")} />
+        </div>
+        <div>
+          <p className="mb-1.5 text-[12px] font-bold uppercase text-[#999]">Group type</p>
+          <div className="flex flex-wrap gap-1.5">
+            {TYPES.map(([t, emoji]) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setType(t)}
+                className={cn(
+                  "rounded-full border px-3 py-0.5 text-[13px] capitalize",
+                  type === t ? "border-[#48be9d] bg-[#5bc5a7] text-white" : "border-[#ccc] bg-[#f6f6f6]",
+                )}
+              >
+                {emoji} {t}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-2">
+          Default currency
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+            className="rounded-[3px] border border-[#ccc] px-1.5 py-0.5 outline-none"
+          >
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <p className="mb-1 text-[12px] font-bold uppercase text-[#999]">Advanced settings</p>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={simplify}
+              onChange={(e) => setSimplify(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#5bc5a7]"
+            />
+            <span>
+              <strong>Simplify group debts</strong>
+              <br />
+              <span className="text-[12px] text-[#999]">
+                Automatically combines debts to reduce the total number of repayments between group members.
+              </span>
+            </span>
+          </label>
+        </div>
+        <div className="border-t border-[#eee] pt-4">
+          {confirmDelete ? (
+            <div className="space-y-2 rounded-[3px] border border-[#eed3d7] bg-[#f2dede] p-3 text-[#b94a48]">
+              <p>Delete &ldquo;{group?.name}&rdquo;? Its expenses will no longer show in your balances.</p>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={remove} disabled={busy} className={cn(SW_BTN, SW_BTN_ORANGE)}>
+                  Yes, delete group
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className={cn(SW_BTN, SW_BTN_GREY)}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-start gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!group) return;
+                  onClose();
+                  await onLeave(group.id);
+                }}
+                className="text-[13px] text-[#b94a48] hover:underline"
+              >
+                Leave this group
+              </button>
+              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[13px] text-[#b94a48] hover:underline">
+                Delete this group
+              </button>
+            </div>
+          )}
+        </div>
+        {error && <p className="text-[13px] text-[#b94a48]">{error}</p>}
+      </form>
+    </SwModal>
+  );
+}

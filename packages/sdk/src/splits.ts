@@ -1,4 +1,7 @@
 import type {
+  CreateSplitFriendRequest,
+  ListSplitFriendsResponse,
+  SplitFriendResponse,
   AddGroupMemberRequest,
   CreateRecurringRuleRequest,
   CreateSplitCommentRequest,
@@ -251,6 +254,17 @@ export class SplitsClient {
     );
   }
 
+  deleteSettlement(
+    orgId: string,
+    settlementId: string,
+    opts: RequestOptions = {},
+  ): Promise<{ deleted: boolean; id: string }> {
+    return this.transport.request<{ deleted: boolean; id: string }>(
+      { method: "DELETE", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}` },
+      opts,
+    );
+  }
+
   listActivity(orgId: string, opts: RequestOptions = {}): Promise<ListSplitActivityResponse> {
     return this.transport.request<ListSplitActivityResponse>(
       { method: "GET", path: `${this.base(orgId)}/activity` },
@@ -275,6 +289,65 @@ export class SplitsClient {
   ): Promise<SplitRecurringRuleResponse> {
     return this.transport.request<SplitRecurringRuleResponse>(
       { method: "POST", path: `${this.base(orgId)}/recurring`, body },
+      opts,
+    );
+  }
+
+  /** Pause / resume a recurring rule, or move its next run date. */
+  updateRecurring(
+    orgId: string,
+    ruleId: string,
+    body: { active?: boolean; nextRunDate?: string },
+    opts: RequestOptions = {},
+  ): Promise<SplitRecurringRuleResponse> {
+    return this.transport.request<SplitRecurringRuleResponse>(
+      { method: "PATCH", path: `${this.base(orgId)}/recurring/${encodeURIComponent(ruleId)}`, body },
+      opts,
+    );
+  }
+
+  /** Remove someone from a group, or leave it (pass your own user id). 409 while they have a balance. */
+  removeGroupMember(
+    orgId: string,
+    groupId: string,
+    userId: string,
+    opts: RequestOptions = {},
+  ): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      {
+        method: "DELETE",
+        path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+      },
+      opts,
+    );
+  }
+
+  listFriends(orgId: string, opts: RequestOptions = {}): Promise<ListSplitFriendsResponse> {
+    return this.transport.request<ListSplitFriendsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/friends` },
+      opts,
+    );
+  }
+
+  addFriend(
+    orgId: string,
+    body: CreateSplitFriendRequest,
+    opts: RequestOptions = {},
+  ): Promise<SplitFriendResponse> {
+    return this.transport.request<SplitFriendResponse>(
+      { method: "POST", path: `${this.base(orgId)}/friends`, body },
+      opts,
+    );
+  }
+
+  /** Remove a standalone friend. 409 while you still have a balance with them. */
+  removeFriend(
+    orgId: string,
+    userId: string,
+    opts: RequestOptions = {},
+  ): Promise<{ deleted: boolean; userId: string }> {
+    return this.transport.request<{ deleted: boolean; userId: string }>(
+      { method: "DELETE", path: `${this.base(orgId)}/friends/${encodeURIComponent(userId)}` },
       opts,
     );
   }

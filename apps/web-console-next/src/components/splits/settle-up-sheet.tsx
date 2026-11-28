@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { CURRENCIES } from "@/lib/splits-format";
+import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
 import type {
   CreateSplitSettlementRequest,
   SettlementPaymentMethod,
@@ -81,123 +83,103 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
     }
   };
 
+  const fromYou = prefill?.fromName === "You";
+  const toYou = prefill?.toName === "You";
+  const sentence = !prefill
+    ? ""
+    : fromYou
+      ? `You paid ${prefill.toName}`
+      : toYou
+        ? `${prefill.fromName} paid you`
+        : `${prefill.fromName} paid ${prefill.toName}`;
+  const symbol = CURRENCIES.find((c) => c.code === prefill?.currency)?.symbol ?? "$";
+
   return (
-    <AnimatePresence>
-      {prefill && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
-          />
-          <motion.div
-            initial={{ y: "100%", opacity: 0.7 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="relative z-10 w-full max-w-md overflow-hidden rounded-t-3xl border bg-background p-6 pb-safe shadow-2xl md:rounded-2xl"
+    <SwModal
+      open={!!prefill}
+      onClose={onClose}
+      formId="settle-form"
+      title="Settle up"
+      width={400}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="settle-form"
+            disabled={saving || settled}
+            className={cn(SW_BTN, SW_BTN_TEAL)}
           >
-            {settled ? (
-              <motion.div
-                initial={{ scale: 0.7, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                className="flex flex-col items-center py-8 text-center"
-              >
-                <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#1CC29F]/15 text-[#1CC29F]">
-                  <CheckCircle2 className="h-10 w-10" />
-                </div>
-                <h3 className="text-lg font-bold">Payment recorded!</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {prefill.fromName} paid {prefill.toName}
-                </p>
-              </motion.div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold">Record a payment</h2>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-full p-1 text-muted-foreground hover:bg-muted"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-center gap-4 rounded-2xl bg-secondary/60 py-4">
-                  <div className="text-center">
-                    <div className="mx-auto mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF652F] text-sm font-bold text-white">
-                      {prefill.fromName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <p className="max-w-[90px] truncate text-xs font-semibold">{prefill.fromName}</p>
-                  </div>
-                  <ArrowRight className="h-5 w-5 text-[#1CC29F]" />
-                  <div className="text-center">
-                    <div className="mx-auto mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#1CC29F] text-sm font-bold text-white">
-                      {prefill.toName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <p className="max-w-[90px] truncate text-xs font-semibold">{prefill.toName}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-center gap-2">
-                  <span className="rounded-lg bg-secondary px-2.5 py-1.5 text-sm font-bold">
-                    {prefill.currency}
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={amountStr}
-                    onChange={(e) => setAmountStr(e.target.value)}
-                    className="w-40 border-b-2 border-[#1CC29F] bg-transparent text-center text-3xl font-bold tabular-nums outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-wrap justify-center gap-2">
-                  {PAYMENT_METHODS.map((pm) => (
-                    <button
-                      key={pm.id}
-                      type="button"
-                      onClick={() => setMethod(pm.id)}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95",
-                        method === pm.id
-                          ? "bg-[#1CC29F] text-white shadow-xs"
-                          : "bg-secondary text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <span>{pm.emoji}</span>
-                      <span>{pm.label}</span>
-                    </button>
-                  ))}
-                </div>
-
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      {prefill && (
+        <form id="settle-form" onSubmit={handleSubmit} className="px-6 pb-5 pt-6 text-center">
+          {settled ? (
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="py-6"
+            >
+              <CheckCircle2 className="mx-auto h-14 w-14 text-[#5bc5a7]" />
+              <p className="mt-2 text-[18px] font-bold">Payment recorded</p>
+            </motion.div>
+          ) : (
+            <>
+              <div className="flex items-center justify-center gap-4">
+                <SwAvatar name={prefill.fromName} color={fromYou ? "#5bc5a7" : "#ff652f"} size={64} />
+                <ArrowRight className="h-8 w-8 text-[#5bc5a7]" />
+                <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
+              </div>
+              <p className="mt-4 text-[18px]">{sentence}</p>
+              <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
+                <span className="text-[26px] text-[#999]">{symbol}</span>
                 <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Optional note (e.g. UPI ref, cash at dinner)"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={amountStr}
+                  onChange={(e) => setAmountStr(e.target.value)}
+                  className={cn(SW_INPUT, "text-center text-[30px] font-bold tabular-nums")}
                 />
-
-                {error && <p className="text-xs font-medium text-[#FF652F]">{error}</p>}
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="w-full rounded-2xl bg-[#1CC29F] py-3 text-sm font-bold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
-                >
-                  {saving ? "Recording…" : "Confirm payment"}
-                </button>
-              </form>
-            )}
-          </motion.div>
-        </div>
+              </div>
+              <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+                {PAYMENT_METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMethod(m.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[13px]",
+                      method === m.id
+                        ? "border-[#48be9d] bg-[#5bc5a7] text-white"
+                        : "border-[#ccc] bg-[#f6f6f6] text-[#333]",
+                    )}
+                  >
+                    {m.emoji} {m.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Add a note"
+                className={cn(SW_INPUT, "mt-4 text-center text-[14px]")}
+              />
+              {error && (
+                <p className="mt-3 rounded-[3px] border border-[#eed3d7] bg-[#f2dede] px-3 py-2 text-[13px] text-[#b94a48]">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </form>
       )}
-    </AnimatePresence>
+    </SwModal>
   );
 }

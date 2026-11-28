@@ -28,6 +28,8 @@ import type {
   SplitSettlement,
   UpdateSplitExpenseRequest,
   UpdateSplitGroupRequest,
+  CreateSplitFriendRequest,
+  SplitFriend,
 } from "@saas/contracts/splits";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
@@ -449,6 +451,34 @@ export async function handleSplitsRoute(
     }
     if (request.method === "POST") {
       return createGroup(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const groupMemberIdMatch = subPath.match(/^\/groups\/([^/]+)\/members\/([^/]+)$/);
+  if (groupMemberIdMatch) {
+    if (request.method === "DELETE") {
+      return removeGroupMember(
+        db,
+        orgUuid,
+        groupMemberIdMatch[1]!,
+        decodeURIComponent(groupMemberIdMatch[2]!),
+        requestId,
+      );
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Friends (standalone, no shared group) ──────────────────────────────
+  if (subPath === "/friends") {
+    if (request.method === "GET") return listFriends(db, orgUuid, requestId);
+    if (request.method === "POST") return createFriend(request, db, orgUuid, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const friendIdMatch = subPath.match(/^\/friends\/([^/]+)$/);
+  if (friendIdMatch) {
+    if (request.method === "DELETE") {
+      return removeFriend(db, orgUuid, decodeURIComponent(friendIdMatch[1]!), requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -1459,6 +1489,22 @@ async function getOrgBalances(
     }
   }
 
+  // Standalone friends (no shared group) still belong in the friends list.
+  const friendRows = await db
+    .prepare(`SELECT * FROM split_friends WHERE org_id = ?`)
+    .bind(orgUuid)
+    .all<FriendRow>();
+  for (const f of friendRows.results ?? []) {
+    if (!memberInfo.has(f.user_id)) {
+      memberInfo.set(f.user_id, {
+        displayName: f.display_name,
+        email: f.email,
+        avatarColor: f.avatar_color,
+        sharedGroupIds: new Set(),
+      });
+    }
+  }
+
   // Group-level summaries
   const groupSummaries = (groupsRes.results ?? []).map((g) => {
     const gExps = expenses.filter((e) => e.groupId === g.id);
@@ -1997,4 +2043,202 @@ async function exportLedger(
   }
 
   return successResponse({ exportedAt: new Date().toISOString(), expenses, settlements }, requestId);
+}
+
+// ── Group membership removal & standalone friends ─────────────────────────
+
+interface FriendRow {
+  id: string;
+  org_id: string;
+  user_id: string;
+  display_name: string;
+  email: string | null;
+  avatar_color: string;
+  created_at: string;
+}
+
+function mapFriend(row: FriendRow): SplitFriend {
+  return {
+    id: row.id,
+    orgId: orgPublicId(row.org_id),
+    userId: row.user_id,
+    displayName: row.display_name,
+    email: row.email,
+    avatarColor: row.avatar_color,
+    createdAt: row.created_at,
+  };
+}
+
+/** Net balance of one user across the given expenses/settlements, by currency (non-zero only). */
+function nonZeroBalances(
+  expenses: SplitExpense[],
+  settlements: SplitSettlement[],
+  userId: string,
+): CurrencyAmount[] {
+  const out: CurrencyAmount[] = [];
+  for (const [currency, uMap] of computeNetBalancesByCurrency(expenses, settlements).entries()) {
+    const v = uMap.get(userId) ?? 0;
+    if (v !== 0) out.push({ currency, amountCents: v });
+  }
+  return out;
+}
+
+/**
+ * Remove a member from a group (or leave it, when the member is the caller).
+ * Like Splitwise, refused while that person still owes or is owed money in the group.
+ */
+async function removeGroupMember(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  userId: string,
+  requestId: string,
+): Promise<Response> {
+  const member = await db
+    .prepare(`SELECT id FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+    .bind(orgUuid, groupId, userId)
+    .first<{ id: string }>();
+  if (!member) {
+    return errorResponse("not_found", "Member not found in this group", 404, requestId);
+  }
+
+  const [expensesRes, settlementsRes] = await Promise.all([
+    db
+      .prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid, groupId)
+      .all<ExpenseRow>(),
+    db
+      .prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid, groupId)
+      .all<SettlementRow>(),
+  ]);
+  const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
+  const settlements = (settlementsRes.results ?? []).map(mapSettlement);
+  const open = nonZeroBalances(expenses, settlements, userId);
+  if (open.length > 0) {
+    return errorResponse(
+      "precondition_failed",
+      "This person still has a balance in the group. Settle up before removing them.",
+      409,
+      requestId,
+      { balances: open },
+    );
+  }
+
+  await db
+    .prepare(`DELETE FROM split_group_members WHERE id = ? AND org_id = ?`)
+    .bind(member.id, orgUuid)
+    .run();
+  return getGroup(db, orgUuid, groupId, requestId);
+}
+
+async function listFriends(db: D1Database, orgUuid: string, requestId: string): Promise<Response> {
+  const res = await db
+    .prepare(`SELECT * FROM split_friends WHERE org_id = ? ORDER BY display_name ASC`)
+    .bind(orgUuid)
+    .all<FriendRow>();
+  return successResponse({ friends: (res.results ?? []).map(mapFriend) }, requestId);
+}
+
+async function createFriend(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateSplitFriendRequest;
+  try {
+    body = (await request.json()) as CreateSplitFriendRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const displayName = typeof body?.displayName === "string" ? body.displayName.trim() : "";
+  if (!displayName) {
+    return validationError(requestId, { displayName: ["Name is required"] });
+  }
+  if (displayName.length > 80) {
+    return validationError(requestId, { displayName: ["Name must be 80 characters or fewer"] });
+  }
+  const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : null;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return validationError(requestId, { email: ["Enter a valid email address"] });
+  }
+
+  // The same email is the same friend: reuse an existing person (group member or friend).
+  if (email) {
+    const existing = await db
+      .prepare(`SELECT * FROM split_friends WHERE org_id = ? AND email = ?`)
+      .bind(orgUuid, email)
+      .first<FriendRow>();
+    if (existing) return successResponse({ friend: mapFriend(existing) }, requestId);
+  }
+  const knownMember = email
+    ? await db
+        .prepare(`SELECT user_id FROM split_group_members WHERE org_id = ? AND lower(email) = ? LIMIT 1`)
+        .bind(orgUuid, email)
+        .first<{ user_id: string }>()
+    : null;
+
+  const userId = knownMember?.user_id ?? prefixedId("frn");
+  const row: FriendRow = {
+    id: prefixedId("fnd"),
+    org_id: orgUuid,
+    user_id: userId,
+    display_name: displayName,
+    email,
+    avatar_color: pickColor(userId),
+    created_at: new Date().toISOString(),
+  };
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO split_friends (id, org_id, user_id, display_name, email, avatar_color, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(row.id, row.org_id, row.user_id, row.display_name, row.email, row.avatar_color, row.created_at)
+    .run();
+  const saved = await db
+    .prepare(`SELECT * FROM split_friends WHERE org_id = ? AND user_id = ?`)
+    .bind(orgUuid, userId)
+    .first<FriendRow>();
+  return successResponse({ friend: mapFriend(saved ?? row) }, requestId, 201);
+}
+
+/** Remove a standalone friend. Refused while you still owe each other money. */
+async function removeFriend(
+  db: D1Database,
+  orgUuid: string,
+  userId: string,
+  requestId: string,
+): Promise<Response> {
+  const friend = await db
+    .prepare(`SELECT id FROM split_friends WHERE org_id = ? AND user_id = ?`)
+    .bind(orgUuid, userId)
+    .first<{ id: string }>();
+  if (!friend) {
+    return errorResponse("not_found", "Friend not found", 404, requestId);
+  }
+  const [expensesRes, settlementsRes] = await Promise.all([
+    db
+      .prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid)
+      .all<ExpenseRow>(),
+    db
+      .prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid)
+      .all<SettlementRow>(),
+  ]);
+  const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
+  const settlements = (settlementsRes.results ?? []).map(mapSettlement);
+  const open = nonZeroBalances(expenses, settlements, userId);
+  if (open.length > 0) {
+    return errorResponse(
+      "precondition_failed",
+      "You still have a balance with this friend. Settle up before removing them.",
+      409,
+      requestId,
+      { balances: open },
+    );
+  }
+  await db.prepare(`DELETE FROM split_friends WHERE id = ? AND org_id = ?`).bind(friend.id, orgUuid).run();
+  return successResponse({ deleted: true, userId }, requestId);
 }

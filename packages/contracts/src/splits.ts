@@ -322,3 +322,27 @@ export interface SplitRecurringRuleResponse {
 export interface ListSplitRecurringRulesResponse {
   rules: SplitRecurringRule[];
 }
+
+/** A person you split with directly, without a shared group (Splitwise "Add friend"). */
+export interface SplitFriend {
+  id: string;
+  orgId: string;
+  userId: string;
+  displayName: string;
+  email: string | null;
+  avatarColor: string;
+  createdAt: string;
+}
+
+export interface CreateSplitFriendRequest {
+  displayName: string;
+  email?: string | null;
+}
+
+export interface SplitFriendResponse {
+  friend: SplitFriend;
+}
+
+export interface ListSplitFriendsResponse {
+  friends: SplitFriend[];
+}

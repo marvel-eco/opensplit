@@ -1,22 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, LazyMotion, domAnimation, motion } from "framer-motion";
-import { useQueryClient } from "@tanstack/react-query";
+
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity as ActivityIcon,
-  ArrowLeft,
   Check,
+  ChevronLeft,
+  SlidersHorizontal,
+  Search,
+  CircleUser,
+  ReceiptText,
+  Users,
+  ChevronDown,
   Copy,
   Download,
+  Flag,
+  LayoutGrid,
+  List,
   Plus,
-  Receipt,
   Repeat,
-  Scale,
-  Sparkles,
+  Settings,
+  Tag,
+  User as UserIcon,
   UserPlus,
-  Users,
-  Wallet,
 } from "lucide-react";
 import type {
   CreateSplitExpenseRequest,
@@ -25,6 +31,8 @@ import type {
   RecurringCadence,
   SplitExpense,
   SplitGroup,
+  SplitSettlement,
+  UpdateSplitGroupRequest,
 } from "@saas/contracts/splits";
 import { useSession } from "@/lib/session";
 import { useOrgBySlug } from "@/lib/use-org";
@@ -42,9 +50,13 @@ import {
 import { AddExpenseSheet, type ParticipantOption } from "./add-expense-sheet";
 import { SettleUpSheet, type SettleUpPrefill } from "./settle-up-sheet";
 import { CreateGroupSheet } from "./create-group-sheet";
-import { ExpenseDetailDrawer } from "./expense-detail-drawer";
+import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
+import { GroupSettingsSheet } from "./group-settings-sheet";
+import { AddFriendSheet } from "./add-friend-sheet";
+import { AnimatePresence, motion } from "framer-motion";
+import { SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
-type TabId = "groups" | "friends" | "activity" | "recurring";
+type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
 export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const { client, target, token } = useSession();
@@ -52,8 +64,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const { org, loading: orgLoading } = useOrgBySlug(orgSlug);
   const orgId = org?.id ?? "";
 
-  const [activeTab, setActiveTab] = React.useState<TabId>("groups");
+  const [activeTab, setActiveTab] = React.useState<TabId>("dashboard");
   const [selectedGroupId, setSelectedGroupId] = React.useState<string | null>(null);
+  const [selectedFriendId, setSelectedFriendId] = React.useState<string | null>(null);
   const [addExpenseOpen, setAddExpenseOpen] = React.useState(false);
   const [createGroupOpen, setCreateGroupOpen] = React.useState(false);
   const [settlePrefill, setSettlePrefill] = React.useState<SettleUpPrefill | null>(null);
@@ -62,6 +75,27 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [showAddMember, setShowAddMember] = React.useState(false);
   const [inviteCodeInput, setInviteCodeInput] = React.useState("");
   const [showJoinInvite, setShowJoinInvite] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [settleChoices, setSettleChoices] = React.useState<SettleUpPrefill[] | null>(null);
+  const [openPaymentId, setOpenPaymentId] = React.useState<string | null>(null);
+  const [showSettled, setShowSettled] = React.useState(false);
+  const [addFriendOpen, setAddFriendOpen] = React.useState(false);
+  const [isPhone, setIsPhone] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsPhone(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const [editingExpense, setEditingExpense] = React.useState<SplitExpense | null>(null);
+  const [settingsGroup, setSettingsGroup] = React.useState<SplitGroup | null>(null);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchQ, setSearchQ] = React.useState("");
+  const [groupPanel, setGroupPanel] = React.useState<"balances" | "totals" | "charts" | null>(null);
+  React.useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
+  }, []);
   const [toast, setToast] = React.useState<{ text: string; undoExpenseId?: string } | null>(null);
 
   const showToast = React.useCallback((text: string, undoExpenseId?: string) => {
@@ -116,6 +150,20 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId && activeTab === "activity" },
   );
 
+  // Unfiltered ledger for search + activity, whatever group is open.
+  const everyExpenseQuery = useApiQuery(
+    qk.splitExpenses(orgId),
+    () => wrap(async () => (await client.splits.listExpenses(orgId, {})).expenses),
+    { enabled: !!orgId && (searchOpen || activeTab === "activity") },
+  );
+
+  const settlementsQuery = useApiQuery(
+    ["splitSettlements", orgId, selectedGroupId ?? "all"] as const,
+    () =>
+      wrap(async () => (await client.splits.listSettlements(orgId, selectedGroupId ?? undefined)).settlements),
+    { enabled: !!orgId },
+  );
+
   const recurringQuery = useApiQuery(
     qk.splitRecurring(orgId),
     () => wrap(async () => (await client.splits.listRecurring(orgId)).rules),
@@ -128,6 +176,18 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId && !!detailExpense },
   );
 
+  const groupIdsForTabs = (groupsQuery.data ?? []).map((g) => g.id);
+  const perGroupBalances = useQueries({
+    queries: groupIdsForTabs.map((gid) => ({
+      queryKey: qk.splitGroupBalances(orgId, gid),
+      queryFn: () => client.splits.getGroupBalances(orgId, gid),
+      enabled: !!orgId && (activeTab === "groups" || activeTab === "friends" || activeTab === "dashboard"),
+    })),
+  });
+  const transfersByGroup = new Map(
+    groupIdsForTabs.map((gid, i) => [gid, perGroupBalances[i]?.data?.transfers ?? []] as const),
+  );
+
   const invalidateAll = React.useCallback(async () => {
     if (!orgId) return;
     await Promise.all([
@@ -137,6 +197,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       queryClient.invalidateQueries({ queryKey: ["splitGroupBalances", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitActivity", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitRecurring", orgId] }),
+      queryClient.invalidateQueries({ queryKey: ["splitSettlements", orgId] }),
     ]);
   }, [queryClient, orgId]);
 
@@ -164,6 +225,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     return map;
   }, [groups, balancesQuery.data, actorUserId]);
 
+  const memberColors = React.useMemo(() => {
+    const map = new Map<string, string>();
+    map.set(actorUserId, "#5bc5a7");
+    for (const g of groups) for (const m of g.members) map.set(m.userId, m.avatarColor);
+    for (const f of balancesQuery.data?.friends ?? []) map.set(f.userId, f.avatarColor);
+    return map;
+  }, [groups, balancesQuery.data, actorUserId]);
+
   const allParticipants = React.useMemo<ParticipantOption[]>(() => {
     const map = new Map<string, ParticipantOption>();
     map.set(actorUserId, { userId: actorUserId, displayName: `${actorName} (You)`, avatarColor: "#1CC29F" });
@@ -178,14 +247,19 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         }
       }
     }
+    for (const f of balancesQuery.data?.friends ?? []) {
+      if (!map.has(f.userId)) {
+        map.set(f.userId, { userId: f.userId, displayName: f.displayName, avatarColor: f.avatarColor });
+      }
+    }
     return [...map.values()];
-  }, [groups, actorUserId, actorName]);
+  }, [groups, actorUserId, actorName, balancesQuery.data]);
 
   const handleCreateGroup = async (payload: CreateSplitGroupRequest) => {
     const res = await client.splits.createGroup(orgId, payload);
     await invalidateAll();
     setSelectedGroupId(res.group.id);
-    setActiveTab("groups");
+    setActiveTab("group");
     showToast(`Created "${res.group.name}"`);
   };
 
@@ -193,6 +267,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     payload: CreateSplitExpenseRequest,
     recurring?: { cadence: RecurringCadence; nextRunDate: string } | null,
   ) => {
+    if (editingExpense) {
+      const { groupId: _groupId, ...rest } = payload;
+      void _groupId;
+      await client.splits.updateExpense(orgId, editingExpense.id, rest);
+      await invalidateAll();
+      setDetailExpense(null);
+      showToast(`Updated "${payload.description}"`);
+      return;
+    }
     await client.splits.createExpense(orgId, payload);
     if (recurring) {
       await client.splits.createRecurring(orgId, {
@@ -205,6 +288,64 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     }
     await invalidateAll();
     showToast(`Added "${payload.description}"`);
+  };
+
+  const handleDeletePayment = async (settlementId: string) => {
+    if (!window.confirm("Delete this payment? Balances will go back to what they were before it.")) return;
+    await client.splits.deleteSettlement(orgId, settlementId);
+    setOpenPaymentId(null);
+    await invalidateAll();
+    showToast("Payment deleted");
+  };
+
+  const handleRecurring = async (ruleId: string, body: { active?: boolean; nextRunDate?: string }) => {
+    await client.splits.updateRecurring(orgId, ruleId, body);
+    await invalidateAll();
+    showToast(
+      body.active === false ? "Recurring expense paused" : body.active ? "Recurring expense resumed" : "Next date updated",
+    );
+  };
+
+  const errText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+
+  const handleRemoveMember = async (groupId: string, userId: string, name: string) => {
+    const leaving = userId === actorUserId;
+    if (!window.confirm(leaving ? "Leave this group?" : `Remove ${name} from this group?`)) return;
+    try {
+      await client.splits.removeGroupMember(orgId, groupId, userId);
+    } catch (err) {
+      showToast(errText(err, leaving ? "Could not leave the group" : `Could not remove ${name}`));
+      return;
+    }
+    await invalidateAll();
+    if (leaving) goTab(isPhone ? "groups" : "dashboard");
+    showToast(leaving ? "You left the group" : `Removed ${name}`);
+  };
+
+  const handleRemoveFriend = async (userId: string, name: string) => {
+    if (!window.confirm(`Remove ${name} from your friends?`)) return;
+    try {
+      await client.splits.removeFriend(orgId, userId);
+    } catch (err) {
+      showToast(errText(err, `Could not remove ${name}`));
+      return;
+    }
+    await invalidateAll();
+    goTab(isPhone ? "friends" : "dashboard");
+    showToast(`Removed ${name}`);
+  };
+
+  const handleSaveGroup = async (groupId: string, body: UpdateSplitGroupRequest) => {
+    await client.splits.updateGroup(orgId, groupId, body);
+    await invalidateAll();
+    showToast("Group settings saved");
+  };
+
+  const handleDeleteGroup = async (groupId: string) => {
+    await client.splits.archiveGroup(orgId, groupId);
+    await invalidateAll();
+    goTab(window.matchMedia("(max-width: 767px)").matches ? "groups" : "dashboard");
+    showToast("Group deleted");
   };
 
   const handleSettleUp = async (payload: CreateSplitSettlementRequest) => {
@@ -250,6 +391,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     setInviteCodeInput("");
     setShowJoinInvite(false);
     setSelectedGroupId(res.group.id);
+    setActiveTab("group");
     await invalidateAll();
     showToast(`Joined "${res.group.name}"`);
   };
@@ -279,765 +421,1998 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
   if (orgLoading || !org) {
     return (
-      <div className="space-y-4">
-        <div className="h-28 animate-pulse rounded-3xl bg-muted" />
-        <div className="h-20 animate-pulse rounded-2xl bg-muted" />
-        <div className="h-20 animate-pulse rounded-2xl bg-muted" />
+      <div className="fixed inset-0 z-40 bg-white">
+        <div className="h-[50px] bg-[#5bc5a7]" />
       </div>
     );
   }
 
   const balances = balancesQuery.data;
-  const expenses = expensesQuery.data ?? [];
-  const monthBuckets = groupExpensesByMonth(expenses);
+  const allExpenses = expensesQuery.data ?? [];
+  const friends = balances?.friends ?? [];
+  const selectedFriend = friends.find((f) => f.userId === selectedFriendId) ?? null;
+  const expenses =
+    activeTab === "friend" && selectedFriend
+      ? allExpenses.filter(
+          (e) =>
+            e.payers.some((p) => p.userId === selectedFriend.userId) ||
+            e.shares.some((sh) => sh.userId === selectedFriend.userId),
+        )
+      : allExpenses;
+  const payments = (settlementsQuery.data ?? []).filter((p) =>
+    activeTab === "friend" && selectedFriend
+      ? p.fromUserId === selectedFriend.userId || p.toUserId === selectedFriend.userId
+      : true,
+  );
+  // Splitwise lists payments in the same month-grouped feed as expenses.
+  const monthBuckets = (() => {
+    type FeedItem =
+      | { kind: "expense"; date: string; exp: SplitExpense }
+      | { kind: "payment"; date: string; pay: SplitSettlement };
+    const items: FeedItem[] = [
+      ...expenses.map((exp) => ({ kind: "expense" as const, date: exp.expenseDate, exp })),
+      ...payments.map((pay) => ({ kind: "payment" as const, date: pay.settledAt, pay })),
+    ].sort((a, b) => b.date.localeCompare(a.date));
+    const labels = new Map(groupExpensesByMonth(expenses).map((b) => [b.monthKey, b.label]));
+    const buckets = new Map<string, { monthKey: string; label: string; items: FeedItem[] }>();
+    for (const it of items) {
+      const key = it.date.slice(0, 7);
+      if (!buckets.has(key)) {
+        const [y, m] = key.split("-").map(Number);
+        const label =
+          labels.get(key) ??
+          new Date(Date.UTC(y || 2026, (m || 1) - 1, 1)).toLocaleDateString(undefined, {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          });
+        buckets.set(key, { monthKey: key, label, items: [] });
+      }
+      buckets.get(key)!.items.push(it);
+    }
+    return [...buckets.values()].sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+  })();
+
+  const goTab = (t: TabId) => {
+    setActiveTab(t);
+    setSelectedGroupId(null);
+    setSelectedFriendId(null);
+  };
+  const goGroup = (id: string) => {
+    setActiveTab("group");
+    setSelectedFriendId(null);
+    setSelectedGroupId(id);
+  };
+  const goFriend = (id: string) => {
+    setActiveTab("friend");
+    setSelectedGroupId(null);
+    setSelectedFriendId(id);
+  };
+
+
+
+  // Splitwise: one open balance → straight to the payment; several → "Select a balance to settle".
+  const handleSettleUpClick = () => {
+    let options: SettleUpPrefill[] = [];
+    if (activeTab === "group" && selectedGroup) {
+      const all = groupBalancesQuery.data?.transfers ?? [];
+      const mine = all.filter((t) => t.fromUserId === actorUserId || t.toUserId === actorUserId);
+      options = (mine.length ? mine : all).map((t) => ({
+        groupId: selectedGroup.id,
+        fromUserId: t.fromUserId,
+        fromName: t.fromUserId === actorUserId ? "You" : (memberNames.get(t.fromUserId) ?? t.fromUserId),
+        toUserId: t.toUserId,
+        toName: t.toUserId === actorUserId ? "You" : (memberNames.get(t.toUserId) ?? t.toUserId),
+        currency: t.currency,
+        amountCents: t.amountCents,
+      }));
+      if (!options.length) return showToast("Everyone in this group is settled up!");
+    } else {
+      const pool = activeTab === "friend" && selectedFriend ? [selectedFriend] : friends;
+      for (const f of pool) {
+        for (const b of f.netBalances) {
+          if (b.amountCents === 0) continue;
+          const iOwe = b.amountCents < 0;
+          options.push({
+            groupId: f.sharedGroupIds[0] ?? null,
+            fromUserId: iOwe ? actorUserId : f.userId,
+            fromName: iOwe ? "You" : f.displayName,
+            toUserId: iOwe ? f.userId : actorUserId,
+            toName: iOwe ? f.displayName : "You",
+            currency: b.currency,
+            amountCents: Math.abs(b.amountCents),
+          });
+        }
+      }
+      if (!options.length) return showToast("You are all settled up!");
+    }
+    if (options.length === 1) setSettlePrefill(options[0]!);
+    else setSettleChoices(options);
+  };
+
+  // "Rahul owes you $20 in "Goa"" lines, from each group's simplified transfers.
+  const friendGroupLines = (f: (typeof friends)[number]) =>
+    f.sharedGroupIds.flatMap((gid) =>
+      (transfersByGroup.get(gid) ?? [])
+        .filter(
+          (t) =>
+            (t.fromUserId === f.userId && t.toUserId === actorUserId) ||
+            (t.toUserId === f.userId && t.fromUserId === actorUserId),
+        )
+        .map((t) => {
+          const g = groups.find((x) => x.id === gid)?.name ?? "a group";
+          return t.toUserId === actorUserId
+            ? `${f.displayName} owes you ${formatCents(t.amountCents, t.currency)} for "${g}"`
+            : `You owe ${f.displayName} ${formatCents(t.amountCents, t.currency)} for "${g}"`;
+        }),
+    );
+
+  const handleRemind = async (name: string, amountCents: number, currency: string) => {
+    const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on OpenSplit. Thanks!`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: "OpenSplit reminder", text });
+        return;
+      }
+    } catch {
+      return; // share sheet dismissed
+    }
+    await navigator.clipboard.writeText(text);
+    showToast(`Reminder for ${name} copied — paste it into a message`);
+  };
+
+  const owedFriends = friends.filter((f) => (f.netBalances[0]?.amountCents ?? 0) > 0);
+  const oweFriends = friends.filter((f) => (f.netBalances[0]?.amountCents ?? 0) < 0);
+
+  const title =
+    activeTab === "groups"
+      ? "Groups"
+      : activeTab === "friends"
+        ? "Friends"
+        : activeTab === "account"
+          ? "Account"
+          : activeTab === "dashboard"
+      ? "Dashboard"
+      : activeTab === "activity"
+        ? "Recent activity"
+        : activeTab === "all"
+          ? "All expenses"
+          : activeTab === "recurring"
+            ? "Recurring expenses"
+            : activeTab === "group"
+              ? (selectedGroup?.name ?? "Group")
+              : (selectedFriend?.displayName ?? "Friend");
+
+  const showExpenseFeed = activeTab === "all" || activeTab === "group" || activeTab === "friend";
 
   return (
-    <LazyMotion features={domAnimation}>
-      <div className="mx-auto max-w-5xl pb-20 md:pb-8">
-        {/* Top Hero Summary Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 360, damping: 30 }}
-          className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#1CC29F] via-[#17B393] to-teal-700 p-5 text-white shadow-lg"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-white/80">
-                Overall balance
-              </p>
-              <div className="mt-1 flex flex-wrap items-baseline gap-2">
-                {!balances || balances.overallBalances.length === 0 ? (
-                  <span className="text-2xl font-extrabold tracking-tight">All settled up</span>
-                ) : (
-                  balances.overallBalances.map((b) => (
-                    <span
-                      key={b.currency}
-                      className="text-2xl font-extrabold tabular-nums tracking-tight"
-                    >
-                      {b.amountCents >= 0 ? "+" : ""}
-                      {formatCents(b.amountCents, b.currency)}
-                    </span>
-                  ))
-                )}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium text-white/90">
-                <span>
-                  You are owed:{" "}
-                  <strong className="tabular-nums">
-                    {balances?.youAreOwed.length ? formatBalancesList(balances.youAreOwed) : "$0.00"}
-                  </strong>
-                </span>
-                <span>·</span>
-                <span>
-                  You owe:{" "}
-                  <strong className="tabular-nums">
-                    {balances?.youOwe.length ? formatBalancesList(balances.youOwe) : "$0.00"}
-                  </strong>
-                </span>
-              </div>
-            </div>
+    <div
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-white text-[#333]"
+      style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif", colorScheme: "light" }}
+    >
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap"
+      />
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCreateGroupOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
-              >
-                <Users className="h-3.5 w-3.5" /> New group
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddExpenseOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#149A7E] shadow-sm transition hover:bg-white/95 active:scale-95"
-              >
-                <Plus className="h-4 w-4 stroke-[2.5]" /> Add expense
-              </button>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Segmented Primary Tabs (Splitwise style) */}
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div className="relative inline-flex rounded-2xl bg-secondary p-1">
-            {(
-              [
-                { id: "groups", label: "Groups", icon: Users },
-                { id: "friends", label: "Friends", icon: Wallet },
-                { id: "activity", label: "Activity", icon: ActivityIcon },
-                { id: "recurring", label: "Recurring", icon: Repeat },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    if (tab.id !== "groups") setSelectedGroupId(null);
-                  }}
-                  className={cn(
-                    "relative z-10 flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm",
-                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                  )}
+      {/* ── Splitwise header bar ─────────────────────────────────── */}
+      <header className="shrink-0 border-b border-[#48be9d] bg-[#5bc5a7] pt-safe max-md:hidden text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+        <div className="mx-auto flex h-[50px] max-w-[1110px] items-center justify-between px-4">
+          <button
+            type="button"
+            onClick={() => goTab("dashboard")}
+            className="flex items-center gap-2 text-[22px] font-bold tracking-tight"
+          >
+            <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[4px] bg-white">
+              <span className="absolute inset-0 bg-[linear-gradient(135deg,#5bc5a7_0_50%,#1a2b3c_50%_100%)] opacity-90" />
+              <span className="absolute inset-[5px] rotate-45 rounded-[2px] bg-white/90" />
+            </span>
+            OpenSplit
+          </button>
+          <div className="relative flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen(true);
+              setSearchQ("");
+            }}
+            aria-label="Search"
+            className="rounded-[3px] p-1.5 hover:bg-black/10"
+          >
+            <Search className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-[14px] font-bold hover:bg-black/10"
+          >
+            <span
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white/25 text-[11px]"
+              aria-hidden
+            >
+              {actorName.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="hidden sm:inline">{actorName}</span>
+            <ChevronDown className="h-4 w-4" />
+          </button>
+          <AnimatePresence>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                <motion.ul
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.12 }}
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-[200px] rounded-[4px] border border-black/20 bg-white py-1 text-[14px] font-normal text-[#333] shadow-[0_5px_10px_rgba(0,0,0,0.2)] before:absolute before:-top-[7px] before:right-4 before:border-x-[7px] before:border-b-[7px] before:border-x-transparent before:border-b-white"
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="opensplitMainTab"
-                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 -z-10 rounded-xl bg-background shadow-xs"
-                    />
-                  )}
-                  <Icon className="h-4 w-4" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="hidden items-center gap-2 sm:flex">
-            <button
-              type="button"
-              onClick={() => setShowJoinInvite((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
-            >
-              <UserPlus className="h-3.5 w-3.5" /> Join code
-            </button>
-            <button
-              type="button"
-              onClick={() => handleExportCsv(selectedGroupId ?? undefined)}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
-            >
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </button>
+                  {(
+                    [
+                      ["Your account", () => goTab("account")],
+                      ["Create a group", () => setCreateGroupOpen(true)],
+                      ["Join with invite code", () => setShowJoinInvite(true)],
+                      ["Export as CSV", () => handleExportCsv(selectedGroupId ?? undefined)],
+                      ["Back to console", () => (window.location.href = `/orgs/${orgSlug}`)],
+                    ] as const
+                  ).map(([label, fn]) => (
+                    <li key={label}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          fn();
+                        }}
+                        className="block w-full px-4 py-1 text-left hover:bg-[#5bc5a7] hover:text-white"
+                      >
+                        {label}
+                      </button>
+                    </li>
+                  ))}
+                </motion.ul>
+              </>
+            )}
+          </AnimatePresence>
           </div>
         </div>
+      </header>
 
-        {/* Join by Invite Code inline bar */}
-        <AnimatePresence>
-          {showJoinInvite && (
-            <motion.form
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              onSubmit={handleJoinInvite}
-              className="mb-4 flex items-center gap-2 overflow-hidden rounded-2xl border bg-card p-3"
+      {/* ── Phone header (Splitwise app: white bar, icons per tab) ─── */}
+      <header className="flex h-[50px] shrink-0 items-center justify-between border-b border-[#e5e5e5] bg-white px-1 pt-safe text-[#333] md:hidden">
+        <div className="flex min-w-0 items-center">
+          {(activeTab === "group" || activeTab === "friend" || activeTab === "all" || activeTab === "recurring") && (
+            <button
+              type="button"
+              aria-label="Back"
+              onClick={() => goTab(activeTab === "friend" ? "friends" : activeTab === "group" ? "groups" : "account")}
+              className="p-2.5 text-[#5bc5a7]"
             >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+          )}
+          {(activeTab === "all" || activeTab === "recurring") && (
+            <span className="truncate text-[17px] font-bold">{title}</span>
+          )}
+        </div>
+        <div className="flex items-center text-[#5bc5a7]">
+          {(activeTab === "groups" || activeTab === "friends" || activeTab === "activity" || activeTab === "dashboard") && (
+            <button
+              type="button"
+              aria-label="Search"
+              onClick={() => {
+                setSearchOpen(true);
+                setSearchQ("");
+              }}
+              className="p-2.5"
+            >
+              <Search className="h-[22px] w-[22px]" />
+            </button>
+          )}
+          {(activeTab === "groups" || activeTab === "dashboard") && (
+            <button type="button" aria-label="Create group" onClick={() => setCreateGroupOpen(true)} className="p-2.5">
+              <Users className="h-[22px] w-[22px]" />
+            </button>
+          )}
+          {activeTab === "friends" && (
+            <button type="button" aria-label="Add friends" onClick={() => setAddFriendOpen(true)} className="p-2.5">
+              <UserPlus className="h-[22px] w-[22px]" />
+            </button>
+          )}
+          {activeTab === "group" && selectedGroup && (
+            <button type="button" aria-label="Group settings" onClick={() => setSettingsGroup(selectedGroup)} className="p-2.5">
+              <Settings className="h-[22px] w-[22px]" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Search overlay */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="fixed inset-0 z-[65] flex flex-col bg-white"
+          >
+            <div className="flex items-center gap-2 border-b border-[#ddd] bg-[#5bc5a7] px-3 pt-safe text-white">
+              <Search className="h-5 w-5 shrink-0" />
               <input
-                type="text"
-                value={inviteCodeInput}
-                onChange={(e) => setInviteCodeInput(e.target.value)}
-                placeholder="Paste group invite code…"
-                className="flex-1 rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
+                autoFocus
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setSearchOpen(false)}
+                placeholder="Search groups, friends, expenses"
+                className="h-[50px] min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/70"
               />
-              <button
-                type="submit"
-                className="rounded-xl bg-[#1CC29F] px-4 py-2 text-xs font-bold text-white"
-              >
-                Join group
+              <button type="button" onClick={() => setSearchOpen(false)} className="px-2 text-[15px] font-bold">
+                Cancel
               </button>
-            </motion.form>
-          )}
-        </AnimatePresence>
-
-        {/* Main Content Switcher */}
-        <AnimatePresence mode="wait">
-          {/* ── GROUPS LIST ─────────────────────────────────────────── */}
-          {activeTab === "groups" && !selectedGroup && (
-            <motion.div
-              key="groups-list"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.16 }}
-              className="space-y-3"
-            >
-              {groups.length === 0 ? (
-                <div className="flex flex-col items-center rounded-3xl border border-dashed bg-card/50 px-6 py-14 text-center">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1CC29F]/15 text-2xl">
-                    ✨
-                  </div>
-                  <h3 className="text-base font-bold">Start your first group</h3>
-                  <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                    Split trips, apartment bills, or dinners with zero daily limits and automatic
-                    debt simplification.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setCreateGroupOpen(true)}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#1CC29F] px-5 py-2.5 text-sm font-bold text-white shadow-md transition active:scale-95"
-                  >
-                    <Plus className="h-4 w-4" /> Create a group
-                  </button>
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {groups.map((group, idx) => {
-                    const summary = balances?.groups.find((g) => g.groupId === group.id);
-                    const meta = GROUP_TYPE_META[group.type] ?? GROUP_TYPE_META.other;
-                    const primaryBal = summary?.actorBalances[0];
-                    return (
-                      <motion.button
-                        key={group.id}
+            </div>
+            <div className="mx-auto w-full max-w-[700px] flex-1 overflow-y-auto">
+              {(() => {
+                const q = searchQ.trim().toLowerCase();
+                if (!q)
+                  return <p className="px-4 py-10 text-center text-[14px] text-[#999]">Type to search your groups, friends and expenses.</p>;
+                const gs = groups.filter((g) => g.name.toLowerCase().includes(q));
+                const fs = friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q));
+                const es = (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
+                if (!gs.length && !fs.length && !es.length)
+                  return <p className="px-4 py-10 text-center text-[14px] text-[#999]">No results for &ldquo;{searchQ}&rdquo;</p>;
+                const head = (t: string) => <p className="bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[#999]">{t}</p>;
+                const close = () => setSearchOpen(false);
+                return (
+                  <>
+                    {gs.length > 0 && head("Groups")}
+                    {gs.map((g) => (
+                      <button key={g.id} type="button" onClick={() => { goGroup(g.id); close(); }} className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]">
+                        <GroupAvatar type={g.type} size={36} />
+                        <span className="text-[15px] font-bold">{g.name}</span>
+                      </button>
+                    ))}
+                    {fs.length > 0 && head("Friends")}
+                    {fs.map((f) => (
+                      <button key={f.userId} type="button" onClick={() => { goFriend(f.userId); close(); }} className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]">
+                        <Avatar name={f.displayName} color={f.avatarColor} size={36} />
+                        <span className="text-[15px] font-bold">{f.displayName}</span>
+                      </button>
+                    ))}
+                    {es.length > 0 && head("Expenses")}
+                    {es.map((e) => (
+                      <button
+                        key={e.id}
                         type="button"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: idx * 0.04, type: "spring", stiffness: 360, damping: 28 }}
-                        whileTap={{ scale: 0.985 }}
-                        onClick={() => setSelectedGroupId(group.id)}
-                        className="group flex items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-xs transition hover:border-[#1CC29F]/50 hover:shadow-md"
+                        onClick={() => {
+                          if (e.groupId) goGroup(e.groupId);
+                          else goTab("all");
+                          setDetailExpense(e);
+                          close();
+                        }}
+                        className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2.5 text-left hover:bg-[#f6f6f6]"
                       >
-                        <div
-                          className={cn(
-                            "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl text-white shadow-sm",
-                            meta.gradient,
-                          )}
-                        >
-                          {meta.emoji}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="truncate text-base font-bold group-hover:text-[#1CC29F]">
-                            {group.name}
-                          </h3>
-                          <p className="text-xs text-muted-foreground">
-                            {group.members.length}{" "}
-                            {group.members.length === 1 ? "member" : "members"} ·{" "}
-                            {group.defaultCurrency}
-                          </p>
-                          <div className="mt-1.5 text-xs font-semibold tabular-nums">
-                            {!primaryBal ? (
-                              <span className="text-muted-foreground">Settled up</span>
-                            ) : primaryBal.amountCents > 0 ? (
-                              <span className="text-[#1CC29F]">
-                                you are owed {formatCents(primaryBal.amountCents, primaryBal.currency)}
-                              </span>
-                            ) : (
-                              <span className="text-[#FF652F]">
-                                you owe {formatCents(-primaryBal.amountCents, primaryBal.currency)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              )}
-            </motion.div>
-          )}
+                        <span className="flex h-9 w-9 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">
+                          {(CATEGORY_META[e.category] ?? CATEGORY_META.general).emoji}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-bold">{e.description}</span>
+                          <span className="text-[12px] text-[#999]">
+                            {e.expenseDate}
+                            {e.groupId ? ` · ${groups.find((g) => g.id === e.groupId)?.name ?? ""}` : ""}
+                          </span>
+                        </span>
+                        <span className="text-[14px] font-bold">{formatCents(e.amountCents, e.currency)}</span>
+                      </button>
+                    ))}
+                  </>
+                );
+              })()}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          {/* ── GROUP DETAIL VIEW ───────────────────────────────────── */}
-          {activeTab === "groups" && selectedGroup && (
-            <motion.div
-              key={`group-${selectedGroup.id}`}
-              initial={{ opacity: 0, x: 18 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -18 }}
-              transition={{ type: "spring", stiffness: 380, damping: 32 }}
-              className="space-y-5"
-            >
-              {/* Group Cover Header */}
-              <div className="overflow-hidden rounded-3xl border bg-card shadow-xs">
-                <div
-                  className={cn(
-                    "bg-gradient-to-r p-5 text-white",
-                    (GROUP_TYPE_META[selectedGroup.type] ?? GROUP_TYPE_META.other).gradient,
-                  )}
-                >
+      {/* Splitwise flash message */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.text}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="shrink-0 overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#d6e9c6] bg-[#dff0d8] px-4 py-2 text-[14px] text-[#468847]">
+              <span className="mx-auto flex max-w-[1110px] flex-1 items-center gap-2">
+                <Check className="h-4 w-4" />
+                {toast.text}
+                {toast.undoExpenseId && (
                   <button
                     type="button"
-                    onClick={() => setSelectedGroupId(null)}
-                    className="mb-3 inline-flex items-center gap-1 rounded-full bg-black/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-black/30"
+                    onClick={() => handleRestoreExpense(toast.undoExpenseId!)}
+                    className="font-bold underline"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" /> All groups
+                    Undo
                   </button>
-                  <div className="flex items-end justify-between gap-3">
-                    <div>
-                      <h2 className="text-2xl font-extrabold tracking-tight">
-                        {selectedGroup.name}
-                      </h2>
-                      <p className="mt-0.5 text-xs text-white/85">
-                        {selectedGroup.members.map((m) => m.displayName).join(", ")}
-                      </p>
-                    </div>
-                    <span className="text-3xl">
-                      {(GROUP_TYPE_META[selectedGroup.type] ?? GROUP_TYPE_META.other).emoji}
-                    </span>
+                )}
+              </span>
+              <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="text-[18px] leading-none opacity-50 hover:opacity-100">
+                ×
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-[1110px] items-start">
+          {/* ── Left navigation ─────────────────────────────────── */}
+          <nav className="sticky top-0 hidden w-[200px] shrink-0 pt-4 pr-3 text-[14px] md:block">
+            <SideLink active={activeTab === "dashboard"} onClick={() => goTab("dashboard")}>
+              <LayoutGrid className="h-4 w-4 text-[#5bc5a7]" /> Dashboard
+            </SideLink>
+            <SideLink active={activeTab === "activity"} onClick={() => goTab("activity")}>
+              <Flag className="h-4 w-4 text-[#5bc5a7]" /> Recent activity
+            </SideLink>
+            <SideLink active={activeTab === "all"} onClick={() => goTab("all")}>
+              <List className="h-4 w-4 text-[#999]" /> All expenses
+            </SideLink>
+            <SideLink active={activeTab === "recurring"} onClick={() => goTab("recurring")}>
+              <Repeat className="h-4 w-4 text-[#999]" /> Recurring
+            </SideLink>
+
+            <SideHeader label="Groups" onAdd={() => setCreateGroupOpen(true)} />
+            {groups.length === 0 ? (
+              <p className="px-2 py-1 text-[12px] text-[#999]">You do not have any groups yet.</p>
+            ) : (
+              groups.map((g) => (
+                <SideLink
+                  key={g.id}
+                  small
+                  active={activeTab === "group" && selectedGroupId === g.id}
+                  onClick={() => goGroup(g.id)}
+                >
+                  <Tag className="h-3.5 w-3.5 text-[#999]" />
+                  <span className="truncate">{g.name}</span>
+                </SideLink>
+              ))
+            )}
+
+            <SideHeader label="Friends" onAdd={() => setShowJoinInvite((v) => !v)} />
+            {friends.length === 0 ? (
+              <p className="px-2 py-1 text-[12px] text-[#999]">You have not added any friends yet.</p>
+            ) : (
+              friends.map((f) => (
+                <SideLink
+                  key={f.userId}
+                  small
+                  active={activeTab === "friend" && selectedFriendId === f.userId}
+                  onClick={() => goFriend(f.userId)}
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-[#999]" />
+                  <span className="truncate">{f.displayName}</span>
+                </SideLink>
+              ))
+            )}
+
+            {/* Invite box */}
+            <div className="mt-5 overflow-hidden rounded-[3px] border border-[#ddd]">
+              <div className="bg-[linear-gradient(90deg,#5bc5a7,#1cc29f)] px-2.5 py-1.5 text-[12px] font-bold text-white">
+                Join a group
+              </div>
+              <form onSubmit={handleJoinInvite} className="space-y-2 p-2.5">
+                <input
+                  type="text"
+                  value={inviteCodeInput}
+                  onChange={(e) => setInviteCodeInput(e.target.value)}
+                  placeholder="Enter an invite code"
+                  className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[12px] outline-none focus:border-[#5bc5a7]"
+                />
+                <button type="submit" className={cn(SW_BTN, SW_BTN_GREY, "w-full text-[12px]")}>
+                  Join
+                </button>
+              </form>
+            </div>
+          </nav>
+
+          {/* ── Center column ───────────────────────────────────── */}
+          <main className="min-h-[calc(100dvh-50px)] min-w-0 flex-1 border-x border-[#ddd] shadow-[0_0_12px_rgba(0,0,0,0.12)]">
+            {/* ── Phone group header (Splitwise app) ─────────────── */}
+            {activeTab === "group" && selectedGroup && (
+              <div className="md:hidden">
+                <div className="h-24 bg-[linear-gradient(135deg,#5bc5a7,#2e8f75)]" />
+                <div className="px-4">
+                  <div className="-mt-9 inline-block rounded-[6px] border-4 border-white">
+                    <GroupAvatar type={selectedGroup.type} size={64} />
+                  </div>
+                  <h1 className="mt-1 text-[22px] font-bold leading-tight">{selectedGroup.name}</h1>
+                  <div className="mt-1 space-y-0.5 text-[14px]">
+                    {(() => {
+                      const mine = (groupBalancesQuery.data?.transfers ?? []).filter(
+                        (t) => t.fromUserId === actorUserId || t.toUserId === actorUserId,
+                      );
+                      if (mine.length === 0)
+                        return <p className="text-[#999]">You are all settled up in this group.</p>;
+                      return mine.map((t, i) =>
+                        t.fromUserId === actorUserId ? (
+                          <p key={i} className="text-[#ff652f]">
+                            You owe {memberNames.get(t.toUserId)} {formatCents(t.amountCents, t.currency)}
+                          </p>
+                        ) : (
+                          <p key={i} className="text-[#5bc5a7]">
+                            {memberNames.get(t.fromUserId)} owes you {formatCents(t.amountCents, t.currency)}
+                          </p>
+                        ),
+                      );
+                    })()}
+                  </div>
+                  <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button type="button" onClick={handleSettleUpClick} className="shrink-0 rounded-[6px] bg-[#ff652f] px-4 py-2 text-[14px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+                      Settle up
+                    </button>
+                    {(
+                      [
+                        ["balances", "Balances"],
+                        ["totals", "Totals"],
+                        ["charts", "Charts"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setGroupPanel((p) => (p === id ? null : id))}
+                        className={cn(
+                          "shrink-0 rounded-[6px] border px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+                          groupPanel === id ? "border-[#5bc5a7] bg-[#e8f7f2] text-[#2f8f73]" : "border-[#ddd] bg-white text-[#333]",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => handleCopyInvite(selectedGroup.inviteCode)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                      Invite
+                    </button>
+                    <button type="button" onClick={() => setSettingsGroup(selectedGroup)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                      Settings
+                    </button>
+                    <button type="button" onClick={() => handleExportCsv(selectedGroup.id)} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                      Export
+                    </button>
                   </div>
                 </div>
-
-                {/* Splitwise Horizontal Action Pill Bar */}
-                <div className="flex gap-2 overflow-x-auto border-t bg-card px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const firstTransfer = groupBalancesQuery.data?.transfers[0];
-                      if (firstTransfer) {
-                        setSettlePrefill({
-                          groupId: selectedGroup.id,
-                          fromUserId: firstTransfer.fromUserId,
-                          fromName: memberNames.get(firstTransfer.fromUserId) ?? firstTransfer.fromUserId,
-                          toUserId: firstTransfer.toUserId,
-                          toName: memberNames.get(firstTransfer.toUserId) ?? firstTransfer.toUserId,
-                          currency: firstTransfer.currency,
-                          amountCents: firstTransfer.amountCents,
-                        });
-                      } else {
-                        showToast("Everyone in this group is already settled up!");
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FF652F] px-4 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95"
-                  >
-                    <Scale className="h-3.5 w-3.5" /> Settle up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddMember((v) => !v)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-secondary/50 px-3.5 py-1.5 text-xs font-semibold transition active:scale-95"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" /> Add member
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-secondary/50 px-3.5 py-1.5 text-xs font-semibold transition active:scale-95"
-                  >
-                    <Copy className="h-3.5 w-3.5" /> Invite code
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv(selectedGroup.id)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-secondary/50 px-3.5 py-1.5 text-xs font-semibold transition active:scale-95"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Export CSV
-                  </button>
-                </div>
-
-                {/* Inline Add Member form */}
-                <AnimatePresence>
-                  {showAddMember && (
-                    <motion.form
+                <AnimatePresence initial={false}>
+                  {groupPanel && (
+                    <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      onSubmit={handleAddMember}
-                      className="flex items-center gap-2 overflow-hidden border-t bg-secondary/30 px-4 py-3"
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      className="overflow-hidden border-y border-[#eee] bg-[#fafafa]"
                     >
-                      <input
-                        type="text"
-                        value={addMemberName}
-                        onChange={(e) => setAddMemberName(e.target.value)}
-                        placeholder="Friend's name"
-                        className="flex-1 rounded-xl border bg-background px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-xl bg-[#1CC29F] px-4 py-1.5 text-xs font-bold text-white"
-                      >
-                        Add
-                      </button>
-                    </motion.form>
+                      {groupPanel === "charts" ? (
+                        <div className="px-4 py-3">
+                          <CategoryChart expenses={allExpenses} />
+                        </div>
+                      ) : groupPanel === "balances" ? (
+                        <div className="space-y-2.5 px-4 py-3">
+                          {(groupBalancesQuery.data?.members ?? []).map((m) => {
+                            const b = m.balances[0];
+                            return (
+                              <div key={m.userId} className="flex items-center gap-3 text-[14px]">
+                                <Avatar name={m.displayName} color={m.avatarColor} size={32} />
+                                <span>
+                                  <strong>{m.userId === actorUserId ? "You" : m.displayName}</strong>{" "}
+                                  {!b || b.amountCents === 0 ? (
+                                    <span className="text-[#999]">{m.userId === actorUserId ? "are" : "is"} settled up</span>
+                                  ) : b.amountCents > 0 ? (
+                                    <span className="text-[#5bc5a7]">get{m.userId === actorUserId ? "" : "s"} back {formatCents(b.amountCents, b.currency)}</span>
+                                  ) : (
+                                    <span className="text-[#ff652f]">owe{m.userId === actorUserId ? "" : "s"} {formatCents(-b.amountCents, b.currency)}</span>
+                                  )}
+                                </span>
+                                {m.userId !== actorUserId && (!b || b.amountCents === 0) && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove ${m.displayName} from group`}
+                                    onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
+                                    className="ml-auto px-2 text-[18px] leading-none text-[#ccc]"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <button type="button" onClick={() => setShowAddMember((v) => !v)} className="text-[13px] text-[#0088cc]">
+                            + Add people to group
+                          </button>
+                          {showAddMember && (
+                            <form onSubmit={handleAddMember} className="flex gap-2">
+                              <input autoFocus type="text" value={addMemberName} onChange={(e) => setAddMemberName(e.target.value)} placeholder="Name" className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]" />
+                              <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>Add</button>
+                            </form>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-3 px-4 py-3 text-[14px]">
+                          {(() => {
+                            const sum = (pick: (e: SplitExpense) => number) => {
+                              const m = new Map<string, number>();
+                              for (const e of allExpenses) m.set(e.currency, (m.get(e.currency) ?? 0) + pick(e));
+                              const list = [...m.entries()].filter(([, v]) => v !== 0).map(([currency, amountCents]) => ({ currency, amountCents }));
+                              return list.length ? formatBalancesList(list) : formatCents(0);
+                            };
+                            return (
+                              <>
+                                <div>
+                                  <p className="text-[12px] font-bold uppercase text-[#999]">Total group spending</p>
+                                  <p className="text-[24px] font-bold">{sum((e) => e.amountCents)}</p>
+                                </div>
+                                <div>
+                                  <p className="text-[12px] font-bold uppercase text-[#999]">Total you paid for</p>
+                                  <p className="text-[20px] font-bold text-[#5bc5a7]">
+                                    {sum((e) => e.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[12px] font-bold uppercase text-[#999]">Your total share</p>
+                                  <p className="text-[20px] font-bold text-[#ff652f]">
+                                    {sum((e) => e.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0)}
+                                  </p>
+                                </div>
+                              </>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </motion.div>
                   )}
                 </AnimatePresence>
               </div>
+            )}
 
-              {/* Simplified Debts Card */}
-              <div className="rounded-2xl border bg-card p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    <Sparkles className="h-3.5 w-3.5 text-[#1CC29F]" /> Simplified balances
-                  </h3>
-                  {groupBalancesQuery.data?.totalSpent.length ? (
-                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                      Total spent: {formatBalancesList(groupBalancesQuery.data.totalSpent)}
-                    </span>
-                  ) : null}
-                </div>
-
-                {!groupBalancesQuery.data || groupBalancesQuery.data.transfers.length === 0 ? (
-                  <p className="text-sm font-medium text-[#1CC29F]">
-                    ✓ Everyone in {selectedGroup.name} is settled up!
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {groupBalancesQuery.data.transfers.map((t, idx) => {
-                      const fromName = memberNames.get(t.fromUserId) ?? t.fromUserId;
-                      const toName = memberNames.get(t.toUserId) ?? t.toUserId;
-                      return (
-                        <div
-                          key={`${t.fromUserId}-${t.toUserId}-${t.currency}-${idx}`}
-                          className="flex items-center justify-between gap-3 rounded-xl bg-secondary/45 px-3.5 py-2.5"
-                        >
-                          <p className="text-sm">
-                            <strong>{fromName}</strong> owes <strong>{toName}</strong>{" "}
-                            <span className="font-bold tabular-nums text-[#FF652F]">
-                              {formatCents(t.amountCents, t.currency)}
-                            </span>
+            {/* ── Phone friend header ───────────────────────────── */}
+            {activeTab === "friend" && selectedFriend && (
+              <div className="md:hidden">
+                <div className="h-24" style={{ background: `linear-gradient(135deg, ${selectedFriend.avatarColor}, #2e8f75)` }} />
+                <div className="px-4">
+                  <div className="-mt-9 inline-block rounded-full border-4 border-white">
+                    <Avatar name={selectedFriend.displayName} color={selectedFriend.avatarColor} size={64} />
+                  </div>
+                  <h1 className="mt-1 text-[22px] font-bold leading-tight">{selectedFriend.displayName}</h1>
+                  <div className="mt-1 text-[14px]">
+                    {selectedFriend.netBalances.filter((b) => b.amountCents !== 0).length === 0 ? (
+                      <p className="text-[#999]">You are all settled up.</p>
+                    ) : (
+                      selectedFriend.netBalances
+                        .filter((b) => b.amountCents !== 0)
+                        .map((b) => (
+                          <p key={b.currency} className={b.amountCents > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]"}>
+                            {b.amountCents > 0
+                              ? `${selectedFriend.displayName} owes you `
+                              : `You owe ${selectedFriend.displayName} `}
+                            <strong>{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
                           </p>
+                        ))
+                    )}
+                  </div>
+                  <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button type="button" onClick={handleSettleUpClick} className="shrink-0 rounded-[6px] bg-[#ff652f] px-4 py-2 text-[14px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+                      Settle up
+                    </button>
+                    {selectedFriend.netBalances
+                      .filter((b) => b.amountCents > 0)
+                      .slice(0, 1)
+                      .map((b) => (
+                        <button
+                          key={b.currency}
+                          type="button"
+                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
+                          className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                        >
+                          Remind…
+                        </button>
+                      ))}
+                    <button type="button" onClick={() => handleExportCsv()} className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                      Export
+                    </button>
+                    {selectedFriend.sharedGroupIds.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
+                        className="shrink-0 rounded-[6px] border border-[#ddd] bg-white px-4 py-2 text-[14px] font-bold text-[#b94a48] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                      >
+                        Remove friend
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Top bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ddd] bg-[#eee] px-4 py-3 max-md:hidden">
+              <div className="flex min-w-0 items-center gap-3">
+                {activeTab === "group" && selectedGroup && (
+                  <GroupAvatar type={selectedGroup.type} size={48} />
+                )}
+                {activeTab === "friend" && selectedFriend && (
+                  <Avatar name={selectedFriend.displayName} color={selectedFriend.avatarColor} size={48} />
+                )}
+                <div className="min-w-0">
+                  <h1 className="truncate text-[24px] font-bold leading-tight">{title}</h1>
+                  {activeTab === "group" && selectedGroup && (
+                    <p className="text-[12px] text-[#999]">
+                      {selectedGroup.members.length} people ·{" "}
+                      <button
+                        type="button"
+                        onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
+                        className="text-[#0088cc] hover:underline"
+                      >
+                        copy invite code
+                      </button>{" "}
+                      ·{" "}
+                      <button
+                        type="button"
+                        onClick={() => setSettingsGroup(selectedGroup)}
+                        className="text-[#0088cc] hover:underline"
+                      >
+                        settings
+                      </button>
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAddExpenseOpen(true)}
+                  className={cn(SW_BTN, SW_BTN_ORANGE, "max-md:hidden")}
+                >
+                  Add an expense
+                </button>
+                <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
+                  Settle up
+                </button>
+              </div>
+            </div>
+
+            {/* ── GROUPS TAB (Splitwise app) ─────────────────────── */}
+            {(activeTab === "groups" || (isPhone && activeTab === "dashboard")) && (
+              <div>
+                <OverallLine balances={balances?.overallBalances ?? []} onFilter={() => setShowSettled((v) => !v)} filterOn={showSettled} />
+                {groups.length === 0 ? (
+                  <EmptyTab
+                    emoji="👥"
+                    title="No groups yet"
+                    body="Groups make it easy to split apartment bills, trips and more."
+                    action="Start a new group"
+                    onAction={() => setCreateGroupOpen(true)}
+                  />
+                ) : (
+                  (() => {
+                    const withBal = (g: SplitGroup) =>
+                      (balances?.groups.find((x) => x.groupId === g.id)?.actorBalances ?? []).filter((b) => b.amountCents !== 0);
+                    // Splitwise hides only groups settled up for a while (30 days here).
+                    const stale = (g: SplitGroup) => Date.now() - new Date(g.updatedAt).getTime() > 30 * 864e5;
+                    const open = groups.filter((g) => withBal(g).length > 0 || !stale(g));
+                    const settled = groups.filter((g) => withBal(g).length === 0 && stale(g));
+                    const visible = showSettled ? groups : open;
+                    return (
+                      <>
+                        {visible.map((g) => {
+                          const bals = withBal(g);
+                          return (
+                            <button
+                              key={g.id}
+                              type="button"
+                              onClick={() => goGroup(g.id)}
+                              className="flex w-full items-start gap-4 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                            >
+                              <GroupAvatar type={g.type} size={64} rounded={12} />
+                              <div className="min-w-0 flex-1 pt-1">
+                                <p className="truncate text-[17px] font-bold">{g.name}</p>
+                                {bals.length === 0 ? (
+                                  <p className="text-[13px] text-[#999]">settled up</p>
+                                ) : (
+                                  bals.map((b) => (
+                                    <p key={b.currency} className={cn("text-[13px]", b.amountCents > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]")}>
+                                      {b.amountCents > 0 ? "you are owed " : "you owe "}
+                                      <strong>{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
+                                    </p>
+                                  ))
+                                )}
+                                {(() => {
+                                  const lines = (transfersByGroup.get(g.id) ?? []).filter(
+                                    (t) => t.fromUserId === actorUserId || t.toUserId === actorUserId,
+                                  );
+                                  return (
+                                    <>
+                                      {lines.slice(0, 2).map((t, i) => (
+                                        <p key={i} className="truncate text-[12px] text-[#999]">
+                                          {t.toUserId === actorUserId
+                                            ? `${memberNames.get(t.fromUserId) ?? "Someone"} owes you `
+                                            : `You owe ${memberNames.get(t.toUserId) ?? "someone"} `}
+                                          <span className={t.toUserId === actorUserId ? "text-[#5bc5a7]" : "text-[#ff652f]"}>
+                                            {formatCents(t.amountCents, t.currency)}
+                                          </span>
+                                        </p>
+                                      ))}
+                                      {lines.length > 2 && (
+                                        <p className="text-[12px] text-[#999]">Plus {lines.length - 2} more balance{lines.length - 2 === 1 ? "" : "s"}</p>
+                                      )}
+                                    </>
+                                  );
+                                })()}
+                              </div>
+                            </button>
+                          );
+                        })}
+                        {!showSettled && settled.length > 0 && (
+                          <div className="px-4 py-5 text-center">
+                            <p className="text-[13px] text-[#999]">
+                              Hiding groups that have been settled up over one month.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setShowSettled(true)}
+                              className="mt-2 rounded-[6px] border border-[#ccc] px-4 py-1.5 text-[14px] font-bold text-[#5bc5a7]"
+                            >
+                              Show {settled.length} settled-up group{settled.length === 1 ? "" : "s"}
+                            </button>
+                          </div>
+                        )}
+                        <div className="px-4 pb-28 pt-4 text-center">
                           <button
                             type="button"
-                            onClick={() =>
-                              setSettlePrefill({
-                                groupId: selectedGroup.id,
-                                fromUserId: t.fromUserId,
-                                fromName,
-                                toUserId: t.toUserId,
-                                toName,
-                                currency: t.currency,
-                                amountCents: t.amountCents,
-                              })
-                            }
-                            className="shrink-0 rounded-full bg-[#1CC29F]/15 px-3 py-1 text-xs font-bold text-[#149A7E] transition hover:bg-[#1CC29F] hover:text-white active:scale-95 dark:text-[#1CC29F]"
+                            onClick={() => setCreateGroupOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-[6px] border border-[#5bc5a7] px-4 py-2 text-[15px] font-bold text-[#5bc5a7]"
                           >
-                            Settle
+                            <Users className="h-4 w-4" /> Start a new group
                           </button>
                         </div>
+                      </>
+                    );
+                  })()
+                )}
+              </div>
+            )}
+
+            {/* ── FRIENDS TAB ───────────────────────────────────── */}
+            {activeTab === "friends" && (
+              <div>
+                <OverallLine balances={balances?.overallBalances ?? []} onFilter={() => setShowSettled((v) => !v)} filterOn={showSettled} />
+                {friends.length === 0 ? (
+                  <EmptyTab
+                    emoji="🙋"
+                    title="No friends yet"
+                    body="Add friends to a group and they show up here with what you owe each other."
+                    action="Add friends"
+                    onAction={() => setAddFriendOpen(true)}
+                  />
+                ) : (
+                  (() => {
+                    const open = friends.filter((f) => f.netBalances.some((b) => b.amountCents !== 0));
+                    const settled = friends.filter((f) => !f.netBalances.some((b) => b.amountCents !== 0));
+                    const visible = showSettled ? friends : open;
+                    return (
+                      <>
+                        {visible.map((f) => {
+                          const b = f.netBalances.find((x) => x.amountCents !== 0);
+                          const sharedNames = f.sharedGroupIds
+                            .map((id) => groups.find((g) => g.id === id)?.name)
+                            .filter(Boolean)
+                            .slice(0, 2);
+                          return (
+                            <button
+                              key={f.userId}
+                              type="button"
+                              onClick={() => goFriend(f.userId)}
+                              className="flex w-full items-center gap-4 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                            >
+                              <Avatar name={f.displayName} color={f.avatarColor} size={48} />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[17px] font-bold">{f.displayName}</p>
+                                {(() => {
+                                  const lines = f.sharedGroupIds.flatMap((gid) =>
+                                    (transfersByGroup.get(gid) ?? [])
+                                      .filter(
+                                        (t) =>
+                                          (t.fromUserId === f.userId && t.toUserId === actorUserId) ||
+                                          (t.toUserId === f.userId && t.fromUserId === actorUserId),
+                                      )
+                                      .map((t) => ({ t, gname: groups.find((g) => g.id === gid)?.name ?? "a group" })),
+                                  );
+                                  if (lines.length === 0)
+                                    return sharedNames.length > 0 ? (
+                                      <p className="truncate text-[12px] text-[#999]">in {sharedNames.join(", ")}</p>
+                                    ) : null;
+                                  return lines.slice(0, 2).map(({ t, gname }, i) => (
+                                    <p key={i} className="truncate text-[12px] text-[#999]">
+                                      {t.toUserId === actorUserId ? `${f.displayName} owes you ` : `You owe ${f.displayName} `}
+                                      <span className={t.toUserId === actorUserId ? "text-[#5bc5a7]" : "text-[#ff652f]"}>
+                                        {formatCents(t.amountCents, t.currency)}
+                                      </span>{" "}
+                                      in &ldquo;{gname}&rdquo;
+                                    </p>
+                                  ));
+                                })()}
+                              </div>
+                              {!b ? (
+                                <span className="text-[13px] text-[#999]">settled up</span>
+                              ) : (
+                                <span className={cn("text-right text-[12px] leading-tight", b.amountCents > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]")}>
+                                  {b.amountCents > 0 ? "owes you" : "you owe"}
+                                  <br />
+                                  <strong className="text-[15px]">{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                        {!showSettled && settled.length > 0 && (
+                          <div className="px-4 py-5 text-center">
+                            <p className="text-[13px] text-[#999]">Hiding friends you have settled up with.</p>
+                            <button
+                              type="button"
+                              onClick={() => setShowSettled(true)}
+                              className="mt-2 rounded-[6px] border border-[#ccc] px-4 py-1.5 text-[14px] font-bold text-[#5bc5a7]"
+                            >
+                              Show {settled.length} settled-up friend{settled.length === 1 ? "" : "s"}
+                            </button>
+                          </div>
+                        )}
+                        <div className="px-4 pb-28 pt-4 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setAddFriendOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-[6px] border border-[#5bc5a7] px-4 py-2 text-[15px] font-bold text-[#5bc5a7]"
+                          >
+                            <UserPlus className="h-4 w-4" /> Add more friends
+                          </button>
+                        </div>
+                      </>
+                    );
+                  })()
+                )}
+              </div>
+            )}
+
+            {/* ── ACCOUNT TAB ───────────────────────────────────── */}
+            {activeTab === "account" && (
+              <div className="pb-28">
+                <h2 className="px-4 pb-1 pt-4 text-[22px] font-bold md:hidden">Account</h2>
+                <div className="flex items-center gap-4 border-b border-[#eee] px-4 py-4">
+                  <Avatar name={actorName} color="#5bc5a7" size={64} />
+                  <div className="min-w-0">
+                    <p className="truncate text-[18px] font-bold">{actorName}</p>
+                    <p className="truncate text-[14px] text-[#999]">{profileQuery.data?.email}</p>
+                  </div>
+                </div>
+                <AccountSection title="Your money">
+                  <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
+                  <AccountRow icon="🔁" label="Recurring expenses" onClick={() => goTab("recurring")} />
+                  <AccountRow icon="📤" label="Export all expenses as CSV" onClick={() => handleExportCsv()} />
+                </AccountSection>
+                <AccountSection title="Groups">
+                  <AccountRow icon="➕" label="Create a group" onClick={() => setCreateGroupOpen(true)} />
+                  <AccountRow icon="🔑" label="Join a group with an invite code" onClick={() => setShowJoinInvite((v) => !v)} />
+                  {showJoinInvite && (
+                    <form onSubmit={handleJoinInvite} className="flex gap-2 px-4 py-3">
+                      <input
+                        type="text"
+                        value={inviteCodeInput}
+                        onChange={(e) => setInviteCodeInput(e.target.value)}
+                        placeholder="Invite code"
+                        className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] px-2 py-1 text-[14px] outline-none focus:border-[#5bc5a7]"
+                      />
+                      <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>
+                        Join
+                      </button>
+                    </form>
+                  )}
+                </AccountSection>
+                <AccountSection title="More">
+                  <AccountRow icon="🏠" label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
+                </AccountSection>
+              </div>
+            )}
+
+            {/* ── DASHBOARD ─────────────────────────────────────── */}
+            {activeTab === "dashboard" && !isPhone && (
+              <>
+                <div className="grid grid-cols-3 border-b border-[#ddd] bg-[#eee] py-2 text-center">
+                  <SummaryCell label="total balance">
+                    {!balances || balances.overallBalances.length === 0 ? (
+                      <span className="text-[#999]">$0.00</span>
+                    ) : (
+                      balances.overallBalances.map((b) => (
+                        <span
+                          key={b.currency}
+                          className={b.amountCents >= 0 ? "text-[#5bc5a7]" : "text-[#ff652f]"}
+                        >
+                          {b.amountCents >= 0 ? "+ " : "- "}
+                          {formatCents(Math.abs(b.amountCents), b.currency)}
+                        </span>
+                      ))
+                    )}
+                  </SummaryCell>
+                  <SummaryCell label="you owe" bordered>
+                    <span className={balances?.youOwe.length ? "text-[#ff652f]" : "text-[#999]"}>
+                      {balances?.youOwe.length ? formatBalancesList(balances.youOwe) : "$0.00"}
+                    </span>
+                  </SummaryCell>
+                  <SummaryCell label="you are owed">
+                    <span className={balances?.youAreOwed.length ? "text-[#5bc5a7]" : "text-[#999]"}>
+                      {balances?.youAreOwed.length ? formatBalancesList(balances.youAreOwed) : "$0.00"}
+                    </span>
+                  </SummaryCell>
+                </div>
+
+                {friends.length === 0 && groups.length === 0 ? (
+                  <div className="px-8 py-16 text-center">
+                    <p className="text-[24px] font-bold text-[#999]">Welcome to OpenSplit!</p>
+                    <p className="mx-auto mt-2 max-w-md text-[14px] text-[#999]">
+                      OpenSplit helps you split bills with friends. Start a group for a trip, a
+                      home, or anything else.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCreateGroupOpen(true)}
+                      className={cn(SW_BTN, SW_BTN_ORANGE, "mt-5")}
+                    >
+                      Start a new group
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2">
+                    <div className="border-r border-[#ddd]">
+                      <h3 className="px-4 pb-2 pt-4 text-[13px] font-bold uppercase text-[#999]">
+                        You owe
+                      </h3>
+                      {oweFriends.length === 0 ? (
+                        <p className="px-4 py-3 text-[14px] text-[#999]">You do not owe anything</p>
+                      ) : (
+                        oweFriends.map((f) => (
+                          <DashPerson
+                            key={f.userId}
+                            name={f.displayName}
+                            color={f.avatarColor}
+                            line={`you owe ${formatCents(-f.netBalances[0]!.amountCents, f.netBalances[0]!.currency)}`}
+                            tone="owe"
+                            details={friendGroupLines(f)}
+                            onClick={() => goFriend(f.userId)}
+                          />
+                        ))
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="px-4 pb-2 pt-4 text-right text-[13px] font-bold uppercase text-[#999]">
+                        You are owed
+                      </h3>
+                      {owedFriends.length === 0 ? (
+                        <p className="px-4 py-3 text-right text-[14px] text-[#999]">
+                          You are not owed anything
+                        </p>
+                      ) : (
+                        owedFriends.map((f) => (
+                          <DashPerson
+                            key={f.userId}
+                            name={f.displayName}
+                            color={f.avatarColor}
+                            line={`owes you ${formatCents(f.netBalances[0]!.amountCents, f.netBalances[0]!.currency)}`}
+                            tone="owed"
+                            details={friendGroupLines(f)}
+                            onClick={() => goFriend(f.userId)}
+                          />
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ── EXPENSE FEED (all / group / friend) ───────────── */}
+            {showExpenseFeed &&
+              (monthBuckets.length === 0 ? (
+                <div className="px-8 py-16 text-center">
+                  <p className="text-[18px] font-bold text-[#999]">
+                    {activeTab === "group" ? "You have not added any expenses yet" : "No expenses yet"}
+                  </p>
+                  <p className="mt-1 text-[14px] text-[#999]">
+                    <span className="max-md:hidden">To add a new expense, click the orange &ldquo;Add an expense&rdquo; button.</span>
+                    <span className="md:hidden">Tap &ldquo;Add expense&rdquo; to add one.</span>
+                  </p>
+                </div>
+              ) : (
+                monthBuckets.map((bucket) => (
+                  <div key={bucket.monthKey}>
+                    <div className="border-b border-[#ddd] bg-[#eee] px-4 py-1 text-[12px] font-bold uppercase text-[#999]">
+                      {bucket.label}
+                    </div>
+                    {bucket.items.map((it) => {
+                      if (it.kind === "payment") {
+                        const pay = it.pay;
+                        const fromMe = pay.fromUserId === actorUserId;
+                        const toMe = pay.toUserId === actorUserId;
+                        const from = fromMe ? "You" : (memberNames.get(pay.fromUserId) ?? "Someone");
+                        const to = toMe ? "you" : (memberNames.get(pay.toUserId) ?? "someone");
+                        const { month, day } = formatShortDate(pay.settledAt.slice(0, 10));
+                        const open = openPaymentId === pay.id;
+                        return (
+                          <React.Fragment key={pay.id}>
+                            <button
+                              type="button"
+                              onClick={() => setOpenPaymentId(open ? null : pay.id)}
+                              className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2 text-left transition-colors hover:bg-[#f6f6f6]"
+                            >
+                              <div className="w-8 shrink-0 text-center leading-none text-[#999]">
+                                <div className="text-[10px] uppercase">{month}</div>
+                                <div className="text-[20px]">{day}</div>
+                              </div>
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#e8f7f2] text-[18px]">
+                                💵
+                              </div>
+                              <p className="min-w-0 flex-1 truncate text-[14px] text-[#666]">
+                                {from} paid {to} {formatCents(pay.amountCents, pay.currency)}
+                              </p>
+                              <div className="w-[110px] shrink-0 text-right">
+                                {fromMe ? (
+                                  <>
+                                    <p className="text-[12px] text-[#999]">you paid</p>
+                                    <p className="text-[15px] font-bold text-[#5bc5a7]">{formatCents(pay.amountCents, pay.currency)}</p>
+                                  </>
+                                ) : toMe ? (
+                                  <>
+                                    <p className="text-[12px] text-[#999]">you received</p>
+                                    <p className="text-[15px] font-bold text-[#ff652f]">{formatCents(pay.amountCents, pay.currency)}</p>
+                                  </>
+                                ) : (
+                                  <p className="text-[12px] text-[#999]">not involved</p>
+                                )}
+                              </div>
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {open && (
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: "auto", opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.2, ease: "easeOut" }}
+                                  className="overflow-hidden border-b border-[#ddd] bg-[#fafafa]"
+                                >
+                                  <div className="space-y-1 px-4 py-3 text-[14px] sm:pl-14">
+                                    <p className="text-[18px] font-bold">{formatCents(pay.amountCents, pay.currency)}</p>
+                                    <p className="text-[13px] text-[#999]">
+                                      {from} paid {to} via <span className="capitalize">{pay.paymentMethod}</span> on{" "}
+                                      {new Date(pay.settledAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+                                    </p>
+                                    {pay.note && <p className="text-[13px]">&ldquo;{pay.note}&rdquo;</p>}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePayment(pay.id)}
+                                      className={cn(SW_BTN, SW_BTN_GREY, "mt-2 px-3 py-1 text-[13px]")}
+                                    >
+                                      Delete payment
+                                    </button>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </React.Fragment>
+                        );
+                      }
+                      const exp = it.exp;
+                      const { month, day } = formatShortDate(exp.expenseDate);
+                      const cat = CATEGORY_META[exp.category] ?? CATEGORY_META.general;
+                      const payerIsMe = exp.paidByUserId === actorUserId;
+                      const payerName = payerIsMe
+                        ? "you"
+                        : (memberNames.get(exp.paidByUserId) ?? "Someone");
+                      const actorPaid = exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0;
+                      const actorOwed = exp.shares.find((s) => s.userId === actorUserId)?.owedCents ?? 0;
+                      const actorNet = actorPaid - actorOwed;
+                      const groupName =
+                        activeTab !== "group" && exp.groupId
+                          ? groups.find((g) => g.id === exp.groupId)?.name
+                          : null;
+                      return (
+                        <React.Fragment key={exp.id}>
+                        <button
+                          type="button"
+                          onClick={() => setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
+                          className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-2 text-left transition-colors hover:bg-[#f6f6f6]"
+                        >
+                          <div className="w-8 shrink-0 text-center leading-none text-[#999]">
+                            <div className="text-[10px] uppercase">{month}</div>
+                            <div className="text-[20px]">{day}</div>
+                          </div>
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">
+                            {cat.emoji}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-bold">{exp.description}</p>
+                            <p className="truncate text-[12px] text-[#999] sm:hidden">
+                              {payerIsMe ? "You" : payerName} paid {formatCents(exp.amountCents, exp.currency)}
+                            </p>
+                            {groupName && (
+                              <span className="mt-0.5 inline-block rounded-[3px] bg-[#eee] px-1.5 text-[11px] text-[#666]">
+                                {groupName}
+                              </span>
+                            )}
+                          </div>
+                          <div className="hidden w-[110px] shrink-0 text-right sm:block">
+                            <p className="text-[12px] text-[#999]">{payerName} paid</p>
+                            <p className="text-[15px] font-bold">
+                              {formatCents(exp.amountCents, exp.currency)}
+                            </p>
+                          </div>
+                          <div className="w-[110px] shrink-0 text-right">
+                            {actorNet > 0 ? (
+                              <>
+                                <p className="text-[12px] text-[#999]">you lent</p>
+                                <p className="text-[15px] font-bold text-[#5bc5a7]">
+                                  {formatCents(actorNet, exp.currency)}
+                                </p>
+                              </>
+                            ) : actorNet < 0 ? (
+                              <>
+                                <p className="text-[12px] text-[#999]">
+                                  {memberNames.get(exp.paidByUserId) ?? "they"} lent you
+                                </p>
+                                <p className="text-[15px] font-bold text-[#ff652f]">
+                                  {formatCents(-actorNet, exp.currency)}
+                                </p>
+                              </>
+                            ) : actorPaid > 0 || actorOwed > 0 ? (
+                              <p className="text-[12px] text-[#999]">no balance</p>
+                            ) : (
+                              <p className="text-[12px] text-[#999]">not involved</p>
+                            )}
+                          </div>
+                        </button>
+                        <AnimatePresence initial={false}>
+                          {!isPhone && detailExpense?.id === exp.id && (
+                            <ExpenseDetailInline
+                              key="detail"
+                              expense={exp}
+                              memberNames={memberNames}
+                              memberColors={memberColors}
+                              comments={commentsQuery.data ?? []}
+                              loadingComments={commentsQuery.loading}
+                              onAddComment={handleAddComment}
+                              onEdit={() => {
+                                setEditingExpense(exp);
+                                setAddExpenseOpen(true);
+                              }}
+                              onDeleteExpense={async (id) => {
+                                await handleDeleteExpense(id);
+                                setDetailExpense(null);
+                              }}
+                            />
+                          )}
+                        </AnimatePresence>
+                        </React.Fragment>
                       );
                     })}
                   </div>
-                )}
-              </div>
-
-              {/* Month-Grouped Expenses List */}
-              {monthBuckets.length === 0 ? (
-                <div className="rounded-2xl border border-dashed bg-card/40 p-10 text-center">
-                  <Receipt className="mx-auto mb-2 h-8 w-8 text-muted-foreground/60" />
-                  <p className="text-sm font-semibold">No expenses in this group yet</p>
-                  <button
-                    type="button"
-                    onClick={() => setAddExpenseOpen(true)}
-                    className="mt-3 rounded-full bg-[#1CC29F] px-4 py-1.5 text-xs font-bold text-white"
-                  >
-                    Add first expense
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {monthBuckets.map((bucket) => (
-                    <div key={bucket.monthKey} className="space-y-2">
-                      <h4 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        {bucket.label}
-                      </h4>
-                      <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-                        {bucket.items.map((exp) => {
-                          const { month, day } = formatShortDate(exp.expenseDate);
-                          const cat = CATEGORY_META[exp.category] ?? CATEGORY_META.general;
-                          const payerName = memberNames.get(exp.paidByUserId) ?? "Someone";
-                          const actorPaid =
-                            exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0;
-                          const actorOwed =
-                            exp.shares.find((s) => s.userId === actorUserId)?.owedCents ?? 0;
-                          const actorNet = actorPaid - actorOwed;
-                          return (
-                            <motion.button
-                              key={exp.id}
-                              type="button"
-                              whileTap={{ scale: 0.99 }}
-                              onClick={() => setDetailExpense(exp)}
-                              className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition hover:bg-secondary/40"
-                            >
-                              <div className="w-9 shrink-0 text-center">
-                                <p className="text-[10px] font-bold uppercase text-muted-foreground">
-                                  {month}
-                                </p>
-                                <p className="text-base font-extrabold leading-none tabular-nums">
-                                  {day}
-                                </p>
-                              </div>
-                              <div
-                                className={cn(
-                                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg",
-                                  cat.bg,
-                                )}
-                              >
-                                {cat.emoji}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold">{exp.description}</p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {payerName} paid{" "}
-                                  <span className="tabular-nums font-medium">
-                                    {formatCents(exp.amountCents, exp.currency)}
-                                  </span>
-                                </p>
-                              </div>
-                              <div className="shrink-0 text-right">
-                                {actorNet > 0 ? (
-                                  <>
-                                    <p className="text-[11px] font-medium text-[#1CC29F]">
-                                      you lent
-                                    </p>
-                                    <p className="text-sm font-bold tabular-nums text-[#1CC29F]">
-                                      {formatCents(actorNet, exp.currency)}
-                                    </p>
-                                  </>
-                                ) : actorNet < 0 ? (
-                                  <>
-                                    <p className="text-[11px] font-medium text-[#FF652F]">
-                                      you borrowed
-                                    </p>
-                                    <p className="text-sm font-bold tabular-nums text-[#FF652F]">
-                                      {formatCents(-actorNet, exp.currency)}
-                                    </p>
-                                  </>
-                                ) : (
-                                  <p className="text-xs text-muted-foreground">not involved</p>
-                                )}
-                              </div>
-                            </motion.button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-          )}
-
-          {/* ── FRIENDS TAB ─────────────────────────────────────────── */}
-          {activeTab === "friends" && (
-            <motion.div
-              key="friends-tab"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="space-y-2.5"
-            >
-              {!balances || balances.friends.length === 0 ? (
-                <div className="rounded-3xl border border-dashed bg-card/40 p-12 text-center">
-                  <p className="text-sm font-semibold">No friends yet</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Add people to a group and their cross-group balances appear here automatically.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-                  {balances.friends.map((friend) => {
-                    const primary = friend.netBalances[0];
-                    return (
-                      <div
-                        key={friend.userId}
-                        className="flex items-center justify-between gap-3 px-4 py-3.5"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                            style={{ backgroundColor: friend.avatarColor }}
-                          >
-                            {friend.displayName.slice(0, 2).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-bold">{friend.displayName}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {friend.sharedGroupIds.length}{" "}
-                              {friend.sharedGroupIds.length === 1 ? "shared group" : "shared groups"}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
-                            {!primary ? (
-                              <span className="text-xs text-muted-foreground">settled up</span>
-                            ) : primary.amountCents > 0 ? (
-                              <>
-                                <p className="text-[11px] font-medium text-[#1CC29F]">owes you</p>
-                                <p className="text-sm font-bold tabular-nums text-[#1CC29F]">
-                                  {formatCents(primary.amountCents, primary.currency)}
-                                </p>
-                              </>
-                            ) : (
-                              <>
-                                <p className="text-[11px] font-medium text-[#FF652F]">you owe</p>
-                                <p className="text-sm font-bold tabular-nums text-[#FF652F]">
-                                  {formatCents(-primary.amountCents, primary.currency)}
-                                </p>
-                              </>
-                            )}
-                          </div>
-                          {primary && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSettlePrefill({
-                                  groupId: friend.sharedGroupIds[0] ?? null,
-                                  fromUserId:
-                                    primary.amountCents < 0 ? actorUserId : friend.userId,
-                                  fromName:
-                                    primary.amountCents < 0 ? "You" : friend.displayName,
-                                  toUserId:
-                                    primary.amountCents < 0 ? friend.userId : actorUserId,
-                                  toName:
-                                    primary.amountCents < 0 ? friend.displayName : "You",
-                                  currency: primary.currency,
-                                  amountCents: Math.abs(primary.amountCents),
-                                })
-                              }
-                              className="rounded-full bg-[#1CC29F]/15 px-3 py-1 text-xs font-bold text-[#149A7E] transition hover:bg-[#1CC29F] hover:text-white dark:text-[#1CC29F]"
-                            >
-                              Settle
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </motion.div>
-          )}
-
-          {/* ── ACTIVITY TAB ────────────────────────────────────────── */}
-          {activeTab === "activity" && (
-            <motion.div
-              key="activity-tab"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="divide-y overflow-hidden rounded-2xl border bg-card"
-            >
-              {(activityQuery.data ?? []).length === 0 ? (
-                <div className="p-10 text-center text-sm text-muted-foreground">
-                  No activity yet. Expenses, settlements, and comments appear here in real time.
-                </div>
-              ) : (
-                (activityQuery.data ?? []).map((item, idx) => (
-                  <motion.div
-                    key={item.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(idx * 0.025, 0.25) }}
-                    className="flex items-center justify-between gap-3 px-4 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold">{item.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {item.subtitle} · {new Date(item.createdAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                    {item.amountCents !== null && item.currency && (
-                      <span
-                        className={cn(
-                          "shrink-0 text-sm font-bold tabular-nums",
-                          item.kind === "settlement" ? "text-[#1CC29F]" : "text-foreground",
-                        )}
-                      >
-                        {formatCents(item.amountCents, item.currency)}
-                      </span>
-                    )}
-                  </motion.div>
                 ))
-              )}
-            </motion.div>
-          )}
+              ))}
 
-          {/* ── RECURRING TAB ───────────────────────────────────────── */}
-          {activeTab === "recurring" && (
-            <motion.div
-              key="recurring-tab"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="divide-y overflow-hidden rounded-2xl border bg-card"
-            >
-              {(recurringQuery.data ?? []).length === 0 ? (
-                <div className="p-10 text-center text-sm text-muted-foreground">
-                  No recurring expenses yet. Toggle <strong>Repeat this expense</strong> when
-                  adding rent, Wi-Fi, or subscriptions.
-                </div>
+            {/* ── ACTIVITY ──────────────────────────────────────── */}
+            {activeTab === "activity" && isPhone && (
+              <h2 className="px-4 pb-1 pt-4 text-[22px] font-bold">Recent activity</h2>
+            )}
+            {activeTab === "activity" &&
+              ((activityQuery.data ?? []).length === 0 ? (
+                <p className="px-8 py-16 text-center text-[14px] text-[#999]">
+                  There is no activity in your account yet.
+                </p>
+              ) : (
+                (activityQuery.data ?? []).map((item) => {
+                  const me = item.actorUserId === actorUserId;
+                  const exp = item.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
+                  const net = exp
+                    ? (exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0) -
+                      (exp.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0)
+                    : null;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (exp) setDetailExpense(exp);
+                        else if (item.groupId) goGroup(item.groupId);
+                      }}
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+                    >
+                      <div className="relative shrink-0">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#eee] text-[22px]">
+                          {item.kind === "settlement"
+                            ? "💵"
+                            : item.kind === "comment"
+                              ? "💬"
+                              : exp
+                                ? (CATEGORY_META[exp.category] ?? CATEGORY_META.general).emoji
+                                : "🧾"}
+                        </div>
+                        <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-white">
+                          <Avatar name={me ? actorName : item.actorName} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={20} />
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1 text-[15px] leading-snug">
+                        <p>
+                          {item.title.startsWith(item.actorName) ? (
+                            <>
+                              <strong>{me ? "You" : item.actorName}</strong>
+                              {item.title.slice(item.actorName.length)}
+                            </>
+                          ) : (
+                            item.title
+                          )}
+                          {item.groupName && (
+                            <>
+                              {" "}in <strong>&ldquo;{item.groupName}&rdquo;</strong>
+                            </>
+                          )}
+                          .
+                        </p>
+                        {item.kind === "comment" && (
+                          <p className="truncate text-[14px] text-[#666]">&ldquo;{item.subtitle}&rdquo;</p>
+                        )}
+                        {net !== null && net !== 0 && exp ? (
+                          <p className={cn("text-[14px]", net > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]")}>
+                            {net > 0 ? "You get back " : "You owe "}
+                            {formatCents(Math.abs(net), exp.currency)}
+                          </p>
+                        ) : item.amountCents !== null && item.currency ? (
+                          <p className={cn("text-[14px]", item.kind === "settlement" ? "text-[#5bc5a7]" : "text-[#999]")}>
+                            {item.kind === "settlement" ? "" : "You do not owe anything · "}
+                            {formatCents(item.amountCents, item.currency)}
+                          </p>
+                        ) : null}
+                        <p className="text-[12px] text-[#999]">
+                          {new Date(item.createdAt).toLocaleString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
+              ))}
+
+            {/* ── RECURRING ─────────────────────────────────────── */}
+            {activeTab === "recurring" &&
+              ((recurringQuery.data ?? []).length === 0 ? (
+                <p className="px-8 py-16 text-center text-[14px] text-[#999]">
+                  No recurring expenses. Choose &ldquo;Repeat&rdquo; when adding rent or a
+                  subscription.
+                </p>
               ) : (
                 (recurringQuery.data ?? []).map((rule) => (
                   <div
                     key={rule.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3.5"
+                    className={cn(
+                      "flex flex-wrap items-center gap-3 border-b border-[#eee] px-4 py-3",
+                      !rule.active && "bg-[#fafafa]",
+                    )}
                   >
-                    <div>
-                      <p className="text-sm font-bold">{rule.description}</p>
-                      <p className="text-xs capitalize text-muted-foreground">
-                        {rule.cadence} · next on {rule.nextRunDate}
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[#eee] text-[18px]">🔁</div>
+                    <div className="min-w-0 flex-1">
+                      <p className={cn("text-[15px] font-bold", !rule.active && "text-[#999]")}>
+                        {rule.description}
+                        {!rule.active && (
+                          <span className="ml-2 rounded-[3px] bg-[#eee] px-1.5 py-0.5 text-[11px] font-normal uppercase text-[#999]">
+                            paused
+                          </span>
+                        )}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-1 text-[12px] text-[#999]">
+                        <span className="capitalize">{rule.cadence}</span> · next on
+                        <input
+                          type="date"
+                          value={rule.nextRunDate}
+                          onChange={(e) => e.target.value && handleRecurring(rule.id, { nextRunDate: e.target.value })}
+                          className="rounded-[3px] border border-[#ddd] px-1 text-[12px] text-[#333] outline-none focus:border-[#5bc5a7]"
+                        />
                       </p>
                     </div>
-                    <span className="text-sm font-bold tabular-nums text-[#1CC29F]">
-                      {formatCents(rule.amountCents, rule.currency)}
-                    </span>
+                    <span className="text-[15px] font-bold">{formatCents(rule.amountCents, rule.currency)}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRecurring(rule.id, { active: !rule.active })}
+                      className={cn(SW_BTN, rule.active ? SW_BTN_GREY : SW_BTN_TEAL, "px-3 py-1 text-[13px]")}
+                    >
+                      {rule.active ? "Pause" : "Resume"}
+                    </button>
                   </div>
                 ))
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+              ))}
+          </main>
 
-        {/* Mobile Floating + Add Expense FAB (Splitwise signature) */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.9 }}
-          onClick={() => setAddExpenseOpen(true)}
-          aria-label="Add expense"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#1CC29F] text-white shadow-xl shadow-[#1CC29F]/35 md:hidden"
-        >
-          <Plus className="h-7 w-7 stroke-[2.5]" />
-        </motion.button>
-
-        {/* Undo / Confirmation Toast */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.95 }}
-              className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-foreground px-4 py-2.5 text-xs font-semibold text-background shadow-xl md:bottom-6"
-            >
-              <Check className="h-4 w-4 text-[#1CC29F]" />
-              <span>{toast.text}</span>
-              {toast.undoExpenseId && (
+          {/* ── Right sidebar ───────────────────────────────────── */}
+          <aside className="sticky top-0 hidden w-[220px] shrink-0 px-4 pt-4 text-[13px] lg:block">
+            {activeTab === "group" && selectedGroup ? (
+              <>
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-[12px] font-bold uppercase text-[#999]">Group balances</h3>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv(selectedGroup.id)}
+                    title="Export CSV"
+                    className="text-[#999] hover:text-[#5bc5a7]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {(groupBalancesQuery.data?.members ?? selectedGroup.members.map((m) => ({
+                  userId: m.userId,
+                  displayName: m.displayName,
+                  avatarColor: m.avatarColor,
+                  balances: [],
+                }))).map((m) => {
+                  const b = m.balances[0];
+                  return (
+                    <div key={m.userId} className="mb-3 flex items-center gap-2.5">
+                      <Avatar name={m.displayName} color={m.avatarColor} size={36} />
+                      <div className="min-w-0">
+                        <p className="truncate font-bold">
+                          {m.userId === actorUserId ? "You" : m.displayName}
+                        </p>
+                        {!b || b.amountCents === 0 ? (
+                          <p className="text-[12px] text-[#999]">settled up</p>
+                        ) : b.amountCents > 0 ? (
+                          <p className="text-[12px] text-[#5bc5a7]">
+                            gets back {formatCents(b.amountCents, b.currency)}
+                          </p>
+                        ) : (
+                          <p className="text-[12px] text-[#ff652f]">
+                            owes {formatCents(-b.amountCents, b.currency)}
+                          </p>
+                        )}
+                      </div>
+                      {m.userId !== actorUserId && (!b || b.amountCents === 0) && (
+                        <button
+                          type="button"
+                          title={`Remove ${m.displayName} from group`}
+                          aria-label={`Remove ${m.displayName} from group`}
+                          onClick={() => handleRemoveMember(selectedGroup.id, m.userId, m.displayName)}
+                          className="ml-auto text-[16px] leading-none text-[#ccc] hover:text-[#b94a48]"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {showAddMember ? (
+                  <form onSubmit={handleAddMember} className="mt-2 space-y-2">
+                    <input
+                      autoFocus
+                      type="text"
+                      value={addMemberName}
+                      onChange={(e) => setAddMemberName(e.target.value)}
+                      placeholder="Name"
+                      className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[13px] outline-none focus:border-[#5bc5a7]"
+                    />
+                    <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
+                      Add person
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMember(true)}
+                    className="mt-1 inline-flex items-center gap-1 text-[12px] text-[#0088cc] hover:underline"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Add people to group
+                  </button>
+                )}
+                <div className="mt-6 border-t border-[#eee] pt-3">
+                  <CategoryChart expenses={allExpenses} compact />
+                </div>
+                {groupBalancesQuery.data?.totalSpent.length ? (
+                  <p className="mt-4 border-t border-[#eee] pt-3 text-[12px] text-[#999]">
+                    Total spent: {formatBalancesList(groupBalancesQuery.data.totalSpent)}
+                  </p>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => handleRestoreExpense(toast.undoExpenseId!)}
-                  className="ml-1 rounded-full bg-[#1CC29F] px-2.5 py-0.5 text-[11px] font-bold text-white"
+                  onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
+                  className="mt-3 inline-flex items-center gap-1 text-[12px] text-[#999] hover:text-[#5bc5a7]"
                 >
-                  Undo
+                  <Copy className="h-3.5 w-3.5" /> Invite code
                 </button>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Sheets & Drawers */}
-        <AddExpenseSheet
-          open={addExpenseOpen}
-          onClose={() => setAddExpenseOpen(false)}
-          groups={groups}
-          defaultGroupId={selectedGroupId}
-          actorUserId={actorUserId}
-          actorName={actorName}
-          allParticipants={allParticipants}
-          onSubmit={handleCreateExpense}
-        />
-
-        <SettleUpSheet
-          prefill={settlePrefill}
-          onClose={() => setSettlePrefill(null)}
-          onConfirm={handleSettleUp}
-        />
-
-        <CreateGroupSheet
-          open={createGroupOpen}
-          onClose={() => setCreateGroupOpen(false)}
-          onSubmit={handleCreateGroup}
-        />
-
-        <ExpenseDetailDrawer
-          expense={detailExpense}
-          memberNames={memberNames}
-          comments={commentsQuery.data ?? []}
-          loadingComments={commentsQuery.loading}
-          onClose={() => setDetailExpense(null)}
-          onAddComment={handleAddComment}
-          onDeleteExpense={handleDeleteExpense}
-        />
+              </>
+            ) : activeTab === "friend" && selectedFriend ? (
+              <>
+                <h3 className="mb-3 text-[12px] font-bold uppercase text-[#999]">Your balance</h3>
+                {selectedFriend.netBalances.length === 0 ? (
+                  <p className="text-[#999]">You are all settled up.</p>
+                ) : (
+                  selectedFriend.netBalances.map((b) => (
+                    <p
+                      key={b.currency}
+                      className={b.amountCents > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]"}
+                    >
+                      {b.amountCents > 0
+                        ? `${selectedFriend.displayName} owes you`
+                        : `You owe ${selectedFriend.displayName}`}
+                      <br />
+                      <strong className="text-[20px]">
+                        {formatCents(Math.abs(b.amountCents), b.currency)}
+                      </strong>
+                      {b.amountCents > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
+                          className="mt-1 block text-[12px] text-[#0088cc] hover:underline"
+                        >
+                          Send a reminder
+                        </button>
+                      )}
+                    </p>
+                  ))
+                )}
+                {selectedFriend.sharedGroupIds.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
+                    className="mt-6 block text-[12px] text-[#b94a48] hover:underline"
+                  >
+                    Remove this friend
+                  </button>
+                ) : (
+                  <p className="mt-6 text-[11px] text-[#999]">
+                    You share {selectedFriend.sharedGroupIds.length} group
+                    {selectedFriend.sharedGroupIds.length === 1 ? "" : "s"} with {selectedFriend.displayName}. Remove
+                    them from those groups to remove them as a friend.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <h3 className="mb-2 text-[12px] font-bold uppercase text-[#999]">OpenSplit</h3>
+                <p className="text-[12px] leading-relaxed text-[#999]">
+                  Unlimited expenses, debt simplification, and CSV export — no daily limits.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleExportCsv()}
+                  className="mt-3 inline-flex items-center gap-1 text-[12px] text-[#0088cc] hover:underline"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export all as CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowJoinInvite((v) => !v)}
+                  className="mt-2 flex items-center gap-1 text-[12px] text-[#999] hover:text-[#5bc5a7]"
+                >
+                  <Settings className="h-3.5 w-3.5" /> Join with a code
+                </button>
+                {showJoinInvite && (
+                  <form onSubmit={handleJoinInvite} className="mt-2 space-y-2">
+                    <input
+                      type="text"
+                      value={inviteCodeInput}
+                      onChange={(e) => setInviteCodeInput(e.target.value)}
+                      placeholder="Invite code"
+                      className="w-full rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[12px] outline-none"
+                    />
+                    <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
+                      Join group
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+          </aside>
+        </div>
       </div>
-    </LazyMotion>
+
+      {/* Mobile: Splitwise app "Add expense" pill + bottom tab bar */}
+      <button
+        type="button"
+        onClick={() => setAddExpenseOpen(true)}
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#5bc5a7] px-5 py-3 text-[15px] font-bold text-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] active:brightness-95 md:hidden"
+      >
+        <ReceiptText className="h-5 w-5" /> Add expense
+      </button>
+      <nav className="grid shrink-0 grid-cols-4 border-t border-[#ddd] bg-white pb-safe md:hidden">
+        {(
+          [
+            ["groups", "Groups", Users],
+            ["friends", "Friends", UserIcon],
+            ["activity", "Activity", Flag],
+            ["account", "Account", CircleUser],
+          ] as const
+        ).map(([id, label, Icon]) => {
+          const active =
+            activeTab === id ||
+            (id === "groups" && (activeTab === "group" || activeTab === "dashboard")) ||
+            (id === "friends" && activeTab === "friend") ||
+            (id === "account" && (activeTab === "all" || activeTab === "recurring"));
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => goTab(id)}
+              className={cn(
+                "flex flex-col items-center gap-0.5 py-2 text-[11px]",
+                active ? "font-bold text-[#5bc5a7]" : "text-[#999]",
+              )}
+            >
+              <Icon className="h-6 w-6" />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <AddExpenseSheet
+        open={addExpenseOpen}
+        onClose={() => {
+          setAddExpenseOpen(false);
+          setEditingExpense(null);
+        }}
+        editExpense={editingExpense}
+        groups={groups}
+        defaultGroupId={selectedGroupId}
+        actorUserId={actorUserId}
+        actorName={actorName}
+        allParticipants={allParticipants}
+        onSubmit={handleCreateExpense}
+      />
+      <AnimatePresence>
+        {isPhone && detailExpense && (
+          <ExpenseDetailPage
+            key={detailExpense.id}
+            expense={detailExpense}
+            groupName={groups.find((g) => g.id === detailExpense.groupId)?.name ?? null}
+            memberNames={memberNames}
+            memberColors={memberColors}
+            comments={commentsQuery.data ?? []}
+            loadingComments={commentsQuery.loading}
+            onBack={() => setDetailExpense(null)}
+            onAddComment={handleAddComment}
+            onEdit={() => {
+              setEditingExpense(detailExpense);
+              setAddExpenseOpen(true);
+            }}
+            onDeleteExpense={async (id) => {
+              await handleDeleteExpense(id);
+              setDetailExpense(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AddFriendSheet
+        open={addFriendOpen}
+        groups={groups}
+        onClose={() => setAddFriendOpen(false)}
+        onAdd={async (groupId, displayName, email) => {
+          if (groupId) {
+            await client.splits.addGroupMember(orgId, groupId, { displayName, ...(email ? { email } : {}) });
+          } else {
+            await client.splits.addFriend(orgId, { displayName, email });
+          }
+          await invalidateAll();
+          showToast(`Added ${displayName}`);
+        }}
+      />
+      <GroupSettingsSheet
+        group={settingsGroup}
+        onClose={() => setSettingsGroup(null)}
+        onSave={handleSaveGroup}
+        onDelete={handleDeleteGroup}
+        onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
+      />
+      <SwModal open={!!settleChoices} onClose={() => setSettleChoices(null)} title="Select a balance to settle" width={400}>
+        <ul>
+          {(settleChoices ?? []).map((o, i) => {
+            const iPay = o.fromUserId === actorUserId;
+            const other = iPay ? o.toName : o.fromName;
+            const otherId = iPay ? o.toUserId : o.fromUserId;
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettleChoices(null);
+                    setSettlePrefill(o);
+                  }}
+                  className="flex w-full items-center gap-3 border-b border-[#eee] px-4 py-3 text-left hover:bg-[#f6f6f6]"
+                >
+                  <Avatar name={other} color={memberColors.get(otherId) ?? "#5bc5a7"} size={40} />
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
+                    {o.fromUserId !== actorUserId && o.toUserId !== actorUserId ? `${o.fromName} → ${o.toName}` : other}
+                  </span>
+                  <span className={cn("text-right text-[12px] leading-tight", iPay ? "text-[#ff652f]" : "text-[#5bc5a7]")}>
+                    {o.fromUserId !== actorUserId && o.toUserId !== actorUserId ? "owes" : iPay ? "you owe" : "owes you"}
+                    <br />
+                    <strong className="text-[15px]">{formatCents(o.amountCents, o.currency)}</strong>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </SwModal>
+
+      <SettleUpSheet
+        prefill={settlePrefill}
+        onClose={() => setSettlePrefill(null)}
+        onConfirm={handleSettleUp}
+      />
+      <CreateGroupSheet
+        open={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onSubmit={handleCreateGroup}
+      />
+    </div>
+  );
+}
+
+/* ── Splitwise primitives ─────────────────────────────────────────── */
+
+
+function SideLink({
+  active,
+  small,
+  onClick,
+  children,
+}: {
+  active?: boolean;
+  small?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-2 border-l-[5px] px-2 text-left transition-colors",
+        small ? "py-[3px] text-[13px]" : "py-1 font-bold",
+        active
+          ? "border-[#5bc5a7] font-bold text-[#5bc5a7]"
+          : "border-transparent text-[#666] hover:bg-[#f6f6f6]",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SideHeader({ label, onAdd }: { label: string; onAdd: () => void }) {
+  return (
+    <div className="mt-4 flex items-center justify-between rounded-[2px] bg-[#eee] px-2 py-1 text-[12px] font-bold uppercase text-[#999]">
+      {label}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex items-center gap-0.5 font-normal normal-case text-[#999] hover:text-[#5bc5a7]"
+      >
+        <Plus className="h-3 w-3" /> add
+      </button>
+    </div>
+  );
+}
+
+function SummaryCell({
+  label,
+  bordered,
+  children,
+}: {
+  label: string;
+  bordered?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("px-2", bordered && "border-x border-[#ddd]")}>
+      <p className="text-[13px] text-[#999]">{label}</p>
+      <p className="text-[15px] font-bold">{children}</p>
+    </div>
+  );
+}
+
+function Avatar({ name, color, size }: { name: string; color: string; size: number }) {
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-full font-bold text-white"
+      style={{ width: size, height: size, backgroundColor: color, fontSize: size * 0.36 }}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function GroupAvatar({ type, size, rounded = 4 }: { type: SplitGroup["type"]; size: number; rounded?: number }) {
+  const meta = GROUP_TYPE_META[type] ?? GROUP_TYPE_META.other;
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center bg-gradient-to-br text-white shadow-sm",
+        meta.gradient,
+      )}
+      style={{ width: size, height: size, fontSize: size * 0.45, borderRadius: rounded }}
+    >
+      {meta.emoji}
+    </span>
+  );
+}
+
+function DashPerson({
+  name,
+  color,
+  line,
+  tone,
+  details = [],
+  onClick,
+}: {
+  name: string;
+  color: string;
+  line: string;
+  tone: "owe" | "owed";
+  details?: string[];
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-[#f6f6f6]"
+    >
+      <Avatar name={name} color={color} size={40} />
+      <div className="min-w-0">
+        <p className="truncate text-[15px] font-bold">{name}</p>
+        <p className={cn("text-[13px]", tone === "owe" ? "text-[#ff652f]" : "text-[#5bc5a7]")}>
+          {line}
+        </p>
+        {details.length > 1 &&
+          details.map((d) => (
+            <p key={d} className="truncate text-[12px] text-[#999]">
+              {d}
+            </p>
+          ))}
+      </div>
+    </button>
+  );
+}
+
+function OverallLine({
+  balances,
+  onFilter,
+  filterOn,
+}: {
+  balances: Array<{ currency: string; amountCents: number }>;
+  onFilter: () => void;
+  filterOn: boolean;
+}) {
+  const nonzero = balances.filter((b) => b.amountCents !== 0);
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
+      <p className="text-[17px]">
+        {nonzero.length === 0 ? (
+          <span>You are all settled up!</span>
+        ) : (
+          nonzero.map((b) => (
+            <span key={b.currency} className="block">
+              Overall, {b.amountCents > 0 ? "you are owed " : "you owe "}
+              <strong className={b.amountCents > 0 ? "text-[#5bc5a7]" : "text-[#ff652f]"}>
+                {formatCents(Math.abs(b.amountCents), b.currency)}
+              </strong>
+            </span>
+          ))
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={onFilter}
+        aria-label={filterOn ? "Hide settled up" : "Show all"}
+        className={cn("rounded-full p-1.5", filterOn ? "bg-[#e8f7f2] text-[#5bc5a7]" : "text-[#5bc5a7]")}
+      >
+        <SlidersHorizontal className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+function EmptyTab({
+  emoji,
+  title,
+  body,
+  action,
+  onAction,
+}: {
+  emoji: string;
+  title: string;
+  body: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="px-8 py-14 text-center">
+      <div className="text-[48px]">{emoji}</div>
+      <p className="mt-2 text-[18px] font-bold">{title}</p>
+      <p className="mx-auto mt-1 max-w-xs text-[14px] text-[#999]">{body}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className="mt-5 rounded-[6px] bg-[#5bc5a7] px-5 py-2.5 text-[15px] font-bold text-white"
+      >
+        {action}
+      </button>
+    </div>
+  );
+}
+
+function AccountSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-4">
+      <p className="px-4 pb-1 text-[12px] font-bold uppercase tracking-wide text-[#999]">{title}</p>
+      <div className="border-y border-[#eee]">{children}</div>
+    </div>
+  );
+}
+
+function AccountRow({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 border-b border-[#f2f2f2] px-4 py-3 text-left text-[16px] last:border-0 active:bg-[#f2f2f2] md:hover:bg-[#f6f6f6]"
+    >
+      <span className="w-6 text-center text-[18px]">{icon}</span>
+      <span className="flex-1">{label}</span>
+      <span className="text-[#ccc]">›</span>
+    </button>
+  );
+}
+
+/** Splitwise "Charts": spending by category, from the loaded expenses (main currency only). */
+function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compact?: boolean }) {
+  if (expenses.length === 0)
+    return <p className="text-[13px] text-[#999]">Add expenses to see spending by category.</p>;
+  const byCur = new Map<string, number>();
+  for (const e of expenses) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
+  const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  const totals = new Map<string, number>();
+  for (const e of expenses) if (e.currency === currency) totals.set(e.category, (totals.get(e.category) ?? 0) + e.amountCents);
+  const rows = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const max = rows[0]?.[1] ?? 1;
+  const sum = rows.reduce((a, [, v]) => a + v, 0);
+  return (
+    <div>
+      <p className="mb-2 text-[12px] font-bold uppercase text-[#999]">Spending by category</p>
+      <ul className="space-y-2">
+        {rows.map(([cat, cents]) => {
+          const meta = CATEGORY_META[cat as keyof typeof CATEGORY_META] ?? CATEGORY_META.general;
+          return (
+            <li key={cat} className={compact ? "text-[12px]" : "text-[14px]"}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate">
+                  {meta.emoji} {meta.label}
+                </span>
+                <span className="shrink-0 font-bold">
+                  {formatCents(cents, currency)}
+                  {!compact && <span className="ml-1 font-normal text-[#999]">{Math.round((cents / sum) * 100)}%</span>}
+                </span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#eee]">
+                <div className="h-full rounded-full bg-[#5bc5a7]" style={{ width: `${Math.max(4, (cents / max) * 100)}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {byCur.size > 1 && <p className="mt-2 text-[11px] text-[#999]">Showing {currency} expenses only.</p>}
+    </div>
   );
 }
