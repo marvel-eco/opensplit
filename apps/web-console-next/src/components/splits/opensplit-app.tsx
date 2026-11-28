@@ -886,7 +886,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     activeTab === "groups"
       ? "Groups"
       : activeTab === "friends"
-        ? "Friends"
+        ? "Home"
         : activeTab === "account"
           ? "Account"
           : activeTab === "dashboard"
@@ -2578,7 +2578,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       >
         {(
           [
-            ["friends", "Friends", UserIcon],
+            ["friends", "Home", HomeIcon],
             ["groups", "Groups", Users],
             ["activity", "Activity", ActivityIcon],
             ["account", "Account", null],
