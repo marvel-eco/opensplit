@@ -1718,7 +1718,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {activeTab === "friends" && (
               <div>
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
-                  <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} />
+                  <HomeInsights expenses={everyExpenseQuery.data ?? []} me={actorUserId} balances={balances?.overallBalances ?? []} />
                 </OverallLine>
                 {balancesQuery.loading ? (
                   <SkeletonRows />
@@ -3786,7 +3786,59 @@ function AiAssistantsPage() {
 }
 
 /** Home insights: your share this month vs last, where it went, how many bills. Flat, one strip. */
-function HomeInsights({ expenses, me }: { expenses: SplitExpense[]; me: string }) {
+function HomeInsights({
+  expenses,
+  me,
+  balances,
+}: {
+  expenses: SplitExpense[];
+  me: string;
+  balances: Array<{ currency: string; amountCents: number }>;
+}) {
+  const owed = balances.filter((b) => b.amountCents > 0);
+  const owe = balances.filter((b) => b.amountCents < 0);
+  const side = (list: typeof balances, pos: boolean) =>
+    list.length > 0 && (
+      <div className="flex items-center gap-1.5">
+        <span
+          className={cn(
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white",
+            pos ? "bg-[var(--sw-pos)]" : "bg-[var(--sw-neg)]",
+          )}
+          aria-label={pos ? "You are owed" : "You owe"}
+        >
+          {pos ? "↓" : "↑"}
+        </span>
+        <span className={cn("flex min-w-0 flex-wrap gap-x-2 text-[16px] font-bold leading-tight", pos ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+          {list.map((b) => (
+            <span key={b.currency} className="whitespace-nowrap">{formatCents(Math.abs(b.amountCents), b.currency)}</span>
+          ))}
+        </span>
+      </div>
+    );
+  const summary = (
+    <div className="min-w-0 flex-1 space-y-1">
+      {owed.length === 0 && owe.length === 0 ? (
+        <span className="text-[16px] font-bold text-[var(--sw-pos)]">✓ All settled</span>
+      ) : (
+        <>
+          {side(owed, true)}
+          {side(owe, false)}
+        </>
+      )}
+    </div>
+  );
+  return (
+    <div className="flex items-center gap-3">
+      {summary}
+      <div className="w-[104px] shrink-0">
+        <MonthBars expenses={expenses} me={me} />
+      </div>
+    </div>
+  );
+}
+
+function MonthBars({ expenses, me }: { expenses: SplitExpense[]; me: string }) {
   const mine = expenses.filter((e) => !e.deletedAt && e.shares.some((x) => x.userId === me && x.owedCents > 0));
   if (mine.length === 0) return <div className="h-6" />;
   const byCur = new Map<string, number>();
