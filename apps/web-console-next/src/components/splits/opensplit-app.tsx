@@ -48,6 +48,7 @@ import { wrap } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
   CATEGORY_META,
+  CURRENCIES,
   GROUP_TYPE_META,
   formatBalancesList,
   formatCents,
@@ -70,7 +71,7 @@ import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BT
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
 export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
-  const { client, target, token } = useSession();
+  const { client, target, token, setToken } = useSession();
   const queryClient = useQueryClient();
   const { org, loading: orgLoading } = useOrgBySlug(orgSlug);
   const orgId = org?.id ?? "";
@@ -92,9 +93,20 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [showSettled, setShowSettled] = React.useState(false);
   const [oweOpen, setOweOpen] = React.useState(true);
   const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
-  const [themeOpen, setThemeOpen] = React.useState(false);
-  const [myCodeOpen, setMyCodeOpen] = React.useState(false);
   const [myQr, setMyQr] = React.useState<string | null>(null);
+  const [accountPage, setAccountPage] = React.useState<
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | null
+  >(null);
+  const [nameDraft, setNameDraft] = React.useState("");
+  const [savingName, setSavingName] = React.useState(false);
+  const [defaultCurrency, setDefaultCurrency] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    try {
+      setDefaultCurrency(window.localStorage.getItem("opensplit.defaultCurrency"));
+    } catch {
+      // storage blocked
+    }
+  }, []);
   React.useEffect(() => {
     try {
       const t = window.localStorage.getItem("opensplit.theme");
@@ -1713,100 +1725,101 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               </div>
             )}
 
-            {/* ── ACCOUNT TAB ───────────────────────────────────── */}
+            {/* ── ACCOUNT TAB (Splitwise layout; each row opens a page) ─── */}
             {activeTab === "account" && (
-              <div className="pb-28">
+              <div className="pb-8">
                 <h2 className="px-4 pb-2 pt-5 text-[32px] md:hidden">Account</h2>
-                <div className="flex items-center gap-4 px-4 py-4">
-                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={isPhone ? 96 : 64} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameDraft(profileQuery.data?.displayName ?? actorName);
+                    setAccountPage("profile");
+                  }}
+                  className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-[var(--sw-bg-2)]"
+                >
+                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={isPhone ? 80 : 64} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[20px]">{actorName}</p>
+                    <p className="truncate text-[22px]">{actorName}</p>
                     <p className="truncate text-[16px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
                   </div>
-                  <a href="/account" className="text-[18px] font-bold text-[var(--sw-pos)]">
-                    Edit
-                  </a>
-                </div>
+                  <span className="text-[18px] font-bold text-[var(--sw-pos)]">Edit</span>
+                </button>
                 <div className="border-y border-[var(--sw-line)]">
                   <AccountRow
                     icon={<QrCode className="h-7 w-7" />}
                     label="Scan code"
                     onClick={async () => {
                       const mine = upiOf(actorUserId);
-                      if (!mine) {
-                        setUpiDraft("");
-                        setUpiError(null);
-                        setUpiPromptOpen(true);
-                        return;
-                      }
                       setMyQr(
-                        await QRCode.toDataURL(upiLink({ upiId: mine, name: actorName, amountCents: 0, note: "OpenSplit" }).replace("&am=0.00", ""), {
-                          margin: 1,
-                          width: 240,
-                        }),
+                        mine
+                          ? await QRCode.toDataURL(
+                              upiLink({ upiId: mine, name: actorName, amountCents: 0, note: "OpenSplit" }).replace("&am=0.00", ""),
+                              { margin: 1, width: 260 },
+                            )
+                          : null,
                       );
-                      setMyCodeOpen(true);
+                      setAccountPage("code");
                     }}
                   />
                 </div>
-                <AccountSection title="Get paid">
+                <AccountSection title="Payments">
                   <AccountRow
                     icon="📱"
-                    label={upiOf(actorUserId) ? `UPI ID: ${upiOf(actorUserId)}` : "Add your UPI ID"}
+                    label="UPI ID"
+                    detail={upiOf(actorUserId) ?? "Not set"}
                     onClick={() => {
                       setUpiDraft(upiOf(actorUserId) ?? "");
                       setUpiError(null);
-                      setUpiPromptOpen(true);
+                      setAccountPage("payments");
                     }}
                   />
-                  {upiOf(actorUserId) && (
-                    <AccountRow
-                      icon="✕"
-                      label="Remove my UPI ID"
-                      onClick={async () => {
-                        if (!(await askConfirm("Remove your UPI ID?", "Friends will no longer be able to pay you in one tap.", "Remove"))) return;
-                        await saveUpi(actorUserId, null);
-                        showToast("UPI ID removed");
-                      }}
-                    />
-                  )}
                 </AccountSection>
                 <AccountSection title="Your money">
                   <AccountRow icon="🤝" label="Settle all balances" onClick={() => handleSettleUpClick()} />
                   <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
                   <AccountRow icon="🔁" label="Recurring expenses" onClick={() => goTab("recurring")} />
-                  <AccountRow icon="📤" label="Export all expenses as CSV" onClick={() => handleExportCsv()} />
-                  <AccountRow icon="📥" label="Import a group from Splitwise" onClick={() => setImportOpen(true)} />
+                  <AccountRow icon="📤" label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
+                  <AccountRow icon="📥" label="Import from Splitwise" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
                   <AccountRow icon="➕" label="Create a group" onClick={() => setCreateGroupOpen(true)} />
-                  <AccountRow icon="🔑" label="Join a group with an invite code" onClick={() => setShowJoinInvite((v) => !v)} />
-                  {showJoinInvite && (
-                    <form onSubmit={handleJoinInvite} className="flex gap-2 px-4 py-3">
-                      <input
-                        type="text"
-                        value={inviteCodeInput}
-                        onChange={(e) => setInviteCodeInput(e.target.value)}
-                        placeholder="Invite code"
-                        className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
-                      />
-                      <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL)}>
-                        Join
-                      </button>
-                    </form>
-                  )}
+                  <AccountRow icon="🔑" label="Join with an invite code" onClick={() => setAccountPage("join")} />
                 </AccountSection>
                 <AccountSection title="Preferences">
                   <AccountRow
                     icon={<SunMoon className="h-6 w-6" />}
-                    label={`Appearance · ${theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}`}
-                    onClick={() => setThemeOpen(true)}
+                    label="Appearance"
+                    detail={theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}
+                    onClick={() => setAccountPage("appearance")}
+                  />
+                  <AccountRow
+                    icon="💱"
+                    label="Default currency"
+                    detail={defaultCurrency ?? "Not set"}
+                    onClick={() => setAccountPage("currency")}
                   />
                   <AccountRow icon={<Shield className="h-6 w-6" />} label="Security" onClick={() => (window.location.href = "/account/security")} />
                 </AccountSection>
                 <AccountSection title="More">
+                  <AccountRow icon="ℹ️" label="About OpenSplit" onClick={() => setAccountPage("about")} />
                   <AccountRow icon="🏠" label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
                 </AccountSection>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!(await askConfirm("Log out?", "You'll need to sign in again to see your groups.", "Log out"))) return;
+                    try {
+                      await client.auth.logout();
+                    } catch {
+                      // already signed out on the server; clear locally anyway
+                    }
+                    setToken(null);
+                    window.location.href = "/login";
+                  }}
+                  className="mx-4 mt-8 block text-[18px] font-bold text-[var(--sw-err-fg)]"
+                >
+                  Log out
+                </button>
               </div>
             )}
 
@@ -2578,6 +2591,263 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       </AnimatePresence>
 
 
+
+      {/* ── Account pages ────────────────────────────────────────── */}
+      <AnimatePresence>
+        {accountPage && (
+          <motion.div
+            key={accountPage}
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+            role="dialog"
+          >
+            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+              <button type="button" aria-label="Back" onClick={() => setAccountPage(null)} className={ROUND_BTN}>
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <h2 className="text-[20px] font-bold">
+                {({
+                  profile: "Profile",
+                  code: "Your code",
+                  payments: "Payments",
+                  join: "Join a group",
+                  appearance: "Appearance",
+                  currency: "Default currency",
+                  about: "About OpenSplit",
+                } as const)[accountPage]}
+              </h2>
+            </header>
+            <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-6">
+              {accountPage === "profile" && (
+                <form
+                  className="flex flex-col gap-5"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const name = nameDraft.trim();
+                    if (!name) return;
+                    setSavingName(true);
+                    try {
+                      await client.auth.updateProfile({ displayName: name });
+                      await queryClient.invalidateQueries({ queryKey: qk.profile() });
+                      showToast("Name saved");
+                      setAccountPage(null);
+                    } catch (err) {
+                      showError(errText(err, "Could not save your name"));
+                    } finally {
+                      setSavingName(false);
+                    }
+                  }}
+                >
+                  <div className="flex justify-center">
+                    <PatternAvatar seed={actorUserId} color="#ff7a45" size={96} />
+                  </div>
+                  <label className="block">
+                    <span className="text-[14px] text-[var(--sw-muted)]">Your name</span>
+                    <input
+                      value={nameDraft}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      maxLength={80}
+                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-teal)]"
+                    />
+                  </label>
+                  <div>
+                    <span className="text-[14px] text-[var(--sw-muted)]">Email</span>
+                    <p className="mt-1 text-[18px]">{profileQuery.data?.email}</p>
+                    <p className="text-[12px] text-[var(--sw-muted)]">Your sign-in email can&rsquo;t be changed here.</p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingName || !nameDraft.trim() || nameDraft.trim() === (profileQuery.data?.displayName ?? actorName)}
+                    className="h-12 rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white disabled:opacity-40"
+                  >
+                    {savingName ? "Saving…" : "Save"}
+                  </button>
+                </form>
+              )}
+
+              {accountPage === "code" && (
+                <div className="text-center">
+                  {myQr ? (
+                    <>
+                      <img src={myQr} alt="Your UPI QR code" width={260} height={260} className="mx-auto rounded-[16px] bg-white p-3" />
+                      <p className="mt-4 text-[20px] font-bold">{actorName}</p>
+                      <p className="text-[16px] text-[var(--sw-muted)]">{upiOf(actorUserId)}</p>
+                      <p className="mt-3 text-[14px] text-[var(--sw-muted)]">Anyone can scan this with a UPI app to pay you.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[18px]">Add your UPI ID to get a code people can scan to pay you.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUpiDraft("");
+                          setUpiError(null);
+                          setAccountPage("payments");
+                        }}
+                        className="mt-5 h-12 rounded-full bg-[var(--sw-teal)] px-6 text-[16px] font-bold text-white"
+                      >
+                        Add UPI ID
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {accountPage === "payments" && (
+                <form
+                  className="flex flex-col gap-4"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const v = upiDraft.trim();
+                    if (!UPI_ID_RE.test(v)) return setUpiError("Enter a UPI ID like name@okhdfcbank.");
+                    try {
+                      await saveUpi(actorUserId, v);
+                      setUpiError(null);
+                      showToast("UPI ID saved");
+                      setAccountPage(null);
+                    } catch (err) {
+                      setUpiError(errText(err, "Could not save your UPI ID"));
+                    }
+                  }}
+                >
+                  <p className="text-[16px] text-[var(--sw-fg-2)]">
+                    Friends who owe you can settle up in one tap: OpenSplit opens their UPI app with your ID and the amount filled in.
+                  </p>
+                  <label className="block">
+                    <span className="text-[14px] text-[var(--sw-muted)]">Your UPI ID</span>
+                    <input
+                      value={upiDraft}
+                      onChange={(e) => setUpiDraft(e.target.value)}
+                      placeholder="yourname@okhdfcbank"
+                      autoComplete="off"
+                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-teal)]"
+                    />
+                  </label>
+                  {upiError && <p className="text-[14px] text-[var(--sw-err-fg)]">{upiError}</p>}
+                  <button type="submit" className="h-12 rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white">
+                    Save
+                  </button>
+                  {upiOf(actorUserId) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!(await askConfirm("Remove your UPI ID?", "Friends will no longer be able to pay you in one tap.", "Remove"))) return;
+                        await saveUpi(actorUserId, null);
+                        showToast("UPI ID removed");
+                        setAccountPage(null);
+                      }}
+                      className="text-[16px] text-[var(--sw-err-fg)]"
+                    >
+                      Remove my UPI ID
+                    </button>
+                  )}
+                  <p className="text-[12px] text-[var(--sw-muted)]">Only people in your groups see it.</p>
+                </form>
+              )}
+
+              {accountPage === "join" && (
+                <form
+                  className="flex flex-col gap-4"
+                  onSubmit={async (e) => {
+                    await handleJoinInvite(e);
+                    setAccountPage(null);
+                  }}
+                >
+                  <p className="text-[16px] text-[var(--sw-fg-2)]">Ask someone in the group for its invite code.</p>
+                  <input
+                    value={inviteCodeInput}
+                    onChange={(e) => setInviteCodeInput(e.target.value)}
+                    placeholder="Invite code"
+                    autoComplete="off"
+                    className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] tracking-wide focus:border-[var(--sw-teal)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inviteCodeInput.trim()}
+                    className="h-12 rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white disabled:opacity-40"
+                  >
+                    Join group
+                  </button>
+                </form>
+              )}
+
+              {accountPage === "appearance" && (
+                <div className="grid grid-cols-3 gap-3">
+                  {(
+                    [
+                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#17191a 50%)"],
+                      ["light", "Light", "#ffffff"],
+                      ["dark", "Dark", "#17191a"],
+                    ] as const
+                  ).map(([id, label, bg]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={theme === id}
+                      onClick={() => {
+                        setTheme(id);
+                        try {
+                          if (id === "system") window.localStorage.removeItem("opensplit.theme");
+                          else window.localStorage.setItem("opensplit.theme", id);
+                        } catch {
+                          // storage blocked: applies for this visit only
+                        }
+                      }}
+                      className={cn(
+                        "flex flex-col items-center gap-2 rounded-[14px] border-2 p-3 text-[16px]",
+                        theme === id ? "border-[var(--sw-teal)] font-bold" : "border-[var(--sw-line)]",
+                      )}
+                    >
+                      <span className="h-20 w-full rounded-[8px] border border-[var(--sw-line)]" style={{ background: bg }} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {accountPage === "currency" && (
+                <div>
+                  <p className="mb-3 text-[14px] text-[var(--sw-muted)]">Used for new expenses that aren&rsquo;t in a group.</p>
+                  <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
+                    {CURRENCIES.map((c) => (
+                      <li key={c.code}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDefaultCurrency(c.code);
+                            try {
+                              window.localStorage.setItem("opensplit.defaultCurrency", c.code);
+                            } catch {
+                              // storage blocked
+                            }
+                            showToast(`Default currency: ${c.code}`);
+                            setAccountPage(null);
+                          }}
+                          className="flex w-full items-center justify-between px-1 py-3 text-left text-[18px]"
+                        >
+                          {c.label}
+                          {defaultCurrency === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {accountPage === "about" && (
+                <div className="space-y-3 text-[16px] text-[var(--sw-fg-2)]">
+                  <p className="text-[24px] font-bold text-[var(--sw-fg)]">OpenSplit</p>
+                  <p>Split expenses with friends and groups. Free and open source.</p>
+                  <p>Balances are worked out to the cent, debts can be simplified, and you can export everything as CSV at any time.</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* ── Group sub-pages (phone): People · Balances · Totals · Charts ─── */}
       <AnimatePresence>
         {groupPanel && selectedGroup && (
@@ -2963,46 +3233,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </SwModal>
 
-      <SwModal open={themeOpen} onClose={() => setThemeOpen(false)} title="Appearance" width={360}>
-        <ul className="py-1">
-          {(
-            [
-              ["system", "Match my device"],
-              ["light", "Light"],
-              ["dark", "Dark"],
-            ] as const
-          ).map(([id, label]) => (
-            <li key={id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setTheme(id);
-                  try {
-                    if (id === "system") window.localStorage.removeItem("opensplit.theme");
-                    else window.localStorage.setItem("opensplit.theme", id);
-                  } catch {
-                    // storage blocked: applies for this visit only
-                  }
-                  setThemeOpen(false);
-                }}
-                className="flex w-full items-center justify-between px-5 py-3 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
-              >
-                {label}
-                {theme === id && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </SwModal>
 
-      <SwModal open={myCodeOpen} onClose={() => setMyCodeOpen(false)} title="Your code" width={340}>
-        <div className="px-5 py-5 text-center">
-          {myQr && <img src={myQr} alt="Your UPI QR code" width={240} height={240} className="mx-auto rounded-[8px] bg-white p-2" />}
-          <p className="mt-3 text-[16px] font-bold">{actorName}</p>
-          <p className="text-[14px] text-[var(--sw-muted)]">{upiOf(actorUserId)}</p>
-          <p className="mt-2 text-[12px] text-[var(--sw-muted)]">Anyone can scan this with a UPI app to pay you.</p>
-        </div>
-      </SwModal>
 
       <ImportSplitwiseSheet
         open={importOpen}
@@ -3404,7 +3635,17 @@ function AccountSection({ title, children }: { title: string; children: React.Re
   );
 }
 
-function AccountRow({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function AccountRow({
+  icon,
+  label,
+  detail,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  detail?: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -3413,6 +3654,7 @@ function AccountRow({ icon, label, onClick }: { icon: React.ReactNode; label: st
     >
       <span className="flex w-8 justify-center text-[22px]">{icon}</span>
       <span className="flex-1">{label}</span>
+      {detail && <span className="max-w-[45%] truncate text-[16px] text-[var(--sw-muted)]">{detail}</span>}
       <ChevronRight className="h-6 w-6 text-[var(--sw-muted)]" />
     </button>
   );

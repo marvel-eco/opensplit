@@ -167,7 +167,16 @@ export function AddExpenseSheet({
     setGroupId(targetGroupId);
     const grp = groups.find((g) => g.id === targetGroupId);
     if (grp) setCurrency(grp.defaultCurrency);
-    else if (last.currency) setCurrency(last.currency);
+    else {
+      // No group: the default currency from Account, else the one you used last.
+      let preferred: string | null = null;
+      try {
+        preferred = window.localStorage.getItem("opensplit.defaultCurrency");
+      } catch {
+        // storage blocked
+      }
+      if (preferred ?? last.currency) setCurrency((preferred ?? last.currency)!);
+    }
     setPaidByUserId(actorUserId);
     setCategory("general");
     setDescription("");
