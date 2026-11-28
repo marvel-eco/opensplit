@@ -551,6 +551,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       }
       if (!options.length) return showToast("You are all settled up!");
     }
+    options.sort((a, b) => b.amountCents - a.amountCents);
     if (options.length === 1) setSettlePrefill(options[0]!);
     else setSettleChoices(options);
   };
@@ -1482,6 +1483,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 </div>
                 <AccountSection title="Your money">
+                  <AccountRow icon="🤝" label="Settle all balances" onClick={() => handleSettleUpClick()} />
                   <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
                   <AccountRow icon="🔁" label="Recurring expenses" onClick={() => goTab("recurring")} />
                   <AccountRow icon="📤" label="Export all expenses as CSV" onClick={() => handleExportCsv()} />
@@ -2101,6 +2103,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 </p>
                 <button
                   type="button"
+                  onClick={() => handleSettleUpClick()}
+                  className="mt-3 block text-[12px] text-[var(--sw-link)] hover:underline"
+                >
+                  Settle all balances
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleExportCsv()}
                   className="mt-3 inline-flex items-center gap-1 text-[12px] text-[var(--sw-link)] hover:underline"
                 >
@@ -2265,7 +2274,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
       />
-      <SwModal open={!!settleChoices} onClose={() => setSettleChoices(null)} title="Select a balance to settle" width={400}>
+      <SwModal
+        open={!!settleChoices}
+        onClose={() => setSettleChoices(null)}
+        title={`Settle up · ${settleChoices?.length ?? 0} open balances`}
+        width={400}
+      >
+        <p className="border-b border-[var(--sw-line)] px-4 py-2 text-[14px] text-[var(--sw-muted)]">
+          Pick a balance to record a payment. Largest first.
+        </p>
         <ul>
           {(settleChoices ?? []).map((o, i) => {
             const iPay = o.fromUserId === actorUserId;
@@ -2301,6 +2318,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         prefill={settlePrefill}
         onClose={() => setSettlePrefill(null)}
         onConfirm={handleSettleUp}
+        onRequest={(name, cents, cur) => handleRemind(name, cents, cur)}
       />
       <CreateGroupSheet
         open={createGroupOpen}

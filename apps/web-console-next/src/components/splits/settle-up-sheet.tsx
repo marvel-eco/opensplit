@@ -25,6 +25,8 @@ interface SettleUpSheetProps {
   prefill: SettleUpPrefill | null;
   onClose: () => void;
   onConfirm: (payload: CreateSplitSettlementRequest) => Promise<void>;
+  /** When someone owes you: send them a payment request message. */
+  onRequest?: (name: string, amountCents: number, currency: string) => void;
 }
 
 const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji: string }> = [
@@ -35,12 +37,13 @@ const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji
   { id: "other", label: "Other", emoji: "✨" },
 ];
 
-export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProps) {
+export function SettleUpSheet({ prefill, onClose, onConfirm, onRequest }: SettleUpSheetProps) {
   const [amountStr, setAmountStr] = React.useState("");
   const [method, setMethod] = React.useState<SettlementPaymentMethod>("upi");
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [settled, setSettled] = React.useState(false);
+  const [paidInFull, setPaidInFull] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -72,10 +75,17 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
         paymentMethod: method,
         note: note.trim() || null,
       });
+      const full = cents >= prefill.amountCents;
+      setPaidInFull(full);
       setSettled(true);
+      try {
+        navigator.vibrate?.(full ? [12, 60, 24] : 12);
+      } catch {
+        // vibration unsupported
+      }
       setTimeout(() => {
         onClose();
-      }, 950);
+      }, full ? 1600 : 950);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to record payment");
     } finally {
@@ -125,8 +135,28 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
               animate={{ scale: 1, opacity: 1 }}
               className="py-6"
             >
-              <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--sw-pos)]" />
-              <p className="mt-2 text-[20px] font-bold">Payment recorded</p>
+              {paidInFull ? (
+                <>
+                  <motion.div
+                    initial={{ rotate: -20, scale: 0.4 }}
+                    animate={{ rotate: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 12 }}
+                    className="text-[48px]"
+                    aria-hidden
+                  >
+                    🎉
+                  </motion.div>
+                  <p className="mt-1 text-[20px] font-bold">
+                    All square with {prefill.fromName === "You" ? prefill.toName : prefill.fromName}
+                  </p>
+                  <p className="text-[14px] text-[var(--sw-muted)]">Nobody owes anybody here.</p>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--sw-pos)]" />
+                  <p className="mt-2 text-[20px] font-bold">Payment recorded</p>
+                </>
+              )}
             </motion.div>
           ) : (
             <>
@@ -171,6 +201,15 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
                 placeholder="Add a note"
                 className={cn(SW_INPUT, "mt-4 text-center text-[14px]")}
               />
+              {prefill.toName === "You" && onRequest && (
+                <button
+                  type="button"
+                  onClick={() => onRequest(prefill.fromName, prefill.amountCents, prefill.currency)}
+                  className="mt-4 text-[14px] text-[var(--sw-link)] hover:underline"
+                >
+                  Not paid yet? Send {prefill.fromName} a payment request
+                </button>
+              )}
               {error && (
                 <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
                   {error}
