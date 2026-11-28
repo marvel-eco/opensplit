@@ -139,3 +139,48 @@ export const ROUND_BTN =
 /** Raised pill button (e.g. "Add friends"). */
 export const PILL_BTN =
   "flex h-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] px-5 text-[16px] font-bold text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
+
+/**
+ * Avatar inside a balance ring: teal arc when they're owed, orange when they
+ * owe, filled in proportion to `fraction` (0–1); grey full ring when settled.
+ */
+export function BalanceRing({
+  seed,
+  color,
+  size,
+  cents,
+  fraction,
+}: {
+  seed: string;
+  color: string;
+  size: number;
+  cents: number;
+  fraction: number;
+}) {
+  const stroke = 4;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const f = cents === 0 ? 1 : Math.max(0.08, Math.min(1, fraction));
+  const tone = cents > 0 ? "var(--sw-pos)" : cents < 0 ? "var(--sw-neg)" : "var(--sw-line-strong)";
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sw-line)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={tone}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${c * f} ${c}`}
+          style={{ transition: "stroke-dasharray 600ms ease" }}
+        />
+      </svg>
+      <span className="absolute inset-[6px]">
+        <PatternAvatar seed={seed} color={color} size={size - 12} />
+      </span>
+    </span>
+  );
+}
