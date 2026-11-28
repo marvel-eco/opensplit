@@ -141,16 +141,16 @@ export function ExpenseDetailInline({
                 <strong>{nameOf(p.uid)}</strong>
                 {p.paid > 0 ? (
                   <>
-                    {" "}paid <strong>{formatCents(p.paid, expense.currency)}</strong>
+                    {" "}paid <strong className="text-[var(--sw-pos)]">{formatCents(p.paid, expense.currency)}</strong>
                     {p.owes > 0 && (
                       <>
-                        {" "}and owes <strong>{formatCents(p.owes, expense.currency)}</strong>
+                        {" "}and owes <strong className="text-[var(--sw-neg)]">{formatCents(p.owes, expense.currency)}</strong>
                       </>
                     )}
                   </>
                 ) : (
                   <>
-                    {" "}owes <strong>{formatCents(p.owes, expense.currency)}</strong>
+                    {" "}owes <strong className="text-[var(--sw-neg)]">{formatCents(p.owes, expense.currency)}</strong>
                   </>
                 )}
               </span>
@@ -329,11 +329,11 @@ export function ExpenseDetailPage({
                 <strong>{nameOf(p.uid)}</strong>
                 {p.paid > 0 ? (
                   <>
-                    {" "}paid <strong>{formatCents(p.paid, expense.currency)}</strong>
-                    {p.owes > 0 && <> and owe{nameOf(p.uid) === "You" ? "" : "s"} <strong>{formatCents(p.owes, expense.currency)}</strong></>}
+                    {" "}paid <strong className="text-[var(--sw-pos)]">{formatCents(p.paid, expense.currency)}</strong>
+                    {p.owes > 0 && <> and owe{nameOf(p.uid) === "You" ? "" : "s"} <strong className="text-[var(--sw-neg)]">{formatCents(p.owes, expense.currency)}</strong></>}
                   </>
                 ) : (
-                  <> owe{nameOf(p.uid) === "You" ? "" : "s"} <strong>{formatCents(p.owes, expense.currency)}</strong></>
+                  <> owe{nameOf(p.uid) === "You" ? "" : "s"} <strong className="text-[var(--sw-neg)]">{formatCents(p.owes, expense.currency)}</strong></>
                 )}
               </span>
             </li>
