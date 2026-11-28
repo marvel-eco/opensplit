@@ -72,7 +72,12 @@ const ORG_API_KEYS_RE = /^\/v1\/organizations\/[^/]+\/api-keys(?:\/[^/]+)?$/;
  * `method` argument is kept in the signature as the seam for method-specific
  * suppression rules; no current rule needs it.
  */
+const ORG_SPLITS_RE = /^\/v1\/organizations\/[^/]+\/splits(?:\/.*)?$/;
+
 export function isSoloSuppressed(pathname: string, _method: string): boolean {
+  // OpenSplit ledger routes are always active, including under Solo mode.
+  if (ORG_SPLITS_RE.test(pathname)) return false;
+
   // Whole bounded contexts the B2C user never sees.
   if (isProjectRoute(pathname)) return true;
   if (isMeteringRoute(pathname)) return true;

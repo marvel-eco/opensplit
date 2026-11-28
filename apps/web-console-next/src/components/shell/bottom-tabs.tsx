@@ -28,7 +28,10 @@ export function BottomTabs() {
   // Solo suppresses projects and usage (metering) at the edge: no tabs for them.
   const tabs: Tab[] = orgSlug
     ? SOLO_MODE
-      ? [{ href: `/orgs/${orgSlug}/settings`, label: "Settings", icon: Settings }]
+      ? [
+          { href: `/orgs/${orgSlug}/splits`, label: "Splits", icon: Receipt },
+          { href: `/orgs/${orgSlug}/settings`, label: "Settings", icon: Settings },
+        ]
       : [
           { href: `/orgs/${orgSlug}/splits`, label: "Splits", icon: Receipt },
           { href: `/orgs/${orgSlug}/projects`, label: "Projects", icon: FolderKanban },

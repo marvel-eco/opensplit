@@ -28,8 +28,8 @@ export const SOLO_MODE: boolean =
  * "Route not found: /v1/organizations/<id>/projects". Every link that means
  * "this org's home" goes through here, never a hard-coded `/projects`.
  */
-export function orgHomePath(orgSlug: string, soloMode: boolean = SOLO_MODE): string {
-  return soloMode ? `/orgs/${orgSlug}/settings` : `/orgs/${orgSlug}/projects`;
+export function orgHomePath(orgSlug: string, _soloMode: boolean = SOLO_MODE): string {
+  return `/orgs/${orgSlug}/splits`;
 }
 
 /** The tenant noun shown in user-facing copy under the active profile. In Solo
