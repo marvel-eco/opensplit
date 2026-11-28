@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Repeat, Users, X } from "lucide-react";
 import { computeItemized, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
@@ -67,7 +67,7 @@ export function AddExpenseSheet({
     setAdjMap({});
     setExactMap(Object.fromEntries(e.shares.map((sh) => [sh.userId, (sh.owedCents / 100).toFixed(2)])));
   };
-  const [groupId, setGroupId] = React.useState<string>(defaultGroupId ?? groups[0]?.id ?? "");
+  const [groupId, setGroupId] = React.useState<string>(defaultGroupId ?? "");
   const [description, setDescription] = React.useState("");
   const [amountStr, setAmountStr] = React.useState("");
   const [currency, setCurrency] = React.useState("USD");
@@ -160,10 +160,9 @@ export function AddExpenseSheet({
     }
     prefillRef.current = null;
     setPickedPeople([]);
-    // Smart defaults: the open group, else the group you last added to.
+    // The open group; outside a group it starts as a personal expense (just you).
     const last = readLastAdd();
-    const targetGroupId =
-      defaultGroupId ?? (last.groupId && groups.some((g) => g.id === last.groupId) ? last.groupId : "");
+    const targetGroupId = defaultGroupId ?? "";
     setGroupId(targetGroupId);
     const grp = groups.find((g) => g.id === targetGroupId);
     if (grp) setCurrency(grp.defaultCurrency);
@@ -658,10 +657,10 @@ export function AddExpenseSheet({
   // Split options open only once there is someone to split with, a description and an amount.
   // (Paid by always has a value: you, by default.)
   const splitMissing = [
-    ...(!selectedGroup && pickedPeople.length === 0 ? ["a group or people"] : []),
     ...(!description.trim() ? ["a description"] : []),
     ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
   ];
+  const personal = !selectedGroup && pickedPeople.length === 0;
   const openSplit = () => {
     if (splitMissing.length === 0) setView("split");
   };
@@ -671,7 +670,7 @@ export function AddExpenseSheet({
     payer: "Who paid?",
     split: "Split options",
     group: "Choose a group",
-    more: "Notes, receipt & repeat",
+    more: "Notes & receipt",
   };
 
   return (
@@ -777,7 +776,7 @@ export function AddExpenseSheet({
                 ref={withRef}
                 onFocus={() => setWithFocus(true)}
                 onBlur={() => setTimeout(() => setWithFocus(false), 150)}
-                placeholder={pickedPeople.length ? "" : "Enter names or a group"}
+                placeholder={pickedPeople.length ? "" : "Just you · add names or a group"}
                 className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[14px] outline-none placeholder:text-[var(--sw-muted)]"
               />
             )}
@@ -928,6 +927,12 @@ export function AddExpenseSheet({
                           className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
                         />
                       </div>
+                      {personal ? (
+                        <p className="mt-2 text-[14px] text-[var(--sw-muted)]">
+                          Personal expense · only you see it
+                        </p>
+                      ) : (
+                        <>
                       <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[14px]">
                         Paid by
                         <button
@@ -969,6 +974,8 @@ export function AddExpenseSheet({
                           )}
                         </p>
                       )}
+                        </>
+                      )}
                       {error && (
                         <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
                           {error}
@@ -978,7 +985,7 @@ export function AddExpenseSheet({
 
                     {/* Bottom toolbar: date · group · receipt · notes */}
                     <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-                      <label className="relative flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
+                      <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
                         <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
                         {shortDate}
                         <input
@@ -992,10 +999,10 @@ export function AddExpenseSheet({
                       <button
                         type="button"
                         onClick={() => setView("group")}
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
+                        className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
                       >
                         <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
-                        <span className="truncate">{selectedGroup?.name ?? "No group"}</span>
+                        <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
                       </button>
                       <button
                         type="button"
@@ -1005,11 +1012,39 @@ export function AddExpenseSheet({
                       >
                         <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
                       </button>
+                      <label
+                        className={cn(
+                          "relative flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[12px] font-bold hover:bg-[var(--sw-bg-2)]",
+                          isRecurring && "bg-[var(--sw-tint)] text-[var(--sw-pos)]",
+                        )}
+                      >
+                        <Repeat className="h-6 w-6 text-[var(--sw-pos)]" />
+                        {isRecurring && <span className="capitalize">{cadence}</span>}
+                        <select
+                          aria-label="Repeat"
+                          value={isRecurring ? cadence : "never"}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === "never") setIsRecurring(false);
+                            else {
+                              setIsRecurring(true);
+                              setCadence(v as RecurringCadence);
+                            }
+                          }}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        >
+                          <option value="never">Does not repeat</option>
+                          <option value="weekly">Every week</option>
+                          <option value="biweekly">Every 2 weeks</option>
+                          <option value="monthly">Every month</option>
+                          <option value="yearly">Every year</option>
+                        </select>
+                      </label>
                       <button
                         type="button"
                         onClick={() => setView("more")}
-                        aria-label="Notes and repeat"
-                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (notes || isRecurring) && "bg-[var(--sw-tint)]")}
+                        aria-label="Notes"
+                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", notes && "bg-[var(--sw-tint)]")}
                       >
                         <NotebookPen className="h-6 w-6 text-[var(--sw-pos)]" />
                       </button>
@@ -1356,7 +1391,7 @@ export function AddExpenseSheet({
                       )}
                       {view === "group" && (
                         <ul className="divide-y divide-[var(--sw-line)]">
-                          {[{ id: "", name: "No group (just people)" }, ...groups.map((g) => ({ id: g.id, name: g.name }))].map((g) => (
+                          {[{ id: "", name: "No group (personal, or just people)" }, ...groups.map((g) => ({ id: g.id, name: g.name }))].map((g) => (
                             <li key={g.id || "none"}>
                               <button
                                 type="button"
@@ -1404,35 +1439,6 @@ export function AddExpenseSheet({
                             />
                             <span className="mt-1 block text-[12px] text-[var(--sw-muted)]">Photo upload isn&rsquo;t available yet — paste a link to the receipt.</span>
                           </label>
-                          <div>
-                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Repeat</span>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {(["never", "weekly", "biweekly", "monthly", "yearly"] as const).map((c) => {
-                                const on = c === "never" ? !isRecurring : isRecurring && cadence === c;
-                                return (
-                                  <button
-                                    key={c}
-                                    type="button"
-                                    onClick={() => {
-                                      if (c === "never") setIsRecurring(false);
-                                      else {
-                                        setIsRecurring(true);
-                                        setCadence(c);
-                                      }
-                                    }}
-                                    className={cn(
-                                      "rounded-full border px-3 py-1 capitalize",
-                                      on
-                                        ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
-                                        : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)]",
-                                    )}
-                                  >
-                                    {c === "never" ? "Does not repeat" : c}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
                         </div>
                       )}
                     </div>
