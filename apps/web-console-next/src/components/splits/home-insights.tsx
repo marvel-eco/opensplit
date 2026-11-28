@@ -95,7 +95,9 @@ export function HomeInsights({
   const net = useCountUp(owedTotal - oweTotal);
   const monthCount = useCountUp(thisMonth);
   const monthName = now.toLocaleDateString(undefined, { month: "long" });
-  const serif = { fontFamily: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif' };
+  const monthExpenses = mine.filter((e) => e.currency === currency && e.expenseDate.slice(0, 7) === thisKey).length;
+  const avg = monthExpenses > 0 ? Math.round(thisMonth / monthExpenses) : 0;
+  const topMeta = catRows[0] ? (CATEGORY_META[catRows[0][0] as keyof typeof CATEGORY_META] ?? CATEGORY_META.general) : null;
   const settled = gross === 0 && others.length === 0;
   const owedPeople = people.filter((p) => p.amt > 0).length;
   const owePeople = people.filter((p) => p.amt < 0).length;
@@ -116,21 +118,20 @@ export function HomeInsights({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, ease: EASE }}
-        className="px-5 pt-6"
+        className="px-4 pt-4"
       >
-        <p className="text-[14px] text-[var(--sw-muted)]">
+        <p className="text-[12px] text-[var(--sw-muted)]">
           {settled ? "Balance" : net >= 0 ? "You're owed" : "You owe"}
         </p>
         <p
-          style={serif}
           className={cn(
-            "mt-1 text-[44px] leading-none tracking-tight tabular-nums",
+            "mt-0.5 text-[28px] font-bold leading-none tabular-nums",
             settled ? "" : net >= 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]",
           )}
         >
           {settled ? "All square" : formatCents(Math.abs(net), currency)}
         </p>
-        <p className="mt-2 text-[14px] text-[var(--sw-muted)]">
+        <p className="mt-1 text-[12px] text-[var(--sw-muted)]">
           {sentence}
           {others.length > 0 && (
             <>
@@ -149,71 +150,58 @@ export function HomeInsights({
 
       {/* Spending curve */}
       {mine.length > 0 && (
-        <div className="px-5 pt-7">
+        <div className="px-4 pt-4">
           <div className="flex items-baseline justify-between">
-            <p className="text-[14px] text-[var(--sw-muted)]">Your share in {monthName}</p>
+            <p className="text-[12px] text-[var(--sw-muted)]">Your share in {monthName}</p>
             {delta !== null && delta !== 0 && (
               <p className={cn("text-[12px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
                 {delta > 0 ? "↑" : "↓"} {Math.abs(delta)}% from last month
               </p>
             )}
           </div>
-          <p style={serif} className="mt-1 text-[28px] leading-none tabular-nums">
+          <p className="text-[16px] font-bold tabular-nums">
             {formatCents(monthCount, currency)}
           </p>
           <Curve values={monthVals} labels={months.map((d) => d.toLocaleDateString(undefined, { month: "short" }))} />
         </div>
       )}
 
-      {/* Categories: one quiet stacked bar */}
-      {catRows.length > 0 && (
-        <div className="px-5 pt-7">
-          <p className="text-[14px] text-[var(--sw-muted)]">Where it went</p>
-          <div className="mt-3 flex h-2.5 gap-[2px] overflow-hidden rounded-full">
-            {catRows.map(([cat, v], i) => (
-              <motion.div
-                key={cat}
-                className="h-full first:rounded-l-full last:rounded-r-full"
-                style={{ background: PALETTE[i % PALETTE.length] }}
-                initial={{ flexGrow: 0 }}
-                animate={{ flexGrow: v }}
-                transition={{ duration: 0.9, delay: 0.3 + i * 0.08, ease: EASE }}
-              />
-            ))}
+      {/* This month, at a glance */}
+      {mine.length > 0 && (
+        <div className="mx-4 mt-4 grid grid-cols-3 divide-x divide-[var(--sw-line)] rounded-xl bg-[var(--sw-bg-2)] py-2.5 text-center">
+          <div>
+            <p className="text-[16px] font-bold tabular-nums">{monthExpenses}</p>
+            <p className="text-[11px] text-[var(--sw-muted)]">expenses</p>
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-            {catRows.slice(0, 5).map(([cat, v], i) => {
-              const meta = CATEGORY_META[cat as keyof typeof CATEGORY_META] ?? CATEGORY_META.general;
-              return (
-                <span key={cat} className="flex items-center gap-1.5 text-[13px]">
-                  <span className="h-2 w-2 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-                  {meta.label}
-                  <span className="text-[var(--sw-muted)]">{Math.round((v / catTotal) * 100)}%</span>
-                </span>
-              );
-            })}
+          <div>
+            <p className="text-[16px] font-bold tabular-nums">{formatCents(avg, currency)}</p>
+            <p className="text-[11px] text-[var(--sw-muted)]">avg share</p>
+          </div>
+          <div>
+            <p className="truncate px-1 text-[16px] font-bold">{topMeta ? topMeta.emoji : "—"}</p>
+            <p className="truncate px-1 text-[11px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
           </div>
         </div>
       )}
 
       {/* People: balance bars, no chrome */}
       {people.length > 0 && (
-        <div className="px-5 pt-7">
-          <p className="text-[14px] text-[var(--sw-muted)]">Balances</p>
-          <ul className="mt-2">
+        <div className="px-4 pt-4">
+          <p className="text-[12px] text-[var(--sw-muted)]">Balances</p>
+          <ul className="mt-1">
             {people
               .sort((a, b) => b.amt - a.amt)
-              .slice(0, 5)
+              .slice(0, 8)
               .map(({ f, amt }, i) => (
                 <li key={f.userId}>
-                  <button type="button" onClick={() => onFriend(f.userId)} className="flex w-full items-center gap-3 py-2 text-left">
+                  <button type="button" onClick={() => onFriend(f.userId)} className="flex w-full items-center gap-2.5 py-1.5 text-left">
                     <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
                       style={{ background: f.avatarColor }}
                     >
                       {f.displayName.trim().charAt(0).toUpperCase()}
                     </span>
-                    <span className="w-[84px] shrink-0 truncate text-[14px]">{f.displayName}</span>
+                    <span className="w-[84px] shrink-0 truncate text-[13px]">{f.displayName}</span>
                     <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
                       <motion.span
                         className={cn("absolute inset-y-0 left-0 rounded-full", amt > 0 ? "bg-[var(--sw-pos)]" : "bg-[var(--sw-neg)]")}
@@ -222,7 +210,7 @@ export function HomeInsights({
                         transition={{ duration: 0.8, delay: 0.4 + i * 0.06, ease: EASE }}
                       />
                     </span>
-                    <span className={cn("w-[84px] shrink-0 text-right text-[14px] tabular-nums", amt > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                    <span className={cn("w-[84px] shrink-0 text-right text-[13px] tabular-nums", amt > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                       {formatCents(Math.abs(amt), currency)}
                     </span>
                   </button>
@@ -231,7 +219,7 @@ export function HomeInsights({
           </ul>
         </div>
       )}
-      <div className="mx-5 mt-6 border-t border-[var(--sw-line)]" />
+      <div className="mx-4 mt-4 border-t border-[var(--sw-line)]" />
     </div>
   );
 }
@@ -239,7 +227,7 @@ export function HomeInsights({
 /** A smooth area curve over six months; draws itself in. */
 function Curve({ values, labels }: { values: number[]; labels: string[] }) {
   const W = 320;
-  const H = 72;
+  const H = 48;
   const max = Math.max(1, ...values);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 6 - (v / max) * (H - 14)] as const);
   let d = `M ${pts[0]![0]} ${pts[0]![1]}`;
@@ -250,8 +238,8 @@ function Curve({ values, labels }: { values: number[]; labels: string[] }) {
     d += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
   }
   return (
-    <div className="mt-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[72px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden>
+    <div className="mt-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-[48px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden>
         <defs>
           <linearGradient id="hi-fill" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="var(--sw-teal)" stopOpacity="0.22" />
