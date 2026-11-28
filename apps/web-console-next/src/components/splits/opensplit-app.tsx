@@ -1302,7 +1302,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 </div>
                 <div className="px-4 pt-5">
-                  <div className="sw-card rounded-[20px] p-4">
                   {(() => {
                     const mine = (groupBalancesQuery.data?.transfers ?? []).filter(
                       (t) => t.fromUserId === actorUserId || t.toUserId === actorUserId,
@@ -1374,12 +1373,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       </>
                     );
                   })()}
-                  </div>
                   <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"
                       onClick={handleSettleUpClick}
-                      className="sw-press shrink-0 rounded-full px-6 py-2 text-[16px] font-bold text-white shadow-[var(--sw-shadow)] [background:var(--sw-hero-neg)]"
+                      className="shrink-0 rounded-full bg-[var(--sw-orange)] px-6 py-2 text-[18px] font-bold text-white"
                     >
                       Settle up
                     </button>
@@ -1395,7 +1393,8 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         type="button"
                         onClick={() => setGroupPanel(id)}
                         className={cn(
-                          "sw-glass sw-press shrink-0 rounded-full border border-[var(--sw-card-line)] px-5 py-1.5 text-[16px] font-bold shadow-[var(--sw-shadow)]",
+                          "shrink-0 rounded-full border-2 px-5 py-1.5 text-[18px] font-bold",
+                          "border-[var(--sw-line-strong)]",
                         )}
                       >
                         {label}
@@ -1404,14 +1403,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     <button
                       type="button"
                       onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
-                      className="sw-glass sw-press shrink-0 rounded-full border border-[var(--sw-card-line)] px-5 py-1.5 text-[16px] font-bold shadow-[var(--sw-shadow)]"
+                      className="shrink-0 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold"
                     >
                       Invite
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}
-                      className="sw-glass sw-press shrink-0 rounded-full border border-[var(--sw-card-line)] px-5 py-1.5 text-[16px] font-bold shadow-[var(--sw-shadow)]"
+                      className="shrink-0 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold"
                     >
                       Export
                     </button>
@@ -1552,7 +1551,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     const visible = (showSettled || listFilter !== "all" ? groups : open).filter(byFilter);
                     return (
                       <>
-                        <div className="sw-card mx-4 mt-2 divide-y divide-[var(--sw-line)] overflow-hidden rounded-[20px]">
                         {visible.map((g) => {
                           const bals = withBal(g);
                           return (
@@ -1560,9 +1558,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               key={g.id}
                               type="button"
                               onClick={() => goGroup(g.id)}
-                              className="sw-press flex w-full items-start gap-4 px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
+                              className="flex w-full items-start gap-4 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                             >
-                              <GroupAvatar type={g.type} seed={g.id} size={64} rounded={16} />
+                              <GroupAvatar type={g.type} seed={g.id} size={72} rounded={12} />
                               <div className="min-w-0 flex-1 pt-1">
                                 <p className="truncate text-[20px]">{g.name}</p>
                                 {bals.length === 0 ? (
@@ -1601,7 +1599,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                             </button>
                           );
                         })}
-                        </div>
                         {!showSettled && settled.length > 0 && (
                           <div className="px-4 py-5 text-center">
                             <p className="text-[14px] text-[var(--sw-muted)]">
@@ -1648,7 +1645,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   />
                 ) : (
                   <>
-                    <div className="sw-card mx-4 mt-2 divide-y divide-[var(--sw-line)] overflow-hidden rounded-[20px]">
                     {friends
                       .filter((f) => {
                         const b = f.netBalances.find((x) => x.amountCents !== 0);
@@ -1661,17 +1657,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               : !!b && b.amountCents > 0;
                       })
                       .sort((a, b) => a.displayName.localeCompare(b.displayName))
-                      .map((f, i) => {
+                      .map((f) => {
                         const b = f.netBalances.find((x) => x.amountCents !== 0);
                         return (
-                          <motion.button
+                          <button
                             key={f.userId}
                             type="button"
                             onClick={() => goFriend(f.userId)}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: Math.min(i, 10) * 0.03, duration: 0.25 }}
-                            className="sw-press flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
+                            className="flex w-full items-center gap-4 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                           >
                             <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={56} />
                             <p className="min-w-0 flex-1 truncate text-[20px]">{f.displayName}</p>
@@ -1683,10 +1676,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 <span className="text-[20px]">{formatCents(Math.abs(b.amountCents), b.currency)}</span>
                               </span>
                             )}
-                          </motion.button>
+                          </button>
                         );
                       })}
-                    </div>
                     <div className="px-4 pb-6 pt-4 text-center">
                       <button
                         type="button"
@@ -2037,7 +2029,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         <button
                           type="button"
                           onClick={() => setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
-                          className="sw-press flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2"
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2"
                         >
                           <div className="w-9 shrink-0 text-center leading-tight text-[var(--sw-muted)]">
                             <div className="text-[14px] capitalize">{month.toLowerCase()}</div>
@@ -2466,13 +2458,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       <button
         type="button"
         onClick={() => setAddExpenseOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-50 inline-flex items-center gap-2 rounded-full px-5 py-3 text-[16px] font-bold text-white sw-press [background:var(--sw-hero-pos)] shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[16px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
       >
         <ReceiptText className="h-6 w-6" /> Add expense
       </button>
       <nav
         aria-label="Main"
-        className="fixed inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-50 grid grid-cols-4 gap-1 rounded-full border border-[var(--sw-card-line)] sw-glass p-1 shadow-[var(--sw-shadow)] md:hidden"
+        className="fixed inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-50 grid grid-cols-4 gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.35)] md:hidden"
       >
         {(
           [
@@ -3542,4 +3534,3 @@ function activityTime(iso: string): string {
   if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} at ${time}`;
 }
-
