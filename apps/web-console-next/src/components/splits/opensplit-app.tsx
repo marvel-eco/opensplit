@@ -1304,19 +1304,33 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       a.userId === actorUserId ? -1 : b.userId === actorUserId ? 1 : Math.abs(main(b)?.amountCents ?? 0) - Math.abs(main(a)?.amountCents ?? 0),
                     );
                     const short = (cents: number, cur: string) => formatCents(Math.abs(cents), cur).replace(/\.00$/, "");
+                    // You, then up to four of the biggest open balances; everyone else is "+N".
+                    const open = ordered.filter((m) => m.userId !== actorUserId && main(m));
+                    const meRow = ordered.find((m) => m.userId === actorUserId);
+                    const shown = [...(meRow ? [meRow] : []), ...open.slice(0, 4)];
+                    const hidden = members.length - shown.length;
+                    if (open.length === 0 && !(meRow && main(meRow))) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setGroupPanel("people")}
+                          className="mx-4 mt-4 mb-3 flex items-center gap-2 text-[16px] text-[var(--sw-muted)]"
+                        >
+                          <Check className="h-5 w-5 text-[var(--sw-pos)]" />
+                          Everyone&rsquo;s settled up · {members.length} {members.length === 1 ? "person" : "people"}
+                        </button>
+                      );
+                    }
                     return (
-                      <div
-                        className="mt-4 flex gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                        aria-label="Balances in this group"
-                      >
-                        {ordered.map((m) => {
+                      <div className="mt-4 flex gap-3 px-4 pb-3" aria-label="Balances in this group">
+                        {shown.map((m) => {
                           const b = main(m);
                           return (
                             <button
                               key={m.userId}
                               type="button"
                               onClick={() => setGroupPanel("balances")}
-                              className="flex w-[64px] shrink-0 flex-col items-center gap-1"
+                              className="flex w-[52px] shrink-0 flex-col items-center gap-1"
                               aria-label={`${m.userId === actorUserId ? "You" : m.displayName}: ${
                                 !b ? "settled up" : b.amountCents > 0 ? `gets back ${short(b.amountCents, b.currency)}` : `owes ${short(b.amountCents, b.currency)}`
                               }`}
@@ -1324,7 +1338,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               <BalanceRing
                                 seed={m.userId}
                                 color={m.avatarColor}
-                                size={60}
+                                size={52}
                                 cents={b?.amountCents ?? 0}
                                 fraction={Math.abs(b?.amountCents ?? 0) / max}
                               />
@@ -1344,14 +1358,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         })}
                         <button
                           type="button"
-                          onClick={() => setGroupPanel("people")}
-                          className="flex w-[64px] shrink-0 flex-col items-center gap-1"
-                          aria-label="Add or manage people"
+                          onClick={() => setGroupPanel(hidden > 0 ? "balances" : "people")}
+                          className="flex w-[60px] shrink-0 flex-col items-center gap-1"
+                          aria-label={hidden > 0 ? `${hidden} more people — see all balances` : "Add or manage people"}
                         >
-                          <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full border-2 border-dashed border-[var(--sw-line-strong)] text-[var(--sw-link)]">
-                            <UserPlus className="h-6 w-6" />
+                          <span className="flex h-[56px] w-[56px] items-center justify-center rounded-full border-2 border-dashed border-[var(--sw-line-strong)] text-[16px] font-bold text-[var(--sw-link)]">
+                            {hidden > 0 ? `+${hidden}` : <UserPlus className="h-6 w-6" />}
                           </span>
-                          <span className="text-[12px] text-[var(--sw-muted)]">People</span>
+                          <span className="text-[12px] text-[var(--sw-muted)]">{hidden > 0 ? "More" : "People"}</span>
                         </button>
                       </div>
                     );
