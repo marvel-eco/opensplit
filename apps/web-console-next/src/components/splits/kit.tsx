@@ -135,7 +135,7 @@ export function CategoryTile({ category, size = 48 }: { category: SplitExpenseCa
 
 /** Round, raised icon button used in phone headers (🔍, ✕, ‹, ⚙). */
 export const ROUND_BTN =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
+  "sw-glass sw-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--sw-card-line)] text-[var(--sw-fg)] shadow-[var(--sw-shadow)] transition-[filter] hover:brightness-110 active:brightness-90";
 /** Raised pill button (e.g. "Add friends"). */
 export const PILL_BTN =
-  "flex h-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] px-5 text-[16px] font-bold text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
+  "sw-glass sw-press flex h-11 shrink-0 items-center justify-center rounded-full border border-[var(--sw-card-line)] px-5 text-[16px] font-bold text-[var(--sw-fg)] shadow-[var(--sw-shadow)] transition-[filter] hover:brightness-110 active:brightness-90";

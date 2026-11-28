@@ -44,6 +44,12 @@ export const SW_GLOBAL_CSS = `
   --sw-line: #e3e3e3;
   --sw-line-strong: #c4c4c4;
   --sw-tint: #e8f7f2;
+  --sw-card: #ffffff;
+  --sw-card-line: rgba(15, 23, 42, 0.07);
+  --sw-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --sw-hero-pos: linear-gradient(135deg, #1f8a6d 0%, #2aa889 55%, #57c9a9 100%);
+  --sw-hero-neg: linear-gradient(135deg, #c4441a 0%, #e0632f 55%, #f08b54 100%);
+  --sw-hero-even: linear-gradient(135deg, #334155 0%, #475569 100%);
   --sw-btn-grey: linear-gradient(#ffffff, #e9e9e9);
   --sw-note-bg: #fcf8e3; --sw-note-fg: #7a5d2b;
   --sw-err-bg: #fbeaea; --sw-err-line: #eed3d7; --sw-err-fg: #a93c3a;
@@ -69,6 +75,12 @@ export const SW_GLOBAL_CSS = `
     --sw-line: #2f3334;
     --sw-line-strong: #474c4e;
     --sw-tint: #173b31;
+    --sw-card: #1e2122;
+    --sw-card-line: rgba(255, 255, 255, 0.06);
+    --sw-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+    --sw-hero-pos: linear-gradient(135deg, #0f5c49 0%, #17806a 55%, #1fa184 100%);
+    --sw-hero-neg: linear-gradient(135deg, #7a2a10 0%, #a83f1a 55%, #c9582a 100%);
+    --sw-hero-even: linear-gradient(135deg, #1f2937 0%, #334155 100%);
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -91,6 +103,12 @@ export const SW_GLOBAL_CSS = `
     --sw-line: #2f3334;
     --sw-line-strong: #474c4e;
     --sw-tint: #173b31;
+    --sw-card: #1e2122;
+    --sw-card-line: rgba(255, 255, 255, 0.06);
+    --sw-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+    --sw-hero-pos: linear-gradient(135deg, #0f5c49 0%, #17806a 55%, #1fa184 100%);
+    --sw-hero-neg: linear-gradient(135deg, #7a2a10 0%, #a83f1a 55%, #c9582a 100%);
+    --sw-hero-even: linear-gradient(135deg, #1f2937 0%, #334155 100%);
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -100,6 +118,27 @@ export const SW_GLOBAL_CSS = `
 .sw-root :where(input, textarea, select):focus,
 .sw-root :where(input, textarea, select):focus-visible {
   outline: none;
+}
+/* Frosted glass surfaces (tab bar, floating buttons). color-mix works with the colour tokens. */
+.sw-root .sw-glass {
+  background: color-mix(in srgb, var(--sw-bg-2) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+.sw-root .sw-card {
+  background: var(--sw-card);
+  border: 1px solid var(--sw-card-line);
+  box-shadow: var(--sw-shadow);
+}
+/* Gentle press feedback on tappable rows and cards. */
+.sw-root .sw-press {
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.sw-root .sw-press:active {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-root .sw-press:active { transform: none; }
 }
 .sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-teal);
