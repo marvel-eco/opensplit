@@ -3790,47 +3790,33 @@ function HomeInsights({ expenses, me }: { expenses: SplitExpense[]; me: string }
   for (const e of mine) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + 1);
   const currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]![0];
   const now = new Date();
-  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const thisM = ym(now);
-  const lastM = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-  let cur = 0, prev = 0, count = 0;
-  const cats = new Map<string, number>();
+  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const totals = new Map(months.map((d) => [key(d), 0]));
   for (const e of mine) {
     if (e.currency !== currency) continue;
-    const share = e.shares.find((x) => x.userId === me)!.owedCents;
-    const m = e.expenseDate.slice(0, 7);
-    if (m === thisM) {
-      cur += share;
-      count++;
-      cats.set(e.category, (cats.get(e.category) ?? 0) + share);
-    } else if (m === lastM) prev += share;
+    const k = e.expenseDate.slice(0, 7);
+    if (totals.has(k)) totals.set(k, totals.get(k)! + e.shares.find((x) => x.userId === me)!.owedCents);
   }
-  const top = [...cats.entries()].sort((a, b) => b[1] - a[1])[0];
-  const topMeta = top ? (CATEGORY_META[top[0] as keyof typeof CATEGORY_META] ?? CATEGORY_META.general) : null;
-  const delta = prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null;
-  const month = now.toLocaleDateString(undefined, { month: "long" });
+  const max = Math.max(1, ...totals.values());
   return (
-    <div className="grid grid-cols-3 divide-x divide-[var(--sw-line)] border-b border-[var(--sw-line)] px-1 pb-3">
-      <div className="px-3">
-        <p className="text-[12px] text-[var(--sw-muted)]">Your share</p>
-        <p className="text-[16px] font-bold">{formatCents(cur, currency)}</p>
-        {delta === null && <p className="text-[12px] text-[var(--sw-muted)]">in {month}</p>}
-        {delta !== null && (
-          <p className={cn("text-[12px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
-            {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}% vs last month
-          </p>
-        )}
-      </div>
-      <div className="px-3">
-        <p className="text-[12px] text-[var(--sw-muted)]">Most on</p>
-        <p className="truncate text-[16px] font-bold">{topMeta ? `${topMeta.emoji} ${topMeta.label}` : "—"}</p>
-        {top && <p className="text-[12px] text-[var(--sw-muted)]">{formatCents(top[1], currency)}</p>}
-      </div>
-      <div className="px-3">
-        <p className="text-[12px] text-[var(--sw-muted)]">Expenses</p>
-        <p className="text-[16px] font-bold">{count}</p>
-        <p className="text-[12px] text-[var(--sw-muted)]">this month</p>
-      </div>
+    <div className="flex items-end gap-2 px-4 pb-3" aria-label="Your share by month">
+      {months.map((d, i) => {
+        const v = totals.get(key(d))!;
+        const last = i === months.length - 1;
+        return (
+          <div key={key(d)} className="flex flex-1 flex-col items-center gap-1" title={formatCents(v, currency)}>
+            {last && <span className="text-[12px] font-bold">{formatCents(v, currency)}</span>}
+            <div
+              className={cn("w-full rounded-[4px]", last ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-bg-3)]")}
+              style={{ height: `${Math.max(3, (v / max) * 40)}px` }}
+            />
+            <span className={cn("text-[11px]", last ? "font-bold" : "text-[var(--sw-muted)]")}>
+              {d.toLocaleDateString(undefined, { month: "narrow" })}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
