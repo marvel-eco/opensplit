@@ -37,6 +37,8 @@ import type {
   SplitwiseImportRequest,
   SplitInvitePreview,
   JoinSplitInviteRequest,
+  SplitPaymentHandle,
+  SetSplitPaymentHandleRequest,
 } from "@saas/contracts/splits";
 import {
   SplitwiseCsvError,
@@ -688,6 +690,19 @@ export async function handleSplitsRoute(
   }
 
   // ── Export ─────────────────────────────────────────────────────────────
+  // ── Payment handles (UPI IDs) ──────────────────────────────────────────
+  if (subPath === "/payment-handles") {
+    if (request.method === "GET") return listPaymentHandles(db, orgUuid, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const handleMatch = subPath.match(/^\/payment-handles\/([^/]+)$/);
+  if (handleMatch) {
+    if (request.method === "PUT") {
+      return setPaymentHandle(request, db, orgUuid, decodeURIComponent(handleMatch[1]!), actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
   if (subPath === "/import/splitwise") {
     if (request.method === "POST") {
       return importSplitwise(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId);
@@ -2960,7 +2975,71 @@ async function claimPlaceholder(
     db.prepare(`UPDATE split_settlements SET from_user_id = ? WHERE org_id = ? AND from_user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
     db.prepare(`UPDATE split_settlements SET to_user_id = ? WHERE org_id = ? AND to_user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
     db.prepare(`DELETE FROM split_friends WHERE org_id = ? AND user_id = ?`).bind(orgUuid, placeholderId),
+    // Keep the placeholder's UPI ID only if the claimer hasn't set their own.
+    db
+      .prepare(`UPDATE OR IGNORE split_payment_handles SET user_id = ? WHERE org_id = ? AND user_id = ?`)
+      .bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`DELETE FROM split_payment_handles WHERE org_id = ? AND user_id = ?`).bind(orgUuid, placeholderId),
   );
   await db.batch(statements);
   return null;
+}
+
+// ── Payment handles (UPI IDs) ───────────────────────────────────────────────
+
+/** UPI virtual payment address: handle@psp, e.g. rahul.v@okhdfcbank. */
+const UPI_ID_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
+
+async function listPaymentHandles(db: D1Database, orgUuid: string, requestId: string): Promise<Response> {
+  const res = await db
+    .prepare(`SELECT user_id, upi_id, updated_at FROM split_payment_handles WHERE org_id = ?`)
+    .bind(orgUuid)
+    .all<{ user_id: string; upi_id: string; updated_at: string }>();
+  const handles: SplitPaymentHandle[] = (res.results ?? []).map((r) => ({
+    userId: r.user_id,
+    upiId: r.upi_id,
+    updatedAt: r.updated_at,
+  }));
+  return successResponse({ handles }, requestId);
+}
+
+/**
+ * Set or clear a person's UPI ID. You can set your own, or one for a person
+ * without an account (a friend or placeholder) — never another real user's.
+ */
+async function setPaymentHandle(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  userId: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  if (userId !== actor.subjectId && !isPlaceholderId(userId)) {
+    return errorResponse("forbidden", "You can only set your own UPI ID, or one for a friend without an account", 403, requestId);
+  }
+  let body: SetSplitPaymentHandleRequest;
+  try {
+    body = (await request.json()) as SetSplitPaymentHandleRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  if (body?.upiId === null) {
+    await db.prepare(`DELETE FROM split_payment_handles WHERE org_id = ? AND user_id = ?`).bind(orgUuid, userId).run();
+    return successResponse({ handle: null }, requestId);
+  }
+  const upiId = typeof body?.upiId === "string" ? body.upiId.trim() : "";
+  if (!UPI_ID_RE.test(upiId)) {
+    return validationError(requestId, { upiId: ["Enter a UPI ID like name@bank (for example rahul@okhdfcbank)"] });
+  }
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO split_payment_handles (org_id, user_id, upi_id, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (org_id, user_id) DO UPDATE SET upi_id = excluded.upi_id, updated_at = excluded.updated_at`,
+    )
+    .bind(orgUuid, userId, upiId, now)
+    .run();
+  const handle: SplitPaymentHandle = { userId, upiId, updatedAt: now };
+  return successResponse({ handle }, requestId);
 }

@@ -3,7 +3,9 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import QRCode from "qrcode";
 import { CURRENCIES } from "@/lib/splits-format";
+import { UPI_ID_RE, deviceKind, upiAppLinks, upiLink } from "@/lib/upi";
 import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
 import type {
   CreateSplitSettlementRequest,
@@ -27,6 +29,10 @@ interface SettleUpSheetProps {
   onConfirm: (payload: CreateSplitSettlementRequest) => Promise<void>;
   /** When someone owes you: send them a payment request message. */
   onRequest?: (name: string, amountCents: number, currency: string) => void;
+  /** The receiver's UPI ID, when you are paying someone who has one. */
+  receiverUpiId?: string | null;
+  /** Receiver has no account (friend/placeholder): you may add their UPI ID here. */
+  onSaveReceiverUpi?: ((upiId: string) => Promise<void>) | null;
 }
 
 const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji: string }> = [
@@ -37,7 +43,20 @@ const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji
   { id: "other", label: "Other", emoji: "✨" },
 ];
 
-export function SettleUpSheet({ prefill, onClose, onConfirm, onRequest }: SettleUpSheetProps) {
+export function SettleUpSheet({
+  prefill,
+  onClose,
+  onConfirm,
+  onRequest,
+  receiverUpiId = null,
+  onSaveReceiverUpi = null,
+}: SettleUpSheetProps) {
+  const [openedUpi, setOpenedUpi] = React.useState(false);
+  const [addingUpi, setAddingUpi] = React.useState(false);
+  const [upiDraft, setUpiDraft] = React.useState("");
+  const [upiErr, setUpiErr] = React.useState<string | null>(null);
+  const device = React.useMemo(() => deviceKind(), []);
+  const [qr, setQr] = React.useState<string | null>(null);
   const [amountStr, setAmountStr] = React.useState("");
   const [method, setMethod] = React.useState<SettlementPaymentMethod>("upi");
   const [note, setNote] = React.useState("");
@@ -52,8 +71,34 @@ export function SettleUpSheet({ prefill, onClose, onConfirm, onRequest }: Settle
       setNote("");
       setSettled(false);
       setError(null);
+      setOpenedUpi(false);
+      setAddingUpi(false);
+      setUpiDraft("");
+      setUpiErr(null);
     }
   }, [prefill]);
+
+  const payingWithUpi =
+    !!prefill && prefill.fromName === "You" && prefill.currency === "INR" && !!receiverUpiId;
+  const upiCents = Math.round((Number.parseFloat(amountStr) || 0) * 100);
+  const upi = payingWithUpi && upiCents > 0
+    ? { upiId: receiverUpiId!, name: prefill!.toName, amountCents: upiCents, note: "OpenSplit settle up" }
+    : null;
+
+  // Desktop: render the payment link as a QR code to scan with a phone.
+  React.useEffect(() => {
+    if (!upi || device !== "desktop") {
+      setQr(null);
+      return;
+    }
+    let live = true;
+    void QRCode.toDataURL(upiLink(upi), { margin: 1, width: 180, errorCorrectionLevel: "M" }).then((url) => {
+      if (live) setQr(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [upi?.upiId, upi?.amountCents, device]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,6 +222,98 @@ export function SettleUpSheet({ prefill, onClose, onConfirm, onRequest }: Settle
                   className={cn(SW_INPUT, "text-center text-[30px] font-bold tabular-nums")}
                 />
               </div>
+              {upi && (
+                <div className="mt-5 rounded-[8px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] p-3">
+                  {device === "desktop" ? (
+                    <>
+                      <p className="text-[14px] font-bold">Scan to pay with any UPI app</p>
+                      {qr ? (
+                        <img src={qr} alt={`UPI QR code to pay ${prefill.toName}`} width={180} height={180} className="mx-auto mt-2 rounded-[4px] bg-white p-1" />
+                      ) : (
+                        <div className="mx-auto mt-2 h-[180px] w-[180px] animate-pulse rounded-[4px] bg-[var(--sw-bg-3)]" />
+                      )}
+                      <button type="button" onClick={() => setOpenedUpi(true)} className="mt-2 text-[12px] text-[var(--sw-link)] hover:underline">
+                        I&rsquo;ve paid
+                      </button>
+                    </>
+                  ) : device === "ios" ? (
+                    <>
+                      <p className="text-[14px] font-bold">Pay with</p>
+                      <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                        {upiAppLinks(upi).map((a) => (
+                          <a
+                            key={a.app}
+                            href={a.href}
+                            onClick={() => setOpenedUpi(true)}
+                            className={cn(SW_BTN, SW_BTN_TEAL, "rounded-full")}
+                          >
+                            {a.app}
+                          </a>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <a
+                      href={upiLink(upi)}
+                      onClick={() => setOpenedUpi(true)}
+                      className={cn(SW_BTN, SW_BTN_TEAL, "w-full py-2.5 text-[16px]")}
+                    >
+                      Pay {symbol}
+                      {(upiCents / 100).toFixed(2)} with UPI
+                    </a>
+                  )}
+                  <p className="mt-2 text-[12px] text-[var(--sw-muted)]">
+                    To {receiverUpiId}. Your UPI app asks for your PIN; OpenSplit never sees it.
+                  </p>
+                  {openedUpi && (
+                    <p className="mt-2 rounded-[4px] bg-[var(--sw-tint)] px-2 py-1.5 text-[14px] text-[var(--sw-pos)]" role="status">
+                      Did it go through? Tap <strong>Save</strong> to record the payment.
+                    </p>
+                  )}
+                </div>
+              )}
+              {!upi && prefill.fromName === "You" && prefill.currency === "INR" && !receiverUpiId && (
+                <div className="mt-4 text-[12px] text-[var(--sw-muted)]">
+                  {onSaveReceiverUpi ? (
+                    addingUpi ? (
+                      <span className="flex items-center justify-center gap-1.5">
+                        <input
+                          autoFocus
+                          value={upiDraft}
+                          onChange={(e) => setUpiDraft(e.target.value)}
+                          placeholder={`${prefill.toName.toLowerCase().split(" ")[0]}@bank`}
+                          aria-label={`${prefill.toName}'s UPI ID`}
+                          className="w-44 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] text-[var(--sw-fg)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const v = upiDraft.trim();
+                            if (!UPI_ID_RE.test(v)) return setUpiErr("That doesn't look like a UPI ID (name@bank).");
+                            try {
+                              await onSaveReceiverUpi(v);
+                              setAddingUpi(false);
+                              setUpiErr(null);
+                            } catch (err) {
+                              setUpiErr(err instanceof Error ? err.message : "Could not save");
+                            }
+                          }}
+                          className={cn(SW_BTN, SW_BTN_TEAL, "px-2.5 py-1 text-[14px]")}
+                        >
+                          Save
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => setAddingUpi(true)} className="text-[var(--sw-link)] hover:underline">
+                        Add {prefill.toName}&rsquo;s UPI ID to pay in one tap
+                      </button>
+                    )
+                  ) : (
+                    <>Ask {prefill.toName} to add their UPI ID in OpenSplit to pay in one tap.</>
+                  )}
+                  {upiErr && <p className="mt-1 text-[var(--sw-err-fg)]">{upiErr}</p>}
+                </div>
+              )}
               <div className="mt-5 flex flex-wrap justify-center gap-1.5">
                 {PAYMENT_METHODS.map((m) => (
                   <button

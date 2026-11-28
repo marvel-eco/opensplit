@@ -219,5 +219,14 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit expense edit history — split_expense_history records field-level diffs per edit",
     },
+    {
+      id: "240_opensplit_payment_handles",
+      context: "projects",
+      path: "240_opensplit_payment_handles/up.sql",
+      checksum:
+        "be629a0d6ea5fc1dc8d91f4dbab02e2654d7a63a351e9e672b39df0d452736b2",
+      description:
+        "OpenSplit payment handles — split_payment_handles stores a person's UPI ID for one-tap settle up",
+    },
   ],
 };

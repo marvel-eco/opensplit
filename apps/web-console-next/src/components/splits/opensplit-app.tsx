@@ -55,6 +55,7 @@ import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer"
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { AddFriendSheet } from "./add-friend-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
+import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
@@ -219,6 +220,28 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.listSettlementComments(orgId, openPaymentId!)).comments),
     { enabled: !!orgId && !!openPaymentId },
   );
+
+  const handlesQuery = useApiQuery(
+    ["splitPaymentHandles", orgId] as const,
+    () => wrap(async () => (await client.splits.listPaymentHandles(orgId)).handles),
+    { enabled: !!orgId },
+  );
+  const [upiPromptOpen, setUpiPromptOpen] = React.useState(false);
+  const [upiDraft, setUpiDraft] = React.useState("");
+  const [upiError, setUpiError] = React.useState<string | null>(null);
+  // First visit: offer to add your UPI ID once (skippable, remembered on this device).
+  React.useEffect(() => {
+    if (!handlesQuery.data || !balancesQuery.data) return;
+    const me = balancesQuery.data.actorUserId;
+    if (handlesQuery.data.some((h) => h.userId === me)) return;
+    try {
+      if (window.localStorage.getItem("opensplit.upiPrompted")) return;
+      window.localStorage.setItem("opensplit.upiPrompted", "1");
+    } catch {
+      return;
+    }
+    setUpiPromptOpen(true);
+  }, [handlesQuery.data, balancesQuery.data]);
 
   const recurringQuery = useApiQuery(
     qk.splitRecurring(orgId),
@@ -707,8 +730,19 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         }),
     );
 
+  const upiOf = (userId: string) => handlesQuery.data?.find((h) => h.userId === userId)?.upiId ?? null;
+  const saveUpi = async (userId: string, upiId: string | null) => {
+    await client.splits.setPaymentHandle(orgId, userId, upiId);
+    await queryClient.invalidateQueries({ queryKey: ["splitPaymentHandles", orgId] });
+  };
+
   const handleRemind = async (name: string, amountCents: number, currency: string) => {
-    const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on OpenSplit. Thanks!`;
+    const myUpi = upiOf(actorUserId);
+    const payLine =
+      myUpi && currency === "INR"
+        ? `\nPay me by UPI: ${upiLink({ upiId: myUpi, name: actorName, amountCents, note: "OpenSplit settle up" })}`
+        : "";
+    const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on OpenSplit. Thanks!${payLine}`;
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: "OpenSplit reminder", text });
@@ -1645,6 +1679,28 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     <p className="truncate text-[14px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
                   </div>
                 </div>
+                <AccountSection title="Get paid">
+                  <AccountRow
+                    icon="📱"
+                    label={upiOf(actorUserId) ? `UPI ID: ${upiOf(actorUserId)}` : "Add your UPI ID"}
+                    onClick={() => {
+                      setUpiDraft(upiOf(actorUserId) ?? "");
+                      setUpiError(null);
+                      setUpiPromptOpen(true);
+                    }}
+                  />
+                  {upiOf(actorUserId) && (
+                    <AccountRow
+                      icon="✕"
+                      label="Remove my UPI ID"
+                      onClick={async () => {
+                        if (!(await askConfirm("Remove your UPI ID?", "Friends will no longer be able to pay you in one tap.", "Remove"))) return;
+                        await saveUpi(actorUserId, null);
+                        showToast("UPI ID removed");
+                      }}
+                    />
+                  )}
+                </AccountSection>
                 <AccountSection title="Your money">
                   <AccountRow icon="🤝" label="Settle all balances" onClick={() => handleSettleUpClick()} />
                   <AccountRow icon="🧾" label="All expenses" onClick={() => goTab("all")} />
@@ -2615,7 +2671,69 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         onClose={() => setSettlePrefill(null)}
         onConfirm={handleSettleUp}
         onRequest={(name, cents, cur) => handleRemind(name, cents, cur)}
+        receiverUpiId={settlePrefill ? upiOf(settlePrefill.toUserId) : null}
+        onSaveReceiverUpi={
+          settlePrefill && settlePrefill.toUserId.startsWith("frn_")
+            ? async (v) => {
+                await saveUpi(settlePrefill.toUserId, v);
+                showToast(`Saved ${settlePrefill.toName}'s UPI ID`);
+              }
+            : null
+        }
       />
+
+      <SwModal
+        open={upiPromptOpen}
+        onClose={() => setUpiPromptOpen(false)}
+        title="Get paid by UPI"
+        width={400}
+        footer={
+          <>
+            <button type="button" onClick={() => setUpiPromptOpen(false)} className={cn(SW_BTN, SW_BTN_GREY)}>
+              Skip for now
+            </button>
+            <button type="submit" form="upi-setup-form" className={cn(SW_BTN, SW_BTN_TEAL)}>
+              Save
+            </button>
+          </>
+        }
+      >
+        <form
+          id="upi-setup-form"
+          className="space-y-3 px-5 py-4 text-[14px]"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const v = upiDraft.trim();
+            if (!UPI_ID_RE.test(v)) return setUpiError("Enter a UPI ID like name@okhdfcbank.");
+            try {
+              await saveUpi(actorUserId, v);
+              setUpiPromptOpen(false);
+              setUpiError(null);
+              showToast("UPI ID saved — friends can now pay you in one tap");
+            } catch (err) {
+              setUpiError(errText(err, "Could not save your UPI ID"));
+            }
+          }}
+        >
+          <p>
+            Add your UPI ID and friends who owe you can settle up in one tap: OpenSplit opens their UPI app with your ID and the
+            amount filled in.
+          </p>
+          <input
+            autoFocus
+            value={upiDraft}
+            onChange={(e) => setUpiDraft(e.target.value)}
+            placeholder="yourname@okhdfcbank"
+            aria-label="Your UPI ID"
+            autoComplete="off"
+            className="w-full rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
+          />
+          {upiError && <p className="text-[var(--sw-err-fg)]">{upiError}</p>}
+          <p className="text-[12px] text-[var(--sw-muted)]">
+            Optional. Only people in your groups see it. Change or remove it any time in Account.
+          </p>
+        </form>
+      </SwModal>
       <CreateGroupSheet
         open={createGroupOpen}
         onClose={() => setCreateGroupOpen(false)}

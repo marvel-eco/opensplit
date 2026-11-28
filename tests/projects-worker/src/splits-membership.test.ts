@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history"]) {
+  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -444,5 +444,38 @@ describe("OpenSplit: claiming a placeholder person", () => {
     const claimed = await callAs(db2, RAHUL, "POST", `/groups/${two.g.id}/claim`, { claimUserId: two.placeholder });
     expect(claimed.status).toBe(200);
     expect(claimed.data.group.members.map((m: { userId: string }) => m.userId).sort()).toEqual([ME, RAHUL.id].sort());
+  });
+});
+
+describe("OpenSplit: UPI payment handles", () => {
+  it("sets, validates, lists and clears your own UPI ID", async () => {
+    const db = d1();
+    expect((await call(db, "PUT", `/payment-handles/${ME}`, { upiId: "not a upi" })).status).toBe(422);
+    const set = await call(db, "PUT", `/payment-handles/${ME}`, { upiId: " me.pay@okhdfcbank " });
+    expect(set.status).toBe(200);
+    expect(set.data.handle.upiId).toBe("me.pay@okhdfcbank");
+    await call(db, "PUT", `/payment-handles/${ME}`, { upiId: "me2@ybl" });
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([
+      expect.objectContaining({ userId: ME, upiId: "me2@ybl" }),
+    ]);
+    await call(db, "PUT", `/payment-handles/${ME}`, { upiId: null });
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([]);
+  });
+
+  it("lets you set one for a friend without an account, never for another real user", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Asha" })).data.friend;
+    expect((await call(db, "PUT", `/payment-handles/${f.userId}`, { upiId: "asha@okaxis" })).status).toBe(200);
+    expect((await call(db, "PUT", "/payment-handles/usr_someone_else", { upiId: "x@ybl" })).status).toBe(403);
+  });
+
+  it("moves a placeholder's UPI ID to the person who claims them", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Trip", members: [{ displayName: "Rahul" }] })).data.group;
+    const ph = g.members.find((m: { displayName: string }) => m.displayName === "Rahul").userId;
+    await call(db, "PUT", `/payment-handles/${ph}`, { upiId: "rahul@oksbi" });
+    await callAs(db, { id: "usr_rahul", email: "r@example.com" }, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: ph });
+    const handles = (await call(db, "GET", "/payment-handles")).data.handles;
+    expect(handles).toEqual([expect.objectContaining({ userId: "usr_rahul", upiId: "rahul@oksbi" })]);
   });
 });

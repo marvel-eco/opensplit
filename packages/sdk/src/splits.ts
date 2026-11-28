@@ -1,4 +1,6 @@
 import type {
+  ListSplitPaymentHandlesResponse,
+  SplitPaymentHandle,
   JoinSplitInviteRequest,
   SplitInvitePreview,
   SplitwiseImportPreview,
@@ -442,6 +444,27 @@ export class SplitsClient {
   ): Promise<SplitGroupResponse> {
     return this.transport.request<SplitGroupResponse>(
       { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/claim`, body: { claimUserId } },
+      opts,
+    );
+  }
+
+  /** Everyone's UPI IDs in this workspace. */
+  listPaymentHandles(orgId: string, opts: RequestOptions = {}): Promise<ListSplitPaymentHandlesResponse> {
+    return this.transport.request<ListSplitPaymentHandlesResponse>(
+      { method: "GET", path: `${this.base(orgId)}/payment-handles` },
+      opts,
+    );
+  }
+
+  /** Set your UPI ID (or a friend-without-account's); null removes it. */
+  setPaymentHandle(
+    orgId: string,
+    userId: string,
+    upiId: string | null,
+    opts: RequestOptions = {},
+  ): Promise<{ handle: SplitPaymentHandle | null }> {
+    return this.transport.request<{ handle: SplitPaymentHandle | null }>(
+      { method: "PUT", path: `${this.base(orgId)}/payment-handles/${encodeURIComponent(userId)}`, body: { upiId } },
       opts,
     );
   }

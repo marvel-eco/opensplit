@@ -447,3 +447,21 @@ export interface JoinSplitInviteRequest {
   /** "I'm this person": take over a placeholder's history instead of joining as someone new. */
   claimUserId?: string | null;
 }
+
+// ── Payment handles (UPI) ────────────────────────────────────────────────────
+
+/** Where to send money to a person. Only UPI today. */
+export interface SplitPaymentHandle {
+  userId: string;
+  upiId: string;
+  updatedAt: string;
+}
+
+export interface ListSplitPaymentHandlesResponse {
+  handles: SplitPaymentHandle[];
+}
+
+export interface SetSplitPaymentHandleRequest {
+  /** A UPI ID such as name@okhdfcbank; null removes it. */
+  upiId: string | null;
+}
