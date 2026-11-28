@@ -65,7 +65,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { BalanceRing, CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
+import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
 import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -1272,120 +1272,21 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           {/* ── Center column ───────────────────────────────────── */}
           <main className="min-w-0 flex-1 md:min-h-[calc(100dvh-50px)] md:border-x md:border-[var(--sw-line)] md:shadow-[0_0_12px_rgba(0,0,0,0.12)]">
             {/* ── Phone group header (Splitwise app) ─────────────── */}
+            {/* Slim top bar, pinned so the group name never scrolls away. */}
+            {activeTab === "group" && selectedGroup && (
+              <div className="sticky top-0 z-20 flex md:hidden items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
+                <button type="button" aria-label="Back" onClick={() => goTab("groups")} className={ROUND_BTN}>
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={36} rounded={10} />
+                <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold leading-tight">{selectedGroup.name}</h1>
+                <button type="button" aria-label="Group settings" onClick={() => setSettingsGroup(selectedGroup)} className={ROUND_BTN}>
+                  <Settings className="h-6 w-6" />
+                </button>
+              </div>
+            )}
             {activeTab === "group" && selectedGroup && (
               <div className="md:hidden">
-                {/* Compact header tinted with the group colour; members as balance rings. */}
-                <div
-                  className="pt-[max(12px,env(safe-area-inset-top))]"
-                  style={{
-                    background: `linear-gradient(180deg, color-mix(in srgb, ${groupColor(selectedGroup.id)} 35%, var(--sw-bg)) 0%, var(--sw-bg) 100%)`,
-                  }}
-                >
-                  <div className="flex items-center gap-3 px-4">
-                    <button type="button" aria-label="Back" onClick={() => goTab("groups")} className={ROUND_BTN}>
-                      <ChevronLeft className="h-6 w-6" />
-                    </button>
-                    <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={40} rounded={12} />
-                    <h1 className="min-w-0 flex-1 truncate text-[24px] font-black leading-tight">{selectedGroup.name}</h1>
-                    <button type="button" aria-label="Group settings" onClick={() => setSettingsGroup(selectedGroup)} className={ROUND_BTN}>
-                      <Settings className="h-6 w-6" />
-                    </button>
-                  </div>
-                  {(() => {
-                    const members = groupBalancesQuery.data?.members ?? selectedGroup.members.map((m) => ({
-                      userId: m.userId,
-                      displayName: m.displayName,
-                      avatarColor: m.avatarColor,
-                      balances: [] as Array<{ currency: string; amountCents: number }>,
-                    }));
-                    const main = (m: (typeof members)[number]) => m.balances.find((b) => b.amountCents !== 0);
-                    const max = Math.max(1, ...members.map((m) => Math.abs(main(m)?.amountCents ?? 0)));
-                    const ordered = [...members].sort((a, b) =>
-                      a.userId === actorUserId ? -1 : b.userId === actorUserId ? 1 : Math.abs(main(b)?.amountCents ?? 0) - Math.abs(main(a)?.amountCents ?? 0),
-                    );
-                    const short = (cents: number, cur: string) => formatCents(Math.abs(cents), cur).replace(/\.00$/, "");
-                    // You, then up to four of the biggest open balances; everyone else is "+N".
-                    const open = ordered.filter((m) => m.userId !== actorUserId && main(m));
-                    const meRow = ordered.find((m) => m.userId === actorUserId);
-                    const shown = [...(meRow ? [meRow] : []), ...open.slice(0, 4)];
-                    const hidden = members.length - shown.length;
-                    if (open.length === 0 && !(meRow && main(meRow))) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setGroupPanel("people")}
-                          className="mx-4 mt-4 mb-3 flex items-center gap-2 text-[16px] text-[var(--sw-muted)]"
-                        >
-                          <Check className="h-5 w-5 text-[var(--sw-pos)]" />
-                          Everyone&rsquo;s settled up · {members.length} {members.length === 1 ? "person" : "people"}
-                        </button>
-                      );
-                    }
-                    return (
-                      <div className="mt-4 flex gap-3 px-4 pb-3" aria-label="Balances in this group">
-                        {shown.map((m) => {
-                          const b = main(m);
-                          return (
-                            <button
-                              key={m.userId}
-                              type="button"
-                              onClick={() => setGroupPanel("balances")}
-                              className="flex w-[52px] shrink-0 flex-col items-center gap-1"
-                              aria-label={`${m.userId === actorUserId ? "You" : m.displayName}: ${
-                                !b ? "settled up" : b.amountCents > 0 ? `gets back ${short(b.amountCents, b.currency)}` : `owes ${short(b.amountCents, b.currency)}`
-                              }`}
-                            >
-                              <BalanceRing
-                                seed={m.userId}
-                                color={m.avatarColor}
-                                size={52}
-                                cents={b?.amountCents ?? 0}
-                                fraction={Math.abs(b?.amountCents ?? 0) / max}
-                              />
-                              <span className="max-w-full truncate text-[12px]">
-                                {m.userId === actorUserId ? "You" : m.displayName.split(" ")[0]}
-                              </span>
-                              <span
-                                className={cn(
-                                  "text-[12px] font-bold tabular-nums",
-                                  !b ? "text-[var(--sw-muted)]" : b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]",
-                                )}
-                              >
-                                {!b ? "✓" : `${b.amountCents > 0 ? "+" : "−"}${short(b.amountCents, b.currency)}`}
-                              </span>
-                            </button>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          onClick={() => setGroupPanel(hidden > 0 ? "balances" : "people")}
-                          className="flex w-[60px] shrink-0 flex-col items-center gap-1"
-                          aria-label={hidden > 0 ? `${hidden} more people — see all balances` : "Add or manage people"}
-                        >
-                          <span className="flex h-[56px] w-[56px] items-center justify-center rounded-full border-2 border-dashed border-[var(--sw-line-strong)] text-[16px] font-bold text-[var(--sw-link)]">
-                            {hidden > 0 ? `+${hidden}` : <UserPlus className="h-6 w-6" />}
-                          </span>
-                          <span className="text-[12px] text-[var(--sw-muted)]">{hidden > 0 ? "More" : "People"}</span>
-                        </button>
-                      </div>
-                    );
-                  })()}
-                  <div className="flex gap-2 px-4 pb-1">
-                    <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-3 py-1 text-[14px]">
-                      <Calendar className="h-4 w-4 text-[var(--sw-pos)]" />
-                      {settleBy[selectedGroup.id]
-                        ? `Settle up by ${new Date(`${settleBy[selectedGroup.id]}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                        : "Add settle up date"}
-                      <input
-                        type="date"
-                        aria-label="Settle up date"
-                        value={settleBy[selectedGroup.id] ?? ""}
-                        onChange={(e) => saveSettleBy(selectedGroup.id, e.target.value || null)}
-                        className="absolute inset-0 cursor-pointer opacity-0"
-                      />
-                    </label>
-                  </div>
-                </div>
                 <div className="px-4 pt-5">
                   {(() => {
                     const mine = (groupBalancesQuery.data?.transfers ?? []).filter(
@@ -1466,6 +1367,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     >
                       Settle up
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setGroupPanel("people")}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold"
+                    >
+                      <Users className="h-5 w-5" /> {selectedGroup.members.length}
+                    </button>
                     {(
                       [
                         ["balances", "Balances"],
@@ -1499,6 +1407,19 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     >
                       Export
                     </button>
+                    <label className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold">
+                      <Calendar className="h-5 w-5" />
+                      {settleBy[selectedGroup.id]
+                        ? `By ${new Date(`${settleBy[selectedGroup.id]}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                        : "Settle up date"}
+                      <input
+                        type="date"
+                        aria-label="Settle up date"
+                        value={settleBy[selectedGroup.id] ?? ""}
+                        onChange={(e) => saveSettleBy(selectedGroup.id, e.target.value || null)}
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                      />
+                    </label>
                   </div>
                 </div>
               </div>
