@@ -646,6 +646,32 @@ export function AddExpenseSheet({
         ? "equally"
         : "unequally"
       : ({ exact: "by amounts", percentage: "by percent", shares: "by shares", itemized: "by items" } as Record<string, string>)[splitMethod] ?? "unequally";
+  // Split options open only once there is someone to split with, a description and an amount.
+  // (Paid by always has a value: you, by default.)
+  const splitMissing = [
+    ...(!selectedGroup && pickedPeople.length === 0 ? ["a group or people"] : []),
+    ...(!description.trim() ? ["a description"] : []),
+    ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
+  ];
+  const splitReady = splitMissing.length === 0;
+  React.useEffect(() => {
+    if (splitReady) setError((e) => (e && /^Add .* first\.$/.test(e) ? null : e));
+  }, [splitReady]);
+  const openSplit = () => {
+    if (splitMissing.length === 0) {
+      setError(null);
+      setView("split");
+      return;
+    }
+    const list =
+      splitMissing.length === 1
+        ? splitMissing[0]!
+        : `${splitMissing.slice(0, -1).join(", ")} and ${splitMissing.at(-1)}`;
+    setError(`Add ${list} first.`);
+    if (!selectedGroup && pickedPeople.length === 0) withRef.current?.focus();
+    else if (!description.trim()) descRef.current?.focus();
+    else amountRef.current?.focus();
+  };
   const symbolOf = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
 
   const SUB_TITLES: Record<Exclude<typeof view, "main">, string> = {
@@ -911,8 +937,13 @@ export function AddExpenseSheet({
                         and split
                         <button
                           type="button"
-                          onClick={() => setView("split")}
-                          className="rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold"
+                          aria-disabled={splitMissing.length > 0}
+                          title={splitMissing.length ? `Add ${splitMissing.join(", ")} first` : undefined}
+                          onClick={openSplit}
+                          className={cn(
+                            "rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold",
+                            splitMissing.length > 0 && "border-[var(--sw-line-strong)] text-[var(--sw-muted)]",
+                          )}
                         >
                           {splitLabel}
                         </button>
