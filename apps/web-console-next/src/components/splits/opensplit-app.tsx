@@ -93,6 +93,18 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [copyingExpense, setCopyingExpense] = React.useState<SplitExpense | null>(null);
   const [settingsGroup, setSettingsGroup] = React.useState<SplitGroup | null>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [online, setOnline] = React.useState(true);
+  const [lastSync, setLastSync] = React.useState<Date | null>(null);
+  React.useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
   const [searchQ, setSearchQ] = React.useState("");
   const [groupPanel, setGroupPanel] = React.useState<"balances" | "totals" | "charts" | null>(null);
   React.useEffect(() => {
@@ -231,6 +243,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     groupIdsForTabs.map((gid, i) => [gid, perGroupBalances[i]?.data?.transfers ?? []] as const),
   );
 
+  React.useEffect(() => {
+    if (balancesQuery.data) setLastSync(new Date());
+  }, [balancesQuery.data]);
+
   const invalidateAll = React.useCallback(async () => {
     if (!orgId) return;
     await Promise.all([
@@ -331,6 +347,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       });
     }
     await invalidateAll();
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      // vibration unsupported
+    }
     showToast(`Added "${payload.description}"`);
   };
 
@@ -951,6 +972,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {!online && (
+        <div role="status" className="shrink-0 border-b border-[var(--sw-note-bg)] bg-[var(--sw-note-bg)] px-4 py-1.5 text-center text-[12px] text-[var(--sw-note-fg)]">
+          You&rsquo;re offline — showing balances from{" "}
+          {lastSync ? lastSync.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "earlier"}. Changes
+          will fail until you reconnect.
+        </div>
+      )}
 
       {/* Splitwise flash message */}
       <AnimatePresence>
@@ -1622,18 +1651,31 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
                 {friends.length === 0 && groups.length === 0 ? (
                   <div className="px-8 py-16 text-center">
-                    <p className="text-[24px] font-bold text-[var(--sw-muted)]">Welcome to OpenSplit!</p>
-                    <p className="mx-auto mt-2 max-w-md text-[14px] text-[var(--sw-muted)]">
-                      OpenSplit helps you split bills with friends. Start a group for a trip, a
-                      home, or anything else.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setCreateGroupOpen(true)}
-                      className={cn(SW_BTN, SW_BTN_ORANGE, "mt-5")}
-                    >
-                      Start a new group
-                    </button>
+                    <div className="text-[48px]" aria-hidden>👋</div>
+                    <p className="text-[24px] font-bold">Welcome to OpenSplit</p>
+                    <ol className="mx-auto mt-4 max-w-sm space-y-2 text-left text-[14px] text-[var(--sw-fg-2)]">
+                      <li>
+                        <strong>1.</strong> Start a group for a trip or your flat — or just add a friend.
+                      </li>
+                      <li>
+                        <strong>2.</strong> Add an expense. It takes about ten seconds.
+                      </li>
+                      <li>
+                        <strong>3.</strong> OpenSplit keeps the balances; settle up whenever.
+                      </li>
+                    </ol>
+                    <div className="mt-6 flex justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCreateGroupOpen(true)}
+                        className={cn(SW_BTN, SW_BTN_ORANGE)}
+                      >
+                        Start a new group
+                      </button>
+                      <button type="button" onClick={() => setAddFriendOpen(true)} className={cn(SW_BTN, SW_BTN_GREY)}>
+                        Add a friend
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2">
@@ -1694,9 +1736,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     {activeTab === "group" ? "You have not added any expenses yet" : "No expenses yet"}
                   </p>
                   <p className="mt-1 text-[14px] text-[var(--sw-muted)]">
-                    <span className="max-md:hidden">To add a new expense, click the orange &ldquo;Add an expense&rdquo; button.</span>
-                    <span className="md:hidden">Tap &ldquo;Add expense&rdquo; to add one.</span>
+                    Add the first one — it takes about ten seconds.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setAddExpenseOpen(true)}
+                    className={cn(SW_BTN, SW_BTN_ORANGE, "mt-4")}
+                  >
+                    Add an expense
+                  </button>
                 </div>
               ) : (
                 monthBuckets.map((bucket) => (
@@ -1892,9 +1940,20 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             )}
             {activeTab === "activity" &&
               ((activityQuery.data ?? []).length === 0 ? (
-                <p className="px-8 py-16 text-center text-[14px] text-[var(--sw-muted)]">
-                  There is no activity in your account yet.
-                </p>
+                <div className="px-8 py-16 text-center">
+                  <div className="text-[48px]" aria-hidden>🗒️</div>
+                  <p className="mt-2 text-[20px] font-bold">Nothing here yet</p>
+                  <p className="mt-1 text-[14px] text-[var(--sw-muted)]">
+                    Expenses, payments and comments from you and your friends show up here.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAddExpenseOpen(true)}
+                    className={cn(SW_BTN, SW_BTN_ORANGE, "mt-4")}
+                  >
+                    Add an expense
+                  </button>
+                </div>
               ) : (
                 (activityQuery.data ?? []).map((item, idx, arr) => {
                   const me = item.actorUserId === actorUserId;
