@@ -1520,7 +1520,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── GROUPS TAB (Splitwise app) ─────────────────────── */}
             {(activeTab === "groups" || (isPhone && activeTab === "dashboard")) && (
               <div>
-                <OverallLine balances={balances?.overallBalances ?? []} youOwe={balances?.youOwe ?? []} youAreOwed={balances?.youAreOwed ?? []} filter={listFilter} onFilter={setListFilter} noun="groups" />
+                <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="groups" />
                 {groupsQuery.loading ? (
                   <SkeletonRows square />
                 ) : groups.length === 0 ? (
@@ -1635,7 +1635,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── FRIENDS TAB (Splitwise app) ────────────────────── */}
             {activeTab === "friends" && (
               <div>
-                <OverallLine balances={balances?.overallBalances ?? []} youOwe={balances?.youOwe ?? []} youAreOwed={balances?.youAreOwed ?? []} filter={listFilter} onFilter={setListFilter} noun="friends" />
+                <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends" />
                 {balancesQuery.loading ? (
                   <SkeletonRows />
                 ) : friends.length === 0 ? (
@@ -3269,22 +3269,17 @@ function DashPerson({
 
 function OverallLine({
   balances,
-  youOwe,
-  youAreOwed,
   filter,
   onFilter,
   noun,
 }: {
   balances: Array<{ currency: string; amountCents: number }>;
-  youOwe: Array<{ currency: string; amountCents: number }>;
-  youAreOwed: Array<{ currency: string; amountCents: number }>;
   filter: "all" | "outstanding" | "owe" | "owed";
   onFilter: (f: "all" | "outstanding" | "owe" | "owed") => void;
   noun: "friends" | "groups";
 }) {
   const [open, setOpen] = React.useState(false);
   const nonzero = balances.filter((b) => b.amountCents !== 0);
-  const main = nonzero[0];
   const options = [
     ["all", `All ${noun}`],
     ["outstanding", "Outstanding balances"],
@@ -3292,57 +3287,30 @@ function OverallLine({
     ["owed", noun === "friends" ? "Friends who owe you" : "Groups that owe you"],
   ] as const;
   return (
-    <div className="relative px-4 pb-2 pt-4">
-      <div
-        className="relative overflow-hidden rounded-[24px] p-5 text-white shadow-[var(--sw-shadow)]"
-        style={{
-          background: !main ? "var(--sw-hero-even)" : main.amountCents > 0 ? "var(--sw-hero-pos)" : "var(--sw-hero-neg)",
-        }}
-      >
-        <span aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-[2px]" />
-        <span aria-hidden className="pointer-events-none absolute -bottom-16 right-16 h-36 w-36 rounded-full bg-white/[0.07]" />
-        <p className="relative text-[14px] font-medium text-white/80">
-          {!main ? "You're all settled up" : main.amountCents > 0 ? "Overall, you are owed" : "Overall, you owe"}
-        </p>
-        <p className="relative mt-1 text-[36px] font-bold leading-none tracking-tight tabular-nums">
-          {main ? <CountUp cents={Math.abs(main.amountCents)} currency={main.currency} /> : "🎉"}
-        </p>
-        {nonzero.length > 1 && (
-          <p className="relative mt-1 text-[14px] text-white/80">
-            {nonzero
-              .slice(1)
-              .map((b) => `${b.amountCents > 0 ? "+" : "−"}${formatCents(Math.abs(b.amountCents), b.currency)}`)
-              .join(" · ")}
-          </p>
+    <div className="relative flex items-center justify-between gap-3 px-4 pb-3 pt-6">
+      <p className="text-[20px] font-bold">
+        {nonzero.length === 0 ? (
+          <span>You are all settled up!</span>
+        ) : (
+          nonzero.map((b) => (
+            <span key={b.currency} className="block">
+              Overall, {b.amountCents > 0 ? "you are owed " : "you owe "}
+              <span className={b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
+                {formatCents(Math.abs(b.amountCents), b.currency)}
+              </span>
+            </span>
+          ))
         )}
-        <div className="relative mt-4 grid grid-cols-2 gap-2">
-          {(
-            [
-              ["You owe", youOwe],
-              ["You're owed", youAreOwed],
-            ] as const
-          ).map(([label, list]) => (
-            <div key={label} className="rounded-[14px] bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <p className="text-[12px] text-white/80">{label}</p>
-              <p className="truncate text-[16px] font-bold tabular-nums">
-                {list.length ? formatBalancesList(list) : "—"}
-              </p>
-            </div>
-          ))}
-        </div>
+      </p>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Filter"
         aria-expanded={open}
-        className={cn(
-          "absolute right-3 top-3 rounded-full p-2 text-white/90 hover:bg-white/15",
-          filter !== "all" && "bg-white/25 text-white",
-        )}
+        className={cn("rounded-full p-2", filter !== "all" && "bg-[var(--sw-tint)] text-[var(--sw-pos)]")}
       >
-        <SlidersHorizontal className="h-5 w-5" />
+        <SlidersHorizontal className="h-6 w-6" />
       </button>
-      </div>
       <AnimatePresence>
         {open && (
           <>
@@ -3352,7 +3320,7 @@ function OverallLine({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.12 }}
-              className="absolute right-4 top-[72px] z-40 w-60 overflow-hidden rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] py-1 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
+              className="absolute right-4 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] py-1 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
             >
               {options.map(([id, label]) => (
                 <li key={id}>
@@ -3575,29 +3543,3 @@ function activityTime(iso: string): string {
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} at ${time}`;
 }
 
-/** Animates a money amount up to its value (respects reduced motion). */
-function CountUp({ cents, currency }: { cents: number; currency: string }) {
-  const [shown, setShown] = React.useState(cents);
-  const prev = React.useRef(0);
-  React.useEffect(() => {
-    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const from = prev.current;
-    prev.current = cents;
-    if (reduce || from === cents) {
-      setShown(cents);
-      return;
-    }
-    const start = performance.now();
-    const dur = 650;
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - start) / dur);
-      const eased = 1 - Math.pow(1 - k, 3);
-      setShown(Math.round(from + (cents - from) * eased));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [cents]);
-  return <>{formatCents(shown, currency)}</>;
-}
