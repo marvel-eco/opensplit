@@ -125,6 +125,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       return next;
     });
   };
+  // Each screen opens at the top (the scroller is shared between screens).
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    scrollerRef.current?.scrollTo({ top: 0 });
+  }, [activeTab, selectedGroupId, selectedFriendId]);
   const [listFilter, setListFilter] = React.useState<"all" | "outstanding" | "owe" | "owed">("all");
   const [addFriendOpen, setAddFriendOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
@@ -1156,6 +1161,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       </AnimatePresence>
 
       <div
+        ref={scrollerRef}
         className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+140px)]"
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
@@ -1252,14 +1258,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           </nav>
 
           {/* ── Center column ───────────────────────────────────── */}
-          <main className="min-h-[calc(100dvh-50px)] min-w-0 flex-1 border-x border-[var(--sw-line)] shadow-[0_0_12px_rgba(0,0,0,0.12)]">
+          <main className="min-w-0 flex-1 md:min-h-[calc(100dvh-50px)] md:border-x md:border-[var(--sw-line)] md:shadow-[0_0_12px_rgba(0,0,0,0.12)]">
             {/* ── Phone group header (Splitwise app) ─────────────── */}
             {activeTab === "group" && selectedGroup && (
               <div className="md:hidden">
                 <div className="relative h-[270px] overflow-hidden text-white">
                   <PatternCover
                     seed={selectedGroup.id}
-                    color={({ trip: "#2c7da0", home: "#2a6f97", couple: "#c0506e", other: "#5b5f97" } as const)[selectedGroup.type] ?? "#2a6f97"}
+                    color={groupColor(selectedGroup.id)}
                     className="absolute inset-0"
                   />
                   <div className="relative flex h-full flex-col px-4 pb-5 pt-[max(12px,env(safe-area-inset-top))]">
@@ -1422,25 +1428,27 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── Phone friend header ───────────────────────────── */}
             {activeTab === "friend" && selectedFriend && (
               <div className="md:hidden">
-                <div
-                  className="relative h-28 px-4 pt-[max(12px,env(safe-area-inset-top))]"
-                  style={{ background: `linear-gradient(135deg, ${selectedFriend.avatarColor}, #2e8f75)` }}
-                >
-                  <button
-                    type="button"
-                    aria-label="Back"
-                    onClick={() => goTab("friends")}
-                    className={cn(ROUND_BTN, "bg-black/30 text-white backdrop-blur-sm")}
-                  >
-                    <ChevronLeft className="h-6 w-6" />
-                  </button>
-                </div>
-                <div className="px-4">
-                  <div className="-mt-9 inline-block rounded-full border-4 border-[var(--sw-bg)]">
-                    <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={64} />
+                <div className="relative h-[200px] overflow-hidden text-white">
+                  <PatternCover seed={selectedFriend.userId} color={selectedFriend.avatarColor} className="absolute inset-0" />
+                  <div className="relative flex h-full flex-col px-4 pb-4 pt-[max(12px,env(safe-area-inset-top))]">
+                    <button
+                      type="button"
+                      aria-label="Back"
+                      onClick={() => goTab("friends")}
+                      className={cn(ROUND_BTN, "bg-black/30 text-white backdrop-blur-sm")}
+                    >
+                      <ChevronLeft className="h-6 w-6" />
+                    </button>
+                    <div className="mt-auto flex items-center gap-3">
+                      <span className="rounded-full ring-4 ring-black/20">
+                        <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={56} />
+                      </span>
+                      <h1 className="truncate text-[32px] font-black leading-tight drop-shadow">{selectedFriend.displayName}</h1>
+                    </div>
                   </div>
-                  <h1 className="mt-1 text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
-                  <div className="mt-1 text-[14px]">
+                </div>
+                <div className="px-4 pt-4">
+                  <div className="text-[18px]">
                     {selectedFriend.netBalances.filter((b) => b.amountCents !== 0).length === 0 ? (
                       <p className="text-[var(--sw-muted)]">You are all settled up.</p>
                     ) : (
@@ -3219,7 +3227,7 @@ function GroupAvatar({
   seed?: string;
 }) {
   const meta = GROUP_TYPE_META[type] ?? GROUP_TYPE_META.other;
-  const color = ({ trip: "#2c7da0", home: "#1f8a6d", couple: "#c0506e", other: "#5b5f97" } as const)[type] ?? "#5b5f97";
+  const color = groupColor(seed ?? type);
   return (
     <span
       className="relative flex shrink-0 items-center justify-center overflow-hidden text-white shadow-sm"
@@ -3296,14 +3304,23 @@ function OverallLine({
         {nonzero.length === 0 ? (
           <span>You are all settled up!</span>
         ) : (
-          nonzero.map((b) => (
-            <span key={b.currency} className="block">
-              Overall, {b.amountCents > 0 ? "you are owed " : "you owe "}
-              <span className={b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
-                {formatCents(Math.abs(b.amountCents), b.currency)}
+          // One sentence per direction: "Overall, you are owed ₹50.00 and $110.50".
+          (["owed", "owe"] as const)
+            .map((dir) => ({ dir, list: nonzero.filter((b) => (dir === "owed" ? b.amountCents > 0 : b.amountCents < 0)) }))
+            .filter((g) => g.list.length > 0)
+            .map(({ dir, list }) => (
+              <span key={dir} className="block">
+                Overall, {dir === "owed" ? "you are owed " : "you owe "}
+                {list.map((b, i) => (
+                  <React.Fragment key={b.currency}>
+                    {i > 0 && (i === list.length - 1 ? " and " : ", ")}
+                    <span className={dir === "owed" ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
+                      {formatCents(Math.abs(b.amountCents), b.currency)}
+                    </span>
+                  </React.Fragment>
+                ))}
               </span>
-            </span>
-          ))
+            ))
         )}
       </p>
       <button
@@ -3545,4 +3562,12 @@ function activityTime(iso: string): string {
   if (label === "Today" || label === "Yesterday") return `${label} at ${time}`;
   if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} at ${time}`;
+}
+
+/** A stable colour per group, so thumbnails and covers are told apart. */
+const GROUP_PALETTE = ["#2c7da0", "#1f8a6d", "#7b5ea7", "#c0506e", "#b7791f", "#2f6f8f", "#4f7c3a", "#a14d3a"];
+function groupColor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return GROUP_PALETTE[h % GROUP_PALETTE.length]!;
 }
