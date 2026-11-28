@@ -1011,7 +1011,22 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               </button>
               <span className="truncate text-[20px]">{title}</span>
             </div>
+          ) : activeTab === "friends" ? (
+            <span className="text-[20px] font-bold">Home</span>
           ) : (
+            <button
+              type="button"
+              aria-label="Search"
+              onClick={() => {
+                setSearchOpen(true);
+                setSearchQ("");
+              }}
+              className={ROUND_BTN}
+            >
+              <Search className="h-6 w-6" />
+            </button>
+          )}
+          {activeTab === "friends" && (
             <button
               type="button"
               aria-label="Search"
