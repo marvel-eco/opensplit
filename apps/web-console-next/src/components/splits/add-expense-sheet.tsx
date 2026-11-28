@@ -985,7 +985,7 @@ export function AddExpenseSheet({
 
                     {/* Bottom toolbar: date · group · receipt · notes */}
                     <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-                      <label className="relative flex cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
+                      <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
                         <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
                         {shortDate}
                         <input
@@ -999,7 +999,7 @@ export function AddExpenseSheet({
                       <button
                         type="button"
                         onClick={() => setView("group")}
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
+                        className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
                       >
                         <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
                         <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
@@ -1014,7 +1014,7 @@ export function AddExpenseSheet({
                       </button>
                       <label
                         className={cn(
-                          "relative flex cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[14px] font-bold hover:bg-[var(--sw-bg-2)]",
+                          "relative flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[12px] font-bold hover:bg-[var(--sw-bg-2)]",
                           isRecurring && "bg-[var(--sw-tint)] text-[var(--sw-pos)]",
                         )}
                       >
