@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 export function GET(): Response {
   const config = appConfig();
   const manifest = {
-    name: `${config.productName} Console`,
+    name: `${config.productName}`,
     short_name: config.productName,
-    description: "Control plane for your projects, environments, and entitlements.",
+    description: "Open-source expense splitting with simplified debts and native mobile & web experience.",
     start_url: "/orgs",
     scope: "/",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#09090b",
+    background_color: "#ffffff",
+    theme_color: "#1CC29F",
     orientation: "portrait-primary",
   };
   return new Response(JSON.stringify(manifest, null, 2), {
