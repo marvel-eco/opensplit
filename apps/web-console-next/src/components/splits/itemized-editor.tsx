@@ -63,6 +63,19 @@ export function ItemizedEditor({
 }) {
   const [current, setCurrent] = React.useState(0);
   const [open, setOpen] = React.useState<Open>(null);
+  // New items start as an entry card (name + price) and flip into the full card.
+  const [drafts, setDrafts] = React.useState<Set<string>>(
+    () => new Set(items.filter((it) => !it.name.trim() || itemTotal(it) === null).map((it) => it.key)),
+  );
+  const finishDraft = (key: string, index: number) => {
+    setDrafts((d) => {
+      const n = new Set(d);
+      n.delete(key);
+      return n;
+    });
+    setCurrent(index);
+    setTimeout(() => setOpen({ kind: "who" }), 380);
+  };
   const track = React.useRef<HTMLDivElement>(null);
   const fmt = (c: number) => formatCents(c, currency);
   const cur = Math.min(current, Math.max(0, items.length - 1));
@@ -86,9 +99,10 @@ export function ItemizedEditor({
       return { ...it, shares };
     });
   const addItem = () => {
-    setItems((list) => [...list, emptyItem()]);
+    const it = emptyItem();
+    setDrafts((d) => new Set(d).add(it.key));
+    setItems((list) => [...list, it]);
     setCurrent(items.length);
-    setOpen({ kind: "item" });
     setTimeout(() => go(items.length), 50);
   };
 
@@ -101,7 +115,11 @@ export function ItemizedEditor({
   };
 
   React.useEffect(() => {
-    if (items.length === 0) setItems([emptyItem()]);
+    if (items.length === 0) {
+      const it = emptyItem();
+      setDrafts((d) => new Set(d).add(it.key));
+      setItems([it]);
+    }
   }, [items.length, setItems]);
 
   return (
@@ -141,8 +159,32 @@ export function ItemizedEditor({
           const label = it.name || `Item ${index + 1}`;
           const qty = Number(it.qtyText || "1");
           return (
-            <div key={it.key} className="w-full shrink-0 snap-center px-4">
-              <article
+            <div key={it.key} className="w-full shrink-0 snap-center px-4 [perspective:1200px]">
+              <AnimatePresence mode="wait" initial={false}>
+              {drafts.has(it.key) ? (
+                <EntryCard
+                  key="entry"
+                  index={index}
+                  item={it}
+                  currency={currency}
+                  onChange={(patch) => update(it.key, (x) => ({ ...x, ...patch }))}
+                  onDone={() => finishDraft(it.key, index)}
+                  onCancel={
+                    items.length > 1
+                      ? () => {
+                          setItems((list) => list.filter((x) => x.key !== it.key));
+                          setCurrent(Math.max(0, index - 1));
+                        }
+                      : null
+                  }
+                />
+              ) : (
+              <motion.article
+                key="card"
+                initial={{ rotateY: -90, opacity: 0 }}
+                animate={{ rotateY: 0, opacity: 1 }}
+                exit={{ rotateY: 90, opacity: 0 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
                 aria-label={label}
                 className={cn(
                   "flex min-h-[300px] flex-col gap-4 rounded-[26px] bg-[var(--sw-bg-2)] p-5",
@@ -220,7 +262,9 @@ export function ItemizedEditor({
                 <span className={cn("mt-auto text-[14px]", status.bad ? "text-[var(--sw-neg)]" : "text-[var(--sw-muted)]")}>
                   {status.text}
                 </span>
-              </article>
+              </motion.article>
+              )}
+              </AnimatePresence>
             </div>
           );
         })}
@@ -678,5 +722,86 @@ function DoneButton({ onClick }: { onClick: () => void }) {
     <button type="button" onClick={onClick} className="h-12 rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white">
       Done
     </button>
+  );
+}
+
+/** First step for a new item: name and price on the card itself; Continue flips it into the full card. */
+function EntryCard({
+  index,
+  item,
+  currency,
+  onChange,
+  onDone,
+  onCancel,
+}: {
+  index: number;
+  item: BillItem;
+  currency: string;
+  onChange: (patch: Partial<BillItem>) => void;
+  onDone: () => void;
+  onCancel: (() => void) | null;
+}) {
+  const total = itemTotal(item);
+  const ready = item.name.trim().length > 0 && total !== null && total > 0;
+  const symbol = (() => {
+    try {
+      return (
+        new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol" })
+          .formatToParts(0)
+          .find((p) => p.type === "currency")?.value ?? currency
+      );
+    } catch {
+      return currency;
+    }
+  })();
+  return (
+    <motion.form
+      initial={{ rotateY: 90, opacity: 0 }}
+      animate={{ rotateY: 0, opacity: 1 }}
+      exit={{ rotateY: -90, opacity: 0 }}
+      transition={{ duration: 0.18, ease: "easeIn" }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) onDone();
+      }}
+      aria-label={`New item ${index + 1}`}
+      className="flex min-h-[300px] flex-col gap-5 rounded-[26px] bg-[var(--sw-bg-2)] p-5"
+    >
+      <span className="text-[14px] text-[var(--sw-muted)]">Item {index + 1}</span>
+      <input
+        autoFocus
+        placeholder="What was it?"
+        aria-label="Item name"
+        maxLength={120}
+        value={item.name}
+        onChange={(e) => onChange({ name: e.target.value })}
+        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[24px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+      />
+      <div className="flex items-end gap-3">
+        <span className="pb-1 text-[28px] text-[var(--sw-muted)]">{symbol}</span>
+        <input
+          inputMode="decimal"
+          placeholder="0.00"
+          aria-label="Price"
+          value={item.totalText}
+          onChange={(e) => onChange({ totalText: e.target.value, unitText: "", qtyText: "1" })}
+          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[32px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+        />
+      </div>
+      <div className="mt-auto flex gap-2">
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="h-12 flex-1 rounded-full bg-[var(--sw-bg-3)] text-[16px] font-bold">
+            Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={!ready}
+          className="h-12 flex-[2] rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white disabled:opacity-40"
+        >
+          Continue
+        </button>
+      </div>
+    </motion.form>
   );
 }
