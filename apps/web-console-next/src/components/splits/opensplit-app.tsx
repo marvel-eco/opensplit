@@ -66,7 +66,7 @@ import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
-import { Chip, SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
+import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
@@ -327,7 +327,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     queries: groupIdsForTabs.map((gid) => ({
       queryKey: qk.splitGroupBalances(orgId, gid),
       queryFn: () => client.splits.getGroupBalances(orgId, gid),
-      enabled: !!orgId && (activeTab === "groups" || activeTab === "friends" || activeTab === "dashboard"),
+      enabled: !!orgId && (activeTab === "groups" || activeTab === "friends" || activeTab === "friend" || activeTab === "dashboard"),
     })),
   });
   const transfersByGroup = new Map(
@@ -1425,64 +1425,112 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               </div>
             )}
 
-            {/* ── Phone friend header ───────────────────────────── */}
+            {/* ── Phone friend header: slim bar pinned so the name never scrolls away ─── */}
+            {activeTab === "friend" && selectedFriend && (
+              <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] md:hidden">
+                <button type="button" aria-label="Back" onClick={() => goTab("friends")} className={ROUND_BTN}>
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={36} />
+                <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
+              </div>
+            )}
             {activeTab === "friend" && selectedFriend && (
               <div className="md:hidden">
-                <div className="relative h-[200px] overflow-hidden text-white">
-                  <PatternCover seed={selectedFriend.userId} color={selectedFriend.avatarColor} className="absolute inset-0" />
-                  <div className="relative flex h-full flex-col px-4 pb-4 pt-[max(12px,env(safe-area-inset-top))]">
+                <div className="px-4 pt-5">
+                  {(() => {
+                    const open = selectedFriend.netBalances.filter((b) => b.amountCents !== 0);
+                    if (open.length === 0) return <p className="text-[20px]">You are all settled up.</p>;
+                    // Per-group lines between you two, from each shared group's simplified balances.
+                    const lines = selectedFriend.sharedGroupIds.flatMap((gid) =>
+                      (transfersByGroup.get(gid) ?? [])
+                        .filter(
+                          (t) =>
+                            (t.fromUserId === selectedFriend.userId && t.toUserId === actorUserId) ||
+                            (t.toUserId === selectedFriend.userId && t.fromUserId === actorUserId),
+                        )
+                        .map((t) => ({ t, gname: groups.find((g) => g.id === gid)?.name ?? "a group" })),
+                    );
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setOweOpen((v) => !v)}
+                          aria-expanded={oweOpen}
+                          className="flex w-full items-center justify-between text-left text-[20px]"
+                        >
+                          <span>
+                            {open.map((b) => (
+                              <span key={b.currency} className="block">
+                                {b.amountCents > 0 ? `${shortName(selectedFriend.displayName)} owes you ` : `You owe ${shortName(selectedFriend.displayName)} `}
+                                <span className={b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
+                                  {formatCents(Math.abs(b.amountCents), b.currency)}
+                                </span>{" "}
+                                overall
+                              </span>
+                            ))}
+                          </span>
+                          {lines.length > 0 && <ChevronDown className={cn("h-6 w-6 transition-transform", oweOpen && "rotate-180")} />}
+                        </button>
+                        <AnimatePresence initial={false}>
+                          {oweOpen && lines.length > 0 && (
+                            <motion.ul
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              className="mt-3 space-y-2 overflow-hidden border-l-2 border-[var(--sw-line-strong)] pl-4 text-[16px] text-[var(--sw-fg-2)]"
+                            >
+                              {lines.map(({ t, gname }, i) => (
+                                <li key={i}>
+                                  {t.toUserId === actorUserId ? `${shortName(selectedFriend.displayName)} owes you ` : "You owe "}
+                                  <span className={t.toUserId === actorUserId ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
+                                    {formatCents(t.amountCents, t.currency)}
+                                  </span>{" "}
+                                  in &ldquo;{gname}&rdquo;
+                                </li>
+                              ))}
+                            </motion.ul>
+                          )}
+                        </AnimatePresence>
+                      </>
+                    );
+                  })()}
+                  <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"
-                      aria-label="Back"
-                      onClick={() => goTab("friends")}
-                      className={cn(ROUND_BTN, "bg-black/30 text-white backdrop-blur-sm")}
+                      onClick={handleSettleUpClick}
+                      className="shrink-0 rounded-full bg-[var(--sw-orange)] px-6 py-2 text-[18px] font-bold text-white"
                     >
-                      <ChevronLeft className="h-6 w-6" />
-                    </button>
-                    <div className="mt-auto flex items-center gap-3">
-                      <span className="rounded-full ring-4 ring-black/20">
-                        <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={56} />
-                      </span>
-                      <h1 className="truncate text-[32px] font-black leading-tight drop-shadow">{selectedFriend.displayName}</h1>
-                    </div>
-                  </div>
-                </div>
-                <div className="px-4 pt-4">
-                  <div className="text-[18px]">
-                    {selectedFriend.netBalances.filter((b) => b.amountCents !== 0).length === 0 ? (
-                      <p className="text-[var(--sw-muted)]">You are all settled up.</p>
-                    ) : (
-                      selectedFriend.netBalances
-                        .filter((b) => b.amountCents !== 0)
-                        .map((b) => (
-                          <p key={b.currency} className={b.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
-                            {b.amountCents > 0
-                              ? `${selectedFriend.displayName} owes you `
-                              : `You owe ${selectedFriend.displayName} `}
-                            <strong>{formatCents(Math.abs(b.amountCents), b.currency)}</strong>
-                          </p>
-                        ))
-                    )}
-                  </div>
-                  <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <Chip variant="primary" onClick={handleSettleUpClick}>
                       Settle up
-                    </Chip>
+                    </button>
                     {selectedFriend.netBalances
                       .filter((b) => b.amountCents > 0)
                       .slice(0, 1)
                       .map((b) => (
-                        <Chip key={b.currency} onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}>
-                          Remind…
-                        </Chip>
+                        <button
+                          key={b.currency}
+                          type="button"
+                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
+                          className="shrink-0 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold"
+                        >
+                          Remind
+                        </button>
                       ))}
-                    <Chip onClick={() => handleExportCsv()}>
+                    <button
+                      type="button"
+                      onClick={() => handleExportCsv()}
+                      className="shrink-0 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold"
+                    >
                       Export
-                    </Chip>
+                    </button>
                     {selectedFriend.sharedGroupIds.length === 0 && (
-                      <Chip variant="danger" onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}>
-                        Remove friend
-                      </Chip>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
+                        className="shrink-0 rounded-full border-2 border-[var(--sw-line-strong)] px-5 py-1.5 text-[18px] font-bold text-[var(--sw-err-fg)]"
+                      >
+                        Remove
+                      </button>
                     )}
                   </div>
                 </div>
