@@ -20,12 +20,15 @@ export function GroupSettingsSheet({
   onSave,
   onDelete,
   onLeave,
+  onClaim,
 }: {
   group: SplitGroup | null;
   onClose: () => void;
   onSave: (groupId: string, body: UpdateSplitGroupRequest) => Promise<void>;
   onDelete: (groupId: string) => Promise<void>;
   onLeave: (groupId: string) => Promise<void>;
+  /** "That's me": take over a placeholder person in this group. */
+  onClaim: (groupId: string, placeholderUserId: string, name: string) => Promise<void>;
 }) {
   const [name, setName] = React.useState("");
   const [type, setType] = React.useState<SplitGroupType>("other");
@@ -145,6 +148,36 @@ export function GroupSettingsSheet({
             </span>
           </label>
         </div>
+        {(() => {
+          const placeholders = (group?.members ?? []).filter((m) => m.userId.startsWith("frn_"));
+          if (placeholders.length === 0) return null;
+          return (
+            <div>
+              <p className="mb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Are you one of these people?</p>
+              <p className="mb-2 text-[12px] text-[var(--sw-muted)]">
+                They were added by name and have no account. Claiming one moves their expenses and payments to you.
+              </p>
+              <ul className="space-y-1">
+                {placeholders.map((m) => (
+                  <li key={m.userId} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{m.displayName}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!group) return;
+                        onClose();
+                        await onClaim(group.id, m.userId, m.displayName);
+                      }}
+                      className="text-[14px] text-[var(--sw-link)] hover:underline"
+                    >
+                      That&rsquo;s me
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
         <div className="border-t border-[var(--sw-line)] pt-4">
           {confirmDelete ? (
             <div className="space-y-2 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[var(--sw-err-fg)]">

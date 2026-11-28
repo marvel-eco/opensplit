@@ -83,6 +83,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [showSettled, setShowSettled] = React.useState(false);
   const [addFriendOpen, setAddFriendOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
+  const [joinChoice, setJoinChoice] = React.useState<{
+    code: string;
+    name: string;
+    claimable: Array<{ userId: string; displayName: string }>;
+  } | null>(null);
   const [isPhone, setIsPhone] = React.useState(false);
   React.useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -474,17 +479,58 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     showToast("Added member to group");
   };
 
+  const finishJoin = async (code: string, claimUserId: string | null) => {
+    try {
+      const res = await client.splits.joinInvite(orgId, code, claimUserId);
+      setInviteCodeInput("");
+      setShowJoinInvite(false);
+      setJoinChoice(null);
+      setSelectedGroupId(res.group.id);
+      setActiveTab("group");
+      await invalidateAll();
+      showToast(claimUserId ? `Joined "${res.group.name}" — their history is now yours` : `Joined "${res.group.name}"`);
+    } catch (err) {
+      showError(errText(err, "Could not join with that code"));
+    }
+  };
+
   const handleJoinInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteCodeInput.trim()) return;
-    const res = await client.splits.joinInvite(orgId, inviteCodeInput.trim());
-    setInviteCodeInput("");
-    setShowJoinInvite(false);
-    setSelectedGroupId(res.group.id);
-    setActiveTab("group");
-    await invalidateAll();
-    showToast(`Joined "${res.group.name}"`);
+    const code = inviteCodeInput.trim();
+    if (!code) return;
+    let preview;
+    try {
+      preview = await client.splits.previewInvite(orgId, code);
+    } catch (err) {
+      showError(errText(err, "That invite code wasn't found"));
+      return;
+    }
+    if (preview.alreadyMember) {
+      setInviteCodeInput("");
+      goGroup(preview.group.id);
+      showToast(`You're already in "${preview.group.name}"`);
+      return;
+    }
+    // A placeholder with your email is claimed automatically by the server; otherwise ask.
+    if (preview.claimable.length > 0 && !preview.claimable.some((c) => c.emailMatches)) {
+      setJoinChoice({ code, name: preview.group.name, claimable: preview.claimable });
+      return;
+    }
+    await finishJoin(code, null);
   };
+
+  const handleClaim = async (groupId: string, placeholderUserId: string, name: string) => {
+    if (!(await askConfirm(`Are you ${name}?`, `Everything ${name} paid or owes, in every group, becomes yours.`, "Yes, that's me"))) return;
+    try {
+      await client.splits.claimGroupMember(orgId, groupId, placeholderUserId);
+    } catch (err) {
+      showError(errText(err, `Could not claim ${name}`));
+      return;
+    }
+    await invalidateAll();
+    showToast(`You are now ${name} in this group`);
+  };
+
 
   const handleCopyInvite = async (inviteCode: string) => {
     await navigator.clipboard.writeText(inviteCode);
@@ -2468,6 +2514,36 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         <p className="px-5 py-4 text-[14px]">{confirmState?.body}</p>
       </SwModal>
 
+      <SwModal open={!!joinChoice} onClose={() => setJoinChoice(null)} title={`Joining "${joinChoice?.name ?? ""}"`} width={400}>
+        <div className="px-5 py-4 text-[14px]">
+          <p className="font-bold">Which one are you?</p>
+          <p className="mt-1 text-[12px] text-[var(--sw-muted)]">
+            These people were added by name. Pick yours and their expenses and payments become yours.
+          </p>
+          <ul className="mt-3 divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
+            {(joinChoice?.claimable ?? []).map((c) => (
+              <li key={c.userId}>
+                <button
+                  type="button"
+                  onClick={() => joinChoice && finishJoin(joinChoice.code, c.userId)}
+                  className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-[var(--sw-bg-2)]"
+                >
+                  <Avatar name={c.displayName} color="#8a8a8a" size={32} />
+                  <span className="font-bold">I&rsquo;m {c.displayName}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => joinChoice && finishJoin(joinChoice.code, null)}
+            className="mt-3 text-[14px] text-[var(--sw-link)] hover:underline"
+          >
+            I&rsquo;m not on this list — join as someone new
+          </button>
+        </div>
+      </SwModal>
+
       <ImportSplitwiseSheet
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -2492,6 +2568,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         onSave={handleSaveGroup}
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
+        onClaim={handleClaim}
       />
       <SwModal
         open={!!settleChoices}

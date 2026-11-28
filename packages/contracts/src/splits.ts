@@ -426,3 +426,24 @@ export interface SplitwiseImportResult {
   balancesMatch: boolean;
   warnings: string[];
 }
+
+// ── Claiming a placeholder person ───────────────────────────────────────────
+
+/** A person in a group with no account behind them (added by name, imported, or a friend). */
+export interface SplitClaimablePerson {
+  userId: string;
+  displayName: string;
+  /** True when their email matches yours, so joining will claim them automatically. */
+  emailMatches: boolean;
+}
+
+export interface SplitInvitePreview {
+  group: { id: string; name: string; type: SplitGroupType; memberCount: number };
+  alreadyMember: boolean;
+  claimable: SplitClaimablePerson[];
+}
+
+export interface JoinSplitInviteRequest {
+  /** "I'm this person": take over a placeholder's history instead of joining as someone new. */
+  claimUserId?: string | null;
+}

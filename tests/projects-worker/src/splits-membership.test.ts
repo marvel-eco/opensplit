@@ -354,3 +354,95 @@ async function handleExport(db: D1Database, groupId: string) {
 function parseFirstLine(csv: string): string[] {
   return csv.split("\n")[0]!.split(",").slice(5).map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"'));
 }
+
+async function callAs(db: D1Database, who: { id: string; email: string }, method: string, path: string, body?: unknown) {
+  const res = await handleSplitsRoute(
+    new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, {
+      method,
+      headers: { "content-type": "application/json", "x-actor-email": who.email },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    env(db),
+    "req_test",
+    { subjectId: who.id, subjectType: "user" },
+  );
+  const json = (await res.json()) as { data?: any; error?: { code: string } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return { status: res.status, data: json.data, error: json.error };
+}
+
+describe("OpenSplit: claiming a placeholder person", () => {
+  const RAHUL = { id: "usr_rahul", email: "rahul@example.com" };
+
+  async function groupWithRahulOwing(db: D1Database, rahulEmail?: string) {
+    const g = (await call(db, "POST", "/groups", {
+      name: "Flat",
+      members: [{ displayName: "Rahul", ...(rahulEmail ? { email: rahulEmail } : {}) }],
+    })).data.group;
+    const placeholder = g.members.find((m: { displayName: string }) => m.displayName === "Rahul").userId;
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Rent", amountCents: 10000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: placeholder }],
+    });
+    return { g, placeholder };
+  }
+
+  it("previews the invite with the placeholders, and auto-claims on a matching email", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db, "Rahul@Example.com");
+    const preview = await callAs(db, RAHUL, "GET", `/invites/${g.inviteCode}`);
+    expect(preview.data).toMatchObject({
+      alreadyMember: false,
+      claimable: [{ userId: placeholder, displayName: "Rahul", emailMatches: true }],
+    });
+
+    const joined = await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, {});
+    expect(joined.status).toBe(200);
+    const ids = joined.data.group.members.map((m: { userId: string }) => m.userId);
+    expect(ids).toContain(RAHUL.id);
+    expect(ids).not.toContain(placeholder);
+
+    const bal = (await call(db, "GET", `/groups/${g.id}/balances`)).data;
+    const rahul = bal.members.find((m: { userId: string }) => m.userId === RAHUL.id);
+    expect(rahul.balances).toEqual([{ currency: "USD", amountCents: -5000 }]);
+  });
+
+  it("claims explicitly when emails don't match, and joins as new without a claim", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db);
+    const joined = await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: placeholder });
+    expect(joined.data.group.members.map((m: { userId: string }) => m.userId)).toEqual(
+      expect.arrayContaining([ME, RAHUL.id]),
+    );
+    expect(joined.data.group.members).toHaveLength(2);
+
+    const other = { id: "usr_sam", email: "sam@example.com" };
+    const plain = await callAs(db, other, "POST", `/invites/${g.inviteCode}/join`);
+    expect(plain.data.group.members).toHaveLength(3);
+  });
+
+  it("won't let you claim a real account or someone outside the group", async () => {
+    const db = d1();
+    const { g } = await groupWithRahulOwing(db);
+    expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: ME })).status).toBe(403);
+    expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: "frn_nobody" })).status).toBe(404);
+  });
+
+  it("refuses to merge when you and the placeholder share an expense, and claims from inside the group", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db);
+    await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`);
+    await callAs(db, RAHUL, "POST", "/expenses", {
+      groupId: g.id, description: "Pizza", amountCents: 3000, currency: "USD", splitMethod: "equal",
+      paidByUserId: RAHUL.id, participants: [{ userId: RAHUL.id }, { userId: placeholder }],
+    });
+    const blocked = await callAs(db, RAHUL, "POST", `/groups/${g.id}/claim`, { claimUserId: placeholder });
+    expect(blocked.status).toBe(409);
+
+    const db2 = d1();
+    const two = await groupWithRahulOwing(db2);
+    await callAs(db2, RAHUL, "POST", `/invites/${two.g.inviteCode}/join`);
+    const claimed = await callAs(db2, RAHUL, "POST", `/groups/${two.g.id}/claim`, { claimUserId: two.placeholder });
+    expect(claimed.status).toBe(200);
+    expect(claimed.data.group.members.map((m: { userId: string }) => m.userId).sort()).toEqual([ME, RAHUL.id].sort());
+  });
+});

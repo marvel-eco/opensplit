@@ -35,6 +35,8 @@ import type {
   SplitExpenseHistoryEntry,
   SplitwiseImportPreview,
   SplitwiseImportRequest,
+  SplitInvitePreview,
+  JoinSplitInviteRequest,
 } from "@saas/contracts/splits";
 import {
   SplitwiseCsvError,
@@ -529,10 +531,40 @@ export async function handleSplitsRoute(
   }
 
   // ── Invites ────────────────────────────────────────────────────────────
+  const invitePreviewMatch = subPath.match(/^\/invites\/([^/]+)$/);
+  if (invitePreviewMatch) {
+    if (request.method === "GET") return previewInvite(db, orgUuid, invitePreviewMatch[1]!, actor, actorEmail, requestId);
+    return methodNotAllowed(requestId);
+  }
+
+  const groupClaimMatch = subPath.match(/^\/groups\/([^/]+)\/claim$/);
+  if (groupClaimMatch) {
+    if (request.method === "POST") {
+      let body: JoinSplitInviteRequest = {};
+      try {
+        body = (await request.json()) as JoinSplitInviteRequest;
+      } catch {
+        return validationError(requestId, { body: ["Invalid JSON"] });
+      }
+      if (typeof body?.claimUserId !== "string") {
+        return validationError(requestId, { claimUserId: ["Say which person you are"] });
+      }
+      const member = await db
+        .prepare(`SELECT id FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+        .bind(orgUuid, groupClaimMatch[1]!, actor.subjectId)
+        .first<{ id: string }>();
+      if (!member) return errorResponse("forbidden", "Join the group before claiming someone in it", 403, requestId);
+      const claimed = await claimPlaceholder(db, orgUuid, groupClaimMatch[1]!, body.claimUserId, actor, actorDisplayName, actorEmail);
+      if (claimed) return errorResponse(claimed.code, claimed.message, claimed.status, requestId);
+      return getGroup(db, orgUuid, groupClaimMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
   const inviteJoinMatch = subPath.match(/^\/invites\/([^/]+)\/join$/);
   if (inviteJoinMatch) {
     if (request.method === "POST") {
-      return joinByInvite(db, orgUuid, inviteJoinMatch[1]!, actor, actorDisplayName, actorEmail, requestId);
+      return joinByInvite(request, db, orgUuid, inviteJoinMatch[1]!, actor, actorDisplayName, actorEmail, requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -974,6 +1006,7 @@ async function addGroupMember(
 }
 
 async function joinByInvite(
+  request: Request,
   db: D1Database,
   orgUuid: string,
   inviteCode: string,
@@ -988,6 +1021,26 @@ async function joinByInvite(
     .first<GroupRow>();
   if (!group) {
     return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  }
+
+  let body: JoinSplitInviteRequest = {};
+  try {
+    const text = await request.text();
+    body = text ? (JSON.parse(text) as JoinSplitInviteRequest) : {};
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  // "I'm this person" — explicit, or automatic when a placeholder carries your email.
+  let claimId = typeof body.claimUserId === "string" && body.claimUserId ? body.claimUserId : null;
+  if (!claimId && actorEmail) {
+    const match = (await claimablePeople(db, orgUuid, group.id, actorEmail)).find((p) => p.emailMatches);
+    if (match) claimId = match.userId;
+  }
+  if (claimId) {
+    const failed = await claimPlaceholder(db, orgUuid, group.id, claimId, actor, actorDisplayName, actorEmail);
+    if (failed) return errorResponse(failed.code, failed.message, failed.status, requestId);
+    return getGroup(db, orgUuid, group.id, requestId);
   }
 
   const memberId = prefixedId("gmb");
@@ -2773,4 +2826,141 @@ async function exportSplitwise(
       "x-request-id": requestId,
     },
   });
+}
+
+// ── Claiming a placeholder person ───────────────────────────────────────────
+
+/** Placeholders are people with no account: ids minted for names, imports and friends. */
+function isPlaceholderId(userId: string): boolean {
+  return userId.startsWith("frn_");
+}
+
+async function claimablePeople(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  actorEmail: string | null,
+): Promise<Array<{ userId: string; displayName: string; emailMatches: boolean }>> {
+  const res = await db
+    .prepare(`SELECT user_id, display_name, email FROM split_group_members WHERE org_id = ? AND group_id = ? ORDER BY joined_at ASC`)
+    .bind(orgUuid, groupId)
+    .all<{ user_id: string; display_name: string; email: string | null }>();
+  const mine = actorEmail?.trim().toLowerCase() ?? null;
+  return (res.results ?? [])
+    .filter((m) => isPlaceholderId(m.user_id))
+    .map((m) => ({
+      userId: m.user_id,
+      displayName: m.display_name,
+      emailMatches: !!mine && !!m.email && m.email.trim().toLowerCase() === mine,
+    }));
+}
+
+async function previewInvite(
+  db: D1Database,
+  orgUuid: string,
+  inviteCode: string,
+  actor: ActorContext,
+  actorEmail: string | null,
+  requestId: string,
+): Promise<Response> {
+  const group = await db
+    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
+    .bind(inviteCode, orgUuid)
+    .first<GroupRow>();
+  if (!group) return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  const [count, me, claimable] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) AS n FROM split_group_members WHERE group_id = ?`).bind(group.id).first<{ n: number }>(),
+    db
+      .prepare(`SELECT id FROM split_group_members WHERE group_id = ? AND user_id = ?`)
+      .bind(group.id, actor.subjectId)
+      .first<{ id: string }>(),
+    claimablePeople(db, orgUuid, group.id, actorEmail),
+  ]);
+  const payload: SplitInvitePreview = {
+    group: { id: group.id, name: group.name, type: group.type, memberCount: Number(count?.n ?? 0) },
+    alreadyMember: !!me,
+    claimable,
+  };
+  return successResponse(payload, requestId);
+}
+
+/**
+ * Make `actor` take over placeholder `placeholderId` everywhere in the org:
+ * group memberships, expenses (payers, shares, payer of record), payments and
+ * the friends list. Returns an error descriptor, or null on success.
+ */
+async function claimPlaceholder(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  placeholderId: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  actorEmail: string | null,
+): Promise<{ code: string; message: string; status: number } | null> {
+  if (placeholderId === actor.subjectId) return null;
+  if (!isPlaceholderId(placeholderId)) {
+    return { code: "forbidden", message: "Only people without an account can be claimed", status: 403 };
+  }
+  const inGroup = await db
+    .prepare(`SELECT id FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+    .bind(orgUuid, groupId, placeholderId)
+    .first<{ id: string }>();
+  if (!inGroup) return { code: "not_found", message: "That person isn't in this group", status: 404 };
+
+  // Refuse if you and the placeholder are both on one expense: merging would double-count.
+  const overlap = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM (
+         SELECT expense_id FROM split_expense_shares WHERE org_id = ? AND user_id = ?
+         INTERSECT
+         SELECT expense_id FROM split_expense_shares WHERE org_id = ? AND user_id = ?
+       ) UNION ALL SELECT COUNT(*) FROM (
+         SELECT expense_id FROM split_expense_payers WHERE org_id = ? AND user_id = ?
+         INTERSECT
+         SELECT expense_id FROM split_expense_payers WHERE org_id = ? AND user_id = ?
+       )`,
+    )
+    .bind(orgUuid, placeholderId, orgUuid, actor.subjectId, orgUuid, placeholderId, orgUuid, actor.subjectId)
+    .all<{ n: number }>();
+  const both = (overlap.results ?? []).reduce((a, r) => a + Number(r.n ?? 0), 0);
+  if (both > 0) {
+    return {
+      code: "precondition_failed",
+      message: `You and this person are both on ${both} expense${both === 1 ? "" : "s"}, so they can't be merged automatically.`,
+      status: 409,
+    };
+  }
+
+  // Memberships: where you're already a member, drop the placeholder's row; elsewhere, it becomes yours.
+  const mine = await db
+    .prepare(`SELECT group_id FROM split_group_members WHERE org_id = ? AND user_id = ?`)
+    .bind(orgUuid, actor.subjectId)
+    .all<{ group_id: string }>();
+  const myGroups = new Set((mine.results ?? []).map((r) => r.group_id));
+  const theirs = await db
+    .prepare(`SELECT id, group_id FROM split_group_members WHERE org_id = ? AND user_id = ?`)
+    .bind(orgUuid, placeholderId)
+    .all<{ id: string; group_id: string }>();
+
+  const statements: D1PreparedStatement[] = [];
+  for (const m of theirs.results ?? []) {
+    statements.push(
+      myGroups.has(m.group_id)
+        ? db.prepare(`DELETE FROM split_group_members WHERE id = ?`).bind(m.id)
+        : db
+            .prepare(`UPDATE split_group_members SET user_id = ?, display_name = ?, email = ? WHERE id = ?`)
+            .bind(actor.subjectId, actorDisplayName, actorEmail, m.id),
+    );
+  }
+  statements.push(
+    db.prepare(`UPDATE split_expense_payers SET user_id = ? WHERE org_id = ? AND user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`UPDATE split_expense_shares SET user_id = ? WHERE org_id = ? AND user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`UPDATE split_expenses SET paid_by_user_id = ? WHERE org_id = ? AND paid_by_user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`UPDATE split_settlements SET from_user_id = ? WHERE org_id = ? AND from_user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`UPDATE split_settlements SET to_user_id = ? WHERE org_id = ? AND to_user_id = ?`).bind(actor.subjectId, orgUuid, placeholderId),
+    db.prepare(`DELETE FROM split_friends WHERE org_id = ? AND user_id = ?`).bind(orgUuid, placeholderId),
+  );
+  await db.batch(statements);
+  return null;
 }

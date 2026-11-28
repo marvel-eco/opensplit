@@ -1,4 +1,6 @@
 import type {
+  JoinSplitInviteRequest,
+  SplitInvitePreview,
   SplitwiseImportPreview,
   SplitwiseImportRequest,
   SplitwiseImportResult,
@@ -103,15 +105,19 @@ export class SplitsClient {
     );
   }
 
+  /** Join with an invite code; pass claimUserId to join as one of the group's placeholder people. */
   joinInvite(
     orgId: string,
     inviteCode: string,
+    claimUserId?: string | null,
     opts: RequestOptions = {},
   ): Promise<SplitGroupResponse> {
+    const body: JoinSplitInviteRequest = claimUserId ? { claimUserId } : {};
     return this.transport.request<SplitGroupResponse>(
       {
         method: "POST",
         path: `${this.base(orgId)}/invites/${encodeURIComponent(inviteCode)}/join`,
+        body,
       },
       opts,
     );
@@ -415,6 +421,27 @@ export class SplitsClient {
   ): Promise<SplitwiseImportResult> {
     return this.transport.request<SplitwiseImportResult>(
       { method: "POST", path: `${this.base(orgId)}/import/splitwise`, body },
+      opts,
+    );
+  }
+
+  /** Group name and the people you could be, before joining with an invite code. */
+  previewInvite(orgId: string, inviteCode: string, opts: RequestOptions = {}): Promise<SplitInvitePreview> {
+    return this.transport.request<SplitInvitePreview>(
+      { method: "GET", path: `${this.base(orgId)}/invites/${encodeURIComponent(inviteCode)}` },
+      opts,
+    );
+  }
+
+  /** Already in a group: say you are one of its placeholder people. */
+  claimGroupMember(
+    orgId: string,
+    groupId: string,
+    claimUserId: string,
+    opts: RequestOptions = {},
+  ): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/claim`, body: { claimUserId } },
       opts,
     );
   }
