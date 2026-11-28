@@ -27,4 +27,15 @@ export const qk = {
   billingSummary: (orgId: string) => ["billingSummary", orgId] as const,
   entitlements: (orgId: string) => ["entitlements", orgId] as const,
   invoices: (orgId: string) => ["invoices", orgId] as const,
+  splitGroups: (orgId: string) => ["splitGroups", orgId] as const,
+  splitGroup: (orgId: string, groupId: string) => ["splitGroup", orgId, groupId] as const,
+  splitGroupBalances: (orgId: string, groupId: string) =>
+    ["splitGroupBalances", orgId, groupId] as const,
+  splitBalances: (orgId: string) => ["splitBalances", orgId] as const,
+  splitExpenses: (orgId: string, groupId?: string) =>
+    ["splitExpenses", orgId, groupId ?? "all"] as const,
+  splitComments: (orgId: string, expenseId: string) =>
+    ["splitComments", orgId, expenseId] as const,
+  splitActivity: (orgId: string) => ["splitActivity", orgId] as const,
+  splitRecurring: (orgId: string) => ["splitRecurring", orgId] as const,
 };

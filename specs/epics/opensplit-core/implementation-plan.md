@@ -19,7 +19,7 @@ Adds the numbered D1 migration in `packages/db` (groups, members, expenses, paye
 - unit tests verify exact cent conservation across all 5 split modes (equal, exact, percentage, shares, itemized) and greedy debt simplification
 - live `stage` and `prod` API routes create a group, log expenses, return simplified balances, record a settlement, and return zero net balance
 
-## OS2 — Native-feeling mobile & web Splitwise UI
+## OS2 — Native-feeling mobile & web Splitwise UI ✅
 
 Replaces the workspace console in `apps/web-console-next` with the OpenSplit mobile-first + desktop PWA: installable manifest, safe-area mobile bottom-tab navigation (Groups, Friends, `+` FAB, Activity, Account) and desktop 3-column layout, Splitwise-faithful color tokens and tabular numerals, `framer-motion` spring page/sheet transitions, swipe-to-delete/settle gestures, bottom-sheet Add Expense modal with all 5 split modes, one-tap Settle Up with confirmation animation, and Activity feed with expense comments.
 

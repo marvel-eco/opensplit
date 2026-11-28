@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Ship the native-feeling Splitwise mobile and web PWA in apps/web-console-next with spring animations, swipe gestures, bottom-tab shell, 5-mode Add Expense sheet, Settle Up flow, Friends, Groups, Activity, invite links, recurring expenses, and CSV/JSON export.
+  affects:
+    - apps/web-console-next/**
+    - pnpm-lock.yaml
+    - specs/epics/opensplit-core/**
+    - tasks/OS-3.TaskContract.yaml
+  doneWhen:
+    - OpenSplit PWA manifest and mobile viewport metadata configure standalone Splitwise theme (#1CC29F)
+    - Mobile bottom-tab bar (Groups, Friends, center + FAB, Activity, Account) and desktop layout navigate smoothly with Framer Motion spring transitions
+    - Users can create groups, invite members, add/edit/delete expenses across all 5 split modes (equal, exact, percentage, shares, itemized), view simplified debts, settle up with confirmation animation, comment, schedule recurring expenses, and export CSV/JSON
+    - apps/web-console-next passes typecheck, lint, and opennextjs-cloudflare build
+  gates: []
