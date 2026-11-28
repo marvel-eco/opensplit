@@ -1422,10 +1422,22 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── Phone friend header ───────────────────────────── */}
             {activeTab === "friend" && selectedFriend && (
               <div className="md:hidden">
-                <div className="h-24" style={{ background: `linear-gradient(135deg, ${selectedFriend.avatarColor}, #2e8f75)` }} />
+                <div
+                  className="relative h-28 px-4 pt-[max(12px,env(safe-area-inset-top))]"
+                  style={{ background: `linear-gradient(135deg, ${selectedFriend.avatarColor}, #2e8f75)` }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Back"
+                    onClick={() => goTab("friends")}
+                    className={cn(ROUND_BTN, "bg-black/30 text-white backdrop-blur-sm")}
+                  >
+                    <ChevronLeft className="h-6 w-6" />
+                  </button>
+                </div>
                 <div className="px-4">
                   <div className="-mt-9 inline-block rounded-full border-4 border-[var(--sw-bg)]">
-                    <Avatar name={selectedFriend.displayName} color={selectedFriend.avatarColor} size={64} />
+                    <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={64} />
                   </div>
                   <h1 className="mt-1 text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
                   <div className="mt-1 text-[14px]">
