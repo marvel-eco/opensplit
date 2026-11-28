@@ -1,4 +1,5 @@
 import type {
+  ListSplitExpenseHistoryResponse,
   ListSplitSettlementCommentsResponse,
   SplitSettlementCommentResponse,
   CreateSplitFriendRequest,
@@ -256,13 +257,16 @@ export class SplitsClient {
     );
   }
 
+  /** Delete a payment, or pass restore=true to undo a delete. */
   deleteSettlement(
     orgId: string,
     settlementId: string,
+    restore = false,
     opts: RequestOptions = {},
   ): Promise<{ deleted: boolean; id: string }> {
+    const qs = restore ? "?restore=1" : "";
     return this.transport.request<{ deleted: boolean; id: string }>(
-      { method: "DELETE", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}` },
+      { method: "DELETE", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}${qs}` },
       opts,
     );
   }
@@ -373,6 +377,17 @@ export class SplitsClient {
   ): Promise<SplitSettlementCommentResponse> {
     return this.transport.request<SplitSettlementCommentResponse>(
       { method: "POST", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}/comments`, body },
+      opts,
+    );
+  }
+
+  listExpenseHistory(
+    orgId: string,
+    expenseId: string,
+    opts: RequestOptions = {},
+  ): Promise<ListSplitExpenseHistoryResponse> {
+    return this.transport.request<ListSplitExpenseHistoryResponse>(
+      { method: "GET", path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}/history` },
       opts,
     );
   }

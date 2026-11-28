@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments"]) {
+  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -40,8 +40,8 @@ function d1(): D1Database {
       all: async () => ({ results: sqlite.prepare(sql).all(...params) as Row[] }),
       first: async () => (sqlite.prepare(sql).get(...params) as Row | undefined) ?? null,
       run: async () => {
-        sqlite.prepare(sql).run(...params);
-        return { success: true };
+        const info = sqlite.prepare(sql).run(...params) as { changes?: number | bigint };
+        return { success: true, meta: { changes: Number(info.changes ?? 0) } };
       },
     };
   };
@@ -205,5 +205,56 @@ describe("OpenSplit: comments on payments", () => {
 
     expect((await call(db, "POST", `/settlements/${id}/comments`, { body: "   " })).status).toBe(422);
     expect((await call(db, "POST", "/settlements/stl_missing/comments", { body: "hi" })).status).toBe(404);
+  });
+});
+
+describe("OpenSplit: undo a deleted payment", () => {
+  it("deletes and restores a payment, and balances follow", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Lee" })).data.friend;
+    await call(db, "POST", "/expenses", {
+      groupId: null, description: "Lunch", amountCents: 1000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: f.userId }],
+    });
+    const pay = (await call(db, "POST", "/settlements", {
+      groupId: null, fromUserId: f.userId, toUserId: ME, currency: "USD", amountCents: 500,
+    })).data.settlement;
+    const owed = async () =>
+      (await call(db, "GET", "/balances")).data.friends.find((x: { userId: string }) => x.userId === f.userId).netBalances;
+
+    expect(await owed()).toEqual([]);
+    expect((await call(db, "DELETE", `/settlements/${pay.id}`)).status).toBe(200);
+    expect(await owed()).toEqual([{ currency: "USD", amountCents: 500 }]);
+    expect((await call(db, "DELETE", `/settlements/${pay.id}?restore=1`)).status).toBe(200);
+    expect(await owed()).toEqual([]);
+    expect((await call(db, "DELETE", "/settlements/stl_missing")).status).toBe(404);
+  });
+});
+
+describe("OpenSplit: expense edit history", () => {
+  it("records who changed which fields, newest first, and skips no-op edits", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Kim" })).data.friend;
+    const exp = (await call(db, "POST", "/expenses", {
+      groupId: null, description: "Taxi", amountCents: 2000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: f.userId }],
+    })).data.expense;
+
+    expect((await call(db, "PATCH", `/expenses/${exp.id}`, { description: "Taxi" })).status).toBe(200);
+    const edited = await call(db, "PATCH", `/expenses/${exp.id}`, { amountCents: 2500, description: "Airport taxi" });
+    expect(edited.error).toBeUndefined();
+    expect(edited.status).toBe(200);
+    await call(db, "PATCH", `/expenses/${exp.id}`, { notes: "receipt in email" });
+
+    const h = (await call(db, "GET", `/expenses/${exp.id}/history`)).data.history;
+    expect(h).toHaveLength(2);
+    expect(h[0].changes).toEqual([{ field: "notes", from: null, to: "receipt in email" }]);
+    expect(h[1].changes).toEqual(
+      expect.arrayContaining([
+        { field: "description", from: "Taxi", to: "Airport taxi" },
+        { field: "amount", from: 2000, to: 2500 },
+      ]),
+    );
+    expect(h[1].actorName).toBe("me");
   });
 });

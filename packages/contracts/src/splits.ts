@@ -364,3 +364,23 @@ export interface SplitSettlementCommentResponse {
 export interface ListSplitSettlementCommentsResponse {
   comments: SplitSettlementComment[];
 }
+
+/** One field change in an expense edit. Money fields are integer cents. */
+export interface SplitExpenseChange {
+  field: "description" | "amount" | "currency" | "category" | "date" | "notes" | "payer" | "split" | "receipt";
+  from: string | number | null;
+  to: string | number | null;
+}
+
+export interface SplitExpenseHistoryEntry {
+  id: string;
+  expenseId: string;
+  actorUserId: string;
+  actorName: string;
+  changes: SplitExpenseChange[];
+  createdAt: string;
+}
+
+export interface ListSplitExpenseHistoryResponse {
+  history: SplitExpenseHistoryEntry[];
+}

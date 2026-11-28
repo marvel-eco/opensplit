@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Check,
   ChevronLeft,
   SlidersHorizontal,
@@ -97,13 +98,42 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   React.useEffect(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
   }, []);
-  const [toast, setToast] = React.useState<{ text: string; undoExpenseId?: string } | null>(null);
+  const [toast, setToast] = React.useState<{
+    text: string;
+    tone?: "ok" | "error";
+    undoExpenseId?: string;
+    undoPaymentId?: string;
+  } | null>(null);
+  const [confirmState, setConfirmState] = React.useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  /** In-app replacement for window.confirm. */
+  const askConfirm = React.useCallback(
+    (title: string, body: string, confirmLabel: string) =>
+      new Promise<boolean>((resolve) => setConfirmState({ title, body, confirmLabel, resolve })),
+    [],
+  );
 
   const showToast = React.useCallback((text: string, undoExpenseId?: string) => {
     setToast({ text, ...(undoExpenseId ? { undoExpenseId } : {}) });
     setTimeout(() => {
       setToast((curr) => (curr?.text === text ? null : curr));
-    }, 4000);
+    }, 5000);
+  }, []);
+  const showError = React.useCallback((text: string) => {
+    setToast({ text, tone: "error" });
+    setTimeout(() => {
+      setToast((curr) => (curr?.text === text ? null : curr));
+    }, 8000);
+  }, []);
+  const showUndoPayment = React.useCallback((text: string, undoPaymentId: string) => {
+    setToast({ text, undoPaymentId });
+    setTimeout(() => {
+      setToast((curr) => (curr?.text === text ? null : curr));
+    }, 6000);
   }, []);
 
   const profileQuery = useApiQuery(
@@ -177,6 +207,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId && activeTab === "recurring" },
   );
 
+  const historyQuery = useApiQuery(
+    ["splitExpenseHistory", orgId, detailExpense?.id ?? "none"] as const,
+    () => wrap(async () => (await client.splits.listExpenseHistory(orgId, detailExpense!.id)).history),
+    { enabled: !!orgId && !!detailExpense },
+  );
+
   const commentsQuery = useApiQuery(
     qk.splitComments(orgId, detailExpense?.id ?? "none"),
     () => wrap(async () => (await client.splits.listComments(orgId, detailExpense!.id)).comments),
@@ -205,6 +241,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       queryClient.invalidateQueries({ queryKey: ["splitActivity", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitRecurring", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitSettlements", orgId] }),
+      queryClient.invalidateQueries({ queryKey: ["splitExpenseHistory", orgId] }),
     ]);
   }, [queryClient, orgId]);
 
@@ -298,11 +335,27 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleDeletePayment = async (settlementId: string) => {
-    if (!window.confirm("Delete this payment? Balances will go back to what they were before it.")) return;
-    await client.splits.deleteSettlement(orgId, settlementId);
+    if (!(await askConfirm("Delete this payment?", "Balances will go back to what they were before it. You can undo this right after.", "Delete payment"))) return;
+    try {
+      await client.splits.deleteSettlement(orgId, settlementId);
+    } catch (err) {
+      showError(errText(err, "Could not delete the payment. Try again."));
+      return;
+    }
     setOpenPaymentId(null);
     await invalidateAll();
-    showToast("Payment deleted");
+    showUndoPayment("Payment deleted", settlementId);
+  };
+
+  const handleRestorePayment = async (settlementId: string) => {
+    try {
+      await client.splits.deleteSettlement(orgId, settlementId, true);
+    } catch (err) {
+      showError(errText(err, "Could not restore the payment."));
+      return;
+    }
+    await invalidateAll();
+    showToast("Payment restored");
   };
 
   const handleRecurring = async (ruleId: string, body: { active?: boolean; nextRunDate?: string }) => {
@@ -317,11 +370,18 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
   const handleRemoveMember = async (groupId: string, userId: string, name: string) => {
     const leaving = userId === actorUserId;
-    if (!window.confirm(leaving ? "Leave this group?" : `Remove ${name} from this group?`)) return;
+    const ok = await askConfirm(
+      leaving ? "Leave this group?" : `Remove ${name}?`,
+      leaving
+        ? "You will stop seeing this group. You can only leave once you are settled up in it."
+        : `${name} will be removed from this group. Only people who are settled up can be removed.`,
+      leaving ? "Leave group" : "Remove",
+    );
+    if (!ok) return;
     try {
       await client.splits.removeGroupMember(orgId, groupId, userId);
     } catch (err) {
-      showToast(errText(err, leaving ? "Could not leave the group" : `Could not remove ${name}`));
+      showError(errText(err, leaving ? "Could not leave the group" : `Could not remove ${name}`));
       return;
     }
     await invalidateAll();
@@ -330,11 +390,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleRemoveFriend = async (userId: string, name: string) => {
-    if (!window.confirm(`Remove ${name} from your friends?`)) return;
+    if (!(await askConfirm(`Remove ${name}?`, `${name} will no longer appear in your friends. Only friends you are settled up with can be removed.`, "Remove friend"))) return;
     try {
       await client.splits.removeFriend(orgId, userId);
     } catch (err) {
-      showToast(errText(err, `Could not remove ${name}`));
+      showError(errText(err, `Could not remove ${name}`));
       return;
     }
     await invalidateAll();
@@ -903,10 +963,27 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             transition={{ duration: 0.2 }}
             className="shrink-0 overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--sw-ok-line)] bg-[var(--sw-ok-bg)] px-4 py-2 text-[14px] text-[var(--sw-ok-fg)]">
+            <div
+              role={toast.tone === "error" ? "alert" : "status"}
+              className={cn(
+                "flex items-center justify-between gap-3 border-b px-4 py-2 text-[14px]",
+                toast.tone === "error"
+                  ? "border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] text-[var(--sw-err-fg)]"
+                  : "border-[var(--sw-ok-line)] bg-[var(--sw-ok-bg)] text-[var(--sw-ok-fg)]",
+              )}
+            >
               <span className="mx-auto flex max-w-[1110px] flex-1 items-center gap-2">
-                <Check className="h-4 w-4" />
+                {toast.tone === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
                 {toast.text}
+                {toast.undoPaymentId && (
+                  <button
+                    type="button"
+                    onClick={() => handleRestorePayment(toast.undoPaymentId!)}
+                    className="font-bold underline"
+                  >
+                    Undo
+                  </button>
+                )}
                 {toast.undoExpenseId && (
                   <button
                     type="button"
@@ -1784,6 +1861,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                               memberNames={memberNames}
                               memberColors={memberColors}
                               comments={commentsQuery.data ?? []}
+                              history={historyQuery.data ?? []}
                               loadingComments={commentsQuery.loading}
                               onAddComment={handleAddComment}
                               onEdit={() => {
@@ -2206,6 +2284,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             memberNames={memberNames}
             memberColors={memberColors}
             comments={commentsQuery.data ?? []}
+            history={historyQuery.data ?? []}
             loadingComments={commentsQuery.loading}
             onBack={() => setDetailExpense(null)}
             onAddComment={handleAddComment}
@@ -2265,6 +2344,43 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             </React.Fragment>
           ))}
         </dl>
+      </SwModal>
+
+      <SwModal
+        open={!!confirmState}
+        onClose={() => {
+          confirmState?.resolve(false);
+          setConfirmState(null);
+        }}
+        title={confirmState?.title ?? ""}
+        width={380}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                confirmState?.resolve(false);
+                setConfirmState(null);
+              }}
+              className={cn(SW_BTN, SW_BTN_GREY)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                confirmState?.resolve(true);
+                setConfirmState(null);
+              }}
+              className={cn(SW_BTN, SW_BTN_ORANGE)}
+            >
+              {confirmState?.confirmLabel}
+            </button>
+          </>
+        }
+      >
+        <p className="px-5 py-4 text-[14px]">{confirmState?.body}</p>
       </SwModal>
 
       <GroupSettingsSheet

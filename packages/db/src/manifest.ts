@@ -210,5 +210,14 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit payment comments — split_settlement_comments holds comments on recorded settle-ups",
     },
+    {
+      id: "230_opensplit_expense_history",
+      context: "projects",
+      path: "230_opensplit_expense_history/up.sql",
+      checksum:
+        "805debf9ffd052efa07dddc6aa643c0c34d503ad956dfca6176c4b4f7e373d9e",
+      description:
+        "OpenSplit expense edit history — split_expense_history records field-level diffs per edit",
+    },
   ],
 };

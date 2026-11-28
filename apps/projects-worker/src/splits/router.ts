@@ -31,6 +31,8 @@ import type {
   CreateSplitFriendRequest,
   SplitFriend,
   SplitSettlementComment,
+  SplitExpenseChange,
+  SplitExpenseHistoryEntry,
 } from "@saas/contracts/splits";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
@@ -547,6 +549,12 @@ export async function handleSplitsRoute(
     return methodNotAllowed(requestId);
   }
 
+  const expenseHistoryMatch = subPath.match(/^\/expenses\/([^/]+)\/history$/);
+  if (expenseHistoryMatch) {
+    if (request.method === "GET") return listExpenseHistory(db, orgUuid, expenseHistoryMatch[1]!, requestId);
+    return methodNotAllowed(requestId);
+  }
+
   const expenseIdMatch = subPath.match(/^\/expenses\/([^/]+)$/);
   if (expenseIdMatch) {
     const expenseId = expenseIdMatch[1]!;
@@ -554,7 +562,7 @@ export async function handleSplitsRoute(
       return getExpense(db, orgUuid, expenseId, requestId);
     }
     if (request.method === "PATCH") {
-      return updateExpense(request, db, orgUuid, expenseId, requestId);
+      return updateExpense(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId);
     }
     if (request.method === "DELETE") {
       const restore = url.searchParams.get("restore") === "1";
@@ -603,7 +611,8 @@ export async function handleSplitsRoute(
   const settlementIdMatch = subPath.match(/^\/settlements\/([^/]+)$/);
   if (settlementIdMatch) {
     if (request.method === "DELETE") {
-      return deleteSettlement(db, orgUuid, settlementIdMatch[1]!, requestId);
+      const restore = url.searchParams.get("restore") === "1";
+      return deleteSettlement(db, orgUuid, settlementIdMatch[1]!, requestId, restore);
     }
     return methodNotAllowed(requestId);
   }
@@ -1169,6 +1178,8 @@ async function updateExpense(
   db: D1Database,
   orgUuid: string,
   expenseId: string,
+  actor: ActorContext,
+  actorDisplayName: string,
   requestId: string,
 ): Promise<Response> {
   const existing = await db
@@ -1211,17 +1222,25 @@ async function updateExpense(
 
   if (body.participants || body.amountCents !== undefined || body.payers || body.paidByUserId) {
     const [existingHydrated] = await hydrateExpenses(db, [existing]);
+    // Without new participants, keep the same people. An equal split is
+    // re-divided over the (possibly new) amount; other methods keep their
+    // exact shares, so an amount-only change to them is rejected as invalid.
     const participants =
       body.participants ??
-      existingHydrated!.shares.map((s) => ({
-        userId: s.userId,
-        exactCents: s.owedCents,
-      }));
+      (splitMethod === "equal"
+        ? existingHydrated!.shares.map((s) => ({ userId: s.userId }))
+        : existingHydrated!.shares.map((s) => ({
+            userId: s.userId,
+            exactCents: s.owedCents,
+          })));
     const split = computeExpenseSplit(
       amountCents,
       splitMethod,
       participants,
-      body.payers ?? (body.paidByUserId ? undefined : existingHydrated!.payers),
+      // A single payer covers the whole (possibly new) amount; several payers
+      // keep their amounts and must be resent when the total changes.
+      body.payers ??
+        (body.paidByUserId || existingHydrated!.payers.length <= 1 ? undefined : existingHydrated!.payers),
       body.paidByUserId ?? existing.paid_by_user_id,
     );
     if (!split.ok) {
@@ -1277,8 +1296,91 @@ async function updateExpense(
       ),
   );
 
+  const [before] = await hydrateExpenses(db, [existing]);
   await db.batch(statements);
+
+  // Edit history: diff the stored expense before and after this PATCH.
+  const afterRow = await db
+    .prepare(`SELECT * FROM split_expenses WHERE id = ? AND org_id = ?`)
+    .bind(expenseId, orgUuid)
+    .first<ExpenseRow>();
+  if (afterRow && before) {
+    const [after] = await hydrateExpenses(db, [afterRow]);
+    const changes = diffExpense(before, after!);
+    if (changes.length > 0) {
+      await db
+        .prepare(
+          `INSERT INTO split_expense_history (id, org_id, expense_id, actor_user_id, actor_name, changes_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(prefixedId("ehs"), orgUuid, expenseId, actor.subjectId, actorDisplayName, JSON.stringify(changes), now)
+        .run();
+    }
+  }
   return getExpense(db, orgUuid, expenseId, requestId);
+}
+
+/** Field-level differences between two versions of an expense. */
+export function diffExpense(a: SplitExpense, b: SplitExpense): SplitExpenseChange[] {
+  const out: SplitExpenseChange[] = [];
+  const add = (field: SplitExpenseChange["field"], from: string | number | null, to: string | number | null) => {
+    if (from !== to) out.push({ field, from, to });
+  };
+  add("description", a.description, b.description);
+  add("amount", a.amountCents, b.amountCents);
+  add("currency", a.currency, b.currency);
+  add("category", a.category, b.category);
+  add("date", a.expenseDate, b.expenseDate);
+  add("notes", a.notes ?? null, b.notes ?? null);
+  add("receipt", a.receiptUrl ?? null, b.receiptUrl ?? null);
+  add("payer", a.paidByUserId, b.paidByUserId);
+  const splitKey = (e: SplitExpense) =>
+    JSON.stringify([
+      [...e.payers].sort((x, y) => x.userId.localeCompare(y.userId)).map((p) => [p.userId, p.paidCents]),
+      [...e.shares].sort((x, y) => x.userId.localeCompare(y.userId)).map((sh) => [sh.userId, sh.owedCents]),
+    ]);
+  if (splitKey(a) !== splitKey(b) && a.amountCents === b.amountCents && a.paidByUserId === b.paidByUserId) {
+    add("split", a.splitMethod, b.splitMethod === a.splitMethod ? `${b.splitMethod} (amounts changed)` : b.splitMethod);
+  }
+  return out;
+}
+
+async function listExpenseHistory(
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  requestId: string,
+): Promise<Response> {
+  const res = await db
+    .prepare(
+      `SELECT * FROM split_expense_history WHERE org_id = ? AND expense_id = ? ORDER BY created_at DESC`,
+    )
+    .bind(orgUuid, expenseId)
+    .all<{
+      id: string;
+      expense_id: string;
+      actor_user_id: string;
+      actor_name: string;
+      changes_json: string;
+      created_at: string;
+    }>();
+  const history: SplitExpenseHistoryEntry[] = (res.results ?? []).map((r) => {
+    let changes: SplitExpenseChange[] = [];
+    try {
+      changes = JSON.parse(r.changes_json) as SplitExpenseChange[];
+    } catch {
+      changes = [];
+    }
+    return {
+      id: r.id,
+      expenseId: r.expense_id,
+      actorUserId: r.actor_user_id,
+      actorName: r.actor_name,
+      changes,
+      createdAt: r.created_at,
+    };
+  });
+  return successResponse({ history }, requestId);
 }
 
 async function deleteOrRestoreExpense(
@@ -1746,16 +1848,17 @@ async function deleteSettlement(
   orgUuid: string,
   settlementId: string,
   requestId: string,
+  restore = false,
 ): Promise<Response> {
   const now = new Date().toISOString();
   const res = await db
     .prepare(`UPDATE split_settlements SET deleted_at = ? WHERE id = ? AND org_id = ?`)
-    .bind(now, settlementId, orgUuid)
+    .bind(restore ? null : now, settlementId, orgUuid)
     .run();
   if ((res.meta?.changes ?? 0) === 0) {
     return errorResponse("not_found", "Settlement not found", 404, requestId);
   }
-  return successResponse({ deleted: true, id: settlementId }, requestId);
+  return successResponse({ deleted: !restore, restored: restore, id: settlementId }, requestId);
 }
 
 // ── Activity ────────────────────────────────────────────────────────────────

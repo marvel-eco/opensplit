@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, CopyPlus, Pencil, Send, Trash2 } from "lucide-react";
-import type { SplitComment, SplitExpense } from "@saas/contracts/splits";
+import type { SplitComment, SplitExpense, SplitExpenseHistoryEntry } from "@saas/contracts/splits";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE } from "./sw-ui";
@@ -13,6 +13,7 @@ interface ExpenseDetailInlineProps {
   memberNames: Map<string, string>;
   memberColors: Map<string, string>;
   comments: SplitComment[];
+  history?: SplitExpenseHistoryEntry[];
   loadingComments: boolean;
   onAddComment: (expenseId: string, body: string) => Promise<void>;
   onDeleteExpense: (expenseId: string) => Promise<void>;
@@ -30,6 +31,7 @@ export function ExpenseDetailInline({
   memberNames,
   memberColors,
   comments,
+  history = [],
   loadingComments,
   onAddComment,
   onDeleteExpense,
@@ -184,6 +186,7 @@ export function ExpenseDetailInline({
               ))
             )}
           </div>
+          <HistoryList history={history} currency={expense.currency} nameOf={nameOf} />
           <form onSubmit={handleSend} className="mt-2">
             <textarea
               value={commentText}
@@ -218,6 +221,7 @@ export function ExpenseDetailPage({
   memberNames,
   memberColors,
   comments,
+  history = [],
   loadingComments,
   onBack,
   onAddComment,
@@ -347,6 +351,11 @@ export function ExpenseDetailPage({
           </div>
         )}
 
+        {history.length > 0 && (
+          <div className="border-t border-[var(--sw-line)] px-4 py-3">
+            <HistoryList history={history} currency={expense.currency} nameOf={nameOf} />
+          </div>
+        )}
         <div className="border-t border-[var(--sw-line)] px-4 py-3">
           <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
           {loadingComments ? (
@@ -384,5 +393,60 @@ export function ExpenseDetailPage({
         </button>
       </form>
     </motion.div>
+  );
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  description: "the description",
+  amount: "the amount",
+  currency: "the currency",
+  category: "the category",
+  date: "the date",
+  notes: "the notes",
+  payer: "who paid",
+  split: "how it is split",
+  receipt: "the receipt link",
+};
+
+/** "marvel changed the amount from $20.00 to $25.00 · Nov 28" */
+function HistoryList({
+  history,
+  currency,
+  nameOf,
+}: {
+  history: SplitExpenseHistoryEntry[];
+  currency: string;
+  nameOf: (uid: string) => string;
+}) {
+  if (history.length === 0) return null;
+  const fmt = (field: string, v: string | number | null) =>
+    v === null || v === ""
+      ? "nothing"
+      : field === "amount" && typeof v === "number"
+        ? formatCents(v, currency)
+        : field === "payer"
+          ? nameOf(String(v))
+          : `"${String(v)}"`;
+  return (
+    <div className="mt-3">
+      <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">History</p>
+      <ul className="mt-1 space-y-1 text-[12px] text-[var(--sw-fg-2)]">
+        {history.map((h) => (
+          <li key={h.id}>
+            <strong>{h.actorName}</strong> changed{" "}
+            {h.changes
+              .map((c) =>
+                c.field === "split" || c.field === "notes" || c.field === "receipt"
+                  ? FIELD_LABEL[c.field]
+                  : `${FIELD_LABEL[c.field]} from ${fmt(c.field, c.from)} to ${fmt(c.field, c.to)}`,
+              )
+              .join(", ")}{" "}
+            <span className="text-[var(--sw-muted)]">
+              · {new Date(h.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
