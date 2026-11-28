@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Camera, Check, Columns3, NotebookPen, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, ListChecks, NotebookPen, Users, X } from "lucide-react";
+import { computeItemized, type BillAdjustment, type BillItem } from "@/lib/itemized";
+import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
 import type {
@@ -177,6 +179,8 @@ export function AddExpenseSheet({
     setSplitMethod("equal");
     setUiMethod("equal");
     setAdjMap({});
+    setBillItems([]);
+    setBillAdjs([]);
   }, [open, editExpense, copyExpense]);
 
   React.useEffect(() => {
@@ -307,6 +311,10 @@ export function AddExpenseSheet({
       setError("A receipt link must start with http:// or https://");
       return;
     }
+    if (uiMethod === "items" && itemized.problems > 0) {
+      setError(`${itemized.problems} item${itemized.problems === 1 ? " isn't" : "s aren't"} fully assigned yet — open Split options to finish.`);
+      return;
+    }
     if (!splitSummary.valid) {
       setError(splitSummary.label);
       return;
@@ -381,7 +389,10 @@ export function AddExpenseSheet({
   const [showCategories, setShowCategories] = React.useState(false);
   const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "more">("main");
   // "+/-" (adjustments) is a UI method: equal shares plus per-person extras, saved as exact amounts.
-  const [uiMethod, setUiMethod] = React.useState<"equal" | "exact" | "percentage" | "shares" | "adjust">("equal");
+  const [uiMethod, setUiMethod] = React.useState<"equal" | "exact" | "percentage" | "shares" | "adjust" | "items">("equal");
+  // Item cards stay here when you switch to another method, so switching back keeps them.
+  const [billItems, setBillItems] = React.useState<BillItem[]>([]);
+  const [billAdjs, setBillAdjs] = React.useState<BillAdjustment[]>([]);
   const [adjMap, setAdjMap] = React.useState<Record<string, string>>({});
   type Snap = {
     splitMethod: SplitMethod;
@@ -395,6 +406,8 @@ export function AddExpenseSheet({
     multiPay: boolean;
     payMap: Record<string, string>;
     groupId: string;
+    billItems: BillItem[];
+    billAdjs: BillAdjustment[];
   };
   const [snapshot, setSnapshot] = React.useState<Snap | null>(null);
   const withRef = React.useRef<HTMLInputElement>(null);
@@ -489,6 +502,7 @@ export function AddExpenseSheet({
     percentage: { glyph: "%", title: "Split by percentages", body: "Give each person a percentage of the total." },
     shares: { glyph: "", title: "Split by shares", body: "Useful for nights stayed or family sizes: 2 shares pay twice as much as 1." },
     adjust: { glyph: "+/-", title: "Split by adjustment", body: "Add extra for anyone who had more; the rest is split equally." },
+    items: { glyph: "", title: "Split by items", body: "Add each item and who had it. Tax, service and discount are spread by what each person had." },
   } as const;
 
   const adjTotal = availableMembers.reduce((a, m) => a + toC(adjMap[m.userId]), 0);
@@ -510,11 +524,66 @@ export function AddExpenseSheet({
     setSelectedIds(ids);
   }, [uiMethod, amountCents, adjMap, availableMembers]);
 
+  // Itemized → exact amounts (and the bill total) while in Items mode.
+  const itemized = React.useMemo(() => computeItemized(billItems, billAdjs), [billItems, billAdjs]);
+  React.useEffect(() => {
+    if (uiMethod !== "items") return;
+    const next: Record<string, string> = {};
+    const ids: string[] = [];
+    for (const m of availableMembers) {
+      const v = itemized.owed.get(m.userId) ?? 0;
+      next[m.userId] = (v / 100).toFixed(2);
+      if (v > 0) ids.push(m.userId);
+    }
+    setExactMap(next);
+    setSelectedIds(ids.length ? ids : availableMembers.map((m) => m.userId));
+    if (itemized.total > 0) setAmountStr((itemized.total / 100).toFixed(2));
+  }, [uiMethod, itemized, availableMembers]);
+
+  /**
+   * Switch method, carrying what people owe now into the new method:
+   * amounts → exact, % of the total, shares in proportion, or base + adjustments.
+   * Equal makes it equal; Items keeps its own cards. Save uses the method shown.
+   */
   const chooseMethod = (m: typeof uiMethod) => {
+    const owedNow = new Map([...owedById.entries()].map(([k, v]) => [k, Math.round(v)]));
+    const total = amountCents;
+    const ids = availableMembers.map((x) => x.userId);
+    const hasOwed = total > 0 && [...owedNow.values()].some((v) => v > 0);
     setUiMethod(m);
-    if (m === "adjust") setSplitMethod("exact");
-    else setSplitMethod(m);
-    if (m !== "equal") setSelectedIds(availableMembers.map((x) => x.userId));
+    if (m === "items") {
+      setSplitMethod("exact");
+      return;
+    }
+    setSplitMethod(m === "adjust" ? "exact" : m);
+    if (m === "equal") {
+      setSelectedIds(ids);
+      return;
+    }
+    setSelectedIds(ids);
+    if (!hasOwed) return;
+    if (m === "exact") {
+      setExactMap(Object.fromEntries(ids.map((id) => [id, ((owedNow.get(id) ?? 0) / 100).toFixed(2)])));
+    } else if (m === "percentage") {
+      // Percentages to 2 dp, with any rounding pushed onto the largest share so they total 100.
+      const pct = ids.map((id) => [id, Math.round(((owedNow.get(id) ?? 0) * 10000) / total)] as [string, number]);
+      const drift = 10000 - pct.reduce((a, [, v]) => a + v, 0);
+      if (drift !== 0 && pct.length) {
+        const big = pct.reduce((best, cur) => (cur[1] > best[1] ? cur : best));
+        big[1] += drift;
+      }
+      setPctMap(Object.fromEntries(pct.map(([id, bp]) => [id, (bp / 100).toFixed(2)])));
+    } else if (m === "shares") {
+      // Shares in proportion to what each owes, relative to the smallest non-zero share.
+      const smallest = Math.min(...[...owedNow.values()].filter((v) => v > 0));
+      setSharesMap(
+        Object.fromEntries(ids.map((id) => [id, String(Math.round(((owedNow.get(id) ?? 0) / smallest) * 100) / 100)])),
+      );
+    } else if (m === "adjust") {
+      // Everyone pays the smallest share; the rest is each person's adjustment.
+      const base = Math.min(...ids.map((id) => owedNow.get(id) ?? 0));
+      setAdjMap(Object.fromEntries(ids.map((id) => [id, (((owedNow.get(id) ?? 0) - base) / 100).toFixed(2)])));
+    }
   };
 
   const takeSnapshot = () =>
@@ -530,6 +599,8 @@ export function AddExpenseSheet({
       multiPay,
       payMap,
       groupId,
+      billItems,
+      billAdjs,
     });
   const restoreSnapshot = (sn: Snap) => {
     setSplitMethod(sn.splitMethod);
@@ -543,6 +614,8 @@ export function AddExpenseSheet({
     setMultiPay(sn.multiPay);
     setPayMap(sn.payMap);
     setGroupId(sn.groupId);
+    setBillItems(sn.billItems);
+    setBillAdjs(sn.billAdjs);
   };
   React.useEffect(() => {
     if (view !== "main") takeSnapshot();
@@ -564,7 +637,9 @@ export function AddExpenseSheet({
       ? "you"
       : firstName(availableMembers.find((m) => m.userId === paidByUserId) ?? { userId: "", displayName: "someone", avatarColor: "" });
   const splitLabel =
-    uiMethod === "adjust"
+    uiMethod === "items"
+      ? "by items"
+      : uiMethod === "adjust"
       ? "by adjustment"
       : splitMethod === "equal"
       ? selectedIds.length === availableMembers.length
@@ -1032,8 +1107,8 @@ export function AddExpenseSheet({
                             <p className="text-[20px] font-bold">{METHOD_INFO[uiMethod].title}</p>
                             <p className="mx-auto mt-1 max-w-[340px] text-[16px] text-[var(--sw-fg-2)]">{METHOD_INFO[uiMethod].body}</p>
                           </div>
-                          <div role="tablist" aria-label="How to split" className="mt-5 grid grid-cols-5 gap-3 px-4">
-                            {(["equal", "exact", "percentage", "shares", "adjust"] as const).map((m) => {
+                          <div role="tablist" aria-label="How to split" className="mt-5 grid grid-cols-6 gap-2 px-4">
+                            {(["equal", "exact", "percentage", "shares", "adjust", "items"] as const).map((m) => {
                               const on = uiMethod === m;
                               return (
                                 <button
@@ -1044,17 +1119,34 @@ export function AddExpenseSheet({
                                   aria-label={METHOD_INFO[m].title}
                                   onClick={() => chooseMethod(m)}
                                   className={cn(
-                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[22px] font-bold transition-colors",
+                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[18px] font-bold transition-colors",
                                     on
                                       ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
                                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-muted)]",
                                   )}
                                 >
-                                  {m === "shares" ? <Columns3 className="h-6 w-6" /> : METHOD_INFO[m].glyph}
+                                  {m === "shares" ? (
+                                    <Columns3 className="h-6 w-6" />
+                                  ) : m === "items" ? (
+                                    <ListChecks className="h-6 w-6" />
+                                  ) : (
+                                    METHOD_INFO[m].glyph
+                                  )}
                                 </button>
                               );
                             })}
                           </div>
+                          {uiMethod === "items" ? (
+                            <ItemizedEditor
+                              people={availableMembers.map((m) => ({ userId: m.userId, name: firstName(m), color: m.avatarColor }))}
+                              currency={currency}
+                              items={billItems}
+                              setItems={setBillItems}
+                              adjustments={billAdjs}
+                              setAdjustments={setBillAdjs}
+                            />
+                          ) : (
+                          <>
                           <ul className="mt-4 flex-1 divide-y divide-[var(--sw-line)] border-t border-[var(--sw-line)]">
                             {availableMembers.map((m) => {
                               const included = selectedIds.includes(m.userId);
@@ -1225,6 +1317,8 @@ export function AddExpenseSheet({
                               </button>
                             )}
                           </div>
+                          </>
+                          )}
                         </div>
                       )}
                       {view === "group" && (
