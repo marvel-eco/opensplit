@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { ChevronLeft, CopyPlus, Pencil, Send, Trash2 } from "lucide-react";
 import type { SplitComment, SplitExpense, SplitExpenseHistoryEntry } from "@saas/contracts/splits";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
+import { ROUND_BTN } from "./kit";
 import { cn } from "@/lib/cn";
 import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE } from "./sw-ui";
 
@@ -268,18 +269,18 @@ export function ExpenseDetailPage({
       className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
       style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
     >
-      <div className="flex h-[50px] shrink-0 items-center justify-between bg-[var(--sw-teal)] px-2 pt-safe text-white">
-        <button type="button" onClick={onBack} aria-label="Back" className="flex items-center p-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+        <button type="button" onClick={onBack} aria-label="Back" className={ROUND_BTN}>
           <ChevronLeft className="h-6 w-6" />
         </button>
-        <div className="flex items-center">
-          <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete expense" className="p-2">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete expense" className={ROUND_BTN}>
             <Trash2 className="h-5 w-5" />
           </button>
-          <button type="button" onClick={onCopy} aria-label="Add again" className="p-2">
+          <button type="button" onClick={onCopy} aria-label="Add again" className={ROUND_BTN}>
             <CopyPlus className="h-5 w-5" />
           </button>
-          <button type="button" onClick={onEdit} aria-label="Edit expense" className="p-2">
+          <button type="button" onClick={onEdit} aria-label="Edit expense" className={ROUND_BTN}>
             <Pencil className="h-5 w-5" />
           </button>
         </div>
@@ -287,12 +288,12 @@ export function ExpenseDetailPage({
 
       <div className="flex-1 overflow-y-auto">
         <div className="flex gap-4 px-4 py-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[6px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[34px]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[6px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[24px]">
             {cat.emoji}
           </div>
           <div className="min-w-0">
-            <p className="text-[20px] leading-tight">{expense.description}</p>
-            <p className="text-[24px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
+            <p className="text-[16px] leading-tight">{expense.description}</p>
+            <p className="text-[28px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
             <p className="text-[12px] text-[var(--sw-muted)]">
               Added by {nameOf(expense.createdBy)} on {created}
             </p>
