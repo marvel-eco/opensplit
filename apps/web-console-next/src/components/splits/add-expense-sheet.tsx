@@ -653,24 +653,8 @@ export function AddExpenseSheet({
     ...(!description.trim() ? ["a description"] : []),
     ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
   ];
-  const splitReady = splitMissing.length === 0;
-  React.useEffect(() => {
-    if (splitReady) setError((e) => (e && /^Add .* first\.$/.test(e) ? null : e));
-  }, [splitReady]);
   const openSplit = () => {
-    if (splitMissing.length === 0) {
-      setError(null);
-      setView("split");
-      return;
-    }
-    const list =
-      splitMissing.length === 1
-        ? splitMissing[0]!
-        : `${splitMissing.slice(0, -1).join(", ")} and ${splitMissing.at(-1)}`;
-    setError(`Add ${list} first.`);
-    if (!selectedGroup && pickedPeople.length === 0) withRef.current?.focus();
-    else if (!description.trim()) descRef.current?.focus();
-    else amountRef.current?.focus();
+    if (splitMissing.length === 0) setView("split");
   };
   const symbolOf = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
 
@@ -937,12 +921,11 @@ export function AddExpenseSheet({
                         and split
                         <button
                           type="button"
-                          aria-disabled={splitMissing.length > 0}
-                          title={splitMissing.length ? `Add ${splitMissing.join(", ")} first` : undefined}
+                          disabled={splitMissing.length > 0}
                           onClick={openSplit}
                           className={cn(
                             "rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold",
-                            splitMissing.length > 0 && "border-[var(--sw-line-strong)] text-[var(--sw-muted)]",
+                            "disabled:cursor-default disabled:border-[var(--sw-line-strong)] disabled:text-[var(--sw-muted)] disabled:opacity-60",
                           )}
                         >
                           {splitLabel}
