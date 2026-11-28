@@ -185,6 +185,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     };
   }, []);
   const [searchQ, setSearchQ] = React.useState("");
+  const [searchKind, setSearchKind] = React.useState<"all" | "groups" | "friends" | "expenses">("all");
   const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "totals" | "charts" | null>(null);
   React.useEffect(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
@@ -1048,31 +1049,54 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             transition={{ duration: 0.15 }}
             className="fixed inset-0 z-[65] flex flex-col bg-[var(--sw-bg)]"
           >
-            <div className="flex items-center gap-2 border-b border-[var(--sw-line)] bg-[var(--sw-teal)] px-3 pt-safe text-white">
-              <Search className="h-5 w-5 shrink-0" />
-              <input
-                autoFocus
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setSearchOpen(false)}
-                placeholder="Search groups, friends, expenses"
-                className="h-[50px] min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/70"
-              />
-              <button type="button" onClick={() => setSearchOpen(false)} className="px-2 text-[16px] font-bold">
+            <div className="mx-auto flex w-full max-w-[700px] items-center gap-2 px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 focus-within:ring-2 focus-within:ring-[var(--sw-teal)]">
+                <Search className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
+                <input
+                  autoFocus
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setSearchOpen(false)}
+                  placeholder="Search groups, friends, expenses"
+                  className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--sw-muted)]"
+                />
+                {searchQ && (
+                  <button type="button" aria-label="Clear" onClick={() => setSearchQ("")} className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--sw-muted)] text-[12px] text-[var(--sw-bg)]">
+                    ✕
+                  </button>
+                )}
+              </label>
+              <button type="button" onClick={() => setSearchOpen(false)} className="px-1 text-[16px] font-bold text-[var(--sw-pos)]">
                 Cancel
               </button>
             </div>
-            <div className="mx-auto w-full max-w-[700px] flex-1 overflow-y-auto">
+            <div className="mx-auto flex w-full max-w-[700px] gap-2 overflow-x-auto px-3 pb-2">
+              {(["all", "groups", "friends", "expenses"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setSearchKind(k)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1 text-[14px] capitalize",
+                    searchKind === k ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] font-bold text-white" : "border-[var(--sw-line-strong)]",
+                  )}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="mx-auto w-full max-w-[700px] flex-1 overflow-y-auto border-t border-[var(--sw-line)]">
               {(() => {
                 const q = searchQ.trim().toLowerCase();
+                const want = (k: string) => searchKind === "all" || searchKind === k;
                 if (!q)
                   return <p className="px-4 py-10 text-center text-[14px] text-[var(--sw-muted)]">Type to search your groups, friends and expenses.</p>;
-                const gs = groups.filter((g) => g.name.toLowerCase().includes(q));
-                const fs = friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q));
-                const es = (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
+                const gs = want("groups") ? groups.filter((g) => g.name.toLowerCase().includes(q)) : [];
+                const fs = want("friends") ? friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q)) : [];
+                const es = want("expenses") ? (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q)) : [];
                 if (!gs.length && !fs.length && !es.length)
                   return <p className="px-4 py-10 text-center text-[14px] text-[var(--sw-muted)]">No results for &ldquo;{searchQ}&rdquo;</p>;
-                const head = (t: string) => <p className="bg-[var(--sw-bg-3)] px-4 py-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">{t}</p>;
+                const head = (t: string) => <p className="px-4 pb-1 pt-4 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">{t}</p>;
                 const close = () => setSearchOpen(false);
                 return (
                   <>

@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft, Check, Mail, User as UserIcon } from "lucide-react";
 import type { SplitGroup } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
-import { SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
+import { ROUND_BTN } from "./kit";
 
-/** Splitwise "Add friends": add someone directly, optionally into one of your groups too. */
+/** Add friends: a full page with a grouped form and group chips. */
 export function AddFriendSheet({
   open,
   groups,
@@ -29,12 +31,14 @@ export function AddFriendSheet({
     setEmail("");
     setError(null);
     setGroupId("");
-  }, [open, groups]);
+  }, [open]);
 
+  const ready = name.trim().length > 0 && !busy;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError("Enter a name");
+    if (!ready) return;
     setBusy(true);
+    setError(null);
     try {
       await onAdd(groupId || null, name.trim(), email.trim() || null);
       onClose();
@@ -46,50 +50,100 @@ export function AddFriendSheet({
   };
 
   return (
-    <SwModal
-      open={open}
-      onClose={onClose}
-      title="Add friends"
-      formId="add-friend-form"
-      saveLabel="Add"
-      width={400}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
-            Cancel
-          </button>
-          <button type="submit" form="add-friend-form" disabled={busy} className={cn(SW_BTN, SW_BTN_TEAL)}>
-            Add friend
-          </button>
-        </>
-      }
-    >
-        <form id="add-friend-form" onSubmit={submit} className="space-y-4 px-6 py-5 text-[14px]">
-          <div>
-            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Name</p>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" className={cn(SW_INPUT, "text-[20px]")} />
-          </div>
-          <div>
-            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Email (optional)</p>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={cn(SW_INPUT, "text-[16px]")} />
-          </div>
-          <label className="flex items-center gap-2">
-            Also add to
-            <select
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              className="flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 outline-none focus:border-[var(--sw-teal)]"
+    <AnimatePresence>
+      {open && (
+        <motion.form
+          onSubmit={submit}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+          className="fixed inset-0 z-[70] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+          role="dialog"
+          aria-label="Add friends"
+        >
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+            <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <h2 className="flex-1 text-[20px] font-bold">Add friends</h2>
+            <button
+              type="submit"
+              disabled={!ready}
+              aria-label="Add friend"
+              className={cn(ROUND_BTN, ready ? "text-[var(--sw-pos)]" : "opacity-40")}
             >
-              <option value="">No group, just a friend</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
-        </form>
-    </SwModal>
+              {busy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="h-6 w-6" />}
+            </button>
+          </header>
+          <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5">
+            <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+              <label className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4">
+                <UserIcon className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
+                <input
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Name"
+                  className="h-[52px] min-w-0 flex-1 bg-transparent text-[16px] outline-none"
+                />
+              </label>
+              <label className="flex items-center gap-3 px-4">
+                <Mail className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email (optional)"
+                  className="h-[52px] min-w-0 flex-1 bg-transparent text-[16px] outline-none"
+                />
+              </label>
+            </div>
+            <p className="px-1 pt-2 text-[12px] text-[var(--sw-muted)]">
+              With an email they can sign in and claim their balances. Without one they stay a placeholder you track for them.
+            </p>
+
+            {groups.length > 0 && (
+              <>
+                <p className="px-1 pb-2 pt-6 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Also add to a group</p>
+                <div className="flex flex-wrap gap-2">
+                  <Chip on={groupId === ""} onClick={() => setGroupId("")}>
+                    Just a friend
+                  </Chip>
+                  {groups.map((g) => (
+                    <Chip key={g.id} on={groupId === g.id} onClick={() => setGroupId(g.id)}>
+                      {g.name}
+                    </Chip>
+                  ))}
+                </div>
+              </>
+            )}
+            {error && <p className="pt-4 text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+            <button
+              type="submit"
+              disabled={!ready}
+              className="mt-8 w-full rounded-full bg-[var(--sw-teal)] py-3 text-[16px] font-bold text-white disabled:opacity-40"
+            >
+              {busy ? "Adding…" : "Add friend"}
+            </button>
+          </div>
+        </motion.form>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[14px]",
+        on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] font-bold text-white" : "border-[var(--sw-line-strong)]",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-1.5 truncate">{children}</span>
+    </button>
   );
 }
