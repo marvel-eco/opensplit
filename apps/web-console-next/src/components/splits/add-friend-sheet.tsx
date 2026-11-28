@@ -106,14 +106,17 @@ export function AddFriendSheet({
             {groups.length > 0 && (
               <>
                 <p className="px-1 pb-2 pt-6 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Also add to a group</p>
-                <div className="flex flex-wrap gap-2">
-                  <Chip on={groupId === ""} onClick={() => setGroupId("")}>
-                    Just a friend
-                  </Chip>
-                  {groups.map((g) => (
-                    <Chip key={g.id} on={groupId === g.id} onClick={() => setGroupId(g.id)}>
-                      {g.name}
-                    </Chip>
+                <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+                  {[{ id: "", name: "No group, just a friend" }, ...groups].map((g) => (
+                    <button
+                      key={g.id || "none"}
+                      type="button"
+                      onClick={() => setGroupId(g.id)}
+                      className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[16px] last:border-0 active:bg-[var(--sw-line)]"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                      {groupId === g.id && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                    </button>
                   ))}
                 </div>
               </>
@@ -133,17 +136,3 @@ export function AddFriendSheet({
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[14px]",
-        on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] font-bold text-white" : "border-[var(--sw-line-strong)]",
-      )}
-    >
-      <span className="flex min-w-0 items-center gap-1.5 truncate">{children}</span>
-    </button>
-  );
-}

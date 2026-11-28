@@ -185,7 +185,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     };
   }, []);
   const [searchQ, setSearchQ] = React.useState("");
-  const [searchKind, setSearchKind] = React.useState<"all" | "groups" | "friends" | "expenses">("all");
   const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "totals" | "charts" | null>(null);
   React.useEffect(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
@@ -1070,30 +1069,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 Cancel
               </button>
             </div>
-            <div className="mx-auto flex w-full max-w-[700px] gap-2 overflow-x-auto px-3 pb-2">
-              {(["all", "groups", "friends", "expenses"] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setSearchKind(k)}
-                  className={cn(
-                    "shrink-0 rounded-full border px-3 py-1 text-[14px] capitalize",
-                    searchKind === k ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] font-bold text-white" : "border-[var(--sw-line-strong)]",
-                  )}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
             <div className="mx-auto w-full max-w-[700px] flex-1 overflow-y-auto border-t border-[var(--sw-line)]">
               {(() => {
                 const q = searchQ.trim().toLowerCase();
-                const want = (k: string) => searchKind === "all" || searchKind === k;
                 if (!q)
                   return <p className="px-4 py-10 text-center text-[14px] text-[var(--sw-muted)]">Type to search your groups, friends and expenses.</p>;
-                const gs = want("groups") ? groups.filter((g) => g.name.toLowerCase().includes(q)) : [];
-                const fs = want("friends") ? friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q)) : [];
-                const es = want("expenses") ? (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q)) : [];
+                const gs = groups.filter((g) => g.name.toLowerCase().includes(q));
+                const fs = friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q));
+                const es = (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
                 if (!gs.length && !fs.length && !es.length)
                   return <p className="px-4 py-10 text-center text-[14px] text-[var(--sw-muted)]">No results for &ldquo;{searchQ}&rdquo;</p>;
                 const head = (t: string) => <p className="px-4 pb-1 pt-4 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">{t}</p>;
