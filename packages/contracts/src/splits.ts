@@ -322,3 +322,146 @@ export interface SplitRecurringRuleResponse {
 export interface ListSplitRecurringRulesResponse {
   rules: SplitRecurringRule[];
 }
+
+/** A person you split with directly, without a shared group (Splitwise "Add friend"). */
+export interface SplitFriend {
+  id: string;
+  orgId: string;
+  userId: string;
+  displayName: string;
+  email: string | null;
+  avatarColor: string;
+  createdAt: string;
+}
+
+export interface CreateSplitFriendRequest {
+  displayName: string;
+  email?: string | null;
+}
+
+export interface SplitFriendResponse {
+  friend: SplitFriend;
+}
+
+export interface ListSplitFriendsResponse {
+  friends: SplitFriend[];
+}
+
+/** A comment on a recorded payment (settle-up). */
+export interface SplitSettlementComment {
+  id: string;
+  settlementId: string;
+  authorUserId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SplitSettlementCommentResponse {
+  comment: SplitSettlementComment;
+}
+
+export interface ListSplitSettlementCommentsResponse {
+  comments: SplitSettlementComment[];
+}
+
+/** One field change in an expense edit. Money fields are integer cents. */
+export interface SplitExpenseChange {
+  field: "description" | "amount" | "currency" | "category" | "date" | "notes" | "payer" | "split" | "receipt";
+  from: string | number | null;
+  to: string | number | null;
+}
+
+export interface SplitExpenseHistoryEntry {
+  id: string;
+  expenseId: string;
+  actorUserId: string;
+  actorName: string;
+  changes: SplitExpenseChange[];
+  createdAt: string;
+}
+
+export interface ListSplitExpenseHistoryResponse {
+  history: SplitExpenseHistoryEntry[];
+}
+
+// ── Splitwise CSV import ─────────────────────────────────────────────────────
+
+/** How one person (a column in the Splitwise file) maps into OpenSplit. */
+export type SplitwiseImportMapping =
+  | { kind: "me" }
+  | { kind: "user"; userId: string }
+  | { kind: "new"; email?: string | null };
+
+export interface SplitwiseImportRequest {
+  /** The raw CSV text from Splitwise's "Export as spreadsheet". */
+  csv: string;
+  /** Preview only: parse and summarise, write nothing. */
+  dryRun?: boolean;
+  groupName?: string;
+  groupType?: SplitGroupType;
+  /** Splitwise column name → mapping. Required unless dryRun. */
+  mapping?: Record<string, SplitwiseImportMapping>;
+}
+
+export interface SplitwiseImportPreview {
+  members: string[];
+  expenseCount: number;
+  paymentCount: number;
+  currencies: string[];
+  firstDate: string | null;
+  lastDate: string | null;
+  /** Per-person final balance computed from the rows, by currency (cents). */
+  balances: Record<string, Record<string, number>>;
+  /** Whether those balances equal Splitwise's own "Total balance" row (null when the file has none). */
+  totalsMatch: boolean | null;
+  warnings: string[];
+}
+
+export interface SplitwiseImportResult {
+  group: SplitGroup;
+  expensesImported: number;
+  paymentsImported: number;
+  /** Whether the imported group's balances equal the file's. */
+  balancesMatch: boolean;
+  warnings: string[];
+}
+
+// ── Claiming a placeholder person ───────────────────────────────────────────
+
+/** A person in a group with no account behind them (added by name, imported, or a friend). */
+export interface SplitClaimablePerson {
+  userId: string;
+  displayName: string;
+  /** True when their email matches yours, so joining will claim them automatically. */
+  emailMatches: boolean;
+}
+
+export interface SplitInvitePreview {
+  group: { id: string; name: string; type: SplitGroupType; memberCount: number };
+  alreadyMember: boolean;
+  claimable: SplitClaimablePerson[];
+}
+
+export interface JoinSplitInviteRequest {
+  /** "I'm this person": take over a placeholder's history instead of joining as someone new. */
+  claimUserId?: string | null;
+}
+
+// ── Payment handles (UPI) ────────────────────────────────────────────────────
+
+/** Where to send money to a person. Only UPI today. */
+export interface SplitPaymentHandle {
+  userId: string;
+  upiId: string;
+  updatedAt: string;
+}
+
+export interface ListSplitPaymentHandlesResponse {
+  handles: SplitPaymentHandle[];
+}
+
+export interface SetSplitPaymentHandleRequest {
+  /** A UPI ID such as name@okhdfcbank; null removes it. */
+  upiId: string | null;
+}

@@ -2,260 +2,432 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { z } from "zod";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { resolvePostAuthDestination } from "@/lib/last-org";
 import { wrap, createClient } from "@/lib/api";
-import { consoleTitle } from "@/lib/app-config";
-import { useToast } from "@/components/ui/toast";
-import { ZodForm } from "@/components/ui/zod-form";
+import { UPI_ID_RE } from "@/lib/upi";
+import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
+import { ROUND_BTN } from "@/components/splits/kit";
 import type { OAuthProviderInfo } from "@saas/contracts/auth";
 
-const emailSchema = z.object({
-  email: z.string().email("Enter a valid email"),
-});
+/**
+ * OpenSplit sign in / create account. Email codes double as sign-up (no
+ * passwords); Google goes through the server's OAuth start. A new account gets
+ * two light steps after the code: your name, then an optional UPI ID.
+ */
 
-const PROVIDER_ICONS: Record<string, React.ReactNode> = {
-  github: (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4" fill="currentColor">
-      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z" />
-    </svg>
-  ),
-  google: (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className="h-4 w-4">
-      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
-      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.02-3.7H.96v2.34A9 9 0 0 0 9 18z" />
-      <path fill="#FBBC05" d="M3.98 10.72a5.4 5.4 0 0 1 0-3.44V4.94H.96a9 9 0 0 0 0 8.12l3.02-2.34z" />
-      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.94l3.02 2.34C4.68 5.16 6.66 3.58 9 3.58z" />
-    </svg>
-  ),
-};
+type Step = "start" | "email" | "code" | "name" | "upi";
+type Mode = "signin" | "signup";
+
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+const INPUT =
+  "h-12 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[16px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]";
+const PRIMARY =
+  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white transition-opacity disabled:opacity-40";
+const SECONDARY =
+  "flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[var(--sw-line-strong)] text-[16px] font-bold";
+
+const GOOGLE = (
+  <svg viewBox="0 0 18 18" aria-hidden="true" className="h-5 w-5">
+    <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
+    <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.02-3.7H.96v2.34A9 9 0 0 0 9 18z" />
+    <path fill="#FBBC05" d="M3.98 10.72a5.4 5.4 0 0 1 0-3.44V4.94H.96a9 9 0 0 0 0 8.12l3.02-2.34z" />
+    <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.94l3.02 2.34C4.68 5.16 6.66 3.58 9 3.58z" />
+  </svg>
+);
+
+function Spinner() {
+  return <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />;
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const { client, target, availableTargets, setTarget, setToken, isLocked } = useSession();
-  const { toast } = useToast();
-  const [stage, setStage] = React.useState<"email" | "code">("email");
-  const [challengeId, setChallengeId] = React.useState<string | null>(null);
-  const [emailHint, setEmailHint] = React.useState<string>("");
-  const [debugCode, setDebugCode] = React.useState<string | null>(null);
+  const [step, setStep] = React.useState<Step>("start");
+  const [mode, setMode] = React.useState<Mode>("signin");
+  const [email, setEmail] = React.useState("");
+  const [name, setName] = React.useState("");
   const [code, setCode] = React.useState("");
+  const [upi, setUpi] = React.useState("");
+  const [challengeId, setChallengeId] = React.useState<string | null>(null);
+  const [emailHint, setEmailHint] = React.useState("");
+  const [debugCode, setDebugCode] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [providers, setProviders] = React.useState<OAuthProviderInfo[]>([]);
+  const [token, setLocalToken] = React.useState<string | null>(null);
+  const [showToken, setShowToken] = React.useState(false);
   const [tokenInput, setTokenInput] = React.useState("");
-  const [oauthProviders, setOauthProviders] = React.useState<OAuthProviderInfo[]>([]);
 
-  // Discover configured OAuth providers so we only render buttons that work.
   React.useEffect(() => {
     let cancelled = false;
     wrap(() => client.auth.listOAuthProviders()).then((r) => {
-      if (!cancelled && r.ok) setOauthProviders(r.data.providers);
+      if (!cancelled && r.ok) setProviders(r.data.providers);
     });
     return () => {
       cancelled = true;
     };
   }, [client]);
 
-  const startOAuth = React.useCallback(
-    (providerId: string) => {
-      if (typeof window === "undefined") return;
-      const returnTo = `${window.location.origin}/auth/callback`;
-      window.location.href = client.auth.oauthStartUrl(providerId, returnTo);
-    },
-    [client],
-  );
+  const go = (s: Step) => {
+    setError(null);
+    setStep(s);
+  };
+
+  const google = providers.find((p) => p.id === "google");
+  const startGoogle = () => {
+    if (!google) {
+      setError("Google sign-in isn't switched on for this server yet. Use your email for now.");
+      return;
+    }
+    window.location.href = client.auth.oauthStartUrl("google", `${window.location.origin}/auth/callback`);
+  };
+
+  const finish = async (t: string) => {
+    router.push(await resolvePostAuthDestination(createClient(target, t)));
+  };
+
+  const sendCode = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await wrap(() => client.auth.loginStart({ email: email.trim() }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error.message);
+    setChallengeId(r.data.challengeId);
+    setEmailHint(r.data.delivery.emailHint);
+    setDebugCode(r.data.delivery.code ?? null);
+    setCode("");
+    go("code");
+  };
+
+  const verify = async () => {
+    if (!challengeId) return;
+    setBusy(true);
+    setError(null);
+    const r = await wrap(() => client.auth.loginComplete({ challengeId, code: code.trim() }));
+    if (!r.ok) {
+      setBusy(false);
+      return setError(r.error.message);
+    }
+    setToken(r.data.token);
+    setLocalToken(r.data.token);
+    const authed = createClient(target, r.data.token);
+    const profile = await wrap(() => authed.auth.getProfile());
+    setBusy(false);
+    const current = profile.ok ? profile.data.user.displayName ?? "" : "";
+    // New accounts (or ones with no real name yet) get the two setup steps.
+    if (mode === "signup" || !current || current.includes("@")) {
+      setName(name || (current.includes("@") ? "" : current));
+      go("name");
+    } else {
+      await finish(r.data.token);
+    }
+  };
+
+  const saveName = async () => {
+    if (!token) return;
+    setBusy(true);
+    const authed = createClient(target, token);
+    const r = await wrap(() => authed.auth.updateProfile({ displayName: name.trim() }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error.message);
+    go("upi");
+  };
+
+  const saveUpi = async () => {
+    if (!token) return;
+    const id = upi.trim();
+    if (!UPI_ID_RE.test(id)) return setError("That doesn't look like a UPI ID (like name@okhdfcbank).");
+    setBusy(true);
+    setError(null);
+    const authed = createClient(target, token);
+    const r = await wrap(async () => {
+      const [{ user }, { organizations }] = await Promise.all([authed.auth.getProfile(), authed.organizations.list()]);
+      const org = organizations[0];
+      if (!org) throw new Error("Your account is still being set up. Add your UPI ID from Account later.");
+      await authed.splits.setPaymentHandle(org.id, user.id, id);
+    });
+    setBusy(false);
+    if (!r.ok) return setError(r.error.message);
+    await finish(token);
+  };
+
+  const title: Record<Step, string> = {
+    start: "",
+    email: mode === "signup" ? "Create your account" : "Welcome back",
+    code: "Check your email",
+    name: "What should friends call you?",
+    upi: "Get paid back faster",
+  };
 
   return (
-    <div className="min-h-screen grid place-items-center bg-gradient-to-br from-background via-background to-primary/5 px-4">
-      <div className="w-full max-w-md space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-primary to-primary/40 grid place-items-center text-primary-foreground font-bold">
-            S
-          </div>
-          <div>
-            <div className="text-base font-semibold tracking-tight">{consoleTitle()}</div>
-            <div className="text-xs text-muted-foreground">
-              {isLocked ? `locked to ${target.name}` : `target: ${target.name}`}
+    <div
+      className="sw-root fixed inset-0 flex flex-col overflow-y-auto bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+      style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
+    >
+      <style>{SW_GLOBAL_CSS}</style>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" />
+
+      <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
+        <div className="flex h-11 items-center">
+          {step !== "start" && step !== "name" && step !== "upi" && (
+            <button
+              type="button"
+              aria-label="Back"
+              onClick={() => go(step === "code" ? "email" : "start")}
+              className={ROUND_BTN}
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+          )}
+          {(step === "name" || step === "upi") && (
+            <div className="flex gap-1.5" aria-label={`Step ${step === "name" ? 1 : 2} of 2`}>
+              <span className="h-1.5 w-8 rounded-full bg-[var(--sw-teal)]" />
+              <span className={`h-1.5 w-8 rounded-full ${step === "upi" ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-bg-3)]"}`} />
             </div>
-          </div>
+          )}
         </div>
 
-        <Card className="animate-fade-in">
-          <CardHeader>
-            <CardTitle>Sign in</CardTitle>
-            <CardDescription>Use email code or paste a bearer token for prod testing.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {oauthProviders.length > 0 && (
-              <div className="space-y-2 pb-4">
-                {oauthProviders.map((p) => (
-                  <Button
-                    key={p.id}
-                    variant="outline"
-                    className="w-full gap-2"
-                    onClick={() => startOAuth(p.id)}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.25, ease: EASE }}
+            className="flex flex-1 flex-col"
+          >
+            {step === "start" ? (
+              <>
+                <div className="flex flex-1 flex-col items-center justify-center text-center">
+                  <motion.div
+                    initial={{ scale: 0.8, rotate: -8 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 18 }}
+                    className="relative h-20 w-20"
+                    aria-hidden
                   >
-                    {PROVIDER_ICONS[p.id] ?? null}
-                    Continue with {p.displayName}
-                  </Button>
-                ))}
-                <div className="relative py-1">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t" />
-                  </div>
-                  <div className="relative flex justify-center">
-                    <span className="bg-card px-2 text-[11px] uppercase tracking-wide text-muted-foreground">
-                      or
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-            <Tabs defaultValue="email" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="email">Email code</TabsTrigger>
-                <TabsTrigger value="token">Bearer token</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="email" className="space-y-3 pt-2">
-                {stage === "email" && (
-                  <ZodForm
-                    schema={emailSchema}
-                    defaultValues={{ email: "" }}
-                    fields={[
-                      {
-                        name: "email",
-                        label: "Email",
-                        type: "email",
-                        autoComplete: "email",
-                        placeholder: "you@company.com",
-                      },
-                    ]}
-                    submitLabel="Send code"
-                    onSubmit={async ({ email }) => {
-                      const r = await wrap(() => client.auth.loginStart({ email }));
-                      if (!r.ok) {
-                        toast({ kind: "error", title: "Login failed", description: r.error.message });
-                        return;
-                      }
-                      setChallengeId(r.data.challengeId);
-                      setEmailHint(r.data.delivery.emailHint);
-                      setDebugCode(r.data.delivery.code ?? null);
-                      setStage("code");
-                    }}
-                  />
-                )}
-                {stage === "code" && (
-                  <div className="space-y-3">
-                    <div className="rounded-md border bg-muted/30 p-3 text-xs">
-                      Code sent to <strong>{emailHint}</strong>.
-                      {debugCode && (
-                        <>
-                          {" "}
-                          <span className="text-muted-foreground">debug code:</span>{" "}
-                          <code className="font-mono">{debugCode}</code>
-                        </>
-                      )}
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="code">Verification code</Label>
-                      <Input
-                        id="code"
-                        autoComplete="one-time-code"
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        placeholder="123456"
-                      />
-                    </div>
-                    <div className="flex justify-between">
-                      <Button variant="ghost" onClick={() => setStage("email")}>
-                        Back
-                      </Button>
-                      <Button
-                        loading={busy}
-                        disabled={code.length < 4}
-                        onClick={async () => {
-                          if (!challengeId) return;
-                          setBusy(true);
-                          const r = await wrap(() =>
-                            client.auth.loginComplete({ challengeId, code }),
-                          );
-                          setBusy(false);
-                          if (!r.ok) {
-                            toast({ kind: "error", title: "Code rejected", description: r.error.message });
-                            return;
-                          }
-                          setToken(r.data.token);
-                          toast({ kind: "success", title: "Signed in" });
-                          router.push(
-                            await resolvePostAuthDestination(createClient(target, r.data.token)),
-                          );
-                        }}
-                      >
-                        Sign in
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </TabsContent>
-
-              <TabsContent value="token" className="space-y-3 pt-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="bearer">Bearer token</Label>
-                  <Input
-                    id="bearer"
-                    type="password"
-                    placeholder="paste prod token…"
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value)}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Stored locally only. Use this path for prod parity testing.
+                    <span className="absolute inset-0 rounded-[24px] bg-[var(--sw-teal)]" />
+                    <span className="absolute inset-[18px] rounded-full border-[5px] border-white" />
+                    <span className="absolute left-1/2 top-[14px] h-[52px] w-[5px] -translate-x-1/2 rotate-45 rounded-full bg-white" />
+                  </motion.div>
+                  <h1 className="mt-6 text-[28px] font-bold">OpenSplit</h1>
+                  <p className="mt-2 max-w-[280px] text-[16px] text-[var(--sw-muted)]">
+                    Split bills with friends. Settle up with UPI in one tap.
                   </p>
                 </div>
-                <Button
-                  className="w-full"
-                  disabled={!tokenInput}
-                  onClick={async () => {
-                    setToken(tokenInput);
-                    toast({ kind: "success", title: "Token set" });
-                    router.push(
-                      await resolvePostAuthDestination(createClient(target, tokenInput)),
-                    );
-                  }}
-                >
-                  Continue
-                </Button>
-              </TabsContent>
-            </Tabs>
-
-            {!isLocked && availableTargets.length > 1 && (
-              <div className="mt-4 border-t pt-3 space-y-1.5">
-                <Label className="text-xs">API target</Label>
-                <div className="flex flex-wrap gap-2">
-                  {availableTargets.map((t) => (
-                    <Button
-                      key={t.name}
-                      size="sm"
-                      variant={t.name === target.name ? "default" : "outline"}
-                      onClick={() => setTarget(t)}
-                    >
-                      {t.name}
-                    </Button>
-                  ))}
+                <div className="space-y-3">
+                  <button type="button" onClick={startGoogle} className={SECONDARY}>
+                    {GOOGLE} Continue with Google
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signup");
+                      go("email");
+                    }}
+                    className={PRIMARY}
+                  >
+                    Create account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signin");
+                      go("email");
+                    }}
+                    className="h-11 w-full text-[16px] font-bold text-[var(--sw-pos)]"
+                  >
+                    I already have an account
+                  </button>
+                  {error && <p className="text-center text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+                  <p className="pt-2 text-center text-[12px] text-[var(--sw-muted)]">
+                    By continuing you agree to the Acceptable Use Policy.
+                  </p>
                 </div>
+              </>
+            ) : (
+              <form
+                className="flex flex-1 flex-col"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  if (step === "email") void sendCode();
+                  else if (step === "code") void verify();
+                  else if (step === "name") void saveName();
+                  else void saveUpi();
+                }}
+              >
+                <h1 className="pt-6 text-[28px] font-bold leading-tight">{title[step]}</h1>
+
+                {step === "email" && (
+                  <div className="mt-6 space-y-3">
+                    {mode === "signup" && (
+                      <input
+                        autoFocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Your name"
+                        autoComplete="name"
+                        className={INPUT}
+                      />
+                    )}
+                    <input
+                      autoFocus={mode === "signin"}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Email"
+                      autoComplete="email"
+                      className={INPUT}
+                    />
+                    <p className="text-[12px] text-[var(--sw-muted)]">We&apos;ll email you a code. No password to remember.</p>
+                  </div>
+                )}
+
+                {step === "code" && (
+                  <div className="mt-2">
+                    <p className="text-[14px] text-[var(--sw-muted)]">
+                      We sent a code to <span className="font-bold text-[var(--sw-fg)]">{emailHint}</span>
+                    </p>
+                    <input
+                      autoFocus
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))}
+                      placeholder="123456"
+                      maxLength={8}
+                      className={`${INPUT} mt-6 h-14 text-center text-[28px] font-bold tracking-[0.4em]`}
+                    />
+                    {debugCode && <p className="mt-2 text-center text-[12px] text-[var(--sw-muted)]">Test code: {debugCode}</p>}
+                    <button type="button" onClick={() => void sendCode()} className="mt-4 text-[14px] font-bold text-[var(--sw-pos)]">
+                      Send a new code
+                    </button>
+                  </div>
+                )}
+
+                {step === "name" && (
+                  <div className="mt-6 space-y-3">
+                    <input
+                      autoFocus
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Your name"
+                      autoComplete="name"
+                      className={INPUT}
+                    />
+                    <p className="text-[12px] text-[var(--sw-muted)]">This is how you show up in groups and expenses.</p>
+                  </div>
+                )}
+
+                {step === "upi" && (
+                  <div className="mt-2">
+                    <p className="text-[14px] text-[var(--sw-muted)]">
+                      Add your UPI ID and friends who owe you can pay in one tap. Only people in your groups see it.
+                    </p>
+                    <input
+                      autoFocus
+                      value={upi}
+                      onChange={(e) => setUpi(e.target.value)}
+                      placeholder="yourname@okhdfcbank"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      className={`${INPUT} mt-6`}
+                    />
+                  </div>
+                )}
+
+                {error && <p className="mt-3 text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+
+                <div className="mt-auto space-y-2 pt-8">
+                  <button
+                    type="submit"
+                    disabled={
+                      busy ||
+                      (step === "email" && (!/^\S+@\S+\.\S+$/.test(email.trim()) || (mode === "signup" && !name.trim()))) ||
+                      (step === "code" && code.length < 4) ||
+                      (step === "name" && !name.trim()) ||
+                      (step === "upi" && !upi.trim())
+                    }
+                    className={PRIMARY}
+                  >
+                    {busy ? <Spinner /> : step === "email" ? "Send code" : step === "code" ? "Continue" : step === "name" ? "Next" : "Save UPI ID"}
+                  </button>
+                  {step === "upi" && (
+                    <button
+                      type="button"
+                      onClick={() => token && void finish(token)}
+                      className="h-11 w-full text-[16px] font-bold text-[var(--sw-muted)]"
+                    >
+                      Skip for now
+                    </button>
+                  )}
+                  {step === "email" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode(mode === "signup" ? "signin" : "signup");
+                        setError(null);
+                      }}
+                      className="h-11 w-full text-[14px] text-[var(--sw-muted)]"
+                    >
+                      {mode === "signup" ? "Already have an account? " : "New here? "}
+                      <span className="font-bold text-[var(--sw-pos)]">{mode === "signup" ? "Sign in" : "Create account"}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        {step === "start" && (
+          <div className="pt-4 text-center">
+            {!showToken ? (
+              <button type="button" onClick={() => setShowToken(true)} className="text-[12px] text-[var(--sw-muted)] underline-offset-2 hover:underline">
+                Developer sign-in
+              </button>
+            ) : (
+              <div className="space-y-2 text-left">
+                <input
+                  type="password"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="Paste a bearer token"
+                  className={INPUT}
+                />
+                <button
+                  type="button"
+                  disabled={!tokenInput}
+                  onClick={() => {
+                    setToken(tokenInput);
+                    void finish(tokenInput);
+                  }}
+                  className={PRIMARY}
+                >
+                  Continue with token
+                </button>
+                {!isLocked && availableTargets.length > 1 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {availableTargets.map((t) => (
+                      <button
+                        key={t.name}
+                        type="button"
+                        onClick={() => setTarget(t)}
+                        className={`rounded-full border px-3 py-1 text-[12px] ${t.name === target.name ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]"}`}
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        <p className="text-center text-[11px] text-muted-foreground">
-          By signing in you agree to the Acceptable Use Policy.
-        </p>
+          </div>
+        )}
       </div>
     </div>
   );

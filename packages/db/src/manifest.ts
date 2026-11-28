@@ -192,5 +192,41 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit expense ledger foundation (OS1) — split_groups, split_group_members, split_expenses, split_expense_payers, split_expense_shares, split_settlements, split_comments, and split_recurring_rules",
     },
+    {
+      id: "210_opensplit_friends",
+      context: "projects",
+      path: "210_opensplit_friends/up.sql",
+      checksum:
+        "afc0164b83406606b2a915e3a6f5acbf55a2a908a32eaaff3f2b41afee0f1d08",
+      description:
+        "OpenSplit standalone friends — split_friends gives a person a user_id without a shared group",
+    },
+    {
+      id: "220_opensplit_settlement_comments",
+      context: "projects",
+      path: "220_opensplit_settlement_comments/up.sql",
+      checksum:
+        "6a0dd1f2615e79b30e2afc1e53ecb145e272c3e53910cddb9d8a9f0314002abf",
+      description:
+        "OpenSplit payment comments — split_settlement_comments holds comments on recorded settle-ups",
+    },
+    {
+      id: "230_opensplit_expense_history",
+      context: "projects",
+      path: "230_opensplit_expense_history/up.sql",
+      checksum:
+        "805debf9ffd052efa07dddc6aa643c0c34d503ad956dfca6176c4b4f7e373d9e",
+      description:
+        "OpenSplit expense edit history — split_expense_history records field-level diffs per edit",
+    },
+    {
+      id: "240_opensplit_payment_handles",
+      context: "projects",
+      path: "240_opensplit_payment_handles/up.sql",
+      checksum:
+        "be629a0d6ea5fc1dc8d91f4dbab02e2654d7a63a351e9e672b39df0d452736b2",
+      description:
+        "OpenSplit payment handles — split_payment_handles stores a person's UPI ID for one-tap settle up",
+    },
   ],
 };

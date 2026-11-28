@@ -1,0 +1,481 @@
+/**
+ * OpenSplit route tests for group-member removal and standalone friends, run
+ * against a real in-memory SQLite database with the real migrations applied
+ * (node:sqlite behind a tiny D1-shaped shim).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
+import { orgPublicId } from "../../../apps/projects-worker/src/ids.js";
+
+// node:sqlite (Node 22.5+) — typed locally because this package pins @types/node 20.
+interface SqliteStatement {
+  all(...params: unknown[]): unknown[];
+  get(...params: unknown[]): unknown;
+  run(...params: unknown[]): unknown;
+}
+interface SqliteDb {
+  exec(sql: string): void;
+  prepare(sql: string): SqliteStatement;
+}
+const { DatabaseSync } = (
+  process as unknown as { getBuiltinModule(id: string): { DatabaseSync: new (path: string) => SqliteDb } }
+).getBuiltinModule("node:sqlite");
+
+// Jest runs from tests/projects-worker.
+const migrations = join(process.cwd(), "../../packages/db/src/migrations");
+
+type Row = Record<string, unknown>;
+
+/** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
+function d1(): D1Database {
+  const sqlite = new DatabaseSync(":memory:");
+  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles"]) {
+    sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
+  }
+  const stmt = (sql: string, args: unknown[] = []) => {
+    const params = args.map((a) => (a === undefined ? null : a));
+    return {
+      bind: (...next: unknown[]) => stmt(sql, next),
+      all: async () => ({ results: sqlite.prepare(sql).all(...params) as Row[] }),
+      first: async () => (sqlite.prepare(sql).get(...params) as Row | undefined) ?? null,
+      run: async () => {
+        const info = sqlite.prepare(sql).run(...params) as { changes?: number | bigint };
+        return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+      },
+    };
+  };
+  return {
+    prepare: (sql: string) => stmt(sql),
+    batch: async (list: Array<{ run: () => Promise<unknown> }>) => {
+      for (const s of list) await s.run();
+      return [];
+    },
+  } as unknown as D1Database;
+}
+
+const ORG_UUID = "6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+const ORG = orgPublicId(ORG_UUID);
+const ME = "usr_me";
+
+function env(db: D1Database) {
+  return {
+    PLATFORM_DB: db,
+    MEMBERSHIP_WORKER: {
+      fetch: async () => Response.json({ data: { memberships: [{ orgId: ORG_UUID, role: "owner" }] } }),
+    },
+  } as never;
+}
+
+async function call(db: D1Database, method: string, path: string, body?: unknown) {
+  const res = await handleSplitsRoute(
+    new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, {
+      method,
+      headers: { "content-type": "application/json", "x-actor-email": "me@example.com" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    env(db),
+    "req_test",
+    { subjectId: ME, subjectType: "user" },
+  );
+  const json = (await res.json()) as { data?: Record<string, unknown>; error?: { code: string } };
+  return { status: res.status, data: json.data as any, error: json.error }; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+describe("OpenSplit: removing group members", () => {
+  it("refuses while the member has a balance, then allows it once settled up", async () => {
+    const db = d1();
+    const created = await call(db, "POST", "/groups", {
+      name: "Goa trip",
+      type: "trip",
+      members: [{ displayName: "Rahul" }],
+    });
+    expect(created.status).toBe(201);
+    const group = created.data.group;
+    const rahul = group.members.find((m: { displayName: string }) => m.displayName === "Rahul").userId;
+
+    const exp = await call(db, "POST", "/expenses", {
+      groupId: group.id,
+      description: "Dinner",
+      amountCents: 2000,
+      currency: "USD",
+      splitMethod: "equal",
+      paidByUserId: ME,
+      participants: [{ userId: ME }, { userId: rahul }],
+    });
+    expect(exp.status).toBe(201);
+
+    const blocked = await call(db, "DELETE", `/groups/${group.id}/members/${rahul}`);
+    expect(blocked.status).toBe(409);
+    expect(blocked.error?.code).toBe("precondition_failed");
+
+    const paid = await call(db, "POST", "/settlements", {
+      groupId: group.id,
+      fromUserId: rahul,
+      toUserId: ME,
+      currency: "USD",
+      amountCents: 1000,
+    });
+    expect(paid.status).toBe(201);
+
+    const removed = await call(db, "DELETE", `/groups/${group.id}/members/${rahul}`);
+    expect(removed.status).toBe(200);
+    expect(removed.data.group.members.map((m: { userId: string }) => m.userId)).not.toContain(rahul);
+  });
+
+  it("returns 404 for someone who is not in the group", async () => {
+    const db = d1();
+    const created = await call(db, "POST", "/groups", { name: "Flat" });
+    const res = await call(db, "DELETE", `/groups/${created.data.group.id}/members/usr_nobody`);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("OpenSplit: standalone friends", () => {
+  it("adds a friend, reuses them for the same email, and lists them in balances", async () => {
+    const db = d1();
+    const a = await call(db, "POST", "/friends", { displayName: "Priya", email: "Priya@Example.com" });
+    expect(a.status).toBe(201);
+    const b = await call(db, "POST", "/friends", { displayName: "Priya S", email: "priya@example.com" });
+    expect(b.data.friend.userId).toBe(a.data.friend.userId);
+
+    const list = await call(db, "GET", "/friends");
+    expect(list.data.friends).toHaveLength(1);
+
+    const balances = await call(db, "GET", "/balances");
+    const priya = balances.data.friends.find((f: { userId: string }) => f.userId === a.data.friend.userId);
+    expect(priya).toMatchObject({ displayName: "Priya", sharedGroupIds: [] });
+  });
+
+  it("validates the name and email", async () => {
+    const db = d1();
+    expect((await call(db, "POST", "/friends", { displayName: "  " })).status).toBe(422);
+    expect((await call(db, "POST", "/friends", { displayName: "X", email: "not-an-email" })).status).toBe(422);
+  });
+
+  it("splits a 1:1 expense with a friend and refuses removal until settled", async () => {
+    const db = d1();
+    const friend = (await call(db, "POST", "/friends", { displayName: "Sam" })).data.friend;
+    await call(db, "POST", "/expenses", {
+      groupId: null,
+      description: "Cab",
+      amountCents: 900,
+      currency: "USD",
+      splitMethod: "equal",
+      paidByUserId: ME,
+      participants: [{ userId: ME }, { userId: friend.userId }],
+    });
+
+    const balances = await call(db, "GET", "/balances");
+    const sam = balances.data.friends.find((f: { userId: string }) => f.userId === friend.userId);
+    expect(sam.netBalances).toEqual([{ currency: "USD", amountCents: 450 }]);
+
+    expect((await call(db, "DELETE", `/friends/${friend.userId}`)).status).toBe(409);
+    await call(db, "POST", "/settlements", {
+      groupId: null,
+      fromUserId: friend.userId,
+      toUserId: ME,
+      currency: "USD",
+      amountCents: 450,
+    });
+    expect((await call(db, "DELETE", `/friends/${friend.userId}`)).status).toBe(200);
+    expect((await call(db, "GET", "/friends")).data.friends).toHaveLength(0);
+  });
+});
+
+describe("OpenSplit: comments on payments", () => {
+  it("adds and lists comments on a payment, and rejects unknown payments and empty bodies", async () => {
+    const db = d1();
+    const friend = (await call(db, "POST", "/friends", { displayName: "Ana" })).data.friend;
+    const pay = await call(db, "POST", "/settlements", {
+      groupId: null,
+      fromUserId: friend.userId,
+      toUserId: ME,
+      currency: "USD",
+      amountCents: 500,
+    });
+    const id = pay.data.settlement.id;
+
+    const added = await call(db, "POST", `/settlements/${id}/comments`, { body: "  Thanks for the cash!  " });
+    expect(added.status).toBe(201);
+    expect(added.data.comment).toMatchObject({ settlementId: id, body: "Thanks for the cash!", authorName: "me" });
+
+    const list = await call(db, "GET", `/settlements/${id}/comments`);
+    expect(list.data.comments).toHaveLength(1);
+
+    expect((await call(db, "POST", `/settlements/${id}/comments`, { body: "   " })).status).toBe(422);
+    expect((await call(db, "POST", "/settlements/stl_missing/comments", { body: "hi" })).status).toBe(404);
+  });
+});
+
+describe("OpenSplit: undo a deleted payment", () => {
+  it("deletes and restores a payment, and balances follow", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Lee" })).data.friend;
+    await call(db, "POST", "/expenses", {
+      groupId: null, description: "Lunch", amountCents: 1000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: f.userId }],
+    });
+    const pay = (await call(db, "POST", "/settlements", {
+      groupId: null, fromUserId: f.userId, toUserId: ME, currency: "USD", amountCents: 500,
+    })).data.settlement;
+    const owed = async () =>
+      (await call(db, "GET", "/balances")).data.friends.find((x: { userId: string }) => x.userId === f.userId).netBalances;
+
+    expect(await owed()).toEqual([]);
+    expect((await call(db, "DELETE", `/settlements/${pay.id}`)).status).toBe(200);
+    expect(await owed()).toEqual([{ currency: "USD", amountCents: 500 }]);
+    expect((await call(db, "DELETE", `/settlements/${pay.id}?restore=1`)).status).toBe(200);
+    expect(await owed()).toEqual([]);
+    expect((await call(db, "DELETE", "/settlements/stl_missing")).status).toBe(404);
+  });
+});
+
+describe("OpenSplit: expense edit history", () => {
+  it("records who changed which fields, newest first, and skips no-op edits", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Kim" })).data.friend;
+    const exp = (await call(db, "POST", "/expenses", {
+      groupId: null, description: "Taxi", amountCents: 2000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: f.userId }],
+    })).data.expense;
+
+    expect((await call(db, "PATCH", `/expenses/${exp.id}`, { description: "Taxi" })).status).toBe(200);
+    const edited = await call(db, "PATCH", `/expenses/${exp.id}`, { amountCents: 2500, description: "Airport taxi" });
+    expect(edited.error).toBeUndefined();
+    expect(edited.status).toBe(200);
+    await call(db, "PATCH", `/expenses/${exp.id}`, { notes: "receipt in email" });
+
+    const h = (await call(db, "GET", `/expenses/${exp.id}/history`)).data.history;
+    expect(h).toHaveLength(2);
+    expect(h[0].changes).toEqual([{ field: "notes", from: null, to: "receipt in email" }]);
+    expect(h[1].changes).toEqual(
+      expect.arrayContaining([
+        { field: "description", from: "Taxi", to: "Airport taxi" },
+        { field: "amount", from: 2000, to: 2500 },
+      ]),
+    );
+    expect(h[1].actorName).toBe("me");
+  });
+});
+
+describe("OpenSplit: Splitwise import and export", () => {
+  const CSV = [
+    "Date,Description,Category,Cost,Currency,Me Myself,Rahul,Priya",
+    "",
+    "2026-01-05,Dinner,Dining out,60.00,USD,40.00,-20.00,-20.00",
+    "2026-01-06,Cab,Taxi,30.00,USD,-10.00,20.00,-10.00",
+    "2026-01-07,Rahul paid Me Myself,Payment,10.00,USD,-10.00,10.00,0.00",
+    "",
+    "2026-01-07,Total balance, , ,USD,20.00,10.00,-30.00",
+  ].join("\n");
+
+  it("previews without writing anything", async () => {
+    const db = d1();
+    const res = await call(db, "POST", "/import/splitwise", { csv: CSV, dryRun: true });
+    expect(res.status).toBe(200);
+    expect(res.data.preview).toMatchObject({
+      members: ["Me Myself", "Rahul", "Priya"],
+      expenseCount: 2,
+      paymentCount: 1,
+      currencies: ["USD"],
+      totalsMatch: true,
+    });
+    expect((await call(db, "GET", "/groups")).data.groups).toHaveLength(0);
+  });
+
+  it("imports a group whose balances match the file, then exports and re-imports it", async () => {
+    const db = d1();
+    const priya = (await call(db, "POST", "/friends", { displayName: "Priya", email: "p@example.com" })).data.friend;
+    const res = await call(db, "POST", "/import/splitwise", {
+      csv: CSV,
+      groupName: "Goa",
+      groupType: "trip",
+      mapping: {
+        "Me Myself": { kind: "me" },
+        Rahul: { kind: "new", email: "rahul@example.com" },
+        Priya: { kind: "user", userId: priya.userId },
+      },
+    });
+    expect(res.status).toBe(201);
+    expect(res.data).toMatchObject({ expensesImported: 2, paymentsImported: 1, balancesMatch: true });
+    const group = res.data.group;
+
+    const balances = (await call(db, "GET", `/groups/${group.id}/balances`)).data;
+    const byName = Object.fromEntries(
+      balances.members.map((m: { userId: string; displayName: string; balances: Array<{ amountCents: number }> }) => [
+        m.userId === ME ? "me" : m.displayName,
+        m.balances[0]?.amountCents ?? 0,
+      ]),
+    );
+    expect(byName).toMatchObject({ me: 2000, Rahul: 1000, Priya: -3000 });
+
+    // Export in Splitwise format and import that file into a fresh group.
+    const exported = await handleExport(db, group.id);
+    expect(exported.status).toBe(200);
+    const csv2 = await exported.text();
+    const names = parseFirstLine(csv2);
+    const again = await call(db, "POST", "/import/splitwise", {
+      csv: csv2,
+      groupName: "Goa (copy)",
+      mapping: Object.fromEntries(names.map((n) => [n, { kind: "new" }])),
+    });
+    expect(again.status).toBe(201);
+    expect(again.data.balancesMatch).toBe(true);
+  });
+
+  it("rejects a non-Splitwise file, missing mapping and two 'me' columns", async () => {
+    const db = d1();
+    expect((await call(db, "POST", "/import/splitwise", { csv: "a,b\n1,2", dryRun: true })).status).toBe(422);
+    expect((await call(db, "POST", "/import/splitwise", { csv: CSV, mapping: { Rahul: { kind: "new" } } })).status).toBe(422);
+    const twoMe = await call(db, "POST", "/import/splitwise", {
+      csv: CSV,
+      mapping: { "Me Myself": { kind: "me" }, Rahul: { kind: "me" }, Priya: { kind: "new" } },
+    });
+    expect(twoMe.status).toBe(422);
+    expect((await call(db, "GET", "/groups")).data.groups).toHaveLength(0);
+  });
+
+  it("requires a group for Splitwise-format export", async () => {
+    const db = d1();
+    expect((await call(db, "GET", "/export?format=splitwise")).status).toBe(422);
+  });
+});
+
+async function handleExport(db: D1Database, groupId: string) {
+  return handleSplitsRoute(
+    new Request(`https://api.test/v1/organizations/${ORG}/splits/export?format=splitwise&groupId=${groupId}`),
+    env(db),
+    "req_test",
+    { subjectId: ME, subjectType: "user" },
+  );
+}
+
+function parseFirstLine(csv: string): string[] {
+  return csv.split("\n")[0]!.split(",").slice(5).map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"'));
+}
+
+async function callAs(db: D1Database, who: { id: string; email: string }, method: string, path: string, body?: unknown) {
+  const res = await handleSplitsRoute(
+    new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, {
+      method,
+      headers: { "content-type": "application/json", "x-actor-email": who.email },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    env(db),
+    "req_test",
+    { subjectId: who.id, subjectType: "user" },
+  );
+  const json = (await res.json()) as { data?: any; error?: { code: string } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return { status: res.status, data: json.data, error: json.error };
+}
+
+describe("OpenSplit: claiming a placeholder person", () => {
+  const RAHUL = { id: "usr_rahul", email: "rahul@example.com" };
+
+  async function groupWithRahulOwing(db: D1Database, rahulEmail?: string) {
+    const g = (await call(db, "POST", "/groups", {
+      name: "Flat",
+      members: [{ displayName: "Rahul", ...(rahulEmail ? { email: rahulEmail } : {}) }],
+    })).data.group;
+    const placeholder = g.members.find((m: { displayName: string }) => m.displayName === "Rahul").userId;
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Rent", amountCents: 10000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: placeholder }],
+    });
+    return { g, placeholder };
+  }
+
+  it("previews the invite with the placeholders, and auto-claims on a matching email", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db, "Rahul@Example.com");
+    const preview = await callAs(db, RAHUL, "GET", `/invites/${g.inviteCode}`);
+    expect(preview.data).toMatchObject({
+      alreadyMember: false,
+      claimable: [{ userId: placeholder, displayName: "Rahul", emailMatches: true }],
+    });
+
+    const joined = await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, {});
+    expect(joined.status).toBe(200);
+    const ids = joined.data.group.members.map((m: { userId: string }) => m.userId);
+    expect(ids).toContain(RAHUL.id);
+    expect(ids).not.toContain(placeholder);
+
+    const bal = (await call(db, "GET", `/groups/${g.id}/balances`)).data;
+    const rahul = bal.members.find((m: { userId: string }) => m.userId === RAHUL.id);
+    expect(rahul.balances).toEqual([{ currency: "USD", amountCents: -5000 }]);
+  });
+
+  it("claims explicitly when emails don't match, and joins as new without a claim", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db);
+    const joined = await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: placeholder });
+    expect(joined.data.group.members.map((m: { userId: string }) => m.userId)).toEqual(
+      expect.arrayContaining([ME, RAHUL.id]),
+    );
+    expect(joined.data.group.members).toHaveLength(2);
+
+    const other = { id: "usr_sam", email: "sam@example.com" };
+    const plain = await callAs(db, other, "POST", `/invites/${g.inviteCode}/join`);
+    expect(plain.data.group.members).toHaveLength(3);
+  });
+
+  it("won't let you claim a real account or someone outside the group", async () => {
+    const db = d1();
+    const { g } = await groupWithRahulOwing(db);
+    expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: ME })).status).toBe(403);
+    expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: "frn_nobody" })).status).toBe(404);
+  });
+
+  it("refuses to merge when you and the placeholder share an expense, and claims from inside the group", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db);
+    await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`);
+    await callAs(db, RAHUL, "POST", "/expenses", {
+      groupId: g.id, description: "Pizza", amountCents: 3000, currency: "USD", splitMethod: "equal",
+      paidByUserId: RAHUL.id, participants: [{ userId: RAHUL.id }, { userId: placeholder }],
+    });
+    const blocked = await callAs(db, RAHUL, "POST", `/groups/${g.id}/claim`, { claimUserId: placeholder });
+    expect(blocked.status).toBe(409);
+
+    const db2 = d1();
+    const two = await groupWithRahulOwing(db2);
+    await callAs(db2, RAHUL, "POST", `/invites/${two.g.inviteCode}/join`);
+    const claimed = await callAs(db2, RAHUL, "POST", `/groups/${two.g.id}/claim`, { claimUserId: two.placeholder });
+    expect(claimed.status).toBe(200);
+    expect(claimed.data.group.members.map((m: { userId: string }) => m.userId).sort()).toEqual([ME, RAHUL.id].sort());
+  });
+});
+
+describe("OpenSplit: UPI payment handles", () => {
+  it("sets, validates, lists and clears your own UPI ID", async () => {
+    const db = d1();
+    expect((await call(db, "PUT", `/payment-handles/${ME}`, { upiId: "not a upi" })).status).toBe(422);
+    const set = await call(db, "PUT", `/payment-handles/${ME}`, { upiId: " me.pay@okhdfcbank " });
+    expect(set.status).toBe(200);
+    expect(set.data.handle.upiId).toBe("me.pay@okhdfcbank");
+    await call(db, "PUT", `/payment-handles/${ME}`, { upiId: "me2@ybl" });
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([
+      expect.objectContaining({ userId: ME, upiId: "me2@ybl" }),
+    ]);
+    await call(db, "PUT", `/payment-handles/${ME}`, { upiId: null });
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([]);
+  });
+
+  it("lets you set one for a friend without an account, never for another real user", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Asha" })).data.friend;
+    expect((await call(db, "PUT", `/payment-handles/${f.userId}`, { upiId: "asha@okaxis" })).status).toBe(200);
+    expect((await call(db, "PUT", "/payment-handles/usr_someone_else", { upiId: "x@ybl" })).status).toBe(403);
+  });
+
+  it("moves a placeholder's UPI ID to the person who claims them", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Trip", members: [{ displayName: "Rahul" }] })).data.group;
+    const ph = g.members.find((m: { displayName: string }) => m.displayName === "Rahul").userId;
+    await call(db, "PUT", `/payment-handles/${ph}`, { upiId: "rahul@oksbi" });
+    await callAs(db, { id: "usr_rahul", email: "r@example.com" }, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: ph });
+    const handles = (await call(db, "GET", "/payment-handles")).data.handles;
+    expect(handles).toEqual([expect.objectContaining({ userId: "usr_rahul", upiId: "rahul@oksbi" })]);
+  });
+});

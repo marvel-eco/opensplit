@@ -1,4 +1,17 @@
 import type {
+  ListSplitPaymentHandlesResponse,
+  SplitPaymentHandle,
+  JoinSplitInviteRequest,
+  SplitInvitePreview,
+  SplitwiseImportPreview,
+  SplitwiseImportRequest,
+  SplitwiseImportResult,
+  ListSplitExpenseHistoryResponse,
+  ListSplitSettlementCommentsResponse,
+  SplitSettlementCommentResponse,
+  CreateSplitFriendRequest,
+  ListSplitFriendsResponse,
+  SplitFriendResponse,
   AddGroupMemberRequest,
   CreateRecurringRuleRequest,
   CreateSplitCommentRequest,
@@ -94,15 +107,19 @@ export class SplitsClient {
     );
   }
 
+  /** Join with an invite code; pass claimUserId to join as one of the group's placeholder people. */
   joinInvite(
     orgId: string,
     inviteCode: string,
+    claimUserId?: string | null,
     opts: RequestOptions = {},
   ): Promise<SplitGroupResponse> {
+    const body: JoinSplitInviteRequest = claimUserId ? { claimUserId } : {};
     return this.transport.request<SplitGroupResponse>(
       {
         method: "POST",
         path: `${this.base(orgId)}/invites/${encodeURIComponent(inviteCode)}/join`,
+        body,
       },
       opts,
     );
@@ -251,6 +268,20 @@ export class SplitsClient {
     );
   }
 
+  /** Delete a payment, or pass restore=true to undo a delete. */
+  deleteSettlement(
+    orgId: string,
+    settlementId: string,
+    restore = false,
+    opts: RequestOptions = {},
+  ): Promise<{ deleted: boolean; id: string }> {
+    const qs = restore ? "?restore=1" : "";
+    return this.transport.request<{ deleted: boolean; id: string }>(
+      { method: "DELETE", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}${qs}` },
+      opts,
+    );
+  }
+
   listActivity(orgId: string, opts: RequestOptions = {}): Promise<ListSplitActivityResponse> {
     return this.transport.request<ListSplitActivityResponse>(
       { method: "GET", path: `${this.base(orgId)}/activity` },
@@ -275,6 +306,165 @@ export class SplitsClient {
   ): Promise<SplitRecurringRuleResponse> {
     return this.transport.request<SplitRecurringRuleResponse>(
       { method: "POST", path: `${this.base(orgId)}/recurring`, body },
+      opts,
+    );
+  }
+
+  /** Pause / resume a recurring rule, or move its next run date. */
+  updateRecurring(
+    orgId: string,
+    ruleId: string,
+    body: { active?: boolean; nextRunDate?: string },
+    opts: RequestOptions = {},
+  ): Promise<SplitRecurringRuleResponse> {
+    return this.transport.request<SplitRecurringRuleResponse>(
+      { method: "PATCH", path: `${this.base(orgId)}/recurring/${encodeURIComponent(ruleId)}`, body },
+      opts,
+    );
+  }
+
+  /** Remove someone from a group, or leave it (pass your own user id). 409 while they have a balance. */
+  removeGroupMember(
+    orgId: string,
+    groupId: string,
+    userId: string,
+    opts: RequestOptions = {},
+  ): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      {
+        method: "DELETE",
+        path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+      },
+      opts,
+    );
+  }
+
+  listFriends(orgId: string, opts: RequestOptions = {}): Promise<ListSplitFriendsResponse> {
+    return this.transport.request<ListSplitFriendsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/friends` },
+      opts,
+    );
+  }
+
+  addFriend(
+    orgId: string,
+    body: CreateSplitFriendRequest,
+    opts: RequestOptions = {},
+  ): Promise<SplitFriendResponse> {
+    return this.transport.request<SplitFriendResponse>(
+      { method: "POST", path: `${this.base(orgId)}/friends`, body },
+      opts,
+    );
+  }
+
+  /** Remove a standalone friend. 409 while you still have a balance with them. */
+  removeFriend(
+    orgId: string,
+    userId: string,
+    opts: RequestOptions = {},
+  ): Promise<{ deleted: boolean; userId: string }> {
+    return this.transport.request<{ deleted: boolean; userId: string }>(
+      { method: "DELETE", path: `${this.base(orgId)}/friends/${encodeURIComponent(userId)}` },
+      opts,
+    );
+  }
+
+  listSettlementComments(
+    orgId: string,
+    settlementId: string,
+    opts: RequestOptions = {},
+  ): Promise<ListSplitSettlementCommentsResponse> {
+    return this.transport.request<ListSplitSettlementCommentsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}/comments` },
+      opts,
+    );
+  }
+
+  addSettlementComment(
+    orgId: string,
+    settlementId: string,
+    body: CreateSplitCommentRequest,
+    opts: RequestOptions = {},
+  ): Promise<SplitSettlementCommentResponse> {
+    return this.transport.request<SplitSettlementCommentResponse>(
+      { method: "POST", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}/comments`, body },
+      opts,
+    );
+  }
+
+  listExpenseHistory(
+    orgId: string,
+    expenseId: string,
+    opts: RequestOptions = {},
+  ): Promise<ListSplitExpenseHistoryResponse> {
+    return this.transport.request<ListSplitExpenseHistoryResponse>(
+      { method: "GET", path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}/history` },
+      opts,
+    );
+  }
+
+  /** Preview a Splitwise CSV export without writing anything. */
+  previewSplitwiseImport(
+    orgId: string,
+    csv: string,
+    opts: RequestOptions = {},
+  ): Promise<{ preview: SplitwiseImportPreview }> {
+    return this.transport.request<{ preview: SplitwiseImportPreview }>(
+      { method: "POST", path: `${this.base(orgId)}/import/splitwise`, body: { csv, dryRun: true } },
+      opts,
+    );
+  }
+
+  /** Import a Splitwise CSV export as a new group. */
+  importSplitwise(
+    orgId: string,
+    body: Omit<SplitwiseImportRequest, "dryRun">,
+    opts: RequestOptions = {},
+  ): Promise<SplitwiseImportResult> {
+    return this.transport.request<SplitwiseImportResult>(
+      { method: "POST", path: `${this.base(orgId)}/import/splitwise`, body },
+      opts,
+    );
+  }
+
+  /** Group name and the people you could be, before joining with an invite code. */
+  previewInvite(orgId: string, inviteCode: string, opts: RequestOptions = {}): Promise<SplitInvitePreview> {
+    return this.transport.request<SplitInvitePreview>(
+      { method: "GET", path: `${this.base(orgId)}/invites/${encodeURIComponent(inviteCode)}` },
+      opts,
+    );
+  }
+
+  /** Already in a group: say you are one of its placeholder people. */
+  claimGroupMember(
+    orgId: string,
+    groupId: string,
+    claimUserId: string,
+    opts: RequestOptions = {},
+  ): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/claim`, body: { claimUserId } },
+      opts,
+    );
+  }
+
+  /** Everyone's UPI IDs in this workspace. */
+  listPaymentHandles(orgId: string, opts: RequestOptions = {}): Promise<ListSplitPaymentHandlesResponse> {
+    return this.transport.request<ListSplitPaymentHandlesResponse>(
+      { method: "GET", path: `${this.base(orgId)}/payment-handles` },
+      opts,
+    );
+  }
+
+  /** Set your UPI ID (or a friend-without-account's); null removes it. */
+  setPaymentHandle(
+    orgId: string,
+    userId: string,
+    upiId: string | null,
+    opts: RequestOptions = {},
+  ): Promise<{ handle: SplitPaymentHandle | null }> {
+    return this.transport.request<{ handle: SplitPaymentHandle | null }>(
+      { method: "PUT", path: `${this.base(orgId)}/payment-handles/${encodeURIComponent(userId)}`, body: { upiId } },
       opts,
     );
   }

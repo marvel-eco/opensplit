@@ -1,8 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
+import QRCode from "qrcode";
+import { CURRENCIES } from "@/lib/splits-format";
+import { UPI_ID_RE, deviceKind, upiAppLinks, upiLink } from "@/lib/upi";
+import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
 import type {
   CreateSplitSettlementRequest,
   SettlementPaymentMethod,
@@ -23,6 +27,12 @@ interface SettleUpSheetProps {
   prefill: SettleUpPrefill | null;
   onClose: () => void;
   onConfirm: (payload: CreateSplitSettlementRequest) => Promise<void>;
+  /** When someone owes you: send them a payment request message. */
+  onRequest?: (name: string, amountCents: number, currency: string) => void;
+  /** The receiver's UPI ID, when you are paying someone who has one. */
+  receiverUpiId?: string | null;
+  /** Receiver has no account (friend/placeholder): you may add their UPI ID here. */
+  onSaveReceiverUpi?: ((upiId: string) => Promise<void>) | null;
 }
 
 const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji: string }> = [
@@ -33,12 +43,26 @@ const PAYMENT_METHODS: Array<{ id: SettlementPaymentMethod; label: string; emoji
   { id: "other", label: "Other", emoji: "✨" },
 ];
 
-export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProps) {
+export function SettleUpSheet({
+  prefill,
+  onClose,
+  onConfirm,
+  onRequest,
+  receiverUpiId = null,
+  onSaveReceiverUpi = null,
+}: SettleUpSheetProps) {
+  const [openedUpi, setOpenedUpi] = React.useState(false);
+  const [addingUpi, setAddingUpi] = React.useState(false);
+  const [upiDraft, setUpiDraft] = React.useState("");
+  const [upiErr, setUpiErr] = React.useState<string | null>(null);
+  const device = React.useMemo(() => deviceKind(), []);
+  const [qr, setQr] = React.useState<string | null>(null);
   const [amountStr, setAmountStr] = React.useState("");
   const [method, setMethod] = React.useState<SettlementPaymentMethod>("upi");
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [settled, setSettled] = React.useState(false);
+  const [paidInFull, setPaidInFull] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -47,8 +71,34 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
       setNote("");
       setSettled(false);
       setError(null);
+      setOpenedUpi(false);
+      setAddingUpi(false);
+      setUpiDraft("");
+      setUpiErr(null);
     }
   }, [prefill]);
+
+  const payingWithUpi =
+    !!prefill && prefill.fromName === "You" && prefill.currency === "INR" && !!receiverUpiId;
+  const upiCents = Math.round((Number.parseFloat(amountStr) || 0) * 100);
+  const upi = payingWithUpi && upiCents > 0
+    ? { upiId: receiverUpiId!, name: prefill!.toName, amountCents: upiCents, note: "OpenSplit settle up" }
+    : null;
+
+  // Desktop: render the payment link as a QR code to scan with a phone.
+  React.useEffect(() => {
+    if (!upi || device !== "desktop") {
+      setQr(null);
+      return;
+    }
+    let live = true;
+    void QRCode.toDataURL(upiLink(upi), { margin: 1, width: 180, errorCorrectionLevel: "M" }).then((url) => {
+      if (live) setQr(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [upi?.upiId, upi?.amountCents, device]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,10 +120,17 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
         paymentMethod: method,
         note: note.trim() || null,
       });
+      const full = cents >= prefill.amountCents;
+      setPaidInFull(full);
       setSettled(true);
+      try {
+        navigator.vibrate?.(full ? [12, 60, 24] : 12);
+      } catch {
+        // vibration unsupported
+      }
       setTimeout(() => {
         onClose();
-      }, 950);
+      }, full ? 1600 : 950);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to record payment");
     } finally {
@@ -81,123 +138,224 @@ export function SettleUpSheet({ prefill, onClose, onConfirm }: SettleUpSheetProp
     }
   };
 
+  const fromYou = prefill?.fromName === "You";
+  const toYou = prefill?.toName === "You";
+  const sentence = !prefill
+    ? ""
+    : fromYou
+      ? `You paid ${prefill.toName}`
+      : toYou
+        ? `${prefill.fromName} paid you`
+        : `${prefill.fromName} paid ${prefill.toName}`;
+  const symbol = CURRENCIES.find((c) => c.code === prefill?.currency)?.symbol ?? "$";
+
   return (
-    <AnimatePresence>
-      {prefill && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
-          />
-          <motion.div
-            initial={{ y: "100%", opacity: 0.7 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="relative z-10 w-full max-w-md overflow-hidden rounded-t-3xl border bg-background p-6 pb-safe shadow-2xl md:rounded-2xl"
+    <SwModal
+      open={!!prefill}
+      onClose={onClose}
+      formId="settle-form"
+      title="Settle up"
+      width={400}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="settle-form"
+            disabled={saving || settled}
+            className={cn(SW_BTN, SW_BTN_TEAL)}
           >
-            {settled ? (
-              <motion.div
-                initial={{ scale: 0.7, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                className="flex flex-col items-center py-8 text-center"
-              >
-                <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#1CC29F]/15 text-[#1CC29F]">
-                  <CheckCircle2 className="h-10 w-10" />
-                </div>
-                <h3 className="text-lg font-bold">Payment recorded!</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {prefill.fromName} paid {prefill.toName}
-                </p>
-              </motion.div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold">Record a payment</h2>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      {prefill && (
+        <form id="settle-form" onSubmit={handleSubmit} className="px-6 pb-5 pt-6 text-center">
+          {settled ? (
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="py-6"
+            >
+              {paidInFull ? (
+                <>
+                  <motion.div
+                    initial={{ rotate: -20, scale: 0.4 }}
+                    animate={{ rotate: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 12 }}
+                    className="text-[40px]"
+                    aria-hidden
                   >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-center gap-4 rounded-2xl bg-secondary/60 py-4">
-                  <div className="text-center">
-                    <div className="mx-auto mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF652F] text-sm font-bold text-white">
-                      {prefill.fromName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <p className="max-w-[90px] truncate text-xs font-semibold">{prefill.fromName}</p>
-                  </div>
-                  <ArrowRight className="h-5 w-5 text-[#1CC29F]" />
-                  <div className="text-center">
-                    <div className="mx-auto mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#1CC29F] text-sm font-bold text-white">
-                      {prefill.toName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <p className="max-w-[90px] truncate text-xs font-semibold">{prefill.toName}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-center gap-2">
-                  <span className="rounded-lg bg-secondary px-2.5 py-1.5 text-sm font-bold">
-                    {prefill.currency}
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={amountStr}
-                    onChange={(e) => setAmountStr(e.target.value)}
-                    className="w-40 border-b-2 border-[#1CC29F] bg-transparent text-center text-3xl font-bold tabular-nums outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-wrap justify-center gap-2">
-                  {PAYMENT_METHODS.map((pm) => (
-                    <button
-                      key={pm.id}
-                      type="button"
-                      onClick={() => setMethod(pm.id)}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95",
-                        method === pm.id
-                          ? "bg-[#1CC29F] text-white shadow-xs"
-                          : "bg-secondary text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <span>{pm.emoji}</span>
-                      <span>{pm.label}</span>
-                    </button>
-                  ))}
-                </div>
-
+                    🎉
+                  </motion.div>
+                  <p className="mt-1 text-[20px] font-bold">
+                    All square with {prefill.fromName === "You" ? prefill.toName : prefill.fromName}
+                  </p>
+                  <p className="text-[14px] text-[var(--sw-muted)]">Nobody owes anybody here.</p>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--sw-pos)]" />
+                  <p className="mt-2 text-[20px] font-bold">Payment recorded</p>
+                </>
+              )}
+            </motion.div>
+          ) : (
+            <>
+              <div className="flex items-center justify-center gap-4">
+                <SwAvatar name={prefill.fromName} color={fromYou ? "#5bc5a7" : "#ff652f"} size={64} />
+                <ArrowRight className="h-8 w-8 text-[var(--sw-pos)]" />
+                <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
+              </div>
+              <p className="mt-4 text-[16px]">{sentence}</p>
+              <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
+                <span className="text-[20px] text-[var(--sw-muted)]">{symbol}</span>
                 <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Optional note (e.g. UPI ref, cash at dinner)"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={amountStr}
+                  onChange={(e) => setAmountStr(e.target.value)}
+                  className={cn(SW_INPUT, "text-center text-[28px] font-bold tabular-nums")}
                 />
-
-                {error && <p className="text-xs font-medium text-[#FF652F]">{error}</p>}
-
+              </div>
+              {upi && (
+                <div className="mt-5 rounded-[8px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] p-3">
+                  {device === "desktop" ? (
+                    <>
+                      <p className="text-[14px] font-bold">Scan to pay with any UPI app</p>
+                      {qr ? (
+                        <img src={qr} alt={`UPI QR code to pay ${prefill.toName}`} width={180} height={180} className="mx-auto mt-2 rounded-[4px] bg-white p-1" />
+                      ) : (
+                        <div className="mx-auto mt-2 h-[180px] w-[180px] animate-pulse rounded-[4px] bg-[var(--sw-bg-3)]" />
+                      )}
+                      <button type="button" onClick={() => setOpenedUpi(true)} className="mt-2 text-[12px] text-[var(--sw-link)] hover:underline">
+                        I&rsquo;ve paid
+                      </button>
+                    </>
+                  ) : device === "ios" ? (
+                    <>
+                      <p className="text-[14px] font-bold">Pay with</p>
+                      <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                        {upiAppLinks(upi).map((a) => (
+                          <a
+                            key={a.app}
+                            href={a.href}
+                            onClick={() => setOpenedUpi(true)}
+                            className={cn(SW_BTN, SW_BTN_TEAL, "rounded-full")}
+                          >
+                            {a.app}
+                          </a>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <a
+                      href={upiLink(upi)}
+                      onClick={() => setOpenedUpi(true)}
+                      className={cn(SW_BTN, SW_BTN_TEAL, "w-full py-2.5 text-[16px]")}
+                    >
+                      Pay {symbol}
+                      {(upiCents / 100).toFixed(2)} with UPI
+                    </a>
+                  )}
+                  <p className="mt-2 text-[12px] text-[var(--sw-muted)]">
+                    To {receiverUpiId}. Your UPI app asks for your PIN; OpenSplit never sees it.
+                  </p>
+                  {openedUpi && (
+                    <p className="mt-2 rounded-[4px] bg-[var(--sw-tint)] px-2 py-1.5 text-[14px] text-[var(--sw-pos)]" role="status">
+                      Did it go through? Tap <strong>Save</strong> to record the payment.
+                    </p>
+                  )}
+                </div>
+              )}
+              {!upi && prefill.fromName === "You" && prefill.currency === "INR" && !receiverUpiId && (
+                <div className="mt-4 text-[12px] text-[var(--sw-muted)]">
+                  {onSaveReceiverUpi ? (
+                    addingUpi ? (
+                      <span className="flex items-center justify-center gap-1.5">
+                        <input
+                          autoFocus
+                          value={upiDraft}
+                          onChange={(e) => setUpiDraft(e.target.value)}
+                          placeholder={`${prefill.toName.toLowerCase().split(" ")[0]}@bank`}
+                          aria-label={`${prefill.toName}'s UPI ID`}
+                          className="w-44 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] text-[var(--sw-fg)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const v = upiDraft.trim();
+                            if (!UPI_ID_RE.test(v)) return setUpiErr("That doesn't look like a UPI ID (name@bank).");
+                            try {
+                              await onSaveReceiverUpi(v);
+                              setAddingUpi(false);
+                              setUpiErr(null);
+                            } catch (err) {
+                              setUpiErr(err instanceof Error ? err.message : "Could not save");
+                            }
+                          }}
+                          className={cn(SW_BTN, SW_BTN_TEAL, "px-2.5 py-1 text-[14px]")}
+                        >
+                          Save
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => setAddingUpi(true)} className="text-[var(--sw-link)] hover:underline">
+                        Add {prefill.toName}&rsquo;s UPI ID to pay in one tap
+                      </button>
+                    )
+                  ) : (
+                    <>Ask {prefill.toName} to add their UPI ID in OpenSplit to pay in one tap.</>
+                  )}
+                  {upiErr && <p className="mt-1 text-[var(--sw-err-fg)]">{upiErr}</p>}
+                </div>
+              )}
+              <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+                {PAYMENT_METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMethod(m.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[14px]",
+                      method === m.id
+                        ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                        : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] text-[var(--sw-fg)]",
+                    )}
+                  >
+                    {m.emoji} {m.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Add a note"
+                className={cn(SW_INPUT, "mt-4 text-center text-[14px]")}
+              />
+              {prefill.toName === "You" && onRequest && (
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="w-full rounded-2xl bg-[#1CC29F] py-3 text-sm font-bold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
+                  type="button"
+                  onClick={() => onRequest(prefill.fromName, prefill.amountCents, prefill.currency)}
+                  className="mt-4 text-[14px] text-[var(--sw-link)] hover:underline"
                 >
-                  {saving ? "Recording…" : "Confirm payment"}
+                  Not paid yet? Send {prefill.fromName} a payment request
                 </button>
-              </form>
-            )}
-          </motion.div>
-        </div>
+              )}
+              {error && (
+                <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </form>
       )}
-    </AnimatePresence>
+    </SwModal>
   );
 }

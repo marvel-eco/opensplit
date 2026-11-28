@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
+import { SwAvatar, SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_INPUT } from "./sw-ui";
 import type { CreateSplitGroupRequest, SplitGroupType } from "@saas/contracts/splits";
-import { CURRENCIES, GROUP_TYPE_META } from "@/lib/splits-format";
+import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 
 interface CreateGroupSheetProps {
@@ -57,174 +58,153 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
-          />
-          <motion.div
-            initial={{ y: "100%", opacity: 0.7 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border bg-background p-6 pb-safe shadow-2xl md:rounded-2xl"
-          >
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold">Create a group</h2>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full p-1 text-muted-foreground hover:bg-muted"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
+    <SwModal
+      open={open}
+      onClose={onClose}
+      formId="create-group-form"
+      title="Start a new group"
+      width={460}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
+            Cancel
+          </button>
+          <button type="submit" form="create-group-form" disabled={saving} className={cn(SW_BTN, SW_BTN_ORANGE, "px-5")}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      <form id="create-group-form" onSubmit={handleSubmit} className="px-6 pb-5 pt-5">
+        <div className="flex gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#1f8a6d] to-[#15664f] text-[28px] text-white">
+            {GROUP_EMOJI[type]}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">My group shall be called…</p>
+            <input
+              type="text"
+              value={name}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Funkytown"
+              className={cn(SW_INPUT, "mt-1 text-[16px]")}
+            />
+          </div>
+        </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Group name
-                </label>
-                <input
-                  type="text"
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Goa Trip, Apartment 4B"
-                  className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-base font-medium outline-none focus:ring-2 focus:ring-[#1CC29F]"
-                />
+        <AnimatePresence initial={false}>
+          {name.trim().length > 0 && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="overflow-hidden"
+            >
+              <p className="mt-6 border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+                Group members
+              </p>
+              <div className="mt-2 flex items-center gap-2 text-[14px]">
+                <SwAvatar name="Y" color="#5bc5a7" size={24} />
+                <span>
+                  <strong>You</strong>
+                </span>
               </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Type
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(Object.keys(GROUP_TYPE_META) as SplitGroupType[]).map((t) => {
-                    const meta = GROUP_TYPE_META[t];
-                    const active = type === t;
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setType(t)}
-                        className={cn(
-                          "flex flex-col items-center gap-1 rounded-xl border py-2.5 text-xs font-semibold transition active:scale-95",
-                          active
-                            ? "border-[#1CC29F] bg-[#1CC29F]/12 text-[#149A7E] dark:text-[#1CC29F]"
-                            : "bg-card text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        <span className="text-lg">{meta.emoji}</span>
-                        <span>{meta.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3.5 py-2.5">
-                <span className="text-sm font-medium">Default currency</span>
-                <select
-                  value={defaultCurrency}
-                  onChange={(e) => setDefaultCurrency(e.target.value)}
-                  className="rounded-lg border bg-background px-2.5 py-1 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#1CC29F]"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between rounded-xl border bg-card px-3.5 py-2.5">
-                <div>
-                  <p className="text-sm font-medium">Simplify group debts</p>
-                  <p className="text-xs text-muted-foreground">
-                    Automatically combine repayments to minimize transfers
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={simplifyDebts}
-                  onChange={(e) => setSimplifyDebts(e.target.checked)}
-                  className="h-4 w-4 accent-[#1CC29F]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Add people (you are added automatically)
-                  </label>
+              {members.map((m, idx) => (
+                <div key={idx} className="mt-2 flex items-center gap-2">
+                  <SwAvatar name={m.displayName || "?"} color="#ccc" size={24} />
+                  <input
+                    type="text"
+                    value={m.displayName}
+                    onChange={(e) =>
+                      setMembers((prev) => prev.map((x, i) => (i === idx ? { ...x, displayName: e.target.value } : x)))
+                    }
+                    placeholder="Name"
+                    className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
+                  />
+                  <input
+                    type="email"
+                    value={m.email}
+                    onChange={(e) =>
+                      setMembers((prev) => prev.map((x, i) => (i === idx ? { ...x, email: e.target.value } : x)))
+                    }
+                    placeholder="Email address (optional)"
+                    className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1 text-[14px] outline-none focus:border-[var(--sw-teal)]"
+                  />
                   <button
                     type="button"
-                    onClick={() => setMembers((p) => [...p, { displayName: "", email: "" }])}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1CC29F]"
+                    onClick={() => setMembers((prev) => prev.filter((_, i) => i !== idx))}
+                    className="text-[var(--sw-line-strong)] hover:text-[var(--sw-err-fg)]"
+                    aria-label="Remove"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-                {members.map((m, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Friend's name"
-                      value={m.displayName}
-                      onChange={(e) =>
-                        setMembers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, displayName: e.target.value } : row,
-                          ),
-                        )
-                      }
-                      className="flex-1 rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
-                    />
-                    <input
-                      type="email"
-                      placeholder="Email (optional)"
-                      value={m.email}
-                      onChange={(e) =>
-                        setMembers((prev) =>
-                          prev.map((row, i) =>
-                            i === idx ? { ...row, email: e.target.value } : row,
-                          ),
-                        )
-                      }
-                      className="w-36 rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#1CC29F]"
-                    />
-                    {members.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setMembers((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setMembers((prev) => [...prev, { displayName: "", email: "" }])}
+                className="mt-2 text-[14px] text-[var(--sw-link)] hover:underline"
+              >
+                + Add a person
+              </button>
+
+              <p className="mt-6 border-b border-[var(--sw-line)] pb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">
+                Group type
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(Object.keys(GROUP_EMOJI) as SplitGroupType[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setType(t)}
+                    className={cn(
+                      "rounded-full border px-3 py-0.5 text-[14px] capitalize",
+                      type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)]",
                     )}
-                  </div>
+                  >
+                    {GROUP_EMOJI[t]} {t}
+                  </button>
                 ))}
               </div>
+              <div className="mt-4 flex items-center gap-3 text-[14px]">
+                <label className="flex items-center gap-1.5">
+                  Currency
+                  <select
+                    value={defaultCurrency}
+                    onChange={(e) => setDefaultCurrency(e.target.value)}
+                    className="rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 outline-none"
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={simplifyDebts}
+                    onChange={(e) => setSimplifyDebts(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--sw-teal)]"
+                  />
+                  Simplify group debts
+                </label>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-              {error && <p className="text-xs font-medium text-[#FF652F]">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full rounded-2xl bg-[#1CC29F] py-3 text-sm font-bold text-white shadow-md transition active:scale-[0.98] disabled:opacity-50"
-              >
-                {saving ? "Creating…" : "Create group"}
-              </button>
-            </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+        {error && (
+          <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+            {error}
+          </p>
+        )}
+      </form>
+    </SwModal>
   );
 }
+
+const GROUP_EMOJI: Record<SplitGroupType, string> = { trip: "✈️", home: "🏠", couple: "💛", other: "📋" };
