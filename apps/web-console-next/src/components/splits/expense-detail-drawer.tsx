@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, Pencil, Send, Trash2 } from "lucide-react";
+import { ChevronLeft, CopyPlus, Pencil, Send, Trash2 } from "lucide-react";
 import type { SplitComment, SplitExpense } from "@saas/contracts/splits";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,7 @@ interface ExpenseDetailInlineProps {
   onAddComment: (expenseId: string, body: string) => Promise<void>;
   onDeleteExpense: (expenseId: string) => Promise<void>;
   onEdit: () => void;
+  onCopy: () => void;
 }
 
 /**
@@ -33,6 +34,7 @@ export function ExpenseDetailInline({
   onAddComment,
   onDeleteExpense,
   onEdit,
+  onCopy,
 }: ExpenseDetailInlineProps) {
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
@@ -107,6 +109,13 @@ export function ExpenseDetailInline({
               className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[14px]")}
             >
               Edit expense
+            </button>
+            <button
+              type="button"
+              onClick={onCopy}
+              className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[14px]")}
+            >
+              Add again
             </button>
             <button
               type="button"
@@ -214,6 +223,7 @@ export function ExpenseDetailPage({
   onAddComment,
   onDeleteExpense,
   onEdit,
+  onCopy,
 }: ExpenseDetailInlineProps & { groupName: string | null; onBack: () => void }) {
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
@@ -261,6 +271,9 @@ export function ExpenseDetailPage({
         <div className="flex items-center">
           <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete expense" className="p-2">
             <Trash2 className="h-5 w-5" />
+          </button>
+          <button type="button" onClick={onCopy} aria-label="Add again" className="p-2">
+            <CopyPlus className="h-5 w-5" />
           </button>
           <button type="button" onClick={onEdit} aria-label="Edit expense" className="p-2">
             <Pencil className="h-5 w-5" />

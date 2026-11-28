@@ -89,6 +89,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
   const [editingExpense, setEditingExpense] = React.useState<SplitExpense | null>(null);
+  const [copyingExpense, setCopyingExpense] = React.useState<SplitExpense | null>(null);
   const [settingsGroup, setSettingsGroup] = React.useState<SplitGroup | null>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQ, setSearchQ] = React.useState("");
@@ -1787,6 +1788,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 setEditingExpense(exp);
                                 setAddExpenseOpen(true);
                               }}
+                              onCopy={() => {
+                                setCopyingExpense(exp);
+                                setAddExpenseOpen(true);
+                              }}
                               onDeleteExpense={async (id) => {
                                 await handleDeleteExpense(id);
                                 setDetailExpense(null);
@@ -2172,8 +2177,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         onClose={() => {
           setAddExpenseOpen(false);
           setEditingExpense(null);
+          setCopyingExpense(null);
         }}
         editExpense={editingExpense}
+        copyExpense={copyingExpense}
         groups={groups}
         defaultGroupId={selectedGroupId}
         actorUserId={actorUserId}
@@ -2195,6 +2202,10 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             onAddComment={handleAddComment}
             onEdit={() => {
               setEditingExpense(detailExpense);
+              setAddExpenseOpen(true);
+            }}
+            onCopy={() => {
+              setCopyingExpense(detailExpense);
               setAddExpenseOpen(true);
             }}
             onDeleteExpense={async (id) => {

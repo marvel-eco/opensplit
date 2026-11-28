@@ -32,6 +32,8 @@ interface AddExpenseSheetProps {
   allParticipants: ParticipantOption[];
   /** When set, the sheet edits this expense instead of adding one. */
   editExpense?: SplitExpense | null;
+  /** "Add again": start a new expense pre-filled from this one, dated today. */
+  copyExpense?: SplitExpense | null;
   onSubmit: (
     payload: CreateSplitExpenseRequest,
     recurring?: { cadence: RecurringCadence; nextRunDate: string } | null,
@@ -55,6 +57,7 @@ export function AddExpenseSheet({
   actorName,
   allParticipants,
   editExpense = null,
+  copyExpense = null,
   onSubmit,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
@@ -70,7 +73,10 @@ export function AddExpenseSheet({
   const [description, setDescription] = React.useState("");
   const [amountStr, setAmountStr] = React.useState("");
   const [currency, setCurrency] = React.useState("USD");
-  const [category, setCategory] = React.useState<SplitExpenseCategory>("food");
+  const [category, setCategory] = React.useState<SplitExpenseCategory>("general");
+  const [categoryTouched, setCategoryTouched] = React.useState(false);
+  const amountRef = React.useRef<HTMLInputElement>(null);
+  const descRef = React.useRef<HTMLInputElement>(null);
   const [splitMethod, setSplitMethod] = React.useState<SplitMethod>("equal");
   const [paidByUserId, setPaidByUserId] = React.useState(actorUserId);
   const [expenseDate, setExpenseDate] = React.useState(() => new Date().toISOString().slice(0, 10));
@@ -116,8 +122,14 @@ export function AddExpenseSheet({
     if (!open) return;
     setWithQuery("");
     setError(null);
-    if (editExpense) {
-      const e = editExpense;
+    setCategoryTouched(!!(editExpense ?? copyExpense));
+    // Phones: amount first (number pad); desktop: description first.
+    setTimeout(() => {
+      const phone = window.matchMedia("(max-width: 767px)").matches;
+      (phone ? amountRef.current : descRef.current)?.focus();
+    }, 320);
+    if (editExpense ?? copyExpense) {
+      const e = (editExpense ?? copyExpense)!;
       prefillRef.current = e;
       setGroupId(e.groupId ?? "");
       setPickedPeople(
@@ -139,7 +151,7 @@ export function AddExpenseSheet({
       setCurrency(e.currency);
       setCategory(e.category);
       setPaidByUserId(e.paidByUserId);
-      setExpenseDate(e.expenseDate.slice(0, 10));
+      setExpenseDate(editExpense ? e.expenseDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
       setNotes(e.notes ?? "");
       setReceiptUrl(e.receiptUrl ?? "");
       setMultiPay(e.payers.length > 1);
@@ -150,11 +162,16 @@ export function AddExpenseSheet({
     }
     prefillRef.current = null;
     setPickedPeople([]);
-    const targetGroupId = defaultGroupId ?? "";
+    // Smart defaults: the open group, else the group you last added to.
+    const last = readLastAdd();
+    const targetGroupId =
+      defaultGroupId ?? (last.groupId && groups.some((g) => g.id === last.groupId) ? last.groupId : "");
     setGroupId(targetGroupId);
     const grp = groups.find((g) => g.id === targetGroupId);
     if (grp) setCurrency(grp.defaultCurrency);
+    else if (last.currency) setCurrency(last.currency);
     setPaidByUserId(actorUserId);
+    setCategory("general");
     setDescription("");
     setAmountStr("");
     setNotes("");
@@ -162,7 +179,7 @@ export function AddExpenseSheet({
     setMultiPay(false);
     setPayMap({});
     setSplitMethod("equal");
-  }, [open, editExpense]);
+  }, [open, editExpense, copyExpense]);
 
   React.useEffect(() => {
     const ids = availableMembers.map((m) => m.userId);
@@ -349,6 +366,7 @@ export function AddExpenseSheet({
     setError(null);
     try {
       await onSubmit(payload, isRecurring ? { cadence, nextRunDate: expenseDate } : null);
+      if (!editExpense) writeLastAdd({ groupId: groupId || null, currency });
       setDescription("");
       setAmountStr("");
       setNotes("");
@@ -388,6 +406,38 @@ export function AddExpenseSheet({
     day: "numeric",
     year: "numeric",
   });
+
+  // Live "who owes what" preview from the current inputs (client-side estimate).
+  const preview = React.useMemo(() => {
+    if (amountCents <= 0 || !splitSummary.valid) return [];
+    const owed = new Map<string, number>();
+    const ids = selectedIds;
+    if (splitMethod === "equal") ids.forEach((id) => owed.set(id, amountCents / ids.length));
+    else if (splitMethod === "exact")
+      ids.forEach((id) => owed.set(id, Math.round((Number.parseFloat(exactMap[id] ?? "0") || 0) * 100)));
+    else if (splitMethod === "percentage")
+      ids.forEach((id) => owed.set(id, (amountCents * (Number.parseFloat(pctMap[id] ?? "0") || 0)) / 100));
+    else if (splitMethod === "shares") {
+      const total = ids.reduce((a, id) => a + (Number.parseFloat(sharesMap[id] ?? "1") || 0), 0) || 1;
+      ids.forEach((id) => owed.set(id, (amountCents * (Number.parseFloat(sharesMap[id] ?? "1") || 0)) / total));
+    } else
+      ids.forEach((id) =>
+        owed.set(id, (itemMap[id] ?? []).reduce((a, it) => a + Math.round((Number.parseFloat(it.amount) || 0) * 100), 0)),
+      );
+    const paid = new Map<string, number>();
+    if (multiPay)
+      Object.entries(payMap).forEach(([id, v]) => paid.set(id, Math.round((Number.parseFloat(v) || 0) * 100)));
+    else paid.set(paidByUserId, amountCents);
+    const everyone = new Set([...owed.keys(), ...paid.keys()]);
+    return [...everyone]
+      .map((userId) => ({
+        userId,
+        name: availableMembers.find((m) => m.userId === userId)?.displayName.replace(/ \(You\)$/, "") ?? "Someone",
+        net: Math.round((paid.get(userId) ?? 0) - (owed.get(userId) ?? 0)),
+      }))
+      .filter((p) => p.net !== 0)
+      .sort((a, b) => (a.userId === actorUserId ? -1 : b.userId === actorUserId ? 1 : b.net - a.net));
+  }, [amountCents, splitSummary.valid, selectedIds, splitMethod, exactMap, pctMap, sharesMap, itemMap, multiPay, payMap, paidByUserId, availableMembers, actorUserId]);
 
   const paidSumCents = Object.values(payMap).reduce(
     (a, v) => a + Math.round((Number.parseFloat(v) || 0) * 100),
@@ -626,7 +676,7 @@ export function AddExpenseSheet({
     <SwModal
       open={open}
       onClose={onClose}
-      title={editExpense ? "Edit expense" : "Add an expense"}
+      title={editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
       width={440}
       formId="add-expense-form"
       side={panel === "payer" ? payerPanel : panel === "split" ? splitPanel : null}
@@ -764,10 +814,13 @@ export function AddExpenseSheet({
           <div className="min-w-0 flex-1 space-y-2">
             <input
               type="text"
+              ref={descRef}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (!categoryTouched) setCategory(guessCategory(e.target.value));
+              }}
               placeholder="Enter a description"
-              autoFocus
               className={cn(SW_INPUT, "text-[16px]")}
             />
             <div className="flex items-baseline gap-1">
@@ -787,9 +840,11 @@ export function AddExpenseSheet({
                 inputMode="decimal"
                 step="0.01"
                 min="0.01"
+                ref={amountRef}
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
                 placeholder="0.00"
+                aria-label="Amount"
                 className={cn(SW_INPUT, "text-[30px] font-bold tabular-nums")}
               />
             </div>
@@ -810,6 +865,7 @@ export function AddExpenseSheet({
                     type="button"
                     onClick={() => {
                       setCategory(cat);
+                      setCategoryTouched(true);
                       setShowCategories(false);
                     }}
                     className={cn(
@@ -845,11 +901,26 @@ export function AddExpenseSheet({
             {splitWord}
           </button>
           .
-          <div className="text-[14px] text-[var(--sw-muted)]">
-            {splitMethod === "equal" && amountCents > 0
-              ? `(${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person)`
-              : `(${splitSummary.label})`}
-          </div>
+          {preview.length > 0 ? (
+            <ul className="mx-auto mt-1 max-w-xs space-y-0.5 text-left text-[14px]" aria-live="polite">
+              {preview.slice(0, 4).map((p) => (
+                <li key={p.userId} className="flex justify-between gap-3">
+                  <span className="truncate">
+                    {p.userId === actorUserId ? "You" : p.name}{" "}
+                    {p.net > 0 ? "get back" : p.userId === actorUserId ? "owe" : "owes"}
+                  </span>
+                  <span className={cn("font-bold", p.net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                    {formatCents(Math.abs(p.net), currency)}
+                  </span>
+                </li>
+              ))}
+              {preview.length > 4 && (
+                <li className="text-[12px] text-[var(--sw-muted)]">and {preview.length - 4} more</li>
+              )}
+            </ul>
+          ) : (
+            <div className="text-[14px] text-[var(--sw-muted)]">({splitSummary.label})</div>
+          )}
         </div>
 
         {/* Date / notes / repeat pills */}
@@ -948,4 +1019,38 @@ export function AddExpenseSheet({
       </form>
     </SwModal>
   );
+}
+
+// ── Smart defaults ────────────────────────────────────────────────────────
+
+const LAST_ADD_KEY = "opensplit.lastAdd";
+
+function readLastAdd(): { groupId?: string | null; currency?: string } {
+  try {
+    return JSON.parse(window.localStorage.getItem(LAST_ADD_KEY) ?? "{}") as { groupId?: string | null; currency?: string };
+  } catch {
+    return {};
+  }
+}
+
+function writeLastAdd(v: { groupId: string | null; currency: string }) {
+  try {
+    window.localStorage.setItem(LAST_ADD_KEY, JSON.stringify(v));
+  } catch {
+    // storage blocked (private mode) — defaults just won't persist
+  }
+}
+
+const CATEGORY_WORDS: Array<[SplitExpenseCategory, RegExp]> = [
+  ["groceries", /grocer|supermarket|vegetable|fruit|milk|bigbasket|blinkit|zepto|instamart|costco|walmart|aldi/i],
+  ["food", /food|dinner|lunch|breakfast|brunch|restaurant|cafe|coffee|pizza|burger|swiggy|zomato|snack|drinks?|bar\b|beer/i],
+  ["transport", /uber|ola|lyft|taxi|cab|auto|metro|train|bus|flight|fuel|petrol|diesel|gas\b|parking|toll|rapido/i],
+  ["lodging", /hotel|airbnb|hostel|stay|resort|booking|room/i],
+  ["utilities", /rent|electric|power|water|wifi|internet|broadband|phone|mobile|bill|gas bill|maintenance/i],
+  ["entertainment", /movie|cinema|netflix|spotify|concert|game|tickets?|party|club|show/i],
+];
+
+function guessCategory(description: string): SplitExpenseCategory {
+  for (const [cat, re] of CATEGORY_WORDS) if (re.test(description)) return cat;
+  return "general";
 }
