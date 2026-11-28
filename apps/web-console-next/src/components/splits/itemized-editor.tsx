@@ -209,7 +209,7 @@ export function ItemizedEditor({
                     <span className="block text-[14px] text-[var(--sw-muted)]">
                       {qty > 1 && it.unitText ? `${qty} × ${it.unitText}` : "Tap to name and price"}
                     </span>
-                    <span className="flex items-baseline justify-between gap-2.5 text-[22px] font-medium">
+                    <span className="flex items-baseline justify-between gap-2.5 text-[16px] font-bold">
                       <span className="truncate">{label}</span>
                       <span className="shrink-0 font-bold">{total === null ? "—" : fmt(total)}</span>
                     </span>
@@ -246,7 +246,7 @@ export function ItemizedEditor({
                           <PatternAvatar seed={p.userId} color={p.color} size={38} />
                           <span className="text-[14px] font-medium tabular-nums">{fmt(amounts.get(p.userId) ?? 0)}</span>
                           {badge && (
-                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-teal)] px-1.5 text-[11px] font-bold text-white">
+                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-teal)] px-1.5 text-[12px] font-bold text-white">
                               {badge}
                             </span>
                           )}
@@ -499,8 +499,8 @@ function FacePanel({
     <>
       <div className="flex items-center gap-3">
         <PatternAvatar seed={who} color={color} size={40} />
-        <span className="flex-1 text-[18px] font-bold">{name}</span>
-        <span className="text-[20px] font-bold tabular-nums">{fmt(current)}</span>
+        <span className="flex-1 text-[16px] font-bold">{name}</span>
+        <span className="text-[16px] font-bold tabular-nums">{fmt(current)}</span>
       </div>
       <div role="tablist" aria-label="Measure by" className="grid grid-cols-3 gap-1 rounded-[12px] bg-[var(--sw-bg-3)] p-1">
         {(["portion", "pct", "exact"] as ShareMode[]).map((m) => (
@@ -539,7 +539,7 @@ function FacePanel({
             type="button"
             aria-label="Less"
             onClick={() => onChange({ mode: "exact", value: Math.max(0, share.value - 1000) })}
-            className="h-12 w-14 rounded-[14px] bg-[var(--sw-bg-3)] text-[22px]"
+            className="h-12 w-14 rounded-[14px] bg-[var(--sw-bg-3)] text-[20px]"
           >
             −
           </button>
@@ -551,13 +551,13 @@ function FacePanel({
               const n = Number(e.target.value);
               if (Number.isFinite(n) && n >= 0) onChange({ mode: "exact", value: Math.min(total, Math.round(n * 100)) });
             }}
-            className="h-12 min-w-0 flex-1 rounded-[14px] bg-transparent text-center text-[24px] font-bold tabular-nums"
+            className="h-12 min-w-0 flex-1 rounded-[14px] bg-transparent text-center text-[20px] font-bold tabular-nums"
           />
           <button
             type="button"
             aria-label="More"
             onClick={() => onChange({ mode: "exact", value: Math.min(total, share.value + 1000) })}
-            className="h-12 w-14 rounded-[14px] bg-[var(--sw-bg-3)] text-[22px]"
+            className="h-12 w-14 rounded-[14px] bg-[var(--sw-bg-3)] text-[20px]"
           >
             +
           </button>
@@ -785,17 +785,17 @@ function EntryCard({
         maxLength={120}
         value={item.name}
         onChange={(e) => onChange({ name: e.target.value })}
-        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[24px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[16px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
       />
       <div className="flex items-end gap-3">
-        <span className="pb-1 text-[28px] text-[var(--sw-muted)]">{symbol}</span>
+        <span className="pb-1 text-[20px] text-[var(--sw-muted)]">{symbol}</span>
         <input
           inputMode="decimal"
           placeholder="0.00"
           aria-label="Price"
           value={item.totalText}
           onChange={(e) => onChange({ totalText: e.target.value, unitText: "", qtyText: "1" })}
-          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[32px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[28px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
         />
       </div>
       <div className="mt-auto flex items-center justify-end gap-3">

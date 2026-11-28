@@ -77,7 +77,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
     >
       <form id="create-group-form" onSubmit={handleSubmit} className="px-6 pb-5 pt-5">
         <div className="flex gap-4">
-          <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#1f8a6d] to-[#15664f] text-[36px] text-white">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[4px] bg-gradient-to-br from-[#1f8a6d] to-[#15664f] text-[28px] text-white">
             {GROUP_EMOJI[type]}
           </div>
           <div className="min-w-0 flex-1">
@@ -88,7 +88,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               autoFocus
               onChange={(e) => setName(e.target.value)}
               placeholder="Funkytown"
-              className={cn(SW_INPUT, "mt-1 text-[20px]")}
+              className={cn(SW_INPUT, "mt-1 text-[16px]")}
             />
           </div>
         </div>

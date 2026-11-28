@@ -96,7 +96,7 @@ export function GroupSettingsSheet({
       <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[14px]">
         <div>
           <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group name</p>
-          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[20px]")} />
+          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[16px]")} />
         </div>
         <div>
           <p className="mb-1.5 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group type</p>

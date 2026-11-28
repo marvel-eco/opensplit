@@ -186,7 +186,7 @@ export function SettleUpSheet({
                     initial={{ rotate: -20, scale: 0.4 }}
                     animate={{ rotate: 0, scale: 1 }}
                     transition={{ type: "spring", stiffness: 300, damping: 12 }}
-                    className="text-[48px]"
+                    className="text-[40px]"
                     aria-hidden
                   >
                     🎉
@@ -210,16 +210,16 @@ export function SettleUpSheet({
                 <ArrowRight className="h-8 w-8 text-[var(--sw-pos)]" />
                 <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
               </div>
-              <p className="mt-4 text-[20px]">{sentence}</p>
+              <p className="mt-4 text-[16px]">{sentence}</p>
               <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
-                <span className="text-[24px] text-[var(--sw-muted)]">{symbol}</span>
+                <span className="text-[20px] text-[var(--sw-muted)]">{symbol}</span>
                 <input
                   type="number"
                   step="0.01"
                   min="0.01"
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  className={cn(SW_INPUT, "text-center text-[30px] font-bold tabular-nums")}
+                  className={cn(SW_INPUT, "text-center text-[28px] font-bold tabular-nums")}
                 />
               </div>
               {upi && (
