@@ -164,6 +164,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId },
   );
 
+  const paymentCommentsQuery = useApiQuery(
+    ["splitSettlementComments", orgId, openPaymentId ?? "none"] as const,
+    () => wrap(async () => (await client.splits.listSettlementComments(orgId, openPaymentId!)).comments),
+    { enabled: !!orgId && !!openPaymentId },
+  );
+
   const recurringQuery = useApiQuery(
     qk.splitRecurring(orgId),
     () => wrap(async () => (await client.splits.listRecurring(orgId)).rules),
@@ -1589,6 +1595,14 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                       {new Date(pay.settledAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
                                     </p>
                                     {pay.note && <p className="text-[13px]">&ldquo;{pay.note}&rdquo;</p>}
+                                    <PaymentComments
+                                      comments={paymentCommentsQuery.data ?? []}
+                                      loading={paymentCommentsQuery.loading}
+                                      onAdd={async (text) => {
+                                        await client.splits.addSettlementComment(orgId, pay.id, { body: text, authorName: actorName });
+                                        await queryClient.invalidateQueries({ queryKey: ["splitSettlementComments", orgId, pay.id] });
+                                      }}
+                                    />
                                     <button
                                       type="button"
                                       onClick={() => handleDeletePayment(pay.id)}
@@ -2413,6 +2427,61 @@ function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compac
         })}
       </ul>
       {byCur.size > 1 && <p className="mt-2 text-[11px] text-[#999]">Showing {currency} expenses only.</p>}
+    </div>
+  );
+}
+
+function PaymentComments({
+  comments,
+  loading,
+  onAdd,
+}: {
+  comments: Array<{ id: string; authorName: string; body: string; createdAt: string }>;
+  loading: boolean;
+  onAdd: (text: string) => Promise<void>;
+}) {
+  const [text, setText] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <div className="mt-3 max-w-md">
+      <p className="border-b border-[#eee] pb-1 text-[12px] font-bold uppercase text-[#999]">Comments</p>
+      {loading ? (
+        <p className="mt-2 text-[12px] text-[#999]">Loading…</p>
+      ) : (
+        comments.map((c) => (
+          <div key={c.id} className="mt-2 rounded-[3px] border border-[#eee] bg-white px-2.5 py-1.5 text-[13px]">
+            <p className="text-[12px]">
+              <strong>{c.authorName}</strong>{" "}
+              <span className="text-[#999]">{new Date(c.createdAt).toLocaleDateString()}</span>
+            </p>
+            <p>{c.body}</p>
+          </div>
+        ))
+      )}
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!text.trim()) return;
+          setBusy(true);
+          try {
+            await onAdd(text.trim());
+            setText("");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Add a comment"
+          className="min-w-0 flex-1 rounded-[3px] border border-[#ccc] bg-white px-2 py-1 text-[13px] outline-none focus:border-[#5bc5a7]"
+        />
+        <button type="submit" disabled={busy || !text.trim()} className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[13px]")}>
+          Post
+        </button>
+      </form>
     </div>
   );
 }

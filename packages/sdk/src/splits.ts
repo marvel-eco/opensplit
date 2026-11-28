@@ -1,4 +1,6 @@
 import type {
+  ListSplitSettlementCommentsResponse,
+  SplitSettlementCommentResponse,
   CreateSplitFriendRequest,
   ListSplitFriendsResponse,
   SplitFriendResponse,
@@ -348,6 +350,29 @@ export class SplitsClient {
   ): Promise<{ deleted: boolean; userId: string }> {
     return this.transport.request<{ deleted: boolean; userId: string }>(
       { method: "DELETE", path: `${this.base(orgId)}/friends/${encodeURIComponent(userId)}` },
+      opts,
+    );
+  }
+
+  listSettlementComments(
+    orgId: string,
+    settlementId: string,
+    opts: RequestOptions = {},
+  ): Promise<ListSplitSettlementCommentsResponse> {
+    return this.transport.request<ListSplitSettlementCommentsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}/comments` },
+      opts,
+    );
+  }
+
+  addSettlementComment(
+    orgId: string,
+    settlementId: string,
+    body: CreateSplitCommentRequest,
+    opts: RequestOptions = {},
+  ): Promise<SplitSettlementCommentResponse> {
+    return this.transport.request<SplitSettlementCommentResponse>(
+      { method: "POST", path: `${this.base(orgId)}/settlements/${encodeURIComponent(settlementId)}/comments`, body },
       opts,
     );
   }

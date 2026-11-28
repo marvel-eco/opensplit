@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends"]) {
+  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -180,5 +180,30 @@ describe("OpenSplit: standalone friends", () => {
     });
     expect((await call(db, "DELETE", `/friends/${friend.userId}`)).status).toBe(200);
     expect((await call(db, "GET", "/friends")).data.friends).toHaveLength(0);
+  });
+});
+
+describe("OpenSplit: comments on payments", () => {
+  it("adds and lists comments on a payment, and rejects unknown payments and empty bodies", async () => {
+    const db = d1();
+    const friend = (await call(db, "POST", "/friends", { displayName: "Ana" })).data.friend;
+    const pay = await call(db, "POST", "/settlements", {
+      groupId: null,
+      fromUserId: friend.userId,
+      toUserId: ME,
+      currency: "USD",
+      amountCents: 500,
+    });
+    const id = pay.data.settlement.id;
+
+    const added = await call(db, "POST", `/settlements/${id}/comments`, { body: "  Thanks for the cash!  " });
+    expect(added.status).toBe(201);
+    expect(added.data.comment).toMatchObject({ settlementId: id, body: "Thanks for the cash!", authorName: "me" });
+
+    const list = await call(db, "GET", `/settlements/${id}/comments`);
+    expect(list.data.comments).toHaveLength(1);
+
+    expect((await call(db, "POST", `/settlements/${id}/comments`, { body: "   " })).status).toBe(422);
+    expect((await call(db, "POST", "/settlements/stl_missing/comments", { body: "hi" })).status).toBe(404);
   });
 });

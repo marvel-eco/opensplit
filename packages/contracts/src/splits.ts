@@ -346,3 +346,21 @@ export interface SplitFriendResponse {
 export interface ListSplitFriendsResponse {
   friends: SplitFriend[];
 }
+
+/** A comment on a recorded payment (settle-up). */
+export interface SplitSettlementComment {
+  id: string;
+  settlementId: string;
+  authorUserId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SplitSettlementCommentResponse {
+  comment: SplitSettlementComment;
+}
+
+export interface ListSplitSettlementCommentsResponse {
+  comments: SplitSettlementComment[];
+}

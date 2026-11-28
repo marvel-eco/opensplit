@@ -30,6 +30,7 @@ import type {
   UpdateSplitGroupRequest,
   CreateSplitFriendRequest,
   SplitFriend,
+  SplitSettlementComment,
 } from "@saas/contracts/splits";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
@@ -576,6 +577,25 @@ export async function handleSplitsRoute(
     }
     if (request.method === "POST") {
       return createSettlement(request, db, orgUuid, actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const settlementCommentsMatch = subPath.match(/^\/settlements\/([^/]+)\/comments$/);
+  if (settlementCommentsMatch) {
+    if (request.method === "GET") {
+      return listSettlementComments(db, orgUuid, settlementCommentsMatch[1]!, requestId);
+    }
+    if (request.method === "POST") {
+      return createSettlementComment(
+        request,
+        db,
+        orgUuid,
+        settlementCommentsMatch[1]!,
+        actor,
+        actorDisplayName,
+        requestId,
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -2241,4 +2261,87 @@ async function removeFriend(
   }
   await db.prepare(`DELETE FROM split_friends WHERE id = ? AND org_id = ?`).bind(friend.id, orgUuid).run();
   return successResponse({ deleted: true, userId }, requestId);
+}
+
+// ── Payment (settlement) comments ───────────────────────────────────────────
+
+interface SettlementCommentRow {
+  id: string;
+  settlement_id: string;
+  author_user_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+function mapSettlementComment(row: SettlementCommentRow): SplitSettlementComment {
+  return {
+    id: row.id,
+    settlementId: row.settlement_id,
+    authorUserId: row.author_user_id,
+    authorName: row.author_name,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+async function listSettlementComments(
+  db: D1Database,
+  orgUuid: string,
+  settlementId: string,
+  requestId: string,
+): Promise<Response> {
+  const res = await db
+    .prepare(
+      `SELECT id, settlement_id, author_user_id, author_name, body, created_at
+       FROM split_settlement_comments WHERE org_id = ? AND settlement_id = ? ORDER BY created_at ASC`,
+    )
+    .bind(orgUuid, settlementId)
+    .all<SettlementCommentRow>();
+  return successResponse({ comments: (res.results ?? []).map(mapSettlementComment) }, requestId);
+}
+
+async function createSettlementComment(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  settlementId: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  requestId: string,
+): Promise<Response> {
+  const stl = await db
+    .prepare(`SELECT id FROM split_settlements WHERE id = ? AND org_id = ? AND deleted_at IS NULL`)
+    .bind(settlementId, orgUuid)
+    .first<{ id: string }>();
+  if (!stl) {
+    return errorResponse("not_found", "Payment not found", 404, requestId);
+  }
+
+  let body: CreateSplitCommentRequest;
+  try {
+    body = (await request.json()) as CreateSplitCommentRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  if (!body || typeof body.body !== "string" || !body.body.trim() || body.body.length > 1000) {
+    return validationError(requestId, { body: ["Comment body must be 1 to 1000 characters"] });
+  }
+
+  const row: SettlementCommentRow = {
+    id: prefixedId("scm"),
+    settlement_id: settlementId,
+    author_user_id: actor.subjectId,
+    author_name: body.authorName?.trim() || actorDisplayName,
+    body: body.body.trim(),
+    created_at: new Date().toISOString(),
+  };
+  await db
+    .prepare(
+      `INSERT INTO split_settlement_comments (id, org_id, settlement_id, author_user_id, author_name, body, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(row.id, orgUuid, row.settlement_id, row.author_user_id, row.author_name, row.body, row.created_at)
+    .run();
+  return successResponse({ comment: mapSettlementComment(row) }, requestId, 201);
 }

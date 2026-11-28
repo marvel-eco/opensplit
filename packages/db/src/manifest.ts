@@ -201,5 +201,14 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit standalone friends — split_friends gives a person a user_id without a shared group",
     },
+    {
+      id: "220_opensplit_settlement_comments",
+      context: "projects",
+      path: "220_opensplit_settlement_comments/up.sql",
+      checksum:
+        "6a0dd1f2615e79b30e2afc1e53ecb145e272c3e53910cddb9d8a9f0314002abf",
+      description:
+        "OpenSplit payment comments — split_settlement_comments holds comments on recorded settle-ups",
+    },
   ],
 };
