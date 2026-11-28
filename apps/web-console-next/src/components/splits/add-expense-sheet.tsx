@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Camera, Check, Columns3, ListChecks, NotebookPen, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Users, X } from "lucide-react";
 import { computeItemized, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
@@ -716,8 +716,18 @@ export function AddExpenseSheet({
                       <h2 className="text-[20px]">
                         {editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
                       </h2>
-                      <button type="submit" aria-label="Save" disabled={submitting} className={ROUND_BTN}>
-                        <Check className="h-6 w-6" />
+                      <button
+                        type="submit"
+                        aria-label={submitting ? "Saving" : "Save"}
+                        aria-busy={submitting}
+                        disabled={submitting}
+                        className={cn(ROUND_BTN, submitting && "text-[var(--sw-pos)]")}
+                      >
+                        {submitting ? (
+                          <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
+                        ) : (
+                          <Check className="h-6 w-6" />
+                        )}
                       </button>
                     </div>
 
