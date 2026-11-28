@@ -8,7 +8,7 @@ Friends, roommates, and travel groups sign in, create groups or add friends, log
 
 | Field | Value |
 |-------|-------|
-| Status | Draft |
+| Status | In progress |
 | Cluster | **OS** (OS0–OS3) |
 | Owner(s) | `packages/db` (schema) · `apps/projects-worker` + `apps/notifications-worker` + `apps/api-edge` (ledger & API) · `packages/contracts` + `packages/sdk` (the wire) · `apps/web-console-next` (mobile + web PWA) |
 | Builds on | `cirrus baseline-v1` — reuses `identity-worker`, `membership-worker`, `projects-worker`, `notifications-worker`, `events-worker`, `api-edge`, and `web-console-next` |

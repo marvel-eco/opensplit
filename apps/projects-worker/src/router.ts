@@ -11,6 +11,7 @@ import { handleGetEnvironment } from "./handlers/get-environment.js";
 import { handleArchiveEnvironment } from "./handlers/archive-environment.js";
 import { errorResponse, notFound, methodNotAllowed } from "./http.js";
 import { generateRequestId, parseOrgPublicId, parseProjectPublicId, parseEnvironmentPublicId } from "./ids.js";
+import { isSplitsPath, handleSplitsRoute } from "./splits/router.js";
 
 const REQUEST_ID_RE = /^[\w-]{1,128}$/;
 
@@ -50,6 +51,15 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (url.pathname === "/v1/internal/projects/environments") {
       if (request.method !== "GET") return methodNotAllowed(requestId);
       return handleInternalListEnvironments(request, env, requestId);
+    }
+
+    // OpenSplit ledger routes (/v1/organizations/{org}/splits/...)
+    if (isSplitsPath(url.pathname)) {
+      const actor = resolveActor(request);
+      if (!actor) {
+        return errorResponse("unauthenticated", "Authentication required", 401, requestId);
+      }
+      return handleSplitsRoute(request, env, requestId, actor);
     }
 
     const envIdMatch = url.pathname.match(ORG_PROJECT_ENVIRONMENT_ID_RE);

@@ -1,0 +1,2000 @@
+import type { Env } from "../env.js";
+import type { ActorContext } from "../router.js";
+import type {
+  AddGroupMemberRequest,
+  CreateRecurringRuleRequest,
+  CreateSplitCommentRequest,
+  CreateSplitExpenseRequest,
+  CreateSplitGroupRequest,
+  CreateSplitSettlementRequest,
+  CurrencyAmount,
+  FriendSummary,
+  GroupBalancesResponse,
+  MemberBalance,
+  OrgBalancesResponse,
+  RecurringCadence,
+  SettlementPaymentMethod,
+  SplitActivityItem,
+  SplitComment,
+  SplitExpense,
+  SplitExpenseCategory,
+  SplitExpensePayer,
+  SplitExpenseShare,
+  SplitGroup,
+  SplitGroupMember,
+  SplitGroupType,
+  SplitMethod,
+  SplitRecurringRule,
+  SplitSettlement,
+  UpdateSplitExpenseRequest,
+  UpdateSplitGroupRequest,
+} from "@saas/contracts/splits";
+import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
+import { fetchAuthorizationContext } from "../membership-client.js";
+import { orgPublicId, parseOrgPublicId } from "../ids.js";
+import {
+  computeExpenseSplit,
+  computeNetBalancesByCurrency,
+  simplifyDebts,
+} from "./math.js";
+
+const AVATAR_PALETTE = [
+  "#1CC29F",
+  "#FF652F",
+  "#5C6BC0",
+  "#26A69A",
+  "#AB47BC",
+  "#EC407A",
+  "#FFA726",
+  "#29B6F6",
+];
+
+function prefixedId(prefix: string): string {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i]!.toString(16).padStart(2, "0");
+  }
+  return `${prefix}_${hex}`;
+}
+
+function inviteToken(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i]!.toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+function pickColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length]!;
+}
+
+function normalizeCurrency(input: unknown, fallback = "USD"): string {
+  if (typeof input !== "string") return fallback;
+  const trimmed = input.trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(trimmed)) return trimmed;
+  return fallback;
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+const VALID_GROUP_TYPES = new Set<SplitGroupType>(["home", "trip", "couple", "other"]);
+const VALID_CATEGORIES = new Set<SplitExpenseCategory>([
+  "food",
+  "transport",
+  "lodging",
+  "utilities",
+  "entertainment",
+  "groceries",
+  "general",
+]);
+const VALID_METHODS = new Set<SplitMethod>([
+  "equal",
+  "exact",
+  "percentage",
+  "shares",
+  "itemized",
+]);
+const VALID_PAYMENT_METHODS = new Set<SettlementPaymentMethod>([
+  "cash",
+  "upi",
+  "venmo",
+  "bank",
+  "other",
+]);
+const VALID_CADENCES = new Set<RecurringCadence>([
+  "weekly",
+  "biweekly",
+  "monthly",
+  "yearly",
+]);
+
+interface GroupRow {
+  id: string;
+  org_id: string;
+  name: string;
+  type: SplitGroupType;
+  icon: string;
+  default_currency: string;
+  simplify_debts: number;
+  invite_code: string;
+  created_by: string;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface MemberRow {
+  id: string;
+  org_id: string;
+  group_id: string;
+  user_id: string;
+  display_name: string;
+  email: string | null;
+  avatar_color: string;
+  role: "admin" | "member";
+  joined_at: string;
+}
+
+interface ExpenseRow {
+  id: string;
+  org_id: string;
+  group_id: string | null;
+  description: string;
+  category: SplitExpenseCategory;
+  currency: string;
+  amount_cents: number;
+  split_method: SplitMethod;
+  paid_by_user_id: string;
+  expense_date: string;
+  notes: string | null;
+  receipt_url: string | null;
+  recurring_rule_id: string | null;
+  created_by: string;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface PayerRow {
+  expense_id: string;
+  user_id: string;
+  paid_cents: number;
+}
+
+interface ShareRow {
+  expense_id: string;
+  user_id: string;
+  owed_cents: number;
+  share_input: string | null;
+}
+
+interface SettlementRow {
+  id: string;
+  org_id: string;
+  group_id: string | null;
+  from_user_id: string;
+  to_user_id: string;
+  currency: string;
+  amount_cents: number;
+  payment_method: SettlementPaymentMethod;
+  note: string | null;
+  settled_at: string;
+  created_by: string;
+}
+
+interface CommentRow {
+  id: string;
+  expense_id: string;
+  author_user_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+interface RecurringRow {
+  id: string;
+  org_id: string;
+  group_id: string | null;
+  description: string;
+  currency: string;
+  amount_cents: number;
+  template_json: string;
+  cadence: RecurringCadence;
+  next_run_date: string;
+  active: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapMember(row: MemberRow): SplitGroupMember {
+  return {
+    id: row.id,
+    groupId: row.group_id,
+    userId: row.user_id,
+    displayName: row.display_name,
+    email: row.email,
+    avatarColor: row.avatar_color,
+    role: row.role,
+    joinedAt: row.joined_at,
+  };
+}
+
+function mapGroup(row: GroupRow, members: SplitGroupMember[]): SplitGroup {
+  return {
+    id: row.id,
+    orgId: orgPublicId(row.org_id),
+    name: row.name,
+    type: row.type,
+    icon: row.icon,
+    defaultCurrency: row.default_currency,
+    simplifyDebts: row.simplify_debts === 1,
+    inviteCode: row.invite_code,
+    createdBy: row.created_by,
+    archivedAt: row.archived_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    members,
+  };
+}
+
+function mapExpense(
+  row: ExpenseRow,
+  payers: SplitExpensePayer[],
+  shares: SplitExpenseShare[],
+  commentCount?: number,
+): SplitExpense {
+  return {
+    id: row.id,
+    orgId: orgPublicId(row.org_id),
+    groupId: row.group_id,
+    description: row.description,
+    category: row.category,
+    currency: row.currency,
+    amountCents: row.amount_cents,
+    splitMethod: row.split_method,
+    paidByUserId: row.paid_by_user_id,
+    expenseDate: row.expense_date,
+    notes: row.notes,
+    receiptUrl: row.receipt_url,
+    recurringRuleId: row.recurring_rule_id,
+    createdBy: row.created_by,
+    deletedAt: row.deleted_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    payers,
+    shares,
+    ...(commentCount !== undefined ? { commentCount } : {}),
+  };
+}
+
+function mapSettlement(row: SettlementRow): SplitSettlement {
+  return {
+    id: row.id,
+    orgId: orgPublicId(row.org_id),
+    groupId: row.group_id,
+    fromUserId: row.from_user_id,
+    toUserId: row.to_user_id,
+    currency: row.currency,
+    amountCents: row.amount_cents,
+    paymentMethod: row.payment_method,
+    note: row.note,
+    settledAt: row.settled_at,
+    createdBy: row.created_by,
+  };
+}
+
+function mapComment(row: CommentRow): SplitComment {
+  return {
+    id: row.id,
+    expenseId: row.expense_id,
+    authorUserId: row.author_user_id,
+    authorName: row.author_name,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+function mapRecurring(row: RecurringRow): SplitRecurringRule {
+  return {
+    id: row.id,
+    orgId: orgPublicId(row.org_id),
+    groupId: row.group_id,
+    description: row.description,
+    currency: row.currency,
+    amountCents: row.amount_cents,
+    cadence: row.cadence,
+    nextRunDate: row.next_run_date,
+    active: row.active === 1,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function hydrateExpenses(
+  db: D1Database,
+  rows: ExpenseRow[],
+): Promise<SplitExpense[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const [payersRes, sharesRes, commentsRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${placeholders})`,
+      )
+      .bind(...ids)
+      .all<PayerRow>(),
+    db
+      .prepare(
+        `SELECT expense_id, user_id, owed_cents, share_input FROM split_expense_shares WHERE expense_id IN (${placeholders})`,
+      )
+      .bind(...ids)
+      .all<ShareRow>(),
+    db
+      .prepare(
+        `SELECT expense_id, COUNT(*) as cnt FROM split_comments WHERE expense_id IN (${placeholders}) GROUP BY expense_id`,
+      )
+      .bind(...ids)
+      .all<{ expense_id: string; cnt: number }>(),
+  ]);
+
+  const payersByExp = new Map<string, SplitExpensePayer[]>();
+  for (const p of payersRes.results ?? []) {
+    const list = payersByExp.get(p.expense_id) ?? [];
+    list.push({ userId: p.user_id, paidCents: p.paid_cents });
+    payersByExp.set(p.expense_id, list);
+  }
+
+  const sharesByExp = new Map<string, SplitExpenseShare[]>();
+  for (const s of sharesRes.results ?? []) {
+    const list = sharesByExp.get(s.expense_id) ?? [];
+    list.push({
+      userId: s.user_id,
+      owedCents: s.owed_cents,
+      shareInput: s.share_input,
+    });
+    sharesByExp.set(s.expense_id, list);
+  }
+
+  const commentsByExp = new Map<string, number>();
+  for (const c of commentsRes.results ?? []) {
+    commentsByExp.set(c.expense_id, Number(c.cnt) || 0);
+  }
+
+  return rows.map((row) =>
+    mapExpense(
+      row,
+      payersByExp.get(row.id) ?? [],
+      sharesByExp.get(row.id) ?? [],
+      commentsByExp.get(row.id) ?? 0,
+    ),
+  );
+}
+
+async function verifyOrgAccess(
+  env: Env,
+  actor: ActorContext,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response | null> {
+  if (!env.PLATFORM_DB) {
+    return errorResponse("internal_error", "Database unavailable", 503, requestId);
+  }
+  if (!env.MEMBERSHIP_WORKER) {
+    return errorResponse("internal_error", "Membership service unavailable", 503, requestId);
+  }
+  const authz = await fetchAuthorizationContext(
+    env.MEMBERSHIP_WORKER,
+    actor.subjectId,
+    actor.subjectType,
+    orgUuid,
+    requestId,
+  );
+  if (!authz.ok || authz.memberships.length === 0) {
+    return errorResponse("forbidden", "Organization access denied", 403, requestId);
+  }
+  return null;
+}
+
+const SPLITS_PREFIX_RE = /^\/v1\/organizations\/([^/]+)\/splits(\/.*)?$/;
+
+export function isSplitsPath(pathname: string): boolean {
+  return SPLITS_PREFIX_RE.test(pathname);
+}
+
+export async function handleSplitsRoute(
+  request: Request,
+  env: Env,
+  requestId: string,
+  actor: ActorContext,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const match = url.pathname.match(SPLITS_PREFIX_RE);
+  if (!match) {
+    return errorResponse("not_found", "Not found", 404, requestId);
+  }
+
+  const orgPublic = match[1]!;
+  const subPath = match[2] ?? "";
+  const orgUuid = parseOrgPublicId(orgPublic);
+  if (!orgUuid) {
+    return errorResponse("not_found", "Organization not found", 404, requestId);
+  }
+
+  const denied = await verifyOrgAccess(env, actor, orgUuid, requestId);
+  if (denied) return denied;
+
+  const db = env.PLATFORM_DB!;
+  const actorEmail = request.headers.get("x-actor-email") ?? null;
+  const actorDisplayName = actorEmail ? actorEmail.split("@")[0]! : "You";
+
+  // ── Groups ─────────────────────────────────────────────────────────────
+  if (subPath === "/groups") {
+    if (request.method === "GET") {
+      return listGroups(db, orgUuid, requestId);
+    }
+    if (request.method === "POST") {
+      return createGroup(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const groupMembersMatch = subPath.match(/^\/groups\/([^/]+)\/members$/);
+  if (groupMembersMatch) {
+    if (request.method === "POST") {
+      return addGroupMember(request, db, orgUuid, groupMembersMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const groupBalancesMatch = subPath.match(/^\/groups\/([^/]+)\/balances$/);
+  if (groupBalancesMatch) {
+    if (request.method === "GET") {
+      return getGroupBalances(db, orgUuid, groupBalancesMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const groupIdMatch = subPath.match(/^\/groups\/([^/]+)$/);
+  if (groupIdMatch) {
+    const groupId = groupIdMatch[1]!;
+    if (request.method === "GET") {
+      return getGroup(db, orgUuid, groupId, requestId);
+    }
+    if (request.method === "PATCH") {
+      return updateGroup(request, db, orgUuid, groupId, requestId);
+    }
+    if (request.method === "DELETE") {
+      return archiveGroup(db, orgUuid, groupId, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Invites ────────────────────────────────────────────────────────────
+  const inviteJoinMatch = subPath.match(/^\/invites\/([^/]+)\/join$/);
+  if (inviteJoinMatch) {
+    if (request.method === "POST") {
+      return joinByInvite(db, orgUuid, inviteJoinMatch[1]!, actor, actorDisplayName, actorEmail, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Expenses ───────────────────────────────────────────────────────────
+  if (subPath === "/expenses") {
+    if (request.method === "GET") {
+      return listExpenses(url, db, orgUuid, requestId);
+    }
+    if (request.method === "POST") {
+      return createExpense(request, db, orgUuid, actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const expenseCommentsMatch = subPath.match(/^\/expenses\/([^/]+)\/comments$/);
+  if (expenseCommentsMatch) {
+    const expenseId = expenseCommentsMatch[1]!;
+    if (request.method === "GET") {
+      return listComments(db, orgUuid, expenseId, requestId);
+    }
+    if (request.method === "POST") {
+      return createComment(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const expenseIdMatch = subPath.match(/^\/expenses\/([^/]+)$/);
+  if (expenseIdMatch) {
+    const expenseId = expenseIdMatch[1]!;
+    if (request.method === "GET") {
+      return getExpense(db, orgUuid, expenseId, requestId);
+    }
+    if (request.method === "PATCH") {
+      return updateExpense(request, db, orgUuid, expenseId, requestId);
+    }
+    if (request.method === "DELETE") {
+      const restore = url.searchParams.get("restore") === "1";
+      return deleteOrRestoreExpense(db, orgUuid, expenseId, restore, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Balances & Settlements ─────────────────────────────────────────────
+  if (subPath === "/balances") {
+    if (request.method === "GET") {
+      return getOrgBalances(db, orgUuid, actor.subjectId, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  if (subPath === "/settlements") {
+    if (request.method === "GET") {
+      return listSettlements(url, db, orgUuid, requestId);
+    }
+    if (request.method === "POST") {
+      return createSettlement(request, db, orgUuid, actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const settlementIdMatch = subPath.match(/^\/settlements\/([^/]+)$/);
+  if (settlementIdMatch) {
+    if (request.method === "DELETE") {
+      return deleteSettlement(db, orgUuid, settlementIdMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Activity ───────────────────────────────────────────────────────────
+  if (subPath === "/activity") {
+    if (request.method === "GET") {
+      return listActivity(db, orgUuid, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Recurring ──────────────────────────────────────────────────────────
+  if (subPath === "/recurring") {
+    if (request.method === "GET") {
+      return listRecurring(db, orgUuid, requestId);
+    }
+    if (request.method === "POST") {
+      return createRecurring(request, db, orgUuid, actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  const recurringIdMatch = subPath.match(/^\/recurring\/([^/]+)$/);
+  if (recurringIdMatch) {
+    if (request.method === "PATCH") {
+      return updateRecurring(request, db, orgUuid, recurringIdMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────────
+  if (subPath === "/export") {
+    if (request.method === "GET") {
+      return exportLedger(url, db, orgUuid, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
+  return errorResponse("not_found", "Not found", 404, requestId);
+}
+
+// ── Group Handlers ──────────────────────────────────────────────────────────
+
+async function listGroups(db: D1Database, orgUuid: string, requestId: string): Promise<Response> {
+  const [groupsRes, membersRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM split_groups WHERE org_id = ? AND archived_at IS NULL ORDER BY created_at DESC`,
+      )
+      .bind(orgUuid)
+      .all<GroupRow>(),
+    db
+      .prepare(`SELECT * FROM split_group_members WHERE org_id = ? ORDER BY joined_at ASC`)
+      .bind(orgUuid)
+      .all<MemberRow>(),
+  ]);
+
+  const membersByGroup = new Map<string, SplitGroupMember[]>();
+  for (const m of membersRes.results ?? []) {
+    const list = membersByGroup.get(m.group_id) ?? [];
+    list.push(mapMember(m));
+    membersByGroup.set(m.group_id, list);
+  }
+
+  const groups = (groupsRes.results ?? []).map((g) =>
+    mapGroup(g, membersByGroup.get(g.id) ?? []),
+  );
+  return successResponse({ groups }, requestId);
+}
+
+async function getGroup(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const groupRow = await db
+    .prepare(`SELECT * FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<GroupRow>();
+  if (!groupRow) {
+    return errorResponse("not_found", "Group not found", 404, requestId);
+  }
+  const membersRes = await db
+    .prepare(`SELECT * FROM split_group_members WHERE group_id = ? ORDER BY joined_at ASC`)
+    .bind(groupId)
+    .all<MemberRow>();
+  const members = (membersRes.results ?? []).map(mapMember);
+  return successResponse({ group: mapGroup(groupRow, members) }, requestId);
+}
+
+async function createGroup(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  actorEmail: string | null,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateSplitGroupRequest;
+  try {
+    body = (await request.json()) as CreateSplitGroupRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (!body || typeof body.name !== "string" || body.name.trim().length === 0 || body.name.length > 100) {
+    return validationError(requestId, { name: ["Group name must be 1 to 100 characters"] });
+  }
+
+  const type: SplitGroupType =
+    body.type && VALID_GROUP_TYPES.has(body.type) ? body.type : "other";
+  const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 32) : type;
+  const defaultCurrency = normalizeCurrency(body.defaultCurrency, "USD");
+  const simplifyDebts = body.simplifyDebts === false ? 0 : 1;
+
+  const groupId = prefixedId("grp");
+  const inviteCode = inviteToken();
+  const now = new Date().toISOString();
+  const creatorId = actor.subjectId;
+
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO split_groups (id, org_id, name, type, icon, default_currency, simplify_debts, invite_code, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        groupId,
+        orgUuid,
+        body.name.trim(),
+        type,
+        icon,
+        defaultCurrency,
+        simplifyDebts,
+        inviteCode,
+        creatorId,
+        now,
+        now,
+      ),
+  ];
+
+  // Always add creator as admin member
+  const membersOut: SplitGroupMember[] = [];
+  const addedUserIds = new Set<string>();
+
+  const creatorMemberId = prefixedId("gmb");
+  const creatorColor = pickColor(actor.subjectId);
+  addedUserIds.add(actor.subjectId);
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO split_group_members (id, org_id, group_id, user_id, display_name, email, avatar_color, role, joined_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'admin', ?)`,
+      )
+      .bind(
+        creatorMemberId,
+        orgUuid,
+        groupId,
+        actor.subjectId,
+        actorDisplayName,
+        actorEmail,
+        creatorColor,
+        now,
+      ),
+  );
+  membersOut.push({
+    id: creatorMemberId,
+    groupId,
+    userId: actor.subjectId,
+    displayName: actorDisplayName,
+    email: actorEmail,
+    avatarColor: creatorColor,
+    role: "admin",
+    joinedAt: now,
+  });
+
+  for (const m of body.members ?? []) {
+    if (!m || typeof m.displayName !== "string" || !m.displayName.trim()) continue;
+    const memberUserId = m.userId?.trim() || prefixedId("frn");
+    if (addedUserIds.has(memberUserId)) continue;
+    addedUserIds.add(memberUserId);
+
+    const memberId = prefixedId("gmb");
+    const color = m.avatarColor?.trim() || pickColor(memberUserId);
+    const email = m.email?.trim() || null;
+
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO split_group_members (id, org_id, group_id, user_id, display_name, email, avatar_color, role, joined_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'member', ?)`,
+        )
+        .bind(memberId, orgUuid, groupId, memberUserId, m.displayName.trim(), email, color, now),
+    );
+    membersOut.push({
+      id: memberId,
+      groupId,
+      userId: memberUserId,
+      displayName: m.displayName.trim(),
+      email,
+      avatarColor: color,
+      role: "member",
+      joinedAt: now,
+    });
+  }
+
+  await db.batch(statements);
+
+  const group: SplitGroup = {
+    id: groupId,
+    orgId: orgPublicId(orgUuid),
+    name: body.name.trim(),
+    type,
+    icon,
+    defaultCurrency,
+    simplifyDebts: simplifyDebts === 1,
+    inviteCode,
+    createdBy: creatorId,
+    archivedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    members: membersOut,
+  };
+
+  return successResponse({ group }, requestId, 201);
+}
+
+async function updateGroup(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const existing = await db
+    .prepare(`SELECT * FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<GroupRow>();
+  if (!existing) {
+    return errorResponse("not_found", "Group not found", 404, requestId);
+  }
+
+  let body: UpdateSplitGroupRequest;
+  try {
+    body = (await request.json()) as UpdateSplitGroupRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  const name =
+    typeof body.name === "string" && body.name.trim().length > 0
+      ? body.name.trim().slice(0, 100)
+      : existing.name;
+  const type =
+    body.type && VALID_GROUP_TYPES.has(body.type) ? body.type : existing.type;
+  const icon =
+    typeof body.icon === "string" && body.icon.trim()
+      ? body.icon.trim().slice(0, 32)
+      : existing.icon;
+  const defaultCurrency = normalizeCurrency(body.defaultCurrency, existing.default_currency);
+  const simplifyDebts =
+    typeof body.simplifyDebts === "boolean"
+      ? body.simplifyDebts
+        ? 1
+        : 0
+      : existing.simplify_debts;
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE split_groups SET name = ?, type = ?, icon = ?, default_currency = ?, simplify_debts = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
+    )
+    .bind(name, type, icon, defaultCurrency, simplifyDebts, now, groupId, orgUuid)
+    .run();
+
+  return getGroup(db, orgUuid, groupId, requestId);
+}
+
+async function archiveGroup(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(`UPDATE split_groups SET archived_at = ?, updated_at = ? WHERE id = ? AND org_id = ?`)
+    .bind(now, now, groupId, orgUuid)
+    .run();
+  if ((res.meta?.changes ?? 0) === 0) {
+    return errorResponse("not_found", "Group not found", 404, requestId);
+  }
+  return getGroup(db, orgUuid, groupId, requestId);
+}
+
+async function addGroupMember(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const group = await db
+    .prepare(`SELECT id FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<{ id: string }>();
+  if (!group) {
+    return errorResponse("not_found", "Group not found", 404, requestId);
+  }
+
+  let body: AddGroupMemberRequest;
+  try {
+    body = (await request.json()) as AddGroupMemberRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (!body || typeof body.displayName !== "string" || !body.displayName.trim()) {
+    return validationError(requestId, { displayName: ["Display name is required"] });
+  }
+
+  const memberId = prefixedId("gmb");
+  const userId = body.userId?.trim() || prefixedId("frn");
+  const color = body.avatarColor?.trim() || pickColor(userId);
+  const role = body.role === "admin" ? "admin" : "member";
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO split_group_members (id, org_id, group_id, user_id, display_name, email, avatar_color, role, joined_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(memberId, orgUuid, groupId, userId, body.displayName.trim(), body.email?.trim() || null, color, role, now)
+    .run();
+
+  return getGroup(db, orgUuid, groupId, requestId);
+}
+
+async function joinByInvite(
+  db: D1Database,
+  orgUuid: string,
+  inviteCode: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  actorEmail: string | null,
+  requestId: string,
+): Promise<Response> {
+  const group = await db
+    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
+    .bind(inviteCode, orgUuid)
+    .first<GroupRow>();
+  if (!group) {
+    return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  }
+
+  const memberId = prefixedId("gmb");
+  const color = pickColor(actor.subjectId);
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO split_group_members (id, org_id, group_id, user_id, display_name, email, avatar_color, role, joined_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'member', ?)`,
+    )
+    .bind(memberId, orgUuid, group.id, actor.subjectId, actorDisplayName, actorEmail, color, now)
+    .run();
+
+  return getGroup(db, orgUuid, group.id, requestId);
+}
+
+// ── Expense Handlers ────────────────────────────────────────────────────────
+
+async function listExpenses(
+  url: URL,
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  const groupId = url.searchParams.get("groupId");
+  const friendId = url.searchParams.get("friendId");
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 100) || 100, 1), 250);
+
+  let rows: ExpenseRow[];
+  if (groupId) {
+    const res = await db
+      .prepare(
+        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+      )
+      .bind(orgUuid, groupId, limit)
+      .all<ExpenseRow>();
+    rows = res.results ?? [];
+  } else if (friendId) {
+    const res = await db
+      .prepare(
+        `SELECT DISTINCT e.* FROM split_expenses e
+         LEFT JOIN split_expense_payers p ON p.expense_id = e.id
+         LEFT JOIN split_expense_shares s ON s.expense_id = e.id
+         WHERE e.org_id = ? AND e.deleted_at IS NULL AND (p.user_id = ? OR s.user_id = ?)
+         ORDER BY e.expense_date DESC, e.created_at DESC LIMIT ?`,
+      )
+      .bind(orgUuid, friendId, friendId, limit)
+      .all<ExpenseRow>();
+    rows = res.results ?? [];
+  } else {
+    const res = await db
+      .prepare(
+        `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+      )
+      .bind(orgUuid, limit)
+      .all<ExpenseRow>();
+    rows = res.results ?? [];
+  }
+
+  const expenses = await hydrateExpenses(db, rows);
+  return successResponse({ expenses }, requestId);
+}
+
+async function getExpense(
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  requestId: string,
+): Promise<Response> {
+  const row = await db
+    .prepare(`SELECT * FROM split_expenses WHERE id = ? AND org_id = ?`)
+    .bind(expenseId, orgUuid)
+    .first<ExpenseRow>();
+  if (!row) {
+    return errorResponse("not_found", "Expense not found", 404, requestId);
+  }
+  const [expense] = await hydrateExpenses(db, [row]);
+  return successResponse({ expense }, requestId);
+}
+
+async function createExpense(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateSplitExpenseRequest;
+  try {
+    body = (await request.json()) as CreateSplitExpenseRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (!body || typeof body.description !== "string" || !body.description.trim()) {
+    return validationError(requestId, { description: ["Description is required"] });
+  }
+
+  const splitMethod: SplitMethod = VALID_METHODS.has(body.splitMethod)
+    ? body.splitMethod
+    : "equal";
+
+  const split = computeExpenseSplit(
+    body.amountCents,
+    splitMethod,
+    body.participants,
+    body.payers,
+    body.paidByUserId ?? actor.subjectId,
+  );
+  if (!split.ok) {
+    return validationError(requestId, { [split.field]: [split.message] });
+  }
+
+  const category: SplitExpenseCategory =
+    body.category && VALID_CATEGORIES.has(body.category) ? body.category : "general";
+  const currency = normalizeCurrency(body.currency, "USD");
+  const expenseDate =
+    typeof body.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.expenseDate)
+      ? body.expenseDate
+      : todayIsoDate();
+
+  const expenseId = prefixedId("exp");
+  const now = new Date().toISOString();
+  const creatorId = actor.subjectId;
+
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO split_expenses (
+           id, org_id, group_id, description, category, currency, amount_cents,
+           split_method, paid_by_user_id, expense_date, notes, receipt_url,
+           created_by, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        expenseId,
+        orgUuid,
+        body.groupId ?? null,
+        body.description.trim().slice(0, 200),
+        category,
+        currency,
+        body.amountCents,
+        splitMethod,
+        split.primaryPayerUserId,
+        expenseDate,
+        body.notes ?? null,
+        body.receiptUrl ?? null,
+        creatorId,
+        now,
+        now,
+      ),
+  ];
+
+  for (const p of split.payers) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO split_expense_payers (id, org_id, expense_id, user_id, paid_cents)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .bind(prefixedId("epr"), orgUuid, expenseId, p.userId, p.paidCents),
+    );
+  }
+
+  for (const s of split.shares) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents, share_input)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(prefixedId("esh"), orgUuid, expenseId, s.userId, s.owedCents, s.shareInput),
+    );
+  }
+
+  await db.batch(statements);
+
+  const expense: SplitExpense = {
+    id: expenseId,
+    orgId: orgPublicId(orgUuid),
+    groupId: body.groupId ?? null,
+    description: body.description.trim().slice(0, 200),
+    category,
+    currency,
+    amountCents: body.amountCents,
+    splitMethod,
+    paidByUserId: split.primaryPayerUserId,
+    expenseDate,
+    notes: body.notes ?? null,
+    receiptUrl: body.receiptUrl ?? null,
+    recurringRuleId: null,
+    createdBy: creatorId,
+    deletedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    payers: split.payers,
+    shares: split.shares,
+    commentCount: 0,
+  };
+
+  return successResponse({ expense }, requestId, 201);
+}
+
+async function updateExpense(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  requestId: string,
+): Promise<Response> {
+  const existing = await db
+    .prepare(`SELECT * FROM split_expenses WHERE id = ? AND org_id = ? AND deleted_at IS NULL`)
+    .bind(expenseId, orgUuid)
+    .first<ExpenseRow>();
+  if (!existing) {
+    return errorResponse("not_found", "Expense not found", 404, requestId);
+  }
+
+  let body: UpdateSplitExpenseRequest;
+  try {
+    body = (await request.json()) as UpdateSplitExpenseRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  const description =
+    typeof body.description === "string" && body.description.trim()
+      ? body.description.trim().slice(0, 200)
+      : existing.description;
+  const category =
+    body.category && VALID_CATEGORIES.has(body.category) ? body.category : existing.category;
+  const currency = normalizeCurrency(body.currency, existing.currency);
+  const amountCents = body.amountCents ?? existing.amount_cents;
+  const splitMethod =
+    body.splitMethod && VALID_METHODS.has(body.splitMethod)
+      ? body.splitMethod
+      : existing.split_method;
+  const expenseDate =
+    typeof body.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.expenseDate)
+      ? body.expenseDate
+      : existing.expense_date;
+  const notes = body.notes !== undefined ? body.notes : existing.notes;
+  const receiptUrl = body.receiptUrl !== undefined ? body.receiptUrl : existing.receipt_url;
+  const now = new Date().toISOString();
+
+  const statements: D1PreparedStatement[] = [];
+  let primaryPayerUserId = existing.paid_by_user_id;
+
+  if (body.participants || body.amountCents !== undefined || body.payers || body.paidByUserId) {
+    const [existingHydrated] = await hydrateExpenses(db, [existing]);
+    const participants =
+      body.participants ??
+      existingHydrated!.shares.map((s) => ({
+        userId: s.userId,
+        exactCents: s.owedCents,
+      }));
+    const split = computeExpenseSplit(
+      amountCents,
+      splitMethod,
+      participants,
+      body.payers ?? (body.paidByUserId ? undefined : existingHydrated!.payers),
+      body.paidByUserId ?? existing.paid_by_user_id,
+    );
+    if (!split.ok) {
+      return validationError(requestId, { [split.field]: [split.message] });
+    }
+    primaryPayerUserId = split.primaryPayerUserId;
+
+    statements.push(
+      db.prepare(`DELETE FROM split_expense_payers WHERE expense_id = ?`).bind(expenseId),
+      db.prepare(`DELETE FROM split_expense_shares WHERE expense_id = ?`).bind(expenseId),
+    );
+    for (const p of split.payers) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO split_expense_payers (id, org_id, expense_id, user_id, paid_cents) VALUES (?, ?, ?, ?, ?)`,
+          )
+          .bind(prefixedId("epr"), orgUuid, expenseId, p.userId, p.paidCents),
+      );
+    }
+    for (const s of split.shares) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents, share_input) VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(prefixedId("esh"), orgUuid, expenseId, s.userId, s.owedCents, s.shareInput),
+      );
+    }
+  }
+
+  statements.unshift(
+    db
+      .prepare(
+        `UPDATE split_expenses
+         SET description = ?, category = ?, currency = ?, amount_cents = ?, split_method = ?,
+             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, updated_at = ?
+         WHERE id = ? AND org_id = ?`,
+      )
+      .bind(
+        description,
+        category,
+        currency,
+        amountCents,
+        splitMethod,
+        primaryPayerUserId,
+        expenseDate,
+        notes,
+        receiptUrl,
+        now,
+        expenseId,
+        orgUuid,
+      ),
+  );
+
+  await db.batch(statements);
+  return getExpense(db, orgUuid, expenseId, requestId);
+}
+
+async function deleteOrRestoreExpense(
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  restore: boolean,
+  requestId: string,
+): Promise<Response> {
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(
+      `UPDATE split_expenses SET deleted_at = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
+    )
+    .bind(restore ? null : now, now, expenseId, orgUuid)
+    .run();
+  if ((res.meta?.changes ?? 0) === 0) {
+    return errorResponse("not_found", "Expense not found", 404, requestId);
+  }
+  return getExpense(db, orgUuid, expenseId, requestId);
+}
+
+// ── Comments ────────────────────────────────────────────────────────────────
+
+async function listComments(
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  requestId: string,
+): Promise<Response> {
+  const res = await db
+    .prepare(
+      `SELECT id, expense_id, author_user_id, author_name, body, created_at
+       FROM split_comments WHERE org_id = ? AND expense_id = ? ORDER BY created_at ASC`,
+    )
+    .bind(orgUuid, expenseId)
+    .all<CommentRow>();
+  return successResponse({ comments: (res.results ?? []).map(mapComment) }, requestId);
+}
+
+async function createComment(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  expenseId: string,
+  actor: ActorContext,
+  actorDisplayName: string,
+  requestId: string,
+): Promise<Response> {
+  const exp = await db
+    .prepare(`SELECT id FROM split_expenses WHERE id = ? AND org_id = ?`)
+    .bind(expenseId, orgUuid)
+    .first<{ id: string }>();
+  if (!exp) {
+    return errorResponse("not_found", "Expense not found", 404, requestId);
+  }
+
+  let body: CreateSplitCommentRequest;
+  try {
+    body = (await request.json()) as CreateSplitCommentRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (!body || typeof body.body !== "string" || !body.body.trim() || body.body.length > 1000) {
+    return validationError(requestId, { body: ["Comment body must be 1 to 1000 characters"] });
+  }
+
+  const commentId = prefixedId("cmt");
+  const now = new Date().toISOString();
+  const authorName = body.authorName?.trim() || actorDisplayName;
+
+  await db
+    .prepare(
+      `INSERT INTO split_comments (id, org_id, expense_id, author_user_id, author_name, body, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(commentId, orgUuid, expenseId, actor.subjectId, authorName, body.body.trim(), now)
+    .run();
+
+  const comment: SplitComment = {
+    id: commentId,
+    expenseId,
+    authorUserId: actor.subjectId,
+    authorName,
+    body: body.body.trim(),
+    createdAt: now,
+  };
+  return successResponse({ comment }, requestId, 201);
+}
+
+// ── Balances & Settlements ──────────────────────────────────────────────────
+
+async function getGroupBalances(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  requestId: string,
+): Promise<Response> {
+  const group = await db
+    .prepare(`SELECT * FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<GroupRow>();
+  if (!group) {
+    return errorResponse("not_found", "Group not found", 404, requestId);
+  }
+
+  const [membersRes, expensesRes, settlementsRes] = await Promise.all([
+    db
+      .prepare(`SELECT * FROM split_group_members WHERE group_id = ? ORDER BY joined_at ASC`)
+      .bind(groupId)
+      .all<MemberRow>(),
+    db
+      .prepare(
+        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`,
+      )
+      .bind(orgUuid, groupId)
+      .all<ExpenseRow>(),
+    db
+      .prepare(
+        `SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`,
+      )
+      .bind(orgUuid, groupId)
+      .all<SettlementRow>(),
+  ]);
+
+  const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
+  const settlements = (settlementsRes.results ?? []).map(mapSettlement);
+
+  const netByCurrency = computeNetBalancesByCurrency(expenses, settlements);
+  const transfers = simplifyDebts(netByCurrency);
+
+  const totalSpentMap = new Map<string, number>();
+  for (const e of expenses) {
+    totalSpentMap.set(e.currency, (totalSpentMap.get(e.currency) ?? 0) + e.amountCents);
+  }
+
+  const memberMeta = new Map<string, { displayName: string; avatarColor: string }>();
+  for (const m of membersRes.results ?? []) {
+    memberMeta.set(m.user_id, { displayName: m.display_name, avatarColor: m.avatar_color });
+  }
+  for (const userMap of netByCurrency.values()) {
+    for (const userId of userMap.keys()) {
+      if (!memberMeta.has(userId)) {
+        memberMeta.set(userId, { displayName: userId, avatarColor: pickColor(userId) });
+      }
+    }
+  }
+
+  const members: MemberBalance[] = [...memberMeta.entries()].map(([userId, meta]) => {
+    const balances: CurrencyAmount[] = [];
+    for (const [currency, userMap] of netByCurrency.entries()) {
+      const amountCents = userMap.get(userId) ?? 0;
+      if (amountCents !== 0) {
+        balances.push({ currency, amountCents });
+      }
+    }
+    return {
+      userId,
+      displayName: meta.displayName,
+      avatarColor: meta.avatarColor,
+      balances,
+    };
+  });
+
+  const payload: GroupBalancesResponse = {
+    groupId,
+    simplifyDebts: group.simplify_debts === 1,
+    members,
+    transfers,
+    totalSpent: [...totalSpentMap.entries()].map(([currency, amountCents]) => ({
+      currency,
+      amountCents,
+    })),
+  };
+
+  return successResponse(payload, requestId);
+}
+
+async function getOrgBalances(
+  db: D1Database,
+  orgUuid: string,
+  actorUserId: string,
+  requestId: string,
+): Promise<Response> {
+  const [groupsRes, membersRes, expensesRes, settlementsRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT * FROM split_groups WHERE org_id = ? AND archived_at IS NULL ORDER BY created_at DESC`,
+      )
+      .bind(orgUuid)
+      .all<GroupRow>(),
+    db
+      .prepare(`SELECT * FROM split_group_members WHERE org_id = ?`)
+      .bind(orgUuid)
+      .all<MemberRow>(),
+    db
+      .prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid)
+      .all<ExpenseRow>(),
+    db
+      .prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL`)
+      .bind(orgUuid)
+      .all<SettlementRow>(),
+  ]);
+
+  const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
+  const settlements = (settlementsRes.results ?? []).map(mapSettlement);
+
+  const memberInfo = new Map<
+    string,
+    { displayName: string; email: string | null; avatarColor: string; sharedGroupIds: Set<string> }
+  >();
+  const memberCountByGroup = new Map<string, number>();
+
+  for (const m of membersRes.results ?? []) {
+    memberCountByGroup.set(m.group_id, (memberCountByGroup.get(m.group_id) ?? 0) + 1);
+    const existing = memberInfo.get(m.user_id);
+    if (existing) {
+      existing.sharedGroupIds.add(m.group_id);
+    } else {
+      memberInfo.set(m.user_id, {
+        displayName: m.display_name,
+        email: m.email,
+        avatarColor: m.avatar_color,
+        sharedGroupIds: new Set([m.group_id]),
+      });
+    }
+  }
+
+  // Group-level summaries
+  const groupSummaries = (groupsRes.results ?? []).map((g) => {
+    const gExps = expenses.filter((e) => e.groupId === g.id);
+    const gStls = settlements.filter((s) => s.groupId === g.id);
+    const gNet = computeNetBalancesByCurrency(gExps, gStls);
+    const actorBalances: CurrencyAmount[] = [];
+    for (const [currency, uMap] of gNet.entries()) {
+      const val = uMap.get(actorUserId) ?? 0;
+      if (val !== 0) actorBalances.push({ currency, amountCents: val });
+    }
+    const spentMap = new Map<string, number>();
+    for (const e of gExps) {
+      spentMap.set(e.currency, (spentMap.get(e.currency) ?? 0) + e.amountCents);
+    }
+    return {
+      groupId: g.id,
+      name: g.name,
+      type: g.type,
+      icon: g.icon,
+      defaultCurrency: g.default_currency,
+      memberCount: memberCountByGroup.get(g.id) ?? 0,
+      actorBalances,
+      totalSpent: [...spentMap.entries()].map(([currency, amountCents]) => ({
+        currency,
+        amountCents,
+      })),
+    };
+  });
+
+  // Overall org-wide simplified transfers to derive friend balances
+  const allNet = computeNetBalancesByCurrency(expenses, settlements);
+  const allTransfers = simplifyDebts(allNet);
+
+  const overallBalances: CurrencyAmount[] = [];
+  const youOwe: CurrencyAmount[] = [];
+  const youAreOwed: CurrencyAmount[] = [];
+
+  for (const [currency, uMap] of allNet.entries()) {
+    const actorNet = uMap.get(actorUserId) ?? 0;
+    if (actorNet !== 0) {
+      overallBalances.push({ currency, amountCents: actorNet });
+    }
+  }
+
+  const friendBalances = new Map<string, Map<string, number>>();
+  const addFriendBalance = (friendId: string, currency: string, delta: number) => {
+    if (friendId === actorUserId) return;
+    let map = friendBalances.get(friendId);
+    if (!map) {
+      map = new Map<string, number>();
+      friendBalances.set(friendId, map);
+    }
+    map.set(currency, (map.get(currency) ?? 0) + delta);
+  };
+
+  for (const t of allTransfers) {
+    if (t.toUserId === actorUserId) {
+      addFriendBalance(t.fromUserId, t.currency, t.amountCents);
+    } else if (t.fromUserId === actorUserId) {
+      addFriendBalance(t.toUserId, t.currency, -t.amountCents);
+    }
+  }
+
+  // Ensure every known group member appears in friends list
+  const friends: FriendSummary[] = [];
+  const friendIds = new Set<string>([...memberInfo.keys(), ...friendBalances.keys()]);
+  friendIds.delete(actorUserId);
+
+  const owedTotals = new Map<string, number>();
+  const oweTotals = new Map<string, number>();
+
+  for (const friendId of friendIds) {
+    const info = memberInfo.get(friendId);
+    const balMap = friendBalances.get(friendId) ?? new Map<string, number>();
+    const netBalances: CurrencyAmount[] = [];
+    for (const [currency, amountCents] of balMap.entries()) {
+      if (amountCents !== 0) {
+        netBalances.push({ currency, amountCents });
+        if (amountCents > 0) {
+          owedTotals.set(currency, (owedTotals.get(currency) ?? 0) + amountCents);
+        } else {
+          oweTotals.set(currency, (oweTotals.get(currency) ?? 0) + -amountCents);
+        }
+      }
+    }
+    friends.push({
+      userId: friendId,
+      displayName: info?.displayName ?? friendId,
+      email: info?.email ?? null,
+      avatarColor: info?.avatarColor ?? pickColor(friendId),
+      netBalances,
+      sharedGroupIds: info ? [...info.sharedGroupIds] : [],
+    });
+  }
+
+  for (const [currency, amountCents] of owedTotals.entries()) {
+    youAreOwed.push({ currency, amountCents });
+  }
+  for (const [currency, amountCents] of oweTotals.entries()) {
+    youOwe.push({ currency, amountCents });
+  }
+
+  const payload: OrgBalancesResponse = {
+    actorUserId,
+    overallBalances,
+    youOwe,
+    youAreOwed,
+    friends,
+    groups: groupSummaries,
+  };
+
+  return successResponse(payload, requestId);
+}
+
+async function listSettlements(
+  url: URL,
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  const groupId = url.searchParams.get("groupId");
+  const res = groupId
+    ? await db
+        .prepare(
+          `SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC`,
+        )
+        .bind(orgUuid, groupId)
+        .all<SettlementRow>()
+    : await db
+        .prepare(
+          `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 100`,
+        )
+        .bind(orgUuid)
+        .all<SettlementRow>();
+
+  return successResponse({ settlements: (res.results ?? []).map(mapSettlement) }, requestId);
+}
+
+async function createSettlement(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateSplitSettlementRequest;
+  try {
+    body = (await request.json()) as CreateSplitSettlementRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (
+    !body ||
+    typeof body.fromUserId !== "string" ||
+    !body.fromUserId.trim() ||
+    typeof body.toUserId !== "string" ||
+    !body.toUserId.trim() ||
+    body.fromUserId === body.toUserId
+  ) {
+    return validationError(requestId, {
+      fromUserId: ["fromUserId and toUserId must be distinct non-empty user IDs"],
+    });
+  }
+
+  if (!Number.isInteger(body.amountCents) || body.amountCents <= 0) {
+    return validationError(requestId, {
+      amountCents: ["amountCents must be a positive integer"],
+    });
+  }
+
+  const currency = normalizeCurrency(body.currency, "USD");
+  const paymentMethod: SettlementPaymentMethod =
+    body.paymentMethod && VALID_PAYMENT_METHODS.has(body.paymentMethod)
+      ? body.paymentMethod
+      : "cash";
+  const settledAt = body.settledAt ?? new Date().toISOString();
+  const id = prefixedId("stl");
+  const creatorId = actor.subjectId;
+
+  await db
+    .prepare(
+      `INSERT INTO split_settlements (id, org_id, group_id, from_user_id, to_user_id, currency, amount_cents, payment_method, note, settled_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      orgUuid,
+      body.groupId ?? null,
+      body.fromUserId.trim(),
+      body.toUserId.trim(),
+      currency,
+      body.amountCents,
+      paymentMethod,
+      body.note ?? null,
+      settledAt,
+      creatorId,
+    )
+    .run();
+
+  const settlement: SplitSettlement = {
+    id,
+    orgId: orgPublicId(orgUuid),
+    groupId: body.groupId ?? null,
+    fromUserId: body.fromUserId.trim(),
+    toUserId: body.toUserId.trim(),
+    currency,
+    amountCents: body.amountCents,
+    paymentMethod,
+    note: body.note ?? null,
+    settledAt,
+    createdBy: creatorId,
+  };
+  return successResponse({ settlement }, requestId, 201);
+}
+
+async function deleteSettlement(
+  db: D1Database,
+  orgUuid: string,
+  settlementId: string,
+  requestId: string,
+): Promise<Response> {
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(`UPDATE split_settlements SET deleted_at = ? WHERE id = ? AND org_id = ?`)
+    .bind(now, settlementId, orgUuid)
+    .run();
+  if ((res.meta?.changes ?? 0) === 0) {
+    return errorResponse("not_found", "Settlement not found", 404, requestId);
+  }
+  return successResponse({ deleted: true, id: settlementId }, requestId);
+}
+
+// ── Activity ────────────────────────────────────────────────────────────────
+
+async function listActivity(
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  const [groupsRes, membersRes, expensesRes, settlementsRes, commentsRes] = await Promise.all([
+    db.prepare(`SELECT id, name FROM split_groups WHERE org_id = ?`).bind(orgUuid).all<{ id: string; name: string }>(),
+    db.prepare(`SELECT user_id, display_name FROM split_group_members WHERE org_id = ?`).bind(orgUuid).all<{ user_id: string; display_name: string }>(),
+    db
+      .prepare(
+        `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
+      )
+      .bind(orgUuid)
+      .all<ExpenseRow>(),
+    db
+      .prepare(
+        `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 50`,
+      )
+      .bind(orgUuid)
+      .all<SettlementRow>(),
+    db
+      .prepare(
+        `SELECT * FROM split_comments WHERE org_id = ? ORDER BY created_at DESC LIMIT 50`,
+      )
+      .bind(orgUuid)
+      .all<CommentRow>(),
+  ]);
+
+  const groupNames = new Map<string, string>();
+  for (const g of groupsRes.results ?? []) groupNames.set(g.id, g.name);
+
+  const userNames = new Map<string, string>();
+  for (const m of membersRes.results ?? []) userNames.set(m.user_id, m.display_name);
+
+  const items: SplitActivityItem[] = [];
+
+  for (const e of expensesRes.results ?? []) {
+    const actorName = userNames.get(e.created_by) ?? "Someone";
+    const gName = e.group_id ? groupNames.get(e.group_id) ?? null : null;
+    items.push({
+      id: `act_${e.id}`,
+      kind: "expense",
+      groupId: e.group_id,
+      groupName: gName,
+      expenseId: e.id,
+      title: `${actorName} added "${e.description}"`,
+      subtitle: gName ? `in ${gName}` : "1:1 expense",
+      currency: e.currency,
+      amountCents: e.amount_cents,
+      actorUserId: e.created_by,
+      actorName,
+      createdAt: e.created_at,
+    });
+  }
+
+  for (const s of settlementsRes.results ?? []) {
+    const fromName = userNames.get(s.from_user_id) ?? s.from_user_id;
+    const toName = userNames.get(s.to_user_id) ?? s.to_user_id;
+    const gName = s.group_id ? groupNames.get(s.group_id) ?? null : null;
+    items.push({
+      id: `act_${s.id}`,
+      kind: "settlement",
+      groupId: s.group_id,
+      groupName: gName,
+      expenseId: null,
+      title: `${fromName} paid ${toName}`,
+      subtitle: gName ? `Settled in ${gName} via ${s.payment_method}` : `Settled via ${s.payment_method}`,
+      currency: s.currency,
+      amountCents: s.amount_cents,
+      actorUserId: s.created_by,
+      actorName: fromName,
+      createdAt: s.settled_at,
+    });
+  }
+
+  for (const c of commentsRes.results ?? []) {
+    items.push({
+      id: `act_${c.id}`,
+      kind: "comment",
+      groupId: null,
+      groupName: null,
+      expenseId: c.expense_id,
+      title: `${c.author_name} commented`,
+      subtitle: c.body,
+      currency: null,
+      amountCents: null,
+      actorUserId: c.author_user_id,
+      actorName: c.author_name,
+      createdAt: c.created_at,
+    });
+  }
+
+  items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return successResponse({ items: items.slice(0, 80) }, requestId);
+}
+
+// ── Recurring ───────────────────────────────────────────────────────────────
+
+async function listRecurring(
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  const res = await db
+    .prepare(`SELECT * FROM split_recurring_rules WHERE org_id = ? ORDER BY created_at DESC`)
+    .bind(orgUuid)
+    .all<RecurringRow>();
+  return successResponse({ rules: (res.results ?? []).map(mapRecurring) }, requestId);
+}
+
+async function createRecurring(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateRecurringRuleRequest;
+  try {
+    body = (await request.json()) as CreateRecurringRuleRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+
+  if (!body || !body.description?.trim() || !VALID_CADENCES.has(body.cadence)) {
+    return validationError(requestId, {
+      cadence: ["Valid description and cadence (weekly|biweekly|monthly|yearly) are required"],
+    });
+  }
+
+  const tpl = body.expenseTemplate;
+  if (!tpl || !Number.isInteger(tpl.amountCents) || tpl.amountCents <= 0) {
+    return validationError(requestId, { expenseTemplate: ["Valid expenseTemplate with positive amountCents is required"] });
+  }
+
+  const id = prefixedId("rec");
+  const now = new Date().toISOString();
+  const currency = normalizeCurrency(tpl.currency, "USD");
+  const nextRunDate = /^\d{4}-\d{2}-\d{2}$/.test(body.nextRunDate)
+    ? body.nextRunDate
+    : todayIsoDate();
+  const creatorId = actor.subjectId;
+
+  await db
+    .prepare(
+      `INSERT INTO split_recurring_rules (id, org_id, group_id, description, currency, amount_cents, template_json, cadence, next_run_date, active, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    )
+    .bind(
+      id,
+      orgUuid,
+      body.groupId ?? tpl.groupId ?? null,
+      body.description.trim().slice(0, 200),
+      currency,
+      tpl.amountCents,
+      JSON.stringify(tpl),
+      body.cadence,
+      nextRunDate,
+      creatorId,
+      now,
+      now,
+    )
+    .run();
+
+  const rule: SplitRecurringRule = {
+    id,
+    orgId: orgPublicId(orgUuid),
+    groupId: body.groupId ?? tpl.groupId ?? null,
+    description: body.description.trim().slice(0, 200),
+    currency,
+    amountCents: tpl.amountCents,
+    cadence: body.cadence,
+    nextRunDate,
+    active: true,
+    createdBy: creatorId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  return successResponse({ rule }, requestId, 201);
+}
+
+async function updateRecurring(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  ruleId: string,
+  requestId: string,
+): Promise<Response> {
+  const existing = await db
+    .prepare(`SELECT * FROM split_recurring_rules WHERE id = ? AND org_id = ?`)
+    .bind(ruleId, orgUuid)
+    .first<RecurringRow>();
+  if (!existing) {
+    return errorResponse("not_found", "Recurring rule not found", 404, requestId);
+  }
+  let body: { active?: boolean; nextRunDate?: string };
+  try {
+    body = (await request.json()) as { active?: boolean; nextRunDate?: string };
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const active = typeof body.active === "boolean" ? (body.active ? 1 : 0) : existing.active;
+  const nextRunDate =
+    typeof body.nextRunDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.nextRunDate)
+      ? body.nextRunDate
+      : existing.next_run_date;
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE split_recurring_rules SET active = ?, next_run_date = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
+    )
+    .bind(active, nextRunDate, now, ruleId, orgUuid)
+    .run();
+
+  const updated = await db
+    .prepare(`SELECT * FROM split_recurring_rules WHERE id = ? AND org_id = ?`)
+    .bind(ruleId, orgUuid)
+    .first<RecurringRow>();
+  return successResponse({ rule: mapRecurring(updated!) }, requestId);
+}
+
+// ── Export ──────────────────────────────────────────────────────────────────
+
+async function exportLedger(
+  url: URL,
+  db: D1Database,
+  orgUuid: string,
+  requestId: string,
+): Promise<Response> {
+  const format = url.searchParams.get("format") === "csv" ? "csv" : "json";
+  const groupId = url.searchParams.get("groupId");
+
+  const expRes = groupId
+    ? await db
+        .prepare(
+          `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC`,
+        )
+        .bind(orgUuid, groupId)
+        .all<ExpenseRow>()
+    : await db
+        .prepare(
+          `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC`,
+        )
+        .bind(orgUuid)
+        .all<ExpenseRow>();
+
+  const stlRes = groupId
+    ? await db
+        .prepare(
+          `SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC`,
+        )
+        .bind(orgUuid, groupId)
+        .all<SettlementRow>()
+    : await db
+        .prepare(
+          `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC`,
+        )
+        .bind(orgUuid)
+        .all<SettlementRow>();
+
+  const expenses = await hydrateExpenses(db, expRes.results ?? []);
+  const settlements = (stlRes.results ?? []).map(mapSettlement);
+
+  if (format === "csv") {
+    const lines = [
+      "Date,Type,Description,Category,Currency,Amount,PaidBy,SplitMethod",
+      ...expenses.map((e) =>
+        [
+          e.expenseDate,
+          "expense",
+          `"${e.description.replace(/"/g, '""')}"`,
+          e.category,
+          e.currency,
+          (e.amountCents / 100).toFixed(2),
+          e.paidByUserId,
+          e.splitMethod,
+        ].join(","),
+      ),
+      ...settlements.map((s) =>
+        [
+          s.settledAt.slice(0, 10),
+          "settlement",
+          `"${s.fromUserId} paid ${s.toUserId}"`,
+          s.paymentMethod,
+          s.currency,
+          (s.amountCents / 100).toFixed(2),
+          s.fromUserId,
+          "settlement",
+        ].join(","),
+      ),
+    ];
+    return new Response(lines.join("\n"), {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="opensplit-ledger.csv"`,
+        "x-request-id": requestId,
+      },
+    });
+  }
+
+  return successResponse({ exportedAt: new Date().toISOString(), expenses, settlements }, requestId);
+}

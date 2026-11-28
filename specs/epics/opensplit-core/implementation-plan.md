@@ -2,7 +2,7 @@
 
 Milestones land in order. Each is one task and one pull request, landed with `orun pr land` (or `gh pr merge --squash` when all checks are green). A milestone is marked ✅ here when its "done when" list is true, and recorded in `IMPLEMENTATION-STATUS.md`.
 
-## OS0 — the spec
+## OS0 — the spec ✅
 
 This doc set (`specs/epics/opensplit-core/`) and `tasks/OS-1.TaskContract.yaml`, merged to `main` and attached to the epic.
 
@@ -10,7 +10,7 @@ This doc set (`specs/epics/opensplit-core/`) and `tasks/OS-1.TaskContract.yaml`,
 - all five epic documents and `tasks/OS-1.TaskContract.yaml` are on `main`
 - `task_get opensplit-core` shows the epic and milestones OS0–OS3 and `OS-1` reads `done`
 
-## OS1 — Expense ledger, splits & debt simplification API
+## OS1 — Expense ledger, splits & debt simplification API ✅
 
 Adds the numbered D1 migration in `packages/db` (groups, members, expenses, payers, shares, settlements, comments, recurring rules), shared wire types and validation schemas in `packages/contracts`, SDK methods in `packages/sdk`, integer-cent split calculation + greedy min-cash-flow debt simplification + full CRUD/balance/settle/comment routes in `apps/projects-worker`, and edge routing in `apps/api-edge`.
 
