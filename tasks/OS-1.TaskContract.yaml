@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Land the opensplit-core grand epic design doc set and initial task contract on main.
+  affects:
+    - specs/epics/opensplit-core/**
+    - tasks/OS-1.TaskContract.yaml
+  doneWhen:
+    - All five epic documents (README.md, design.md, implementation-plan.md, risks-and-open-questions.md, IMPLEMENTATION-STATUS.md) exist under specs/epics/opensplit-core/
+    - tasks/OS-1.TaskContract.yaml is committed and attached to task OS-1
+    - PR passes all checks and merges to main
+  gates: []
