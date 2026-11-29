@@ -1,4 +1,11 @@
 import type {
+  ListSplitNotificationsResponse,
+  MarkSplitNotificationsReadRequest,
+  MarkSplitNotificationsReadResponse,
+  SplitNotificationPreferences,
+  SplitNotificationPreferencesResponse,
+  SendSplitReminderRequest,
+  SendSplitReminderResponse,
   ListSplitPaymentHandlesResponse,
   SplitPaymentHandle,
   JoinSplitInviteRequest,
@@ -465,6 +472,61 @@ export class SplitsClient {
   ): Promise<{ handle: SplitPaymentHandle | null }> {
     return this.transport.request<{ handle: SplitPaymentHandle | null }>(
       { method: "PUT", path: `${this.base(orgId)}/payment-handles/${encodeURIComponent(userId)}`, body: { upiId } },
+      opts,
+    );
+  }
+
+  /** The caller's inbox across every org, newest first. */
+  listNotifications(
+    orgId: string,
+    query: { limit?: number; cursor?: string } = {},
+    opts: RequestOptions = {},
+  ): Promise<ListSplitNotificationsResponse> {
+    const params = new URLSearchParams();
+    if (query.limit) params.set("limit", String(query.limit));
+    if (query.cursor) params.set("cursor", query.cursor);
+    const qs = params.toString();
+    return this.transport.request<ListSplitNotificationsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/notifications${qs ? `?${qs}` : ""}` },
+      opts,
+    );
+  }
+
+  /** Mark some (ids) or all of the caller's notifications read. */
+  markNotificationsRead(
+    orgId: string,
+    body: MarkSplitNotificationsReadRequest,
+    opts: RequestOptions = {},
+  ): Promise<MarkSplitNotificationsReadResponse> {
+    return this.transport.request<MarkSplitNotificationsReadResponse>(
+      { method: "POST", path: `${this.base(orgId)}/notifications/read`, body },
+      opts,
+    );
+  }
+
+  getNotificationPreferences(orgId: string, opts: RequestOptions = {}): Promise<SplitNotificationPreferencesResponse> {
+    return this.transport.request<SplitNotificationPreferencesResponse>(
+      { method: "GET", path: `${this.base(orgId)}/notification-preferences` },
+      opts,
+    );
+  }
+
+  /** Change some preferences; answers with the full set. */
+  setNotificationPreferences(
+    orgId: string,
+    preferences: Partial<SplitNotificationPreferences>,
+    opts: RequestOptions = {},
+  ): Promise<SplitNotificationPreferencesResponse> {
+    return this.transport.request<SplitNotificationPreferencesResponse>(
+      { method: "PUT", path: `${this.base(orgId)}/notification-preferences`, body: { preferences } },
+      opts,
+    );
+  }
+
+  /** Nudge someone about money they owe you. */
+  sendReminder(orgId: string, body: SendSplitReminderRequest, opts: RequestOptions = {}): Promise<SendSplitReminderResponse> {
+    return this.transport.request<SendSplitReminderResponse>(
+      { method: "POST", path: `${this.base(orgId)}/reminders`, body },
       opts,
     );
   }

@@ -255,5 +255,14 @@ export const manifest: MigrationManifest = {
       description:
         "Profile pictures: identity_users.avatar_url (nullable TEXT; an https URL or a small image data URL, validated in code). Additive",
     },
+    {
+      id: "280_opensplit_notifications",
+      context: "projects",
+      path: "280_opensplit_notifications/up.sql",
+      checksum:
+        "7c6c91b95d1da61b6ccba4fe67b4aa0288cff86b946e6f8b2e01ca734a93c03e",
+      description:
+        "SplitEco in-app notifications — split_notifications (per recipient user, across orgs, 90-day retention) and split_notification_preferences",
+    },
   ],
 };

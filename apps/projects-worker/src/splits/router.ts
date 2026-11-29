@@ -57,6 +57,44 @@ import {
   computeNetBalancesByCurrency,
   simplifyDebts,
 } from "./math.js";
+import {
+  getNotificationPreferences,
+  listNotifications,
+  markNotificationsRead,
+  notifyExpense,
+  notifyExpenseComment,
+  notifyMemberAdded,
+  notifyPayment,
+  notifySettlementComment,
+  sendReminder,
+  setNotificationPreferences,
+} from "./notifications.js";
+
+/**
+ * Run a notification side effect after a successful write, reading the
+ * handler's own response. Notifications never fail (or change) the write.
+ */
+async function afterOk(
+  res: Response,
+  fn: (data: Record<string, any>) => Promise<void>, // eslint-disable-line @typescript-eslint/no-explicit-any
+): Promise<Response> {
+  if (res.status >= 300) return res;
+  try {
+    const json = (await res.clone().json()) as { data?: Record<string, unknown> };
+    if (json.data) await fn(json.data);
+  } catch (err) {
+    console.warn("splits: notification failed", err);
+  }
+  return res;
+}
+
+async function memberIds(db: D1Database, orgUuid: string, groupId: string): Promise<Set<string>> {
+  const res = await db
+    .prepare(`SELECT user_id FROM split_group_members WHERE org_id = ? AND group_id = ?`)
+    .bind(orgUuid, groupId)
+    .all<{ user_id: string }>();
+  return new Set((res.results ?? []).map((r) => r.user_id));
+}
 
 const AVATAR_PALETTE = [
   "#1CC29F",
@@ -462,13 +500,43 @@ export async function handleSplitsRoute(
   const actorEmail = request.headers.get("x-actor-email") ?? null;
   const actorDisplayName = actorEmail ? actorEmail.split("@")[0]! : "You";
 
+  // ── Notifications (the caller's inbox, across every org) ───────────────
+  if (subPath === "/notifications") {
+    if (request.method === "GET") return listNotifications(url, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/notifications/read") {
+    if (request.method === "POST") return markNotificationsRead(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/notification-preferences") {
+    if (request.method === "GET") return getNotificationPreferences(db, actor, requestId);
+    if (request.method === "PUT") return setNotificationPreferences(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/reminders") {
+    if (request.method === "POST") return sendReminder(request, db, orgUuid, actor, actorDisplayName, requestId);
+    return methodNotAllowed(requestId);
+  }
+
   // ── Groups ─────────────────────────────────────────────────────────────
   if (subPath === "/groups") {
     if (request.method === "GET") {
       return listGroups(db, orgUuid, requestId);
     }
     if (request.method === "POST") {
-      return createGroup(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId);
+      return afterOk(
+        await createGroup(request, db, orgUuid, actor, actorDisplayName, actorEmail, requestId),
+        (d) =>
+          notifyMemberAdded(
+            db,
+            orgUuid,
+            d.group.id,
+            (d.group.members as SplitGroupMember[]).map((m) => m.userId),
+            actor,
+            actorDisplayName,
+          ),
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -504,7 +572,18 @@ export async function handleSplitsRoute(
   const groupMembersMatch = subPath.match(/^\/groups\/([^/]+)\/members$/);
   if (groupMembersMatch) {
     if (request.method === "POST") {
-      return addGroupMember(request, db, orgUuid, groupMembersMatch[1]!, requestId);
+      const groupId = groupMembersMatch[1]!;
+      const before = await memberIds(db, orgUuid, groupId);
+      return afterOk(await addGroupMember(request, db, orgUuid, groupId, requestId), (d) =>
+        notifyMemberAdded(
+          db,
+          orgUuid,
+          groupId,
+          (d.group.members as SplitGroupMember[]).map((m) => m.userId).filter((u) => !before.has(u)),
+          actor,
+          actorDisplayName,
+        ),
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -577,7 +656,9 @@ export async function handleSplitsRoute(
       return listExpenses(url, db, orgUuid, requestId);
     }
     if (request.method === "POST") {
-      return createExpense(request, db, orgUuid, actor, requestId);
+      return afterOk(await createExpense(request, db, orgUuid, actor, requestId), (d) =>
+        notifyExpense(db, orgUuid, "expense_added", d.expense, actor, actorDisplayName),
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -589,7 +670,9 @@ export async function handleSplitsRoute(
       return listComments(db, orgUuid, expenseId, requestId);
     }
     if (request.method === "POST") {
-      return createComment(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId);
+      return afterOk(await createComment(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId), (d) =>
+        notifyExpenseComment(db, orgUuid, expenseId, d.comment.body, actor, d.comment.authorName),
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -607,11 +690,15 @@ export async function handleSplitsRoute(
       return getExpense(db, orgUuid, expenseId, requestId);
     }
     if (request.method === "PATCH") {
-      return updateExpense(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId);
+      return afterOk(await updateExpense(request, db, orgUuid, expenseId, actor, actorDisplayName, requestId), (d) =>
+        notifyExpense(db, orgUuid, "expense_updated", d.expense, actor, actorDisplayName),
+      );
     }
     if (request.method === "DELETE") {
       const restore = url.searchParams.get("restore") === "1";
-      return deleteOrRestoreExpense(db, orgUuid, expenseId, restore, requestId);
+      const res = await deleteOrRestoreExpense(db, orgUuid, expenseId, restore, requestId);
+      if (restore) return res;
+      return afterOk(res, (d) => notifyExpense(db, orgUuid, "expense_deleted", d.expense, actor, actorDisplayName));
     }
     return methodNotAllowed(requestId);
   }
@@ -629,7 +716,9 @@ export async function handleSplitsRoute(
       return listSettlements(url, db, orgUuid, requestId);
     }
     if (request.method === "POST") {
-      return createSettlement(request, db, orgUuid, actor, requestId);
+      return afterOk(await createSettlement(request, db, orgUuid, actor, requestId), (d) =>
+        notifyPayment(db, orgUuid, d.settlement, actor, actorDisplayName),
+      );
     }
     return methodNotAllowed(requestId);
   }
@@ -640,14 +729,9 @@ export async function handleSplitsRoute(
       return listSettlementComments(db, orgUuid, settlementCommentsMatch[1]!, requestId);
     }
     if (request.method === "POST") {
-      return createSettlementComment(
-        request,
-        db,
-        orgUuid,
-        settlementCommentsMatch[1]!,
-        actor,
-        actorDisplayName,
-        requestId,
+      return afterOk(
+        await createSettlementComment(request, db, orgUuid, settlementCommentsMatch[1]!, actor, actorDisplayName, requestId),
+        (d) => notifySettlementComment(db, orgUuid, settlementCommentsMatch[1]!, d.comment.body, actor, d.comment.authorName),
       );
     }
     return methodNotAllowed(requestId);
