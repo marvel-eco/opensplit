@@ -80,10 +80,14 @@ describe("environmentFromHost", () => {
     expect(environmentFromHost("acme-cloud-web-console-next-prod.acme-inc.workers.dev:443")).toBe("prod");
   });
 
+  it("reads a custom domain whose first label is the environment", () => {
+    expect(environmentFromHost("stage.spliteco.live")).toBe("stage");
+    expect(environmentFromHost("prod.acme.dev")).toBe("prod");
+  });
+
   it("names nothing for an unknown suffix, a custom domain, or no host", () => {
     expect(environmentFromHost("acme-cloud-web-console-next-dev.acme-inc.workers.dev")).toBeUndefined();
     expect(environmentFromHost("console.acme.dev")).toBeUndefined();
-    expect(environmentFromHost("prod.acme.dev")).toBeUndefined();
     expect(environmentFromHost("127.0.0.1:8787")).toBeUndefined();
     expect(environmentFromHost(null)).toBeUndefined();
   });

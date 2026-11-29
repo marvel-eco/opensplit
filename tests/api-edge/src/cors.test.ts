@@ -310,4 +310,15 @@ describe("api-edge cors", () => {
       expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
     });
   });
+
+describe("several custom domains", () => {
+  const env: Env = { ENVIRONMENT: "stage", CONSOLE_CUSTOM_DOMAIN: "stage.opensplit.app, stage.spliteco.live" };
+  it("allows each listed domain", () => {
+    expect(isAllowedOrigin("https://stage.opensplit.app", env)).toBe(true);
+    expect(isAllowedOrigin("https://stage.spliteco.live", env)).toBe(true);
+  });
+  it("still refuses a domain not on the list", () => {
+    expect(isAllowedOrigin("https://evil.spliteco.live", env)).toBe(false);
+  });
+});
 });
