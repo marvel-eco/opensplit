@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Copy,
   Download,
+  X as XIcon,
   Flag,
   LayoutGrid,
   List,
@@ -75,6 +76,8 @@ import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
+import { Splash } from "./splash";
+import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
@@ -103,6 +106,19 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [showSettled, setShowSettled] = React.useState(false);
   const [oweOpen, setOweOpen] = React.useState(true);
   const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
+  const installApp = useInstallApp();
+  const [installHidden, setInstallHidden] = React.useState(true);
+  React.useEffect(() => {
+    try {
+      setInstallHidden(window.localStorage.getItem("opensplit.installDismissed") === "1");
+    } catch {
+      setInstallHidden(false);
+    }
+  }, []);
+  const startInstall = async () => {
+    const r = await installApp.install();
+    if (r === "instructions") setAccountPage("install");
+  };
   React.useEffect(() => {
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -126,7 +142,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | null
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -932,6 +948,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     >
       <style>{SW_GLOBAL_CSS}</style>
       <MotionConfig reducedMotion="user">
+      <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap"
@@ -1735,6 +1752,33 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
             {/* ── FRIENDS TAB (Splitwise app) ────────────────────── */}
             {activeTab === "friends" && (
               <div>
+                {!installApp.installed && !installHidden && (
+                  <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] py-2 pl-3 pr-1.5">
+                    <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-[9px]" />
+                    <p className="min-w-0 flex-1 text-[14px] leading-tight">
+                      <span className="font-bold">Install OpenSplit</span>
+                      <span className="block text-[12px] text-[var(--sw-muted)]">Opens full screen, like an app</span>
+                    </p>
+                    <button type="button" onClick={() => void startInstall()} className="rounded-full bg-[var(--sw-teal)] px-3 py-1.5 text-[14px] font-bold text-white">
+                      Install
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Not now"
+                      onClick={() => {
+                        setInstallHidden(true);
+                        try {
+                          window.localStorage.setItem("opensplit.installDismissed", "1");
+                        } catch {
+                          // storage blocked
+                        }
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--sw-muted)]"
+                    >
+                      <XIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
                 <HomeInsights
                   me={actorUserId}
                   balances={balances?.overallBalances ?? []}
@@ -1887,6 +1931,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow icon={<IconTile color="#ef4444"><Shield className="h-5 w-5" /></IconTile>} label="Security" onClick={() => (window.location.href = "/account/security")} />
                 </AccountSection>
                 <AccountSection title="More">
+                  {!installApp.installed && (
+                    <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
+                  )}
                   <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About OpenSplit" onClick={() => setAccountPage("about")} />
                   <AccountRow icon={<IconTile color="#64748b"><HomeIcon className="h-5 w-5" /></IconTile>} label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
                 </AccountSection>
@@ -2701,6 +2748,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   currency: "Default currency",
                   about: "About OpenSplit",
                   ai: "AI assistants",
+                  install: "Install OpenSplit",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -2922,6 +2970,8 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "ai" && <AiAssistantsPage />}
+
+              {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
 
               {accountPage === "about" && (
                 <div className="space-y-3 text-[16px] text-[var(--sw-fg-2)]">
@@ -3741,6 +3791,49 @@ function AccountRow({
         <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
       </span>
     </button>
+  );
+}
+
+/** How to install where the browser has no install prompt (iPhone Safari, Firefox…). */
+function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
+  const steps =
+    platform === "ios"
+      ? [
+          ["Tap the Share button", "The square with an arrow, in Safari's toolbar."],
+          ["Choose “Add to Home Screen”", "Scroll the list down if you don't see it."],
+          ["Tap Add", "OpenSplit appears on your home screen and opens full screen."],
+        ]
+      : [
+          ["Open your browser's menu", "The ⋮ or ⋯ button next to the address bar."],
+          ["Choose “Install app” or “Add to Home screen”", "The wording depends on the browser."],
+          ["Confirm", "OpenSplit opens in its own window from then on."],
+        ];
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <img src="/icons/icon-192.png" alt="" className="h-14 w-14 rounded-[14px]" />
+        <div>
+          <p className="text-[16px] font-bold">OpenSplit</p>
+          <p className="text-[14px] text-[var(--sw-muted)]">Full screen, on your home screen, no app store.</p>
+        </div>
+      </div>
+      <ol className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+        {steps.map(([title, body], i) => (
+          <li key={title} className="flex gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[12px] font-bold text-white">
+              {i + 1}
+            </span>
+            <span>
+              <span className="block text-[16px]">{title}</span>
+              <span className="block text-[12px] text-[var(--sw-muted)]">{body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {platform === "ios" && (
+        <p className="text-[12px] text-[var(--sw-muted)]">On iPhone this only works in Safari. In Chrome or another app, open this page in Safari first.</p>
+      )}
+    </div>
   );
 }
 

@@ -12,12 +12,19 @@ export function GET(): Response {
     name: `${config.productName}`,
     short_name: config.productName,
     description: "Open-source expense splitting with simplified debts and native mobile & web experience.",
+    id: "/",
     start_url: "/orgs",
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#1CC29F",
+    theme_color: "#ffffff",
     orientation: "portrait-primary",
+    categories: ["finance", "productivity"],
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
   return new Response(JSON.stringify(manifest, null, 2), {
     headers: { "content-type": "application/manifest+json; charset=utf-8" },
