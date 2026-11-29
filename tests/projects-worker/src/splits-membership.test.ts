@@ -259,6 +259,41 @@ describe("OpenSplit: expense edit history", () => {
   });
 });
 
+describe("OpenSplit: deleting an expense", () => {
+  it("answers the deleted expense (not a 404), and restore answers it live again", async () => {
+    const db = d1();
+    const f = (await call(db, "POST", "/friends", { displayName: "Kim" })).data.friend;
+    const exp = (await call(db, "POST", "/expenses", {
+      groupId: null, description: "Taxi", amountCents: 2000, currency: "USD", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: f.userId }],
+    })).data.expense;
+
+    // Track reads of the expense row after the soft-delete write: the answer must not depend on one.
+    const prepare = db.prepare.bind(db);
+    let wrote = false;
+    let rereads = 0;
+    (db as { prepare: (sql: string) => unknown }).prepare = (sql: string) => {
+      if (sql.startsWith("UPDATE split_expenses SET deleted_at")) wrote = true;
+      else if (wrote && sql.startsWith("SELECT * FROM split_expenses WHERE id")) rereads++;
+      return prepare(sql);
+    };
+
+    const del = await call(db, "DELETE", `/expenses/${exp.id}`);
+    expect(del.status).toBe(200);
+    expect(del.data.expense.id).toBe(exp.id);
+    expect(del.data.expense.deletedAt).toEqual(expect.any(String));
+    expect(rereads).toBe(0);
+    expect((await call(db, "GET", "/expenses")).data.expenses).toHaveLength(0);
+
+    const back = await call(db, "DELETE", `/expenses/${exp.id}?restore=1`);
+    expect(back.status).toBe(200);
+    expect(back.data.expense.deletedAt).toBeNull();
+    expect((await call(db, "GET", "/expenses")).data.expenses).toHaveLength(1);
+
+    expect((await call(db, "DELETE", "/expenses/exp_nope")).status).toBe(404);
+  });
+});
+
 describe("OpenSplit: Splitwise import and export", () => {
   const CSV = [
     "Date,Description,Category,Cost,Currency,Me Myself,Rahul,Priya",

@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { resolvePostAuthDestination } from "@/lib/last-org";
 import { wrap, createClient } from "@/lib/api";
 import { UPI_ID_RE } from "@/lib/upi";
+import { rememberReturnPath, takeReturnPath } from "@/lib/return-path";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
 import type { OAuthProviderInfo } from "@saas/contracts/auth";
@@ -61,6 +62,11 @@ export default function LoginPage() {
   const [showToken, setShowToken] = React.useState(false);
   const [tokenInput, setTokenInput] = React.useState("");
 
+  // `/login?next=/connect?req=…`: come back there after signing in.
+  React.useEffect(() => {
+    rememberReturnPath(new URLSearchParams(window.location.search).get("next"));
+  }, []);
+
   React.useEffect(() => {
     let cancelled = false;
     wrap(() => client.auth.listOAuthProviders()).then((r) => {
@@ -86,7 +92,8 @@ export default function LoginPage() {
   };
 
   const finish = async (t: string) => {
-    router.push(await resolvePostAuthDestination(createClient(target, t)));
+    const back = takeReturnPath();
+    router.push(back ?? (await resolvePostAuthDestination(createClient(target, t))));
   };
 
   const sendCode = async () => {

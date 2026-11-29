@@ -79,7 +79,10 @@ import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
+import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
+import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
+import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
+import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -704,6 +707,21 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Deep links (mcp-worker's settle_up_link): `?group=<id>` or `?friend=<id>`
+  // opens that group or friend; `settle=1` then opens Settle up once its
+  // balances are in. Read once, then dropped from the address. The step runs
+  // after every render (refreshed below, past the loading return).
+  const deepLink = React.useRef<{ group: string | null; friend: string | null; settle: boolean; stage: "open" | "settle" | "done" } | null>(null);
+  if (deepLink.current === null && typeof window !== "undefined") {
+    const q = new URLSearchParams(window.location.search);
+    const group = q.get("group");
+    const friend = q.get("friend");
+    const settle = q.get("settle") === "1";
+    deepLink.current = { group, friend, settle, stage: group || friend || settle ? "open" : "done" };
+  }
+  const deepLinkStep = React.useRef<() => void>(() => {});
+  React.useEffect(() => deepLinkStep.current());
+
   // Phone pull-to-refresh on the main scroller.
   const [pull, setPull] = React.useState(0);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -823,6 +841,33 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     if (options.length === 1) setSettlePrefill(options[0]!);
     else setSettleChoices(options);
   };
+
+  deepLinkStep.current = () => {
+    const link = deepLink.current;
+    if (!link || link.stage === "done") return;
+    if (link.stage === "open") {
+      if (link.group) {
+        if (!groupsQuery.data) return;
+        if (groupsQuery.data.some((g) => g.id === link.group)) goGroup(link.group);
+        else link.settle = false;
+      } else if (link.friend) {
+        if (!balancesQuery.data) return;
+        if (friends.some((f) => f.userId === link.friend)) goFriend(link.friend);
+        else link.settle = false;
+      }
+      const url = new URL(window.location.href);
+      for (const k of ["group", "friend", "settle"]) url.searchParams.delete(k);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      link.stage = link.settle ? "settle" : "done";
+      return;
+    }
+    // "settle": wait for what handleSettleUpClick reads.
+    if (link.group ? !(selectedGroup && groupBalancesQuery.data) : !balancesQuery.data) return;
+    if (link.friend && !selectedFriend) return;
+    link.stage = "done";
+    handleSettleUpClick();
+  };
+
 
   // "Rahul owes you $20 in "Goa"" lines, from each group's simplified transfers.
   const friendGroupLines = (f: (typeof friends)[number]) =>
@@ -3838,46 +3883,195 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
 }
 
 /**
- * AI assistants: where the Gemini (MCP) connection will be managed. The MCP
- * server isn't built yet, so this shows what it will do and a disabled connect.
+ * AI assistants: the OpenSplit MCP server URL with how to add it to Claude,
+ * ChatGPT and Gemini CLI, what an assistant can do, and the connected apps
+ * (identity delegations) with Disconnect and an allow-writes switch.
  */
 function AiAssistantsPage() {
-  const can = [
-    "See your groups, friends and balances",
-    "Add expenses, including itemized bills with tax and discounts",
-    "Record settle-ups",
-    "Save receipt photos to an expense",
+  const { client, token, target } = useSession();
+  const url = mcpServerUrl(target.name);
+  const [copied, setCopied] = React.useState(false);
+  const [list, setList] = React.useState<Delegation[] | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [rowError, setRowError] = React.useState<{ id: string; text: string } | null>(null);
+
+  const load = React.useCallback(async () => {
+    const r = await wrap(() => client.auth.delegations());
+    if (r.ok) {
+      setList(r.data.delegations);
+      setLoadError(null);
+    } else setLoadError(r.error.message);
+  }, [client]);
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked: the URL is selectable */
+    }
+  };
+
+  const disconnect = async (d: Delegation) => {
+    setBusyId(d.id);
+    setRowError(null);
+    const api = mcpConnectApi(mcpWorkerOrigin(target.name), token, (u, init) => fetch(u, init));
+    const r = await disconnectFlow(
+      { mcpDisconnect: api.disconnect, revokeDelegation: (id) => wrap(() => client.auth.revokeDelegation(id)) },
+      d.id,
+    );
+    setBusyId(null);
+    if (r.ok) setList((l) => (l ?? []).filter((x) => x.id !== d.id));
+    else setRowError({ id: d.id, text: r.message });
+  };
+
+  const toggleWrite = async (d: Delegation) => {
+    const writing = d.scopes.includes("splits.write");
+    const scopes: DelegationScope[] = writing ? d.scopes.filter((s) => s !== "splits.write") : [...d.scopes, "splits.write"];
+    setBusyId(d.id);
+    setRowError(null);
+    const r = await wrap(() => client.auth.updateDelegation(d.id, { scopes }));
+    setBusyId(null);
+    if (r.ok) setList((l) => (l ?? []).map((x) => (x.id === d.id ? r.data.delegation : x)));
+    else setRowError({ id: d.id, text: r.error.message });
+  };
+
+  const steps: Array<[string, React.ReactNode]> = [
+    ["Claude", <>Settings → Connectors → <b>Add custom connector</b>, paste the URL, then sign in to OpenSplit and allow.</>],
+    ["ChatGPT", <>Turn on developer mode, then Settings → Connectors → create one with the URL, sign in and allow.</>],
+    [
+      "Gemini CLI",
+      <>
+        Add to <code className="text-[13px]">~/.gemini/settings.json</code>:
+        <pre className="mt-2 overflow-x-auto rounded-xl bg-[var(--sw-bg)] p-3 text-[13px] leading-snug">
+          {JSON.stringify({ mcpServers: { opensplit: { httpUrl: url } } }, null, 2)}
+        </pre>
+        The Gemini app itself may not support custom connectors yet.
+      </>,
+    ],
   ];
+  const can: Array<[string, string]> = [
+    ["See your groups, balances and expenses", "Always, once connected"],
+    ["Add, edit and delete expenses", "Only if you allow writes; it asks you to confirm each one"],
+    ["Make a settle-up link", "It never records a payment or moves money"],
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 rounded-2xl bg-[var(--sw-bg-2)] p-4">
-        <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
-        <div className="min-w-0 flex-1">
-          <p className="text-[17px] font-bold">Gemini</p>
-          <p className="text-[15px] text-[var(--sw-muted)]">Not connected</p>
+      <div className="rounded-2xl bg-[var(--sw-bg-2)] p-4">
+        <div className="flex items-center gap-3">
+          <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-bold">OpenSplit MCP server</p>
+            <p className="text-[13px] text-[var(--sw-muted)]">Add this URL to your assistant as a custom connector</p>
+          </div>
         </div>
-        <button type="button" disabled className="rounded-full bg-[var(--sw-teal)] px-4 py-2 text-[15px] font-bold text-white opacity-50">
-          Connect
-        </button>
+        <div className="mt-3 flex items-center gap-2">
+          <code className="min-w-0 flex-1 select-all break-all rounded-xl bg-[var(--sw-bg)] px-3 py-2 text-[13px]">{url}</code>
+          <button
+            type="button"
+            onClick={() => void copy()}
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-teal)] px-4 py-2 text-[15px] font-bold text-white"
+          >
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
       </div>
-      <p className="rounded-xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-muted)]">
-        Coming soon. Connecting Gemini will need the OpenSplit MCP server, which isn&apos;t live yet.
-      </p>
+
       <div>
-        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Once connected, Gemini can</p>
+        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">How to connect</p>
         <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
-          {can.map((c) => (
-            <li key={c} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-[17px] last:border-0">
-              <Check className="h-5 w-5 shrink-0 text-[var(--sw-pos)]" /> {c}
+          {steps.map(([name, body]) => (
+            <li key={name} className="border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
+              <p className="text-[17px] font-bold">{name}</p>
+              <div className="text-[15px] text-[var(--sw-muted)]">{body}</div>
             </li>
           ))}
         </ul>
       </div>
+
+      <div>
+        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">What an assistant can do</p>
+        <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+          {can.map(([title, sub]) => (
+            <li key={title} className="flex items-start gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
+              <Check className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sw-pos)]" />
+              <span>
+                <span className="block text-[17px]">{title}</span>
+                <span className="block text-[13px] text-[var(--sw-muted)]">{sub}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div>
         <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Connected apps</p>
-        <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-muted)]">
-          None yet. Anything you connect shows here, and you can revoke it at any time.
-        </p>
+        {loadError ? (
+          <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-err-fg)]">
+            {loadError}{" "}
+            <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-pos)]">Retry</button>
+          </p>
+        ) : list === null ? (
+          <SkeletonRows count={2} />
+        ) : list.length === 0 ? (
+          <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-muted)]">
+            None yet. Anything you connect shows here, and you can disconnect it at any time.
+          </p>
+        ) : (
+          <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+            {list.map((d) => {
+              const writing = d.scopes.includes("splits.write");
+              const canWrite = d.grantedScopes.includes("splits.write");
+              return (
+                <li key={d.id} className="border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
+                  <div className="flex items-center gap-3">
+                    <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[17px] font-bold">{d.clientName || "An assistant"}</p>
+                      <p className="text-[13px] text-[var(--sw-muted)]">
+                        {scopesText(d.scopes)} · connected {inSentence(dayLabel(d.createdAt))} ·{" "}
+                        {d.lastUsedAt ? `last used ${inSentence(activityTime(d.lastUsedAt))}` : "not used yet"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => void disconnect(d)}
+                      className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-3 py-1.5 text-[15px] font-bold text-[var(--sw-err-fg)] disabled:opacity-40"
+                    >
+                      Disconnect
+                    </button>
+                  </div>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={writing}
+                      disabled={busyId === d.id}
+                      onClick={() => void toggleWrite(d)}
+                      className="mt-2 flex w-full items-center gap-3 text-left disabled:opacity-60"
+                    >
+                      <span className="flex-1 text-[15px]">Allow adding and editing expenses</span>
+                      <SwitchKnob on={writing} />
+                    </button>
+                  )}
+                  {rowError?.id === d.id && <p className="mt-2 text-[13px] text-[var(--sw-err-fg)]">{rowError.text}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {list && list.some((d) => !d.grantedScopes.includes("splits.write")) && (
+          <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
+            To let a read-only app add expenses, disconnect it and connect again with writes allowed.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -4019,6 +4213,10 @@ function shortName(full: string): string {
 }
 
 /** "Wednesday at 1:56 PM" within a week, otherwise "Nov 3 at 1:56 PM" (Splitwise style). */
+/** "Today at 9:00" → "today at 9:00", for use mid-sentence. */
+function inSentence(label: string): string {
+  return /^(Today|Yesterday)\b/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
+}
 function activityTime(iso: string): string {
   const d = new Date(iso);
   const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

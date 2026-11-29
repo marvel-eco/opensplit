@@ -3,6 +3,11 @@ import { errorResponse, withEdgeTimings } from "./http.js";
 import { replayOrExecute } from "./idempotency.js";
 import { resolveActor } from "./resolve-actor.js";
 import { createTimings } from "@saas/contracts/timing";
+import {
+  ACTOR_DELEGATION_CLIENT_HEADER,
+  ACTOR_DELEGATION_ID_HEADER,
+  ACTOR_SCOPES_HEADER,
+} from "@saas/contracts/delegations";
 
 const ORG_PROJECTS_RE = /^\/v1\/organizations\/[^/]+\/projects$/;
 const ORG_PROJECT_ID_RE = /^\/v1\/organizations\/[^/]+\/projects\/[^/]+$/;
@@ -71,6 +76,12 @@ export async function handleProjectRoute(
     headers.set("x-actor-subject-id", sessionResult.subjectId);
     headers.set("x-actor-subject-type", sessionResult.subjectType);
     headers.set("x-actor-email", sessionResult.email);
+    // A delegated actor (an assistant acting for the person): only then.
+    if (sessionResult.delegation) {
+      headers.set(ACTOR_DELEGATION_ID_HEADER, sessionResult.delegation.id);
+      headers.set(ACTOR_SCOPES_HEADER, sessionResult.delegation.scopes.join(","));
+      headers.set(ACTOR_DELEGATION_CLIENT_HEADER, encodeURIComponent(sessionResult.delegation.clientName));
+    }
     if (sessionResult.orgId) {
     }
     for (const name of FORWARDED_HEADERS) {

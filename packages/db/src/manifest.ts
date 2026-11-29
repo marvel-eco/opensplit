@@ -228,5 +228,23 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit payment handles — split_payment_handles stores a person's UPI ID for one-tap settle up",
     },
+    {
+      id: "250_identity_delegations",
+      context: "identity",
+      path: "250_identity_delegations/up.sql",
+      checksum:
+        "6ef1e09a4f6483177c6f4a28580c18e1a8f7a61aa5129911b4c932a5a3cbb76b",
+      description:
+        "Delegated tokens for assistants: identity_delegations (id, user_id, client_name 1–80, client_id 1–128 — the MCP client's id, scopes a JSON array of at least one scope name, token_hash the SHA-256 of the token's secret, created_at, last_used_at moved at most hourly, expires_at 90 days after minting or the last rotation, revoked_at), indexed by user and time. Tokens are sps_dlg_<id>.<secret>; the raw token is never stored (ported from Cookpool MC-2)",
+    },
+    {
+      id: "260_identity_delegation_access",
+      context: "identity",
+      path: "260_identity_delegation_access/up.sql",
+      checksum:
+        "335541e1d602fbbb4fe743950d10cad40c5caa9891098d19b0a81820d4f08d7f",
+      description:
+        "Delegations: identity_delegations.granted_scopes (JSON array; the scopes allowed at connect, the ceiling scopes may be changed within; NULL means the same as scopes), so a person can set an assistant to Look only or Add & edit. Additive (ported from Cookpool SE-6)",
+    },
   ],
 };

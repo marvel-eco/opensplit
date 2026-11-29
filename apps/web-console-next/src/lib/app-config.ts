@@ -21,6 +21,8 @@ export interface AppConfig {
   workersDevSubdomain: string;
   /** api-edge worker name without its `-<env>` suffix. */
   apiWorkerPrefix: string;
+  /** mcp-worker name without its `-<env>` suffix (the MCP server assistants connect to). */
+  mcpWorkerPrefix: string;
   /** Namespace prefix for console localStorage keys. */
   storagePrefix: string;
   /** Sales contact surfaced by the billing upgrade UX. */
@@ -43,6 +45,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   productDescription: "Next-gen control plane for your projects, environments, and entitlements.",
   workersDevSubdomain: "cookpool",
   apiWorkerPrefix: "opensplit-api-edge",
+  mcpWorkerPrefix: "opensplit-mcp-worker",
   storagePrefix: "opensplit.next",
   salesEmail: "sales@sourceplane.ai",
   deployEnv: BUILD_DEPLOY_ENV,
@@ -54,6 +57,7 @@ export const RUNTIME_KEYS: Record<keyof AppConfig, string> = {
   productDescription: "CONSOLE_PRODUCT_DESCRIPTION",
   workersDevSubdomain: "CONSOLE_WORKERS_DEV_SUBDOMAIN",
   apiWorkerPrefix: "CONSOLE_API_WORKER_PREFIX",
+  mcpWorkerPrefix: "CONSOLE_MCP_WORKER_PREFIX",
   storagePrefix: "CONSOLE_STORAGE_PREFIX",
   salesEmail: "CONSOLE_SALES_EMAIL",
   deployEnv: "CONSOLE_DEPLOY_ENV",
@@ -95,6 +99,7 @@ export function resolveAppConfig(
     productDescription: pick("productDescription") ?? defaults.productDescription,
     workersDevSubdomain: pick("workersDevSubdomain") ?? defaults.workersDevSubdomain,
     apiWorkerPrefix: pick("apiWorkerPrefix") ?? defaults.apiWorkerPrefix,
+    mcpWorkerPrefix: pick("mcpWorkerPrefix") ?? defaults.mcpWorkerPrefix,
     storagePrefix: pick("storagePrefix") ?? defaults.storagePrefix,
     salesEmail: pick("salesEmail") ?? defaults.salesEmail,
     deployEnv: pick("deployEnv") ?? defaults.deployEnv ?? environmentFromHost(host),
@@ -139,4 +144,14 @@ export function consoleTitle(config: AppConfig = appConfig()): string {
 /** api-edge workers.dev URL for a given environment name. */
 export function apiEdgeWorkersDevUrl(environment: string, config: AppConfig = appConfig()): string {
   return `https://${config.apiWorkerPrefix}-${environment}.${config.workersDevSubdomain}.workers.dev`;
+}
+
+/** mcp-worker's workers.dev origin for a given environment name (its /connect/* API lives here). */
+export function mcpWorkerOrigin(environment: string, config: AppConfig = appConfig()): string {
+  return `https://${config.mcpWorkerPrefix}-${environment}.${config.workersDevSubdomain}.workers.dev`;
+}
+
+/** The MCP server URL an assistant adds as a custom connector. */
+export function mcpServerUrl(environment: string, config: AppConfig = appConfig()): string {
+  return `${mcpWorkerOrigin(environment, config)}/mcp`;
 }

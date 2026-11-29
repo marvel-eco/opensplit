@@ -317,3 +317,17 @@ export type {
   UpdateProfileRequest,
   AuthUser,
 } from "@saas/contracts/auth";
+
+// Delegated tokens for assistants (ported from Cookpool MC-2).
+export type {
+  CreateDelegationRequest,
+  CreateDelegationResponse,
+  Delegation,
+  DelegationActor,
+  DelegationScope,
+  DelegationsListResponse,
+  RevokeDelegationResponse,
+  UpdateDelegationRequest,
+  UpdateDelegationResponse,
+} from "@saas/contracts/delegations";
+export { DELEGATION_SCOPES } from "@saas/contracts/delegations";

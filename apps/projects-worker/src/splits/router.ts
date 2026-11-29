@@ -1477,17 +1477,29 @@ async function deleteOrRestoreExpense(
   restore: boolean,
   requestId: string,
 ): Promise<Response> {
+  // Read the row before the write and answer from it: re-reading after a
+  // delete answered 404 (the deleted row reads as gone), so a successful
+  // delete looked like a failure to callers.
+  const row = await db
+    .prepare(`SELECT * FROM split_expenses WHERE id = ? AND org_id = ?`)
+    .bind(expenseId, orgUuid)
+    .first<ExpenseRow>();
+  if (!row) {
+    return errorResponse("not_found", "Expense not found", 404, requestId);
+  }
   const now = new Date().toISOString();
+  const deletedAt = restore ? null : now;
   const res = await db
     .prepare(
       `UPDATE split_expenses SET deleted_at = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
     )
-    .bind(restore ? null : now, now, expenseId, orgUuid)
+    .bind(deletedAt, now, expenseId, orgUuid)
     .run();
   if ((res.meta?.changes ?? 0) === 0) {
     return errorResponse("not_found", "Expense not found", 404, requestId);
   }
-  return getExpense(db, orgUuid, expenseId, requestId);
+  const [expense] = await hydrateExpenses(db, [{ ...row, deleted_at: deletedAt, updated_at: now }]);
+  return successResponse({ expense }, requestId);
 }
 
 // ── Comments ────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/session";
 import { resolvePostAuthDestination } from "@/lib/last-org";
 import { createClient } from "@/lib/api";
+import { takeReturnPath } from "@/lib/return-path";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 
@@ -47,9 +48,12 @@ export default function OAuthCallbackPage() {
     if (token) {
       setToken(token);
       toast({ kind: "success", title: "Signed in" });
-      void resolvePostAuthDestination(createClient(target, token)).then((dest) =>
-        router.replace(dest),
-      );
+      const back = takeReturnPath();
+      if (back) router.replace(back);
+      else
+        void resolvePostAuthDestination(createClient(target, token)).then((dest) =>
+          router.replace(dest),
+        );
       return;
     }
 
