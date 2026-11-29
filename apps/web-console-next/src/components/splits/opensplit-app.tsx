@@ -286,6 +286,28 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // Scanned bills (Account → Bills) and the one being split now.
   const [billToSplit, setBillToSplit] = React.useState<{ id: string; scan: ScanResult; imageDataUrl: string | null } | null>(null);
   const [scanOnOpen, setScanOnOpen] = React.useState(false);
+  const [sharedFile, setSharedFile] = React.useState<File | null>(null);
+  // A photo shared into SplitEco from another app (see sw.js share target).
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("share") !== "1") return;
+    url.searchParams.delete("share");
+    window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+    void (async () => {
+      try {
+        const cache = await caches.open("spliteco-share");
+        const res = await cache.match("/shared-file");
+        if (!res) return;
+        const blob = await res.blob();
+        const name = decodeURIComponent(res.headers.get("x-name") ?? "shared");
+        await cache.delete("/shared-file");
+        setSharedFile(new File([blob], name, { type: blob.type || "image/jpeg" }));
+        setAddExpenseOpen(true);
+      } catch {
+        // nothing shared, or storage unavailable
+      }
+    })();
+  }, []);
   const billsQuery = useApiQuery(
     ["splitBills", orgId] as const,
     () => wrap(async () => (await client.splits.listBills(orgId, { status: "all" })).bills),
@@ -2783,6 +2805,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setCopyingExpense(null);
           setBillToSplit(null);
           setScanOnOpen(false);
+          setSharedFile(null);
         }}
         editExpense={editingExpense}
         copyExpense={copyingExpense}
@@ -2794,8 +2817,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onSubmit={handleCreateExpense}
         startBill={billToSplit}
         startWithScan={scanOnOpen}
+        sharedFile={sharedFile}
         scanApi={{
-          scan: async (image, mediaType, hint) => (await client.splits.scan(orgId, { image, mediaType, hint })).scan as ScanResult,
+          scan: async (image, mediaType, hint) => {
+            try {
+              return (await client.splits.scan(orgId, { image, mediaType, hint })).scan as ScanResult;
+            } catch (err) {
+              const msg = errText(err, "");
+              if (/not found|ai_unavailable|unavailable/i.test(msg)) throw new Error("Bill scanning isn't switched on yet.");
+              if (/rate|429/i.test(msg)) throw new Error("That's a lot of scans — try again in a little while.");
+              throw new Error("We couldn't read that photo. Try a clearer one.");
+            }
+          },
           saveBill: async (result, imageDataUrl) => {
             const r = await client.splits.saveBill(orgId, { scan: result as unknown as Parameters<typeof client.splits.saveBill>[1]["scan"], image: imageDataUrl });
             void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });

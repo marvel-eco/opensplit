@@ -17,7 +17,9 @@ export default function OrgsPage() {
     if (!orgs.data || orgs.data.length === 0) return;
     const last = readLastOrgSlug();
     const slug = orgs.data.some((o) => o.slug === last) ? last! : pickAccountBillingOrg(orgs.data)!.slug;
-    router.replace(defaultOrgDestination(slug));
+    // Keep "?share=1" so a photo shared into the app opens the scanner.
+    const share = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("share") === "1";
+    router.replace(defaultOrgDestination(slug) + (share ? "?share=1" : ""));
   }, [orgs.data, router]);
   return null;
 }

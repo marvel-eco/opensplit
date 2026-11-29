@@ -55,6 +55,8 @@ interface AddExpenseSheetProps {
   startBill?: { id: string; scan: ScanResult; imageDataUrl: string | null } | null;
   /** Open straight into the scanner. */
   startWithScan?: boolean;
+  /** A photo shared from another app, scanned as soon as the sheet opens. */
+  sharedFile?: File | null;
 }
 
 
@@ -72,6 +74,7 @@ export function AddExpenseSheet({
   scanApi,
   startBill = null,
   startWithScan = false,
+  sharedFile = null,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
   // Re-create an edited expense's split: equal when every share matches, exact otherwise.
@@ -671,7 +674,7 @@ export function AddExpenseSheet({
     setScanNote(`Trip · ${t.distance} ${t.unit}`);
   };
   React.useEffect(() => {
-    if (open && startWithScan && scanApi) setScanOpen(true);
+    if (open && (startWithScan || sharedFile) && scanApi) setScanOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, startWithScan]);
   React.useEffect(() => {
@@ -776,6 +779,7 @@ export function AddExpenseSheet({
     {scanApi && (
       <ScanSheet
         open={scanOpen}
+        initialFile={sharedFile}
         currency={currency}
         onClose={() => setScanOpen(false)}
         onScan={scanApi.scan}
