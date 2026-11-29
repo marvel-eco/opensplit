@@ -541,3 +541,126 @@ export interface SendSplitReminderRequest {
 export type SendSplitReminderResponse =
   | { sent: true }
   | { sent: false; reason: "placeholder" | "disabled" };
+
+// ── Scan (AI image read: a receipt or an odometer) ─────────────────────────
+// POST /v1/organizations/{org}/splits/scan. Reads one photo and returns what
+// is printed on it; writes nothing. Money is in integer minor units.
+
+export const SPLIT_SCAN_MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type SplitScanMediaType = (typeof SPLIT_SCAN_MEDIA_TYPES)[number];
+export type SplitScanHint = "receipt" | "odometer";
+/** Largest photo accepted, decoded. */
+export const SPLIT_SCAN_MAX_BYTES = 5 * 1024 * 1024;
+export const SPLIT_SCAN_MAX_ITEMS = 200;
+/** Scans per person per rolling hour. */
+export const SPLIT_SCAN_HOURLY_LIMIT = 30;
+
+export const SPLIT_SCAN_CATEGORIES = [
+  "food",
+  "groceries",
+  "transport",
+  "travel",
+  "shopping",
+  "utilities",
+  "entertainment",
+  "general",
+] as const;
+export type SplitScanCategory = (typeof SPLIT_SCAN_CATEGORIES)[number];
+
+export interface SplitScanReceiptItem {
+  name: string;
+  quantity: number;
+  unitCents: number | null;
+  totalCents: number;
+}
+
+export interface SplitScanReceipt {
+  merchant: string | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+  /** ISO 4217 guess */
+  currency: string | null;
+  items: SplitScanReceiptItem[];
+  subtotalCents: number | null;
+  taxCents: number | null;
+  taxLabel: string | null;
+  serviceCents: number | null;
+  discountCents: number | null;
+  tipCents: number | null;
+  totalCents: number | null;
+  category: SplitScanCategory | null;
+}
+
+export interface SplitScanOdometer {
+  reading: number;
+  unit: "km" | "mi";
+}
+
+export interface SplitScanResult {
+  kind: "receipt" | "odometer" | "other";
+  /** 0..1 */
+  confidence: number;
+  receipt: SplitScanReceipt | null;
+  odometer: SplitScanOdometer | null;
+  /** One short sentence for the UI. */
+  summary: string;
+}
+
+export interface SplitScanRequest {
+  /** base64, no data: prefix */
+  image: string;
+  mediaType: SplitScanMediaType;
+  hint?: SplitScanHint | null;
+}
+
+export interface SplitScanResponse {
+  scan: SplitScanResult;
+}
+
+// ── Bills (saved scans) ─────────────────────────────────────────────────────
+// A bill belongs to the person who saved it, across orgs. Pending until
+// linked to an expense, then used. List/detail responses never carry the image.
+
+/** Largest bill image accepted, decoded. */
+export const SPLIT_BILL_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export type SplitBillStatus = "pending" | "used";
+
+export interface SplitBill {
+  id: string;
+  kind: SplitScanResult["kind"];
+  status: SplitBillStatus;
+  merchant: string | null;
+  totalCents: number | null;
+  currency: string | null;
+  date: string | null;
+  summary: string;
+  expenseId: string | null;
+  createdAt: string;
+  usedAt: string | null;
+  scan: SplitScanResult;
+}
+
+export interface SaveSplitBillRequest {
+  scan: SplitScanResult;
+  /** data:image/jpeg;base64,… (png/webp also accepted), ≤ 2 MB decoded */
+  image: string;
+}
+export interface SplitBillResponse {
+  bill: SplitBill;
+}
+export interface ListSplitBillsResponse {
+  bills: SplitBill[];
+}
+export interface SplitBillImageResponse {
+  image: string;
+}
+export interface LinkSplitBillRequest {
+  expenseId: string | null;
+}
+export interface DeleteSplitBillResponse {
+  id: string;
+}
+export interface SplitExpenseReceiptResponse {
+  bill: SplitBill | null;
+  image: string | null;
+}

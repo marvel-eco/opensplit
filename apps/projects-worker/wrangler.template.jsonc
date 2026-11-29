@@ -8,6 +8,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/index.ts",
   "minify": false,
+  // ANTHROPIC_API_KEY (splits scan) is a runtime secret pushed at deploy from
+  // orun secrets (component.yaml: optionalSecretEnv + runtimeSecrets), never a
+  // var here. Without it POST /splits/scan answers 503 ai_unavailable.
   "vars": {
     "ENVIRONMENT": "local"
   },

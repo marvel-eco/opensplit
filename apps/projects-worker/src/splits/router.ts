@@ -57,6 +57,8 @@ import {
   computeNetBalancesByCurrency,
   simplifyDebts,
 } from "./math.js";
+import { handleScan } from "./scan.js";
+import { deleteBill, getBillImage, getExpenseReceipt, linkBill, listBills, saveBill } from "./bills.js";
 import {
   getNotificationPreferences,
   listNotifications,
@@ -516,6 +518,36 @@ export async function handleSplitsRoute(
   }
   if (subPath === "/reminders") {
     if (request.method === "POST") return sendReminder(request, db, orgUuid, actor, actorDisplayName, requestId);
+    return methodNotAllowed(requestId);
+  }
+
+  // ── Scan and bills (saved scans; the caller's own, across orgs) ─────────
+  if (subPath === "/scan") {
+    if (request.method === "POST") return handleScan(request, env, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/bills") {
+    if (request.method === "GET") return listBills(url, db, actor, requestId);
+    if (request.method === "POST") return saveBill(request, db, orgUuid, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const billImageMatch = subPath.match(/^\/bills\/([^/]+)\/image$/);
+  if (billImageMatch) {
+    if (request.method === "GET") return getBillImage(db, actor, decodeURIComponent(billImageMatch[1]!), requestId);
+    return methodNotAllowed(requestId);
+  }
+  const billIdMatch = subPath.match(/^\/bills\/([^/]+)$/);
+  if (billIdMatch) {
+    const billId = decodeURIComponent(billIdMatch[1]!);
+    if (request.method === "PATCH") return linkBill(request, db, orgUuid, actor, billId, requestId);
+    if (request.method === "DELETE") return deleteBill(db, actor, billId, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const expenseReceiptMatch = subPath.match(/^\/expenses\/([^/]+)\/receipt$/);
+  if (expenseReceiptMatch) {
+    if (request.method === "GET") {
+      return getExpenseReceipt(db, orgUuid, actor, decodeURIComponent(expenseReceiptMatch[1]!), requestId);
+    }
     return methodNotAllowed(requestId);
   }
 
