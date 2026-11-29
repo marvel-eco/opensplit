@@ -18,6 +18,7 @@ import type {
 } from "@saas/contracts/splits";
 import { CATEGORY_META, CURRENCIES, formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
+import { useVisualViewport } from "@/lib/use-visual-viewport";
 
 export interface ParticipantOption {
   userId: string;
@@ -666,6 +667,7 @@ export function AddExpenseSheet({
   };
   const symbolOf = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
 
+  const keyboardBox = useVisualViewport(open);
   const SUB_TITLES: Record<Exclude<typeof view, "main">, string> = {
     payer: "Who paid?",
     split: "Split options",
@@ -678,7 +680,7 @@ export function AddExpenseSheet({
       {open && (
         <div
           className="fixed inset-0 z-[70] flex items-stretch justify-center text-[var(--sw-fg)] sm:items-center sm:p-4"
-          style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
+          style={{ ...keyboardBox, fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
@@ -703,7 +705,7 @@ export function AddExpenseSheet({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 40 }}
             transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-            className="relative flex h-dvh w-full flex-col overflow-hidden bg-[var(--sw-bg)] sm:h-[min(720px,92dvh)] sm:max-w-[460px] sm:rounded-[14px] sm:shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
+            className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--sw-bg)] sm:h-[min(720px,92dvh)] sm:max-w-[460px] sm:rounded-[14px] sm:shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
           >
             <form id="add-expense-form" onSubmit={handleSubmit} className="relative flex min-h-0 flex-1 flex-col">
               <AnimatePresence initial={false} mode="popLayout">
