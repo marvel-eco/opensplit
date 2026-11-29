@@ -67,6 +67,8 @@ export interface SplitExpense {
   notes: string | null;
   receiptUrl: string | null;
   recurringRuleId: string | null;
+  /** The group event this expense is tagged with, if any. */
+  eventId?: string | null;
   createdBy: string;
   deletedAt: string | null;
   createdAt: string;
@@ -239,6 +241,8 @@ export interface CreateSplitExpenseRequest {
   expenseDate?: string;
   notes?: string | null;
   receiptUrl?: string | null;
+  /** Tag with an event in the same group; null clears it. */
+  eventId?: string | null;
 }
 
 export interface UpdateSplitExpenseRequest {
@@ -253,6 +257,8 @@ export interface UpdateSplitExpenseRequest {
   expenseDate?: string;
   notes?: string | null;
   receiptUrl?: string | null;
+  /** Tag with an event in the same group; null clears it. */
+  eventId?: string | null;
 }
 
 export interface CreateSplitSettlementRequest {
@@ -664,3 +670,32 @@ export interface SplitExpenseReceiptResponse {
   bill: SplitBill | null;
   image: string | null;
 }
+/** An event inside a group (a party, a trip day) that tags expenses. */
+export interface SplitEvent {
+  id: string;
+  groupId: string;
+  name: string;
+  emoji: string;
+  startDate: string;
+  endDate: string | null;
+  notes: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Count of live expenses tagged with this event. */
+  expenseCount: number;
+}
+
+export interface ListSplitEventsResponse {
+  events: SplitEvent[];
+}
+
+export interface CreateSplitEventRequest {
+  name: string;
+  emoji?: string;
+  startDate?: string;
+  endDate?: string | null;
+  notes?: string | null;
+}
+
+export type UpdateSplitEventRequest = Partial<CreateSplitEventRequest>;

@@ -15,6 +15,10 @@ import type {
   SplitNotificationPreferencesResponse,
   SendSplitReminderRequest,
   SendSplitReminderResponse,
+  ListSplitEventsResponse,
+  CreateSplitEventRequest,
+  UpdateSplitEventRequest,
+  SplitEvent,
   ListSplitPaymentHandlesResponse,
   SplitPaymentHandle,
   JoinSplitInviteRequest,
@@ -143,12 +147,13 @@ export class SplitsClient {
 
   listExpenses(
     orgId: string,
-    query: { groupId?: string; friendId?: string; limit?: number } = {},
+    query: { groupId?: string; friendId?: string; eventId?: string; limit?: number } = {},
     opts: RequestOptions = {},
   ): Promise<ListSplitExpensesResponse> {
     const params = new URLSearchParams();
     if (query.groupId) params.set("groupId", query.groupId);
     if (query.friendId) params.set("friendId", query.friendId);
+    if (query.eventId) params.set("eventId", query.eventId);
     if (query.limit) params.set("limit", String(query.limit));
     const qs = params.toString();
     return this.transport.request<ListSplitExpensesResponse>(
@@ -521,6 +526,35 @@ export class SplitsClient {
   listPaymentHandles(orgId: string, opts: RequestOptions = {}): Promise<ListSplitPaymentHandlesResponse> {
     return this.transport.request<ListSplitPaymentHandlesResponse>(
       { method: "GET", path: `${this.base(orgId)}/payment-handles` },
+      opts,
+    );
+  }
+
+  listEvents(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<ListSplitEventsResponse> {
+    return this.transport.request<ListSplitEventsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/events` },
+      opts,
+    );
+  }
+
+  createEvent(orgId: string, groupId: string, body: CreateSplitEventRequest, opts: RequestOptions = {}): Promise<{ event: SplitEvent }> {
+    return this.transport.request<{ event: SplitEvent }>(
+      { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/events`, body },
+      opts,
+    );
+  }
+
+  updateEvent(orgId: string, eventId: string, body: UpdateSplitEventRequest, opts: RequestOptions = {}): Promise<{ event: SplitEvent }> {
+    return this.transport.request<{ event: SplitEvent }>(
+      { method: "PATCH", path: `${this.base(orgId)}/events/${encodeURIComponent(eventId)}`, body },
+      opts,
+    );
+  }
+
+  /** Deletes the event; its expenses stay in the group, untagged. */
+  deleteEvent(orgId: string, eventId: string, opts: RequestOptions = {}): Promise<{ deleted: true }> {
+    return this.transport.request<{ deleted: true }>(
+      { method: "DELETE", path: `${this.base(orgId)}/events/${encodeURIComponent(eventId)}` },
       opts,
     );
   }
