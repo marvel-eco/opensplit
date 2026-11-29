@@ -76,6 +76,7 @@ import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
+import { Splash } from "./splash";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
@@ -947,6 +948,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     >
       <style>{SW_GLOBAL_CSS}</style>
       <MotionConfig reducedMotion="user">
+      <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap"
