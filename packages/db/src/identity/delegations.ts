@@ -81,6 +81,7 @@ function mapUser(row: Record<string, unknown>): User {
     emailLower: row.u_email_lower as string,
     displayName: (row.u_display_name as string) ?? null,
     lastOrgSlug: (row.u_last_org_slug as string) ?? null,
+    avatarUrl: (row.u_avatar_url as string) ?? null,
     status: row.u_status as string,
     createdAt: new Date(row.u_created_at as string),
     updatedAt: new Date(row.u_updated_at as string),
@@ -124,7 +125,7 @@ export function createDelegationsRepository(executor: SqlExecutor): DelegationsR
         const result = await executor.execute<Record<string, unknown>>(
           `SELECT d.id, d.user_id, d.client_name, d.client_id, d.scopes, d.created_at, d.last_used_at, d.expires_at, d.revoked_at,
                   u.id AS u_id, u.email AS u_email, u.email_lower AS u_email_lower, u.display_name AS u_display_name,
-                  u.last_org_slug AS u_last_org_slug, u.status AS u_status, u.created_at AS u_created_at, u.updated_at AS u_updated_at
+                  u.last_org_slug AS u_last_org_slug, u.avatar_url AS u_avatar_url, u.status AS u_status, u.created_at AS u_created_at, u.updated_at AS u_updated_at
            FROM identity_delegations d
            JOIN identity_users u ON u.id = d.user_id
            WHERE d.id = $1 AND d.token_hash = $2`,

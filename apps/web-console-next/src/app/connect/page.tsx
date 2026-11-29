@@ -149,7 +149,7 @@ export default function ConnectPage() {
               <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--sw-teal)] text-white">
                 <Sparkles className="h-8 w-8" />
               </span>
-              <h1 className="mt-5 text-[28px] font-bold leading-tight">Connect {clientNameOf(view.info)} to OpenSplit?</h1>
+              <h1 className="mt-5 text-[28px] font-bold leading-tight">Connect {clientNameOf(view.info)} to SplitEco?</h1>
               {you && <p className="mt-2 text-[15px] text-[var(--sw-muted)]">Signed in as {you}</p>}
             </div>
 

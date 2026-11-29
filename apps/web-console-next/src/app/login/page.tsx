@@ -11,10 +11,11 @@ import { UPI_ID_RE } from "@/lib/upi";
 import { rememberReturnPath, takeReturnPath } from "@/lib/return-path";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
+import { BrandMark } from "@/components/splits/brand-mark";
 import type { OAuthProviderInfo } from "@saas/contracts/auth";
 
 /**
- * OpenSplit sign in / create account. Email codes double as sign-up (no
+ * SplitEco sign in / create account. Email codes double as sign-up (no
  * passwords); Google goes through the server's OAuth start. A new account gets
  * two light steps after the code: your name, then an optional UPI ID.
  */
@@ -208,18 +209,8 @@ export default function LoginPage() {
             {step === "start" ? (
               <>
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <motion.div
-                    initial={{ scale: 0.8, rotate: -8 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 260, damping: 18 }}
-                    className="relative h-20 w-20"
-                    aria-hidden
-                  >
-                    <span className="absolute inset-0 rounded-[24px] bg-[var(--sw-teal)]" />
-                    <span className="absolute inset-[18px] rounded-full border-[5px] border-white" />
-                    <span className="absolute left-1/2 top-[14px] h-[52px] w-[5px] -translate-x-1/2 rotate-45 rounded-full bg-white" />
-                  </motion.div>
-                  <h1 className="mt-6 text-[28px] font-bold">OpenSplit</h1>
+                  <BrandMark size={84} animate />
+                  <h1 className="mt-6 text-[28px] font-bold">SplitEco</h1>
                   <p className="mt-2 max-w-[280px] text-[17px] text-[var(--sw-muted)]">
                     Split bills with friends. Settle up with UPI in one tap.
                   </p>

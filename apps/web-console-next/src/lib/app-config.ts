@@ -41,7 +41,7 @@ const BUILD_DEPLOY_ENV: string | undefined =
 
 /** This tree's own identity: what a deploy with no runtime `vars` serves. */
 export const DEFAULT_APP_CONFIG: AppConfig = {
-  productName: "opensplit",
+  productName: "SplitEco",
   productDescription: "Next-gen control plane for your projects, environments, and entitlements.",
   workersDevSubdomain: "cookpool",
   apiWorkerPrefix: "opensplit-api-edge",
@@ -138,7 +138,7 @@ export function setAppConfig(config: AppConfig): void {
 
 /** Browser/document title of the console. */
 export function consoleTitle(config: AppConfig = appConfig()): string {
-  return `${config.productName} Console`;
+  return config.productName;
 }
 
 /** api-edge workers.dev URL for a given environment name. */

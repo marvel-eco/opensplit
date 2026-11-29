@@ -18,6 +18,7 @@ interface GoogleUserInfo {
   email?: string;
   email_verified?: boolean | string;
   name?: string;
+  picture?: string;
 }
 
 export const googleProvider: OAuthProvider = {
@@ -68,6 +69,11 @@ export const googleProvider: OAuthProvider = {
     const emailVerified = info.email_verified === true || info.email_verified === "true";
     const displayName = typeof info.name === "string" && info.name.trim() ? info.name : null;
 
-    return { subject: info.sub, email, emailVerified, displayName };
+    const avatarUrl =
+      typeof info.picture === "string" && info.picture.startsWith("https://") && info.picture.length <= 2048
+        ? info.picture
+        : null;
+
+    return { subject: info.sub, email, emailVerified, displayName, avatarUrl };
   },
 };

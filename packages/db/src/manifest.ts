@@ -246,5 +246,14 @@ export const manifest: MigrationManifest = {
       description:
         "Delegations: identity_delegations.granted_scopes (JSON array; the scopes allowed at connect, the ceiling scopes may be changed within; NULL means the same as scopes), so a person can set an assistant to Look only or Add & edit. Additive (ported from Cookpool SE-6)",
     },
+    {
+      id: "270_identity_user_avatar",
+      context: "identity",
+      path: "270_identity_user_avatar/up.sql",
+      checksum:
+        "b9581c0814d7c6d63c8cadccdf9ef40802bf9bca347a60da681d9a5c1ab98a0e",
+      description:
+        "Profile pictures: identity_users.avatar_url (nullable TEXT; an https URL or a small image data URL, validated in code). Additive",
+    },
   ],
 };

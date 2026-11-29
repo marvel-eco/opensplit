@@ -19,6 +19,8 @@ export interface User {
   displayName: string | null;
   /** Slug of the org the user last worked in; a soft UI hint (see migration 160). */
   lastOrgSlug: string | null;
+  /** Profile picture: an https URL or a small image data URL (see migration 270). */
+  avatarUrl: string | null;
   status: string;
   createdAt: Date;
   updatedAt: Date;
@@ -210,6 +212,10 @@ export interface UpdateUserProfileInput {
   displayName?: string | null;
   /** Provide to change; omit to leave unchanged (partial update). */
   lastOrgSlug?: string | null;
+  /** Provide to change; omit to leave unchanged (partial update). */
+  avatarUrl?: string | null;
+  /** When true, avatarUrl is only written if the user has none yet. */
+  avatarOnlyIfUnset?: boolean;
   updatedAt: Date;
 }
 

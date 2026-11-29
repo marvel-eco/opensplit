@@ -9,7 +9,31 @@ import { parseSessionToken } from "../ids.js";
 
 const MAX_DISPLAY_NAME_LENGTH = 120;
 const MAX_LAST_ORG_SLUG_LENGTH = 100;
-const ALLOWED_FIELDS = new Set(["displayName", "lastOrgSlug"]);
+const MAX_AVATAR_URL_LENGTH = 2048;
+const MAX_AVATAR_DATA_URL_BYTES = 300 * 1024;
+const AVATAR_DATA_URL = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/]+={0,2})$/;
+const ALLOWED_FIELDS = new Set(["displayName", "lastOrgSlug", "avatarUrl"]);
+
+/** Returns an error message, or null when the avatar value is acceptable. */
+export function validateAvatarUrl(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") return "Must be a string or null";
+  if (value.startsWith("https://")) {
+    if (value.length > MAX_AVATAR_URL_LENGTH) return `Must be at most ${MAX_AVATAR_URL_LENGTH} characters`;
+    try {
+      new URL(value);
+    } catch {
+      return "Must be a valid https:// URL";
+    }
+    return null;
+  }
+  if (value.startsWith("data:")) {
+    if (value.length > MAX_AVATAR_DATA_URL_BYTES) return "Image data URL must be at most 300 KB";
+    if (!AVATAR_DATA_URL.test(value)) return "Must be a data:image/jpeg, image/png or image/webp base64 data URL";
+    return null;
+  }
+  return "Must be null, an https:// URL, or a data:image/(jpeg|png|webp);base64 URL";
+}
 
 export interface HandleProfileDeps {
   repo?: IdentityRepository;
@@ -83,7 +107,7 @@ export async function handleProfile(
     }
 
     // Partial update: validate only the provided fields; require at least one.
-    const patch: { displayName?: string | null; lastOrgSlug?: string | null } = {};
+    const patch: { displayName?: string | null; lastOrgSlug?: string | null; avatarUrl?: string | null } = {};
 
     if ("displayName" in bodyObj) {
       const rawDisplayName = bodyObj.displayName;
@@ -125,8 +149,14 @@ export async function handleProfile(
       patch.lastOrgSlug = lastOrgSlug;
     }
 
+    if ("avatarUrl" in bodyObj) {
+      const problem = validateAvatarUrl(bodyObj.avatarUrl);
+      if (problem) return validationError(requestId, { avatarUrl: [problem] });
+      patch.avatarUrl = bodyObj.avatarUrl as string | null;
+    }
+
     if (Object.keys(patch).length === 0) {
-      return validationError(requestId, { body: ["Provide at least one of: displayName, lastOrgSlug"] });
+      return validationError(requestId, { body: ["Provide at least one of: displayName, lastOrgSlug, avatarUrl"] });
     }
 
     const result = await auth.updateProfile(token, patch);

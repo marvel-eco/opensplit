@@ -17,13 +17,13 @@ import { PatternAvatar } from "./kit";
 export const SW_TEAL = "#5bc5a7";
 
 /**
- * Design tokens for the OpenSplit screens. Splitwise's own teal (#5bc5a7),
+ * Design tokens for the SplitEco screens. Splitwise's own teal (#5bc5a7),
  * orange (#ff652f) and grey (#999) are 2.1–2.9:1 on white, below the WCAG AA
  * 4.5:1 for text, so text and filled controls use deeper shades; the light
  * Splitwise teal stays for tints and hovers.
  */
 /**
- * Global styles for the OpenSplit root: colour tokens (light + dark), keyboard
+ * Global styles for the SplitEco root: colour tokens (light + dark), keyboard
  * focus ring and aligned digits. Values live here, not inline, so the dark
  * media query can override them.
  */

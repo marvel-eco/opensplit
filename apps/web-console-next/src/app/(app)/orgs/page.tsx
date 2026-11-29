@@ -8,7 +8,7 @@ import { readLastOrgSlug, defaultOrgDestination } from "@/lib/last-org";
 import { useApiQuery, qk } from "@/lib/query";
 import { wrap } from "@/lib/api";
 
-/** OpenSplit has no org chooser: go straight to your splits. */
+/** SplitEco has no org chooser: go straight to your splits. */
 export default function OrgsPage() {
   const { client } = useSession();
   const router = useRouter();

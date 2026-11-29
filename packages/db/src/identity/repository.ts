@@ -32,6 +32,7 @@ function mapUser(row: Record<string, unknown>): User {
     emailLower: row.email_lower as string,
     displayName: (row.display_name as string) ?? null,
     lastOrgSlug: (row.last_org_slug as string) ?? null,
+    avatarUrl: (row.avatar_url as string) ?? null,
     status: row.status as string,
     createdAt: new Date(row.created_at as string),
     updatedAt: new Date(row.updated_at as string),
@@ -194,6 +195,14 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
         if (input.lastOrgSlug !== undefined) {
           params.push(input.lastOrgSlug);
           sets.push(`last_org_slug = $${params.length}`);
+        }
+        if (input.avatarUrl !== undefined) {
+          params.push(input.avatarUrl);
+          sets.push(
+            input.avatarOnlyIfUnset
+              ? `avatar_url = COALESCE(avatar_url, $${params.length})`
+              : `avatar_url = $${params.length}`,
+          );
         }
         const result = await executor.execute<Record<string, unknown>>(
           `UPDATE identity_users SET ${sets.join(", ")} WHERE id = $1 RETURNING *`,

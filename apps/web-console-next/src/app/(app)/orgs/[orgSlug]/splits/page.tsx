@@ -1,4 +1,4 @@
-import { OpenSplitApp } from "@/components/splits/opensplit-app";
+import { SplitEcoApp } from "@/components/splits/opensplit-app";
 
 export default async function SplitsPage({
   params,
@@ -6,5 +6,5 @@ export default async function SplitsPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  return <OpenSplitApp orgSlug={orgSlug} />;
+  return <SplitEcoApp orgSlug={orgSlug} />;
 }

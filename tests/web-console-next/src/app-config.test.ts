@@ -52,7 +52,7 @@ describe("derivations follow the runtime config", () => {
 
   it("builds the product's api-edge URL and title", () => {
     expect(apiEdgeWorkersDevUrl("prod", cfg)).toBe("https://acme-cloud-api-edge-prod.acme-inc.workers.dev");
-    expect(consoleTitle(cfg)).toBe("Acme Cloud Console");
+    expect(consoleTitle(cfg)).toBe("Acme Cloud");
   });
 
   it("offers both targets when no deploy env is set", () => {

@@ -78,6 +78,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
+import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
@@ -88,7 +89,7 @@ import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
-export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
+export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const { client, target, token, setToken } = useSession();
   const queryClient = useQueryClient();
   const { org, loading: orgLoading } = useOrgBySlug(orgSlug);
@@ -412,6 +413,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   );
 
   const actorUserId = balancesQuery.data?.actorUserId ?? profileQuery.data?.id ?? "me";
+  const myAvatarUrl = (profileQuery.data as { avatarUrl?: string | null } | undefined)?.avatarUrl ?? null;
   const actorName =
     profileQuery.data?.displayName || profileQuery.data?.email?.split("@")[0] || "You";
 
@@ -897,12 +899,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     const myUpi = upiOf(actorUserId);
     const payLine =
       myUpi && currency === "INR"
-        ? `\nPay me by UPI: ${upiLink({ upiId: myUpi, name: actorName, amountCents, note: "OpenSplit settle up" })}`
+        ? `\nPay me by UPI: ${upiLink({ upiId: myUpi, name: actorName, amountCents, note: "SplitEco settle up" })}`
         : "";
-    const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on OpenSplit. Thanks!${payLine}`;
+    const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on SplitEco. Thanks!${payLine}`;
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: "OpenSplit reminder", text });
+        await navigator.share({ title: "SplitEco reminder", text });
         return;
       }
     } catch {
@@ -1012,7 +1014,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               <span className="absolute inset-0 bg-[linear-gradient(135deg,#5bc5a7_0_50%,#1a2b3c_50%_100%)] opacity-90" />
               <span className="absolute inset-[5px] rotate-45 rounded-[2px] bg-[var(--sw-bg)]/90" />
             </span>
-            OpenSplit
+            SplitEco
           </button>
           <div className="relative flex items-center gap-1">
           <button
@@ -1802,7 +1804,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] py-2 pl-3 pr-1.5">
                     <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-[9px]" />
                     <p className="min-w-0 flex-1 text-[15px] leading-tight">
-                      <span className="font-bold">Install OpenSplit</span>
+                      <span className="font-bold">Install SplitEco</span>
                       <span className="block text-[13px] text-[var(--sw-muted)]">Opens full screen, like an app</span>
                     </p>
                     <button type="button" onClick={() => void startInstall()} className="rounded-full bg-[var(--sw-teal)] px-3 py-1.5 text-[15px] font-bold text-white">
@@ -1905,7 +1907,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   }}
                   className="flex w-full items-center gap-4 rounded-2xl bg-[var(--sw-bg-2)] p-4 text-left active:opacity-80"
                 >
-                  <PatternAvatar seed={actorUserId} color="#ff7a45" size={60} />
+                  <MyAvatar url={myAvatarUrl} seed={actorUserId} size={60} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[20px] font-bold">{actorName}</p>
                     <p className="truncate text-[15px] text-[var(--sw-muted)]">{profileQuery.data?.email}</p>
@@ -1920,7 +1922,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                       setMyQr(
                         mine
                           ? await QRCode.toDataURL(
-                              upiLink({ upiId: mine, name: actorName, amountCents: 0, note: "OpenSplit" }).replace("&am=0.00", ""),
+                              upiLink({ upiId: mine, name: actorName, amountCents: 0, note: "SplitEco" }).replace("&am=0.00", ""),
                               { margin: 1, width: 260 },
                             )
                           : null,
@@ -1980,7 +1982,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   {!installApp.installed && (
                     <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
                   )}
-                  <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About OpenSplit" onClick={() => setAccountPage("about")} />
+                  <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About SplitEco" onClick={() => setAccountPage("about")} />
                 </AccountSection>
                 <button
                   type="button"
@@ -2035,7 +2037,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 {friends.length === 0 && groups.length === 0 ? (
                   <div className="px-8 py-16 text-center">
                     <div className="text-[48px]" aria-hidden>👋</div>
-                    <p className="text-[24px] font-bold">Welcome to OpenSplit</p>
+                    <p className="text-[24px] font-bold">Welcome to SplitEco</p>
                     <ol className="mx-auto mt-4 max-w-sm space-y-2 text-left text-[15px] text-[var(--sw-fg-2)]">
                       <li>
                         <strong>1.</strong> Start a group for a trip or your flat — or just add a friend.
@@ -2044,7 +2046,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         <strong>2.</strong> Add an expense. It takes about ten seconds.
                       </li>
                       <li>
-                        <strong>3.</strong> OpenSplit keeps the balances; settle up whenever.
+                        <strong>3.</strong> SplitEco keeps the balances; settle up whenever.
                       </li>
                     </ol>
                     <div className="mt-6 flex justify-center gap-2">
@@ -2574,7 +2576,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               </>
             ) : (
               <>
-                <h3 className="mb-2 text-[13px] font-bold uppercase text-[var(--sw-muted)]">OpenSplit</h3>
+                <h3 className="mb-2 text-[13px] font-bold uppercase text-[var(--sw-muted)]">SplitEco</h3>
                 <button
                   type="button"
                   onClick={() => setShortcutsOpen(true)}
@@ -2674,7 +2676,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
                 ) : (
                   <span className={cn("block rounded-full", active && "ring-2 ring-[var(--sw-pos)]")}>
-                    <PatternAvatar seed={actorUserId} color="#ff7a45" size={20} />
+                    <MyAvatar url={myAvatarUrl} seed={actorUserId} size={20} />
                   </span>
                 )}
               </span>
@@ -2755,9 +2757,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   join: "Join a group",
                   appearance: "Appearance",
                   currency: "Default currency",
-                  about: "About OpenSplit",
+                  about: "About SplitEco",
                   ai: "AI assistants",
-                  install: "Install OpenSplit",
+                  install: "Install SplitEco",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -2782,9 +2784,15 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     }
                   }}
                 >
-                  <div className="flex justify-center">
-                    <PatternAvatar seed={actorUserId} color="#ff7a45" size={96} />
-                  </div>
+                  <ProfilePhotoPicker
+                    url={myAvatarUrl}
+                    seed={actorUserId}
+                    onSave={async (avatarUrl) => {
+                      await client.auth.updateProfile({ avatarUrl } as Parameters<typeof client.auth.updateProfile>[0]);
+                      await queryClient.invalidateQueries({ queryKey: qk.profile() });
+                      showToast(avatarUrl ? "Photo updated" : "Photo removed");
+                    }}
+                  />
                   <label className="block">
                     <span className="text-[15px] text-[var(--sw-muted)]">Your name</span>
                     <input
@@ -2855,7 +2863,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   }}
                 >
                   <p className="text-[17px] text-[var(--sw-fg-2)]">
-                    Friends who owe you can settle up in one tap: OpenSplit opens their UPI app with your ID and the amount filled in.
+                    Friends who owe you can settle up in one tap: SplitEco opens their UPI app with your ID and the amount filled in.
                   </p>
                   <label className="block">
                     <span className="text-[15px] text-[var(--sw-muted)]">Your UPI ID</span>
@@ -2984,7 +2992,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
               {accountPage === "about" && (
                 <div className="space-y-3 text-[17px] text-[var(--sw-fg-2)]">
-                  <p className="text-[24px] font-bold text-[var(--sw-fg)]">OpenSplit</p>
+                  <p className="text-[24px] font-bold text-[var(--sw-fg)]">SplitEco</p>
                   <p>Split expenses with friends and groups. Free and open source.</p>
                   <p>Balances are worked out to the cent, debts can be simplified, and you can export everything as CSV at any time.</p>
                 </div>
@@ -3500,7 +3508,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           }}
         >
           <p>
-            Add your UPI ID and friends who owe you can settle up in one tap: OpenSplit opens their UPI app with your ID and the
+            Add your UPI ID and friends who owe you can settle up in one tap: SplitEco opens their UPI app with your ID and the
             amount filled in.
           </p>
           <input
@@ -3828,19 +3836,19 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
       ? [
           ["Tap the Share button", "The square with an arrow, in Safari's toolbar."],
           ["Choose “Add to Home Screen”", "Scroll the list down if you don't see it."],
-          ["Tap Add", "OpenSplit appears on your home screen and opens full screen."],
+          ["Tap Add", "SplitEco appears on your home screen and opens full screen."],
         ]
       : [
           ["Open your browser's menu", "The ⋮ or ⋯ button next to the address bar."],
           ["Choose “Install app” or “Add to Home screen”", "The wording depends on the browser."],
-          ["Confirm", "OpenSplit opens in its own window from then on."],
+          ["Confirm", "SplitEco opens in its own window from then on."],
         ];
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <img src="/icons/icon-192.png" alt="" className="h-14 w-14 rounded-[14px]" />
         <div>
-          <p className="text-[17px] font-bold">OpenSplit</p>
+          <p className="text-[17px] font-bold">SplitEco</p>
           <p className="text-[15px] text-[var(--sw-muted)]">Full screen, on your home screen, no app store.</p>
         </div>
       </div>
@@ -3865,7 +3873,7 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
 }
 
 /**
- * AI assistants: the OpenSplit MCP server URL with how to add it to Claude,
+ * AI assistants: the SplitEco MCP server URL with how to add it to Claude,
  * ChatGPT and Gemini CLI, what an assistant can do, and the connected apps
  * (identity delegations) with Disconnect and an allow-writes switch.
  */
@@ -3924,7 +3932,7 @@ function AiAssistantsPage() {
   };
 
   const steps: Array<[string, React.ReactNode]> = [
-    ["Claude", <>Settings → Connectors → <b>Add custom connector</b>, paste the URL, then sign in to OpenSplit and allow.</>],
+    ["Claude", <>Settings → Connectors → <b>Add custom connector</b>, paste the URL, then sign in to SplitEco and allow.</>],
     ["ChatGPT", <>Turn on developer mode, then Settings → Connectors → create one with the URL, sign in and allow.</>],
     [
       "Gemini CLI",
@@ -3949,7 +3957,7 @@ function AiAssistantsPage() {
         <div className="flex items-center gap-3">
           <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
           <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-bold">OpenSplit MCP server</p>
+            <p className="text-[17px] font-bold">SplitEco MCP server</p>
             <p className="text-[13px] text-[var(--sw-muted)]">Add this URL to your assistant as a custom connector</p>
           </div>
         </div>

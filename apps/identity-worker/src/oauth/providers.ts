@@ -18,6 +18,8 @@ export interface OAuthIdentity {
   /** Whether the provider asserts the email is verified. Gates account linking. */
   emailVerified: boolean;
   displayName: string | null;
+  /** Provider profile picture (https URL), if any. */
+  avatarUrl?: string | null;
 }
 
 export interface OAuthProvider {

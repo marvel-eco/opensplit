@@ -20,7 +20,7 @@ import { wrap } from "@/lib/api";
  * main column reserves bottom space for the tab bar + home-indicator inset.
  */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  // OpenSplit is one full-screen app (the splits page); no console shell around it.
+  // SplitEco is one full-screen app (the splits page); no console shell around it.
   const ready = useRequireAuth();
   return (
     <div className="min-h-screen bg-background">
