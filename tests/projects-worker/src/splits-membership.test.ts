@@ -462,6 +462,19 @@ describe("OpenSplit: claiming a placeholder person", () => {
     expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: "frn_nobody" })).status).toBe(404);
   });
 
+  it("won't let a different account claim someone added with an email", async () => {
+    const db = d1();
+    const { g, placeholder } = await groupWithRahulOwing(db, "rahul@example.com");
+    const sam = { id: "usr_sam", email: "sam@example.com" };
+    const preview = await callAs(db, sam, "GET", `/invites/${g.inviteCode}`);
+    expect(preview.data.claimable).toEqual([]);
+    const tried = await callAs(db, sam, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: placeholder });
+    expect(tried.status).toBe(403);
+    // Joining plainly still works, and Rahul's own account can still claim.
+    expect((await callAs(db, sam, "POST", `/invites/${g.inviteCode}/join`)).status).toBe(200);
+    expect((await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: placeholder })).status).toBe(200);
+  });
+
   it("refuses to merge when you and the placeholder share an expense, and claims from inside the group", async () => {
     const db = d1();
     const { g, placeholder } = await groupWithRahulOwing(db);
@@ -512,5 +525,28 @@ describe("OpenSplit: UPI payment handles", () => {
     await callAs(db, { id: "usr_rahul", email: "r@example.com" }, "POST", `/invites/${g.inviteCode}/join`, { claimUserId: ph });
     const handles = (await call(db, "GET", "/payment-handles")).data.handles;
     expect(handles).toEqual([expect.objectContaining({ userId: "usr_rahul", upiId: "rahul@oksbi" })]);
+  });
+});
+
+describe("OpenSplit: managing a recurring expense", () => {
+  it("changes cadence and start date, pauses, and deletes", async () => {
+    const db = d1();
+    const created = await call(db, "POST", "/recurring", {
+      description: "Netflix", cadence: "monthly", nextRunDate: "2026-12-01",
+      expenseTemplate: {
+        description: "Netflix", amountCents: 64900, currency: "INR", splitMethod: "equal",
+        paidByUserId: ME, participants: [{ userId: ME }],
+      },
+    });
+    expect(created.status).toBe(201);
+    const id = created.data.rule.id;
+
+    const moved = await call(db, "PATCH", `/recurring/${id}`, { cadence: "yearly", nextRunDate: "2027-01-15", active: false });
+    expect(moved.data.rule).toMatchObject({ cadence: "yearly", nextRunDate: "2027-01-15", active: false });
+    expect((await call(db, "PATCH", `/recurring/${id}`, { cadence: "daily" })).status).toBe(422);
+
+    expect((await call(db, "DELETE", `/recurring/${id}`)).status).toBe(200);
+    expect((await call(db, "GET", "/recurring")).data.rules).toEqual([]);
+    expect((await call(db, "DELETE", `/recurring/${id}`)).status).toBe(404);
   });
 });

@@ -822,6 +822,9 @@ export async function handleSplitsRoute(
     if (request.method === "PATCH") {
       return updateRecurring(request, db, orgUuid, recurringIdMatch[1]!, requestId);
     }
+    if (request.method === "DELETE") {
+      return deleteRecurring(db, orgUuid, recurringIdMatch[1]!, requestId);
+    }
     return methodNotAllowed(requestId);
   }
 
@@ -2316,9 +2319,9 @@ async function updateRecurring(
   if (!existing) {
     return errorResponse("not_found", "Recurring rule not found", 404, requestId);
   }
-  let body: { active?: boolean; nextRunDate?: string };
+  let body: { active?: boolean; nextRunDate?: string; cadence?: string };
   try {
-    body = (await request.json()) as { active?: boolean; nextRunDate?: string };
+    body = (await request.json()) as { active?: boolean; nextRunDate?: string; cadence?: string };
   } catch {
     return validationError(requestId, { body: ["Invalid JSON"] });
   }
@@ -2327,13 +2330,17 @@ async function updateRecurring(
     typeof body.nextRunDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.nextRunDate)
       ? body.nextRunDate
       : existing.next_run_date;
+  if (body.cadence !== undefined && !RECURRING_CADENCES.includes(body.cadence as never)) {
+    return validationError(requestId, { cadence: [`Must be one of ${RECURRING_CADENCES.join(", ")}`] });
+  }
+  const cadence = body.cadence ?? existing.cadence;
   const now = new Date().toISOString();
 
   await db
     .prepare(
-      `UPDATE split_recurring_rules SET active = ?, next_run_date = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
+      `UPDATE split_recurring_rules SET active = ?, next_run_date = ?, cadence = ?, updated_at = ? WHERE id = ? AND org_id = ?`,
     )
-    .bind(active, nextRunDate, now, ruleId, orgUuid)
+    .bind(active, nextRunDate, cadence, now, ruleId, orgUuid)
     .run();
 
   const updated = await db
@@ -2341,6 +2348,15 @@ async function updateRecurring(
     .bind(ruleId, orgUuid)
     .first<RecurringRow>();
   return successResponse({ rule: mapRecurring(updated!) }, requestId);
+}
+
+const RECURRING_CADENCES = ["weekly", "biweekly", "monthly", "yearly"] as const;
+
+/** Stop a recurring expense for good. Expenses it already added stay. */
+async function deleteRecurring(db: D1Database, orgUuid: string, ruleId: string, requestId: string): Promise<Response> {
+  const res = await db.prepare(`DELETE FROM split_recurring_rules WHERE id = ? AND org_id = ?`).bind(ruleId, orgUuid).run();
+  if (!res.meta?.changes) return errorResponse("not_found", "Recurring rule not found", 404, requestId);
+  return successResponse({ deleted: true }, requestId);
 }
 
 // ── Export ──────────────────────────────────────────────────────────────────
@@ -3034,6 +3050,7 @@ async function claimablePeople(
   const mine = actorEmail?.trim().toLowerCase() ?? null;
   return (res.results ?? [])
     .filter((m) => isPlaceholderId(m.user_id))
+    .filter((m) => !m.email || (!!mine && m.email.trim().toLowerCase() === mine))
     .map((m) => ({
       userId: m.user_id,
       displayName: m.display_name,
@@ -3089,10 +3106,15 @@ async function claimPlaceholder(
     return { code: "forbidden", message: "Only people without an account can be claimed", status: 403 };
   }
   const inGroup = await db
-    .prepare(`SELECT id FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+    .prepare(`SELECT id, email FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
     .bind(orgUuid, groupId, placeholderId)
-    .first<{ id: string }>();
+    .first<{ id: string; email: string | null }>();
   if (!inGroup) return { code: "not_found", message: "That person isn't in this group", status: 404 };
+  // Someone added with an email belongs to that email's account: only it can claim them.
+  const placeholderEmail = inGroup.email?.trim().toLowerCase() || null;
+  if (placeholderEmail && placeholderEmail !== (actorEmail?.trim().toLowerCase() ?? null)) {
+    return { code: "forbidden", message: "This person has an email, so only their own account can claim them", status: 403 };
+  }
 
   // Refuse if you and the placeholder are both on one expense: merging would double-count.
   const overlap = await db
