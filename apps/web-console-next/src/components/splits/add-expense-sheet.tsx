@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Repeat, Users, X } from "lucide-react";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
+import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Users, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
 import type {
+  SplitEvent,
   CreateSplitExpenseRequest,
   RecurringCadence,
   SplitExpenseCategory,
@@ -57,6 +58,12 @@ interface AddExpenseSheetProps {
   startWithScan?: boolean;
   /** A photo shared from another app, scanned as soon as the sheet opens. */
   sharedFile?: File | null;
+  /** Events of the open group; the Event chip shows for that group only. */
+  events?: SplitEvent[];
+  /** Pre-pick this event (adding from an event page). */
+  defaultEventId?: string | null;
+  /** Make a new event in a group and return it. */
+  onCreateEvent?: (groupId: string, name: string) => Promise<SplitEvent>;
 }
 
 
@@ -75,6 +82,9 @@ export function AddExpenseSheet({
   startBill = null,
   startWithScan = false,
   sharedFile = null,
+  events = [],
+  defaultEventId = null,
+  onCreateEvent,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
   // Re-create an edited expense's split: equal when every share matches, exact otherwise.
@@ -88,6 +98,9 @@ export function AddExpenseSheet({
     setExactMap(Object.fromEntries(e.shares.map((sh) => [sh.userId, (sh.owedCents / 100).toFixed(2)])));
   };
   const [groupId, setGroupId] = React.useState<string>(defaultGroupId ?? "");
+  const [eventId, setEventId] = React.useState<string>(defaultEventId ?? "");
+  const [newEventName, setNewEventName] = React.useState("");
+  const [creatingEvent, setCreatingEvent] = React.useState(false);
   const [description, setDescription] = React.useState("");
   const [amountStr, setAmountStr] = React.useState("");
   const [currency, setCurrency] = React.useState("USD");
@@ -108,6 +121,12 @@ export function AddExpenseSheet({
     () => groups.find((g) => g.id === groupId) ?? null,
     [groups, groupId],
   );
+  const [madeEvents, setMadeEvents] = React.useState<SplitEvent[]>([]);
+  const groupEvents = React.useMemo(() => {
+    const seen = new Set<string>();
+    return [...madeEvents, ...events].filter((ev) => ev.groupId === groupId && !seen.has(ev.id) && seen.add(ev.id));
+  }, [events, madeEvents, groupId]);
+  const pickedEvent = groupEvents.find((ev) => ev.id === eventId) ?? null;
 
   const [multiPay, setMultiPay] = React.useState(false);
   const [payMap, setPayMap] = React.useState<Record<string, string>>({});
@@ -150,6 +169,8 @@ export function AddExpenseSheet({
       const e = (editExpense ?? copyExpense)!;
       prefillRef.current = e;
       setGroupId(e.groupId ?? "");
+      setEventId(e.eventId ?? (editExpense ? "" : (defaultEventId ?? "")));
+      setNewEventName("");
       setPickedPeople(
         e.groupId
           ? []
@@ -180,6 +201,8 @@ export function AddExpenseSheet({
     }
     prefillRef.current = null;
     setPickedPeople([]);
+    setEventId(defaultEventId ?? "");
+    setNewEventName("");
     // The open group; outside a group it starts as a personal expense (just you).
     const last = readLastAdd();
     const targetGroupId = defaultGroupId ?? "";
@@ -396,6 +419,7 @@ export function AddExpenseSheet({
       participants,
       expenseDate,
       notes: notes.trim() || null,
+      eventId: groupId && groupEvents.some((ev) => ev.id === eventId) ? eventId : null,
     };
 
     setSubmitting(true);
@@ -418,7 +442,7 @@ export function AddExpenseSheet({
 
 
   const [showCategories, setShowCategories] = React.useState(false);
-  const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "more">("main");
+  const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "event" | "more">("main");
   // "+/-" (adjustments) is a UI method: equal shares plus per-person extras, saved as exact amounts.
   const [uiMethod, setUiMethod] = React.useState<"equal" | "exact" | "percentage" | "shares" | "adjust" | "items">("equal");
   // Item cards stay here when you switch to another method, so switching back keeps them.
@@ -771,6 +795,7 @@ export function AddExpenseSheet({
     payer: "Who paid?",
     split: "Split options",
     group: "Choose a group",
+    event: "Add to an event",
     more: "Notes & receipt",
   };
 
@@ -1138,6 +1163,24 @@ export function AddExpenseSheet({
                         <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
                         <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
                       </button>
+                      {selectedGroup && (onCreateEvent || groupEvents.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setView("event")}
+                          aria-label={pickedEvent ? `Event: ${pickedEvent.name}` : "Add to an event"}
+                          className={cn(
+                            "flex max-w-[132px] shrink-0 items-center gap-1 rounded-[6px] p-2 text-[15px] hover:bg-[var(--sw-bg-2)]",
+                            pickedEvent && "bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]",
+                          )}
+                        >
+                          {pickedEvent ? (
+                            <span className="text-[18px] leading-none">{pickedEvent.emoji}</span>
+                          ) : (
+                            <PartyPopper className="h-6 w-6 text-[var(--sw-orange)]" />
+                          )}
+                          {pickedEvent && <span className="truncate">{pickedEvent.name}</span>}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => (scanApi ? setScanOpen(true) : setView("more"))}
@@ -1549,6 +1592,73 @@ export function AddExpenseSheet({
                             </li>
                           ))}
                         </ul>
+                      )}
+                      {view === "event" && (
+                        <div>
+                          <ul className="divide-y divide-[var(--sw-line)] border-b border-[var(--sw-line)]">
+                            {[{ id: "", emoji: "", name: "No event" }, ...groupEvents].map((ev) => (
+                              <li key={ev.id || "none"}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEventId(ev.id);
+                                    setView("main");
+                                  }}
+                                  className={cn(
+                                    "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",
+                                    eventId === ev.id && "font-bold text-[var(--sw-pos)]",
+                                  )}
+                                >
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--sw-tint)] text-[18px]">
+                                    {ev.emoji || <X className="h-4 w-4 text-[var(--sw-muted)]" />}
+                                  </span>
+                                  <span className="flex-1 truncate">{ev.name}</span>
+                                  {eventId === ev.id && <Check className="h-5 w-5" />}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                          {onCreateEvent && (
+                            <div className="flex items-center gap-2 px-4 py-3">
+                              <Plus className="h-5 w-5 shrink-0 text-[var(--sw-teal)]" />
+                              <input
+                                value={newEventName}
+                                onChange={(e) => setNewEventName(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click();
+                                  }
+                                }}
+                                placeholder="New event, e.g. Sam's birthday party"
+                                aria-label="New event name"
+                                className="min-w-0 flex-1 border-b border-[var(--sw-line-strong)] bg-transparent py-1 text-[17px] outline-none focus:border-[var(--sw-teal)]"
+                              />
+                              <button
+                                type="button"
+                                disabled={!newEventName.trim() || creatingEvent}
+                                onClick={async () => {
+                                  if (!groupId || !newEventName.trim()) return;
+                                  setCreatingEvent(true);
+                                  try {
+                                    const ev = await onCreateEvent(groupId, newEventName.trim());
+                                    setMadeEvents((list) => [ev, ...list]);
+                                    setEventId(ev.id);
+                                    setNewEventName("");
+                                    setView("main");
+                                  } catch {
+                                    setError("Could not create the event. Try again.");
+                                  } finally {
+                                    setCreatingEvent(false);
+                                  }
+                                }}
+                                className="shrink-0 text-[15px] font-bold text-[var(--sw-teal)] disabled:opacity-40"
+                              >
+                                {creatingEvent ? "Adding…" : "Add"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
                       {view === "more" && (
                         <div className="space-y-5 px-4 py-4 text-[15px]">

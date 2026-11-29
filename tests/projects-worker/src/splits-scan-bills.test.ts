@@ -36,7 +36,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills"]) {
+  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {

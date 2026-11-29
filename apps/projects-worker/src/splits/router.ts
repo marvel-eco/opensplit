@@ -39,6 +39,9 @@ import type {
   JoinSplitInviteRequest,
   SplitPaymentHandle,
   SetSplitPaymentHandleRequest,
+  SplitEvent,
+  CreateSplitEventRequest,
+  UpdateSplitEventRequest,
 } from "@saas/contracts/splits";
 import {
   SplitwiseCsvError,
@@ -220,6 +223,7 @@ interface ExpenseRow {
   notes: string | null;
   receipt_url: string | null;
   recurring_rule_id: string | null;
+  event_id?: string | null;
   created_by: string;
   deleted_at: string | null;
   created_at: string;
@@ -329,6 +333,7 @@ function mapExpense(
     notes: row.notes,
     receiptUrl: row.receipt_url,
     recurringRuleId: row.recurring_rule_id,
+    eventId: row.event_id ?? null,
     createdBy: row.created_by,
     deletedAt: row.deleted_at,
     createdAt: row.created_at,
@@ -617,6 +622,20 @@ export async function handleSplitsRoute(
         ),
       );
     }
+    return methodNotAllowed(requestId);
+  }
+
+  const groupEventsMatch = subPath.match(/^\/groups\/([^/]+)\/events$/);
+  if (groupEventsMatch) {
+    if (request.method === "GET") return listEvents(db, orgUuid, groupEventsMatch[1]!, requestId);
+    if (request.method === "POST") return createEvent(request, db, orgUuid, groupEventsMatch[1]!, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+
+  const eventIdMatch = subPath.match(/^\/events\/([^/]+)$/);
+  if (eventIdMatch) {
+    if (request.method === "PATCH") return updateEvent(request, db, orgUuid, eventIdMatch[1]!, requestId);
+    if (request.method === "DELETE") return deleteEvent(db, orgUuid, eventIdMatch[1]!, requestId);
     return methodNotAllowed(requestId);
   }
 
@@ -1201,8 +1220,17 @@ async function listExpenses(
   const friendId = url.searchParams.get("friendId");
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 100) || 100, 1), 250);
 
+  const eventId = url.searchParams.get("eventId");
   let rows: ExpenseRow[];
-  if (groupId) {
+  if (eventId) {
+    const res = await db
+      .prepare(
+        `SELECT * FROM split_expenses WHERE org_id = ? AND event_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+      )
+      .bind(orgUuid, eventId, limit)
+      .all<ExpenseRow>();
+    rows = res.results ?? [];
+  } else if (groupId) {
     const res = await db
       .prepare(
         `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
@@ -1294,6 +1322,10 @@ async function createExpense(
       ? body.expenseDate
       : todayIsoDate();
 
+  const eventCheck = await resolveEventId(db, orgUuid, body.groupId ?? null, body.eventId);
+  if (!eventCheck.ok) return validationError(requestId, { eventId: [eventCheck.message] });
+  const eventId = eventCheck.eventId ?? null;
+
   const expenseId = prefixedId("exp");
   const now = new Date().toISOString();
   const creatorId = actor.subjectId;
@@ -1304,8 +1336,8 @@ async function createExpense(
         `INSERT INTO split_expenses (
            id, org_id, group_id, description, category, currency, amount_cents,
            split_method, paid_by_user_id, expense_date, notes, receipt_url,
-           created_by, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           created_by, created_at, updated_at, event_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         expenseId,
@@ -1323,6 +1355,7 @@ async function createExpense(
         creatorId,
         now,
         now,
+        eventId,
       ),
   ];
 
@@ -1364,6 +1397,7 @@ async function createExpense(
     notes: body.notes ?? null,
     receiptUrl: body.receiptUrl ?? null,
     recurringRuleId: null,
+    eventId,
     createdBy: creatorId,
     deletedAt: null,
     createdAt: now,
@@ -1418,6 +1452,12 @@ async function updateExpense(
       : existing.expense_date;
   const notes = body.notes !== undefined ? body.notes : existing.notes;
   const receiptUrl = body.receiptUrl !== undefined ? body.receiptUrl : existing.receipt_url;
+  let eventId = existing.event_id ?? null;
+  if (body.eventId !== undefined) {
+    const eventCheck = await resolveEventId(db, orgUuid, existing.group_id, body.eventId);
+    if (!eventCheck.ok) return validationError(requestId, { eventId: [eventCheck.message] });
+    eventId = eventCheck.eventId ?? null;
+  }
   const now = new Date().toISOString();
 
   const statements: D1PreparedStatement[] = [];
@@ -1480,7 +1520,7 @@ async function updateExpense(
       .prepare(
         `UPDATE split_expenses
          SET description = ?, category = ?, currency = ?, amount_cents = ?, split_method = ?,
-             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, updated_at = ?
+             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, updated_at = ?
          WHERE id = ? AND org_id = ?`,
       )
       .bind(
@@ -1493,6 +1533,7 @@ async function updateExpense(
         expenseDate,
         notes,
         receiptUrl,
+        eventId,
         now,
         expenseId,
         orgUuid,
@@ -3170,4 +3211,193 @@ async function setPaymentHandle(
     .run();
   const handle: SplitPaymentHandle = { userId, upiId, updatedAt: now };
   return successResponse({ handle }, requestId);
+}
+
+// ── Events ───────────────────────────────────────────────────────────────
+// An event tags a group's expenses so they can be tracked together. It holds
+// no money of its own: balances and settle-up stay group-wide.
+
+interface EventRow {
+  id: string;
+  org_id: string;
+  group_id: string;
+  name: string;
+  emoji: string;
+  start_date: string;
+  end_date: string | null;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  expense_count?: number;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function mapEvent(row: EventRow): SplitEvent {
+  return {
+    id: row.id,
+    groupId: row.group_id,
+    name: row.name,
+    emoji: row.emoji,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    notes: row.notes,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    expenseCount: row.expense_count ?? 0,
+  };
+}
+
+const EVENT_SELECT = `SELECT ev.*, (
+    SELECT COUNT(*) FROM split_expenses e
+    WHERE e.org_id = ev.org_id AND e.event_id = ev.id AND e.deleted_at IS NULL
+  ) AS expense_count
+  FROM split_events ev`;
+
+/** Checks an expense's event: it must exist in the expense's own group. */
+export async function resolveEventId(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string | null,
+  eventId: string | null | undefined,
+): Promise<{ ok: true; eventId: string | null | undefined } | { ok: false; message: string }> {
+  if (eventId === undefined || eventId === null || eventId === "") return { ok: true, eventId: eventId === undefined ? undefined : null };
+  if (typeof eventId !== "string") return { ok: false, message: "eventId must be a string" };
+  if (!groupId) return { ok: false, message: "Only group expenses can be added to an event" };
+  const row = await db
+    .prepare(`SELECT group_id FROM split_events WHERE id = ? AND org_id = ?`)
+    .bind(eventId, orgUuid)
+    .first<{ group_id: string }>();
+  if (!row) return { ok: false, message: "Event not found" };
+  if (row.group_id !== groupId) return { ok: false, message: "Event belongs to a different group" };
+  return { ok: true, eventId };
+}
+
+function readEventFields(
+  body: UpdateSplitEventRequest,
+  partial: boolean,
+): { ok: true; fields: Partial<Record<"name" | "emoji" | "start_date" | "end_date" | "notes", string | null>> } | { ok: false; field: string; message: string } {
+  const fields: Partial<Record<"name" | "emoji" | "start_date" | "end_date" | "notes", string | null>> = {};
+  if (body.name !== undefined || !partial) {
+    if (typeof body.name !== "string" || !body.name.trim()) return { ok: false, field: "name", message: "Name is required" };
+    fields.name = body.name.trim().slice(0, 80);
+  }
+  if (body.emoji !== undefined) {
+    if (typeof body.emoji !== "string" || !body.emoji.trim()) return { ok: false, field: "emoji", message: "Emoji must be text" };
+    fields.emoji = body.emoji.trim().slice(0, 16);
+  }
+  if (body.startDate !== undefined) {
+    if (typeof body.startDate !== "string" || !ISO_DATE_RE.test(body.startDate)) return { ok: false, field: "startDate", message: "Use YYYY-MM-DD" };
+    fields.start_date = body.startDate;
+  }
+  if (body.endDate !== undefined) {
+    if (body.endDate !== null && (typeof body.endDate !== "string" || !ISO_DATE_RE.test(body.endDate))) return { ok: false, field: "endDate", message: "Use YYYY-MM-DD" };
+    fields.end_date = body.endDate;
+  }
+  if (body.notes !== undefined) {
+    fields.notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 500) : null;
+  }
+  return { ok: true, fields };
+}
+
+async function listEvents(db: D1Database, orgUuid: string, groupId: string, requestId: string): Promise<Response> {
+  const res = await db
+    .prepare(`${EVENT_SELECT} WHERE ev.org_id = ? AND ev.group_id = ? ORDER BY ev.start_date DESC, ev.created_at DESC`)
+    .bind(orgUuid, groupId)
+    .all<EventRow>();
+  return successResponse({ events: (res.results ?? []).map(mapEvent) }, requestId);
+}
+
+async function createEvent(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: CreateSplitEventRequest;
+  try {
+    body = (await request.json()) as CreateSplitEventRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const group = await db
+    .prepare(`SELECT id FROM split_groups WHERE id = ? AND org_id = ?`)
+    .bind(groupId, orgUuid)
+    .first<{ id: string }>();
+  if (!group) return errorResponse("not_found", "Group not found", 404, requestId);
+  const read = readEventFields(body ?? ({} as CreateSplitEventRequest), false);
+  if (!read.ok) return validationError(requestId, { [read.field]: [read.message] });
+  const f = read.fields;
+  const startDate = (f.start_date as string | undefined) ?? todayIsoDate();
+  const endDate = f.end_date ?? null;
+  if (endDate && endDate < startDate) return validationError(requestId, { endDate: ["End date is before the start date"] });
+  const id = prefixedId("evt");
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO split_events (id, org_id, group_id, name, emoji, start_date, end_date, notes, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(id, orgUuid, groupId, f.name!, f.emoji ?? "🎉", startDate, endDate, f.notes ?? null, actor.subjectId, now, now)
+    .run();
+  const row = await db.prepare(`${EVENT_SELECT} WHERE ev.id = ? AND ev.org_id = ?`).bind(id, orgUuid).first<EventRow>();
+  return successResponse({ event: mapEvent(row!) }, requestId, 201);
+}
+
+async function updateEvent(
+  request: Request,
+  db: D1Database,
+  orgUuid: string,
+  eventId: string,
+  requestId: string,
+): Promise<Response> {
+  const existing = await db
+    .prepare(`SELECT * FROM split_events WHERE id = ? AND org_id = ?`)
+    .bind(eventId, orgUuid)
+    .first<EventRow>();
+  if (!existing) return errorResponse("not_found", "Event not found", 404, requestId);
+  let body: UpdateSplitEventRequest;
+  try {
+    body = (await request.json()) as UpdateSplitEventRequest;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const read = readEventFields(body ?? {}, true);
+  if (!read.ok) return validationError(requestId, { [read.field]: [read.message] });
+  const next = {
+    name: (read.fields.name as string | undefined) ?? existing.name,
+    emoji: (read.fields.emoji as string | undefined) ?? existing.emoji,
+    start_date: (read.fields.start_date as string | undefined) ?? existing.start_date,
+    end_date: read.fields.end_date !== undefined ? read.fields.end_date : existing.end_date,
+    notes: read.fields.notes !== undefined ? read.fields.notes : existing.notes,
+  };
+  if (next.end_date && next.end_date < next.start_date) {
+    return validationError(requestId, { endDate: ["End date is before the start date"] });
+  }
+  await db
+    .prepare(
+      `UPDATE split_events SET name = ?, emoji = ?, start_date = ?, end_date = ?, notes = ?, updated_at = ?
+       WHERE id = ? AND org_id = ?`,
+    )
+    .bind(next.name, next.emoji, next.start_date, next.end_date, next.notes, new Date().toISOString(), eventId, orgUuid)
+    .run();
+  const row = await db.prepare(`${EVENT_SELECT} WHERE ev.id = ? AND ev.org_id = ?`).bind(eventId, orgUuid).first<EventRow>();
+  return successResponse({ event: mapEvent(row!) }, requestId);
+}
+
+async function deleteEvent(db: D1Database, orgUuid: string, eventId: string, requestId: string): Promise<Response> {
+  const existing = await db
+    .prepare(`SELECT id FROM split_events WHERE id = ? AND org_id = ?`)
+    .bind(eventId, orgUuid)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse("not_found", "Event not found", 404, requestId);
+  await db.batch([
+    db.prepare(`UPDATE split_expenses SET event_id = NULL WHERE org_id = ? AND event_id = ?`).bind(orgUuid, eventId),
+    db.prepare(`DELETE FROM split_events WHERE id = ? AND org_id = ?`).bind(eventId, orgUuid),
+  ]);
+  return successResponse({ deleted: true }, requestId);
 }

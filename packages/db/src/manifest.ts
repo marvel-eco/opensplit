@@ -273,5 +273,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco saved scans — split_bills (per owner user across orgs; scan JSON, image data URL, pending/used with the linked expense)",
     },
+    {
+      id: "300_opensplit_events",
+      context: "projects",
+      path: "300_opensplit_events/up.sql",
+      checksum:
+        "b0956ca12eb7d6dc7194f2ea05af80236f717feba3f2af7a60a453fbec6e7716",
+      description:
+        "OpenSplit events — split_events tags a group's expenses (split_expenses.event_id) to track a party or trip together",
+    },
   ],
 };

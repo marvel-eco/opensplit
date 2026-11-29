@@ -41,6 +41,7 @@ import {
   Info,
   Home as HomeIcon,
   Handshake,
+  PartyPopper,
   LogOut,
 } from "lucide-react";
 import type {
@@ -48,6 +49,7 @@ import type {
   CreateSplitGroupRequest,
   CreateSplitSettlementRequest,
   RecurringCadence,
+  SplitEvent,
   SplitExpense,
   SplitGroup,
   SplitSettlement,
@@ -77,6 +79,7 @@ import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
+import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
 import { BillsList } from "./bills";
@@ -234,6 +237,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, []);
   const [searchQ, setSearchQ] = React.useState("");
   const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "totals" | "charts" | null>(null);
+  // Events: the group's events list, one open event, and the event a new expense starts in.
+  const [eventsOpen, setEventsOpen] = React.useState(false);
+  const [openEventId, setOpenEventId] = React.useState<string | null>(null);
+  const [addEventId, setAddEventId] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
   }, []);
@@ -382,6 +389,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId && !!selectedGroupId },
   );
 
+  const eventsQuery = useApiQuery<SplitEvent[]>(
+    ["splitEvents", orgId, selectedGroupId ?? "none"],
+    () => wrap(async () => (await client.splits.listEvents(orgId, selectedGroupId!)).events),
+    { enabled: !!orgId && !!selectedGroupId },
+  );
+
+  const eventExpensesQuery = useApiQuery<SplitExpense[]>(
+    ["splitExpenses", orgId, "event", openEventId ?? "none"],
+    () => wrap(async () => (await client.splits.listExpenses(orgId, { eventId: openEventId!, limit: 250 })).expenses),
+    { enabled: !!orgId && !!openEventId },
+  );
+
   const activityQuery = useApiQuery(
     qk.splitActivity(orgId),
     () => wrap(async () => (await client.splits.listActivity(orgId)).items),
@@ -475,6 +494,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       queryClient.invalidateQueries({ queryKey: ["splitRecurring", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitSettlements", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitExpenseHistory", orgId] }),
+      queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] }),
     ]);
   }, [queryClient, orgId]);
 
@@ -823,6 +843,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const balances = balancesQuery.data;
   const allExpenses = expensesQuery.data ?? [];
+  const groupEvents = eventsQuery.data ?? [];
+  const eventsById = new Map(groupEvents.map((ev) => [ev.id, ev] as const));
+  const openEvent = openEventId ? (eventsById.get(openEventId) ?? null) : null;
   const friends = balances?.friends ?? [];
   const selectedFriend = friends.find((f) => f.userId === selectedFriendId) ?? null;
   const expenses =
@@ -874,6 +897,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
   const goGroup = (id: string) => {
     setGroupPanel(null);
+    setEventsOpen(false);
+    setOpenEventId(null);
     setActiveTab("group");
     setSelectedFriendId(null);
     setSelectedGroupId(id);
@@ -1577,6 +1602,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setEventsOpen(true)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
+                    >
+                      <PartyPopper className="h-5 w-5" /> Events
+                      {(eventsQuery.data?.length ?? 0) > 0 && <span className="font-normal text-[var(--sw-muted)]">· {eventsQuery.data!.length}</span>}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setGroupPanel("people")}
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
                     >
@@ -1786,6 +1819,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 >
                   Add an expense
                 </button>
+                {activeTab === "group" && selectedGroup && (
+                  <button type="button" onClick={() => setEventsOpen(true)} className={cn(SW_BTN, SW_BTN_GREY, "max-md:hidden")}>
+                    Events
+                  </button>
+                )}
                 <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
                   Settle up
                 </button>
@@ -2333,6 +2371,26 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                 {groupName}
                               </span>
                             )}
+                            {exp.eventId && eventsById.get(exp.eventId) && (
+                              <span
+                                role="link"
+                                tabIndex={0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenEventId(exp.eventId!);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                    setOpenEventId(exp.eventId!);
+                                  }
+                                }}
+                                className="ml-1 mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-[3px] bg-[var(--sw-tint)] px-1.5 text-[13px] font-bold text-[var(--sw-pos)] first:ml-0"
+                              >
+                                {eventsById.get(exp.eventId)!.emoji} {eventsById.get(exp.eventId)!.name}
+                              </span>
+                            )}
                           </div>
                           <div className="hidden w-[110px] shrink-0 text-right md:block">
                             <p className="text-[13px] text-[var(--sw-muted)]">{payerName} paid</p>
@@ -2806,6 +2864,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setBillToSplit(null);
           setScanOnOpen(false);
           setSharedFile(null);
+          setAddEventId(null);
         }}
         editExpense={editingExpense}
         copyExpense={copyingExpense}
@@ -2839,9 +2898,72 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             showToast("Saved to Bills — split it whenever you're ready");
           },
         }}
+        events={groupEvents}
+        defaultEventId={addEventId}
+        onCreateEvent={async (groupId, name) => {
+          const { event } = await client.splits.createEvent(orgId, groupId, { name });
+          await queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] });
+          return event;
+        }}
       />
       <AnimatePresence>
-        {isPhone && detailExpense && (
+        {eventsOpen && selectedGroup && (
+          <EventsListPage
+            key="events"
+            group={selectedGroup}
+            events={groupEvents}
+            expenses={allExpenses}
+            actorUserId={actorUserId}
+            loading={eventsQuery.loading}
+            onBack={() => setEventsOpen(false)}
+            onOpen={(id) => setOpenEventId(id)}
+            onCreate={async (v) => {
+              const { event } = await client.splits.createEvent(orgId, selectedGroup.id, v);
+              await queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] });
+              setOpenEventId(event.id);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {openEvent && selectedGroup && (
+          <EventPage
+            key={openEvent.id}
+            group={selectedGroup}
+            event={openEvent}
+            expenses={eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === openEvent.id)}
+            actorUserId={actorUserId}
+            memberNames={memberNames}
+            memberColors={memberColors}
+            chart={<CategoryChart expenses={eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === openEvent.id)} />}
+            onBack={() => setOpenEventId(null)}
+            onAddExpense={() => {
+              setAddEventId(openEvent.id);
+              setAddExpenseOpen(true);
+            }}
+            onOpenExpense={(e) => setDetailExpense(e)}
+            onSave={async (v) => {
+              await client.splits.updateEvent(orgId, openEvent.id, v);
+              await queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] });
+              showToast(`Saved "${v.name}"`);
+            }}
+            onDelete={async () => {
+              if (!(await askConfirm(`Delete "${openEvent.name}"?`, "Its expenses stay in the group; they just won't be in an event any more.", "Delete event"))) return;
+              try {
+                await client.splits.deleteEvent(orgId, openEvent.id);
+              } catch (err) {
+                showError(errText(err, "Could not delete the event. Try again."));
+                return;
+              }
+              setOpenEventId(null);
+              await invalidateAll();
+              showToast(`Deleted "${openEvent.name}"`);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {(isPhone || openEventId) && detailExpense && (
           <ExpenseDetailPage
             key={detailExpense.id}
             expense={detailExpense}
