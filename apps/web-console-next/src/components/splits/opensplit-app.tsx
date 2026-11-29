@@ -77,6 +77,7 @@ import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
+import { PaymentPage } from "./payment-page";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
@@ -2148,12 +2149,11 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                         const from = fromMe ? "You" : (memberNames.get(pay.fromUserId) ?? "Someone");
                         const to = toMe ? "you" : (memberNames.get(pay.toUserId) ?? "someone");
                         const { month, day } = formatShortDate(pay.settledAt.slice(0, 10));
-                        const open = openPaymentId === pay.id;
                         return (
                           <React.Fragment key={pay.id}>
                             <button
                               type="button"
-                              onClick={() => setOpenPaymentId(open ? null : pay.id)}
+                              onClick={() => setOpenPaymentId(pay.id)}
                               className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
                             >
                               <div className="w-8 shrink-0 text-center leading-none text-[var(--sw-muted)]">
@@ -2182,41 +2182,6 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                                 )}
                               </div>
                             </button>
-                            <AnimatePresence initial={false}>
-                              {open && (
-                                <motion.div
-                                  initial={{ height: 0, opacity: 0 }}
-                                  animate={{ height: "auto", opacity: 1 }}
-                                  exit={{ height: 0, opacity: 0 }}
-                                  transition={{ duration: 0.2, ease: "easeOut" }}
-                                  className="overflow-hidden border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)]"
-                                >
-                                  <div className="space-y-1 px-4 py-3 text-[15px] sm:pl-14">
-                                    <p className="text-[20px] font-bold">{formatCents(pay.amountCents, pay.currency)}</p>
-                                    <p className="text-[15px] text-[var(--sw-muted)]">
-                                      {from} paid {to} via <span className="capitalize">{pay.paymentMethod}</span> on{" "}
-                                      {new Date(pay.settledAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
-                                    </p>
-                                    {pay.note && <p className="text-[15px]">&ldquo;{pay.note}&rdquo;</p>}
-                                    <PaymentComments
-                                      comments={paymentCommentsQuery.data ?? []}
-                                      loading={paymentCommentsQuery.loading}
-                                      onAdd={async (text) => {
-                                        await client.splits.addSettlementComment(orgId, pay.id, { body: text, authorName: actorName });
-                                        await queryClient.invalidateQueries({ queryKey: ["splitSettlementComments", orgId, pay.id] });
-                                      }}
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePayment(pay.id)}
-                                      className={cn(SW_BTN, SW_BTN_GREY, "mt-2 px-3 py-1 text-[15px]")}
-                                    >
-                                      Delete payment
-                                    </button>
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
                           </React.Fragment>
                         );
                       }
@@ -3469,6 +3434,24 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
         </ul>
       </SwModal>
 
+      <PaymentPage
+        pay={openPaymentId ? (settlementsQuery.data ?? []).find((p) => p.id === openPaymentId) ?? null : null}
+        me={actorUserId}
+        nameOf={(id) => memberNames.get(id) ?? "Someone"}
+        colorOf={(id) => memberColors.get(id) ?? "#5bc5a7"}
+        groupName={(() => {
+          const p = openPaymentId ? (settlementsQuery.data ?? []).find((x) => x.id === openPaymentId) : null;
+          return p?.groupId ? (groups.find((g) => g.id === p.groupId)?.name ?? null) : null;
+        })()}
+        comments={paymentCommentsQuery.data ?? []}
+        loadingComments={paymentCommentsQuery.loading}
+        onBack={() => setOpenPaymentId(null)}
+        onDelete={(id) => void handleDeletePayment(id)}
+        onComment={async (id, text) => {
+          await client.splits.addSettlementComment(orgId, id, { body: text, authorName: actorName });
+          await queryClient.invalidateQueries({ queryKey: ["splitSettlementComments", orgId, id] });
+        }}
+      />
       <SettleUpSheet
         prefill={settlePrefill}
         onClose={() => setSettlePrefill(null)}
@@ -4115,61 +4098,6 @@ function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compac
         })}
       </ul>
       {byCur.size > 1 && <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Showing {currency} expenses only.</p>}
-    </div>
-  );
-}
-
-function PaymentComments({
-  comments,
-  loading,
-  onAdd,
-}: {
-  comments: Array<{ id: string; authorName: string; body: string; createdAt: string }>;
-  loading: boolean;
-  onAdd: (text: string) => Promise<void>;
-}) {
-  const [text, setText] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  return (
-    <div className="mt-3 max-w-md">
-      <p className="border-b border-[var(--sw-line)] pb-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Comments</p>
-      {loading ? (
-        <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Loading…</p>
-      ) : (
-        comments.map((c) => (
-          <div key={c.id} className="mt-2 rounded-[3px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-2.5 py-1.5 text-[15px]">
-            <p className="text-[13px]">
-              <strong>{c.authorName}</strong>{" "}
-              <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
-            </p>
-            <p>{c.body}</p>
-          </div>
-        ))
-      )}
-      <form
-        className="mt-2 flex gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!text.trim()) return;
-          setBusy(true);
-          try {
-            await onAdd(text.trim());
-            setText("");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Add a comment"
-          className="min-w-0 flex-1 rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] outline-none focus:border-[var(--sw-teal)]"
-        />
-        <button type="submit" disabled={busy || !text.trim()} className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}>
-          Post
-        </button>
-      </form>
     </div>
   );
 }
