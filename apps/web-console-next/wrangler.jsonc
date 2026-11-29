@@ -15,6 +15,7 @@
     "CONSOLE_PRODUCT_NAME": "opensplit",
     "CONSOLE_WORKERS_DEV_SUBDOMAIN": "cookpool",
     "CONSOLE_API_WORKER_PREFIX": "opensplit-api-edge",
+    "CONSOLE_MCP_WORKER_PREFIX": "opensplit-mcp-worker",
     "CONSOLE_STORAGE_PREFIX": "opensplit.next",
     "CONSOLE_SALES_EMAIL": "sales@sourceplane.ai"
   }
