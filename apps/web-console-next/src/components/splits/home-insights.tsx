@@ -42,7 +42,9 @@ export function HomeInsights({
   friends,
   onFriend,
   onExpense,
+  primaryCurrency = "INR",
 }: {
+  primaryCurrency?: string;
   me: string;
   balances: Money[];
   expenses: SplitExpense[];
@@ -55,10 +57,9 @@ export function HomeInsights({
   const shareOf = (e: SplitExpense) => e.shares.find((x) => x.userId === me)?.owedCents ?? 0;
 
   // Main currency: biggest absolute balance, else most-used in expenses.
-  const currency =
-    [...balances].sort((a, b) => Math.abs(b.amountCents) - Math.abs(a.amountCents))[0]?.currency ??
-    mine[0]?.currency ??
-    "INR";
+  // The headline currency is the one chosen in Account → Default currency (INR
+  // until changed); balances in other currencies show on the line under it.
+  const currency = primaryCurrency;
   const owedTotal = balances.filter((b) => b.currency === currency && b.amountCents > 0).reduce((a, b) => a + b.amountCents, 0);
   const oweTotal = -balances.filter((b) => b.currency === currency && b.amountCents < 0).reduce((a, b) => a + b.amountCents, 0);
   const others = balances.filter((b) => b.currency !== currency && b.amountCents !== 0);
@@ -95,6 +96,7 @@ export function HomeInsights({
   const net = useCountUp(owedTotal - oweTotal);
   const monthCount = useCountUp(thisMonth);
   const monthName = now.toLocaleDateString(undefined, { month: "long" });
+  const lastMonthName = months[4]!.toLocaleDateString(undefined, { month: "long" });
   const monthExpenses = mine.filter((e) => e.currency === currency && e.expenseDate.slice(0, 7) === thisKey).length;
   const avg = monthExpenses > 0 ? Math.round(thisMonth / monthExpenses) : 0;
   const topMeta = catRows[0] ? (CATEGORY_META[catRows[0][0] as keyof typeof CATEGORY_META] ?? CATEGORY_META.general) : null;
@@ -117,20 +119,20 @@ export function HomeInsights({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, ease: EASE }}
-        className="px-4 pt-4"
+        className="px-5 pt-5"
       >
         <p className="text-[13px] text-[var(--sw-muted)]">
           {settled ? "Balance" : net >= 0 ? "You're owed" : "You owe"}
         </p>
         <p
           className={cn(
-            "mt-0.5 text-[28px] font-bold leading-none tabular-nums",
+            "mt-1 text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums",
             settled ? "" : net >= 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]",
           )}
         >
           {settled ? "All square" : formatCents(Math.abs(net), currency)}
         </p>
-        <p className="mt-1 text-[13px] text-[var(--sw-muted)]">
+        <p className="mt-1.5 text-[13px] text-[var(--sw-muted)]">
           {sentence}
           {others.length > 0 && (
             <>
@@ -149,16 +151,16 @@ export function HomeInsights({
 
       {/* Spending curve */}
       {mine.length > 0 && (
-        <div className="px-4 pt-4">
+        <div className="px-5 pt-6">
           <div className="flex items-baseline justify-between">
             <p className="text-[13px] text-[var(--sw-muted)]">Your share in {monthName}</p>
             {delta !== null && delta !== 0 && (
               <p className={cn("text-[13px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
-                {delta > 0 ? "↑" : "↓"} {Math.abs(delta)}% from last month
+                {delta > 0 ? "↑" : "↓"} {Math.abs(delta)}% vs {lastMonthName}
               </p>
             )}
           </div>
-          <p className="text-[17px] font-bold tabular-nums">
+          <p className="mt-0.5 text-[22px] font-bold tabular-nums">
             {formatCents(monthCount, currency)}
           </p>
           <Curve values={monthVals} labels={months.map((d) => d.toLocaleDateString(undefined, { month: "short" }))} />
@@ -167,7 +169,7 @@ export function HomeInsights({
 
       {/* This month, at a glance */}
       {mine.length > 0 && (
-        <div className="mx-4 mt-4 grid grid-cols-3 divide-x divide-[var(--sw-line)] rounded-xl bg-[var(--sw-bg-2)] py-2.5 text-center">
+        <div className="mx-5 mt-5 grid grid-cols-3 divide-x divide-[var(--sw-line)] rounded-2xl bg-[var(--sw-bg-2)] py-3 text-center">
           <div>
             <p className="text-[17px] font-bold tabular-nums">{monthExpenses}</p>
             <p className="text-[13px] text-[var(--sw-muted)]">expenses</p>
@@ -177,8 +179,8 @@ export function HomeInsights({
             <p className="text-[13px] text-[var(--sw-muted)]">avg share</p>
           </div>
           <div>
-            <p className="truncate px-1 text-[17px] font-bold">{topMeta ? topMeta.emoji : "—"}</p>
-            <p className="truncate px-1 text-[13px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
+            <p className="truncate px-1 text-[17px] font-bold">{topMeta ? topMeta.label : "—"}</p>
+            <p className="truncate px-1 text-[13px] text-[var(--sw-muted)]">top spend</p>
           </div>
         </div>
       )}
@@ -190,7 +192,7 @@ export function HomeInsights({
 /** A smooth area curve over six months; draws itself in. */
 function Curve({ values, labels }: { values: number[]; labels: string[] }) {
   const W = 320;
-  const H = 48;
+  const H = 90;
   const max = Math.max(1, ...values);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 6 - (v / max) * (H - 14)] as const);
   let d = `M ${pts[0]![0]} ${pts[0]![1]}`;
@@ -201,8 +203,8 @@ function Curve({ values, labels }: { values: number[]; labels: string[] }) {
     d += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
   }
   return (
-    <div className="mt-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[48px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden>
+    <div className="relative mt-3">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-[90px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden>
         <defs>
           <linearGradient id="hi-fill" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="var(--sw-teal)" stopOpacity="0.22" />
@@ -228,6 +230,14 @@ function Curve({ values, labels }: { values: number[]; labels: string[] }) {
           transition={{ duration: 1.1, ease: EASE }}
         />
       </svg>
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sw-bg)] bg-[var(--sw-teal)]"
+        style={{ left: "100%", top: `${(pts[pts.length - 1]![1] / H) * 90}px` }}
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ delay: 1.1, type: "spring", stiffness: 420, damping: 18 }}
+      />
       <div className="mt-1 flex justify-between text-[13px] text-[var(--sw-muted)]">
         {labels.map((l, i) => (
           <span key={l + i} className={i === labels.length - 1 ? "font-bold text-[var(--sw-fg)]" : ""}>

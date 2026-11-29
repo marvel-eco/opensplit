@@ -1825,6 +1825,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 )}
                 <HomeInsights
+                  primaryCurrency={defaultCurrency ?? "INR"}
                   me={actorUserId}
                   balances={balances?.overallBalances ?? []}
                   expenses={everyExpenseQuery.data ?? []}
@@ -1870,9 +1871,9 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                             key={f.userId}
                             type="button"
                             onClick={() => goFriend(f.userId)}
-                            className="flex w-full items-center gap-3 px-4 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
+                            className="flex w-full items-center gap-3 px-5 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                           >
-                            <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={36} />
+                            <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={40} />
                             <p className="min-w-0 flex-1 truncate text-[17px]">{f.displayName}</p>
                             {!b ? (
                               <span className="text-[13px] text-[var(--sw-muted)]">settled up</span>
@@ -1970,7 +1971,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow
                     icon={<IconTile color="#10b981"><Coins className="h-5 w-5" /></IconTile>}
                     label="Default currency"
-                    detail={defaultCurrency ?? "Not set"}
+                    detail={defaultCurrency ?? "INR"}
                     onClick={() => setAccountPage("currency")}
                   />
                   <AccountRow icon={<IconTile color="#ef4444"><Shield className="h-5 w-5" /></IconTile>} label="Security" onClick={() => (window.location.href = "/account/security")} />
@@ -2987,7 +2988,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
               {accountPage === "currency" && (
                 <div>
-                  <p className="mb-3 text-[15px] text-[var(--sw-muted)]">Used for new expenses that aren&rsquo;t in a group.</p>
+                  <p className="mb-3 text-[15px] text-[var(--sw-muted)]">Your main currency on Home, and the one new expenses outside a group start in.</p>
                   <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
                     {CURRENCIES.map((c) => (
                       <li key={c.code}>
@@ -3006,7 +3007,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                           className="flex w-full items-center justify-between px-1 py-3 text-left text-[17px]"
                         >
                           {c.label}
-                          {defaultCurrency === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                          {(defaultCurrency ?? "INR") === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
                         </button>
                       </li>
                     ))}
