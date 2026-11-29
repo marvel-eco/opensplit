@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Copy,
   Download,
+  Bell,
   X as XIcon,
   Flag,
   LayoutGrid,
@@ -79,6 +80,7 @@ import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
 import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
+import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
@@ -150,7 +152,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | null
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | "notifications" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -276,6 +278,38 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.auth.getProfile()).user),
     { enabled: !!orgId },
   );
+
+  // In-app notifications: polled every minute and whenever the app comes back to the front.
+  const [notifOpen, setNotifOpen] = React.useState(false);
+  const notificationsQuery = useApiQuery(
+    ["splitNotifications", orgId] as const,
+    () => wrap(async () => await client.splits.listNotifications(orgId, { limit: 50 })),
+    { enabled: !!orgId },
+  );
+  React.useEffect(() => {
+    if (!orgId) return;
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
+    const t = window.setInterval(refresh, 60_000);
+    const onVis = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [orgId, queryClient]);
+  const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
+  const notifPrefsQuery = useApiQuery(
+    ["splitNotificationPrefs", orgId] as const,
+    () => wrap(async () => (await client.splits.getNotificationPreferences(orgId)).preferences),
+    { enabled: !!orgId && accountPage === "notifications" },
+  );
+  const markRead = async (body: { ids?: string[]; all?: boolean }) => {
+    try {
+      await client.splits.markNotificationsRead(orgId, body);
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
+    }
+  };
 
   const groupsQuery = useApiQuery(
     qk.splitGroups(orgId),
@@ -895,7 +929,23 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     await queryClient.invalidateQueries({ queryKey: ["splitPaymentHandles", orgId] });
   };
 
-  const handleRemind = async (name: string, amountCents: number, currency: string) => {
+  const handleRemind = async (name: string, amountCents: number, currency: string, userId?: string, groupId?: string | null) => {
+    // A real SplitEco user gets an in-app reminder; placeholders fall back to sharing a message.
+    if (userId && !userId.startsWith("frn_")) {
+      try {
+        const r = await client.splits.sendReminder(orgId, { toUserId: userId, groupId: groupId ?? null, amountCents, currency });
+        if (r.sent) {
+          showToast(`Reminder sent to ${name}`);
+          return;
+        }
+      } catch (err) {
+        const msg = errText(err, "");
+        if (/rate|hour|429/i.test(msg)) {
+          showToast(`You already reminded ${name} in the last hour`);
+          return;
+        }
+      }
+    }
     const myUpi = upiOf(actorUserId);
     const payLine =
       myUpi && currency === "INR"
@@ -1105,6 +1155,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               <button type="button" onClick={() => setCreateGroupOpen(true)} className={PILL_BTN}>
                 Create group
               </button>
+            )}
+            {activeTab !== "all" && activeTab !== "recurring" && (
+              <NotificationBell unread={unreadCount} onClick={() => setNotifOpen(true)} className={ROUND_BTN} />
             )}
             {activeTab !== "all" && activeTab !== "recurring" && activeTab !== "account" && (
               <button
@@ -1618,7 +1671,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         <button
                           key={b.currency}
                           type="button"
-                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
+                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency, selectedFriend.userId)}
                           className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
                         >
                           Remind
@@ -1970,6 +2023,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     label="Appearance"
                     detail={theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}
                     onClick={() => setAccountPage("appearance")}
+                  />
+                  <AccountRow
+                    icon={<IconTile color="#e5484d"><Bell className="h-5 w-5" /></IconTile>}
+                    label="Notifications"
+                    onClick={() => setAccountPage("notifications")}
                   />
                   <AccountRow
                     icon={<IconTile color="#10b981"><Coins className="h-5 w-5" /></IconTile>}
@@ -2549,7 +2607,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       {b.amountCents > 0 && (
                         <button
                           type="button"
-                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency)}
+                          onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency, selectedFriend.userId)}
                           className="mt-1 block text-[13px] text-[var(--sw-link)] hover:underline"
                         >
                           Send a reminder
@@ -2760,6 +2818,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   about: "About SplitEco",
                   ai: "AI assistants",
                   install: "Install SplitEco",
+                  notifications: "Notifications",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -2988,6 +3047,24 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
               {accountPage === "ai" && <AiAssistantsPage />}
 
+              {accountPage === "notifications" && (
+                <NotificationSettings
+                  prefs={(notifPrefsQuery.data as NotificationPrefs | undefined) ?? null}
+                  loading={notifPrefsQuery.loading}
+                  onChange={async (type: NotificationType, on: boolean) => {
+                    const key = ["splitNotificationPrefs", orgId] as const;
+                    const prev = queryClient.getQueryData<NotificationPrefs>(key);
+                    if (prev) queryClient.setQueryData(key, { ...prev, [type]: on });
+                    try {
+                      await client.splits.setNotificationPreferences(orgId, { [type]: on });
+                    } catch (err) {
+                      if (prev) queryClient.setQueryData(key, prev);
+                      showError(errText(err, "Could not save that setting"));
+                    }
+                  }}
+                />
+              )}
+
               {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
 
               {accountPage === "about" && (
@@ -3165,7 +3242,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                       {t.toUserId === actorUserId && (
                                         <button
                                           type="button"
-                                          onClick={() => handleRemind(memberNames.get(t.fromUserId) ?? "there", t.amountCents, t.currency)}
+                                          onClick={() => handleRemind(memberNames.get(t.fromUserId) ?? "there", t.amountCents, t.currency, t.fromUserId, selectedGroup?.id ?? null)}
                                           className="rounded-full border border-[var(--sw-line-strong)] px-3 py-1 text-[15px] font-bold"
                                         >
                                           Remind
@@ -3440,6 +3517,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </ul>
       </SwModal>
 
+      <NotificationsPage
+        open={notifOpen}
+        items={(notificationsQuery.data?.notifications ?? []) as AppNotification[]}
+        loading={notificationsQuery.loading}
+        unread={unreadCount}
+        onBack={() => setNotifOpen(false)}
+        onMarkAll={() => void markRead({ all: true })}
+        onSettings={() => {
+          setNotifOpen(false);
+          goTab("account");
+          setAccountPage("notifications");
+        }}
+        onOpen={(n) => {
+          if (!n.readAt) void markRead({ ids: [n.id] });
+          setNotifOpen(false);
+          if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
+          if (n.settlementId) setOpenPaymentId(n.settlementId);
+          else if (n.expenseId) {
+            const exp = (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === n.expenseId);
+            if (exp) setDetailExpense(exp);
+          }
+        }}
+      />
       <PaymentPage
         pay={openPaymentId ? (settlementsQuery.data ?? []).find((p) => p.id === openPaymentId) ?? null : null}
         me={actorUserId}
@@ -3462,7 +3562,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         prefill={settlePrefill}
         onClose={() => setSettlePrefill(null)}
         onConfirm={handleSettleUp}
-        onRequest={(name, cents, cur) => handleRemind(name, cents, cur)}
+        onRequest={(name, cents, cur) => handleRemind(name, cents, cur, settlePrefill?.fromUserId, settlePrefill?.groupId ?? null)}
         receiverUpiId={settlePrefill ? upiOf(settlePrefill.toUserId) : null}
         onSaveReceiverUpi={
           settlePrefill && settlePrefill.toUserId.startsWith("frn_")
