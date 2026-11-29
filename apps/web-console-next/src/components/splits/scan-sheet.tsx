@@ -109,7 +109,10 @@ export function ScanSheet({
   onReceipt,
   onTrip,
   onSaveLater,
+  initialFile = null,
 }: {
+  /** A photo shared into SplitEco from another app: read it straight away. */
+  initialFile?: File | null;
   /** Keep the scan in Account → Bills to split later. */
   onSaveLater: (result: ScanResult, imageDataUrl: string) => Promise<void>;
   open: boolean;
@@ -122,7 +125,8 @@ export function ScanSheet({
 }) {
   const camRef = React.useRef<HTMLInputElement>(null);
   const libRef = React.useRef<HTMLInputElement>(null);
-  const [hint, setHint] = React.useState<"auto" | "receipt" | "odometer">("auto");
+  // The AI works out what the photo is; there's no receipt/odometer choice to make.
+  const hint = "auto" as "auto" | "receipt" | "odometer";
   const [stage, setStage] = React.useState<Stage>("pick");
   const [image, setImage] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<ScanResult | null>(null);
@@ -176,6 +180,15 @@ export function ScanSheet({
       // storage blocked
     }
   }, [open]);
+
+  const ranFile = React.useRef<File | null>(null);
+  React.useEffect(() => {
+    if (open && initialFile && ranFile.current !== initialFile) {
+      ranFile.current = initialFile;
+      void run(initialFile);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFile]);
 
   const run = async (file: File | undefined) => {
     if (!file) return;
@@ -261,26 +274,13 @@ export function ScanSheet({
                     >
                       {hint === "odometer" ? <Gauge className="h-9 w-9 text-[var(--sw-pos)]" /> : <ReceiptText className="h-9 w-9 text-[var(--sw-pos)]" />}
                     </motion.span>
-                    <p className="mt-5 text-[20px] font-bold">
-                      {hint === "odometer" ? "Snap the odometer" : hint === "receipt" ? "Snap the receipt" : "Snap a receipt or odometer"}
-                    </p>
+                    <p className="mt-5 text-[20px] font-bold">Snap a bill</p>
                     <p className="mt-1 max-w-[260px] text-center text-[15px] text-[var(--sw-muted)]">
                       <Sparkles className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--sw-pos)]" />
-                      AI reads it and sets up the split for you
+                      We read it and set up the split for you
                     </p>
                   </div>
-                  <div className="py-5">
-                    <Segmented
-                      id="hint"
-                      value={hint}
-                      onChange={setHint}
-                      options={[
-                        { id: "auto", label: "Auto" },
-                        { id: "receipt", label: "Receipt", Icon: ReceiptText },
-                        { id: "odometer", label: "Odometer", Icon: Gauge },
-                      ]}
-                    />
-                  </div>
+                  <div className="py-3" />
                 </div>
                 <div className="shrink-0 px-5 pb-[max(16px,env(safe-area-inset-bottom))]">
                   <div className="mx-auto flex max-w-[480px] items-center gap-3">

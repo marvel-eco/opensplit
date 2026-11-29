@@ -2,7 +2,7 @@
  * App pages and API calls always go to the network (balances must be fresh);
  * the shell's static files are cached so a reopened app paints straight away,
  * and a page load with no network falls back to the last cached copy. */
-const CACHE = "spliteco-v2";
+const CACHE = "spliteco-v3";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/icons/icon-192.png", "/icons/icon-512.png"])));
@@ -17,6 +17,30 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  const path = new URL(req.url).pathname;
+
+  // Share target: a photo shared from another app. Keep it for the page to pick up,
+  // then open the app, which starts the scanner with it.
+  if (req.method === "POST" && path === "/share-target") {
+    e.respondWith(
+      (async () => {
+        try {
+          const form = await req.formData();
+          const file = form.get("file");
+          if (file && typeof file !== "string") {
+            const cache = await caches.open("spliteco-share");
+            await cache.put("/shared-file", new Response(file, { headers: { "content-type": file.type || "image/jpeg", "x-name": encodeURIComponent(file.name || "shared") } }));
+            return Response.redirect("/orgs?share=1", 303);
+          }
+        } catch {
+          // fall through
+        }
+        return Response.redirect("/orgs", 303);
+      })(),
+    );
+    return;
+  }
+
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // API lives on another host: never touched
