@@ -81,6 +81,21 @@ export function environmentFromHost(host: string | null | undefined): string | u
 }
 
 /**
+ * A custom domain's environment from the deploy's domain map, e.g.
+ * CONSOLE_DOMAIN_ENVIRONMENTS="spliteco.live=prod" — for a domain whose name
+ * doesn't say which environment it is (an apex like spliteco.live).
+ */
+export function environmentFromDomainMap(map: string | undefined, host: string | null | undefined): string | undefined {
+  const h = (host ?? "").toLowerCase().split(":")[0]!;
+  if (!map || !h) return undefined;
+  for (const pair of map.split(",")) {
+    const [domain, env] = pair.split("=").map((x) => x.trim().toLowerCase());
+    if (domain === h && env && (DEPLOY_ENVIRONMENTS as readonly string[]).includes(env)) return env;
+  }
+  return undefined;
+}
+
+/**
  * The config for one request: each field from its runtime var when that is a
  * non-empty string, else the default. The deploy environment falls back
  * further, to the one the request's host names (saas-console-artifact CA2), so
@@ -104,7 +119,11 @@ export function resolveAppConfig(
     mcpWorkerPrefix: pick("mcpWorkerPrefix") ?? defaults.mcpWorkerPrefix,
     storagePrefix: pick("storagePrefix") ?? defaults.storagePrefix,
     salesEmail: pick("salesEmail") ?? defaults.salesEmail,
-    deployEnv: pick("deployEnv") ?? defaults.deployEnv ?? environmentFromHost(host),
+    deployEnv:
+      pick("deployEnv") ??
+      defaults.deployEnv ??
+      environmentFromDomainMap(env.CONSOLE_DOMAIN_ENVIRONMENTS, host) ??
+      environmentFromHost(host),
   };
 }
 

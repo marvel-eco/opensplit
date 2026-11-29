@@ -112,7 +112,7 @@
     "prod": {
       "vars": {
         "ENVIRONMENT": "prod",
-        "CONSOLE_CUSTOM_DOMAIN": "prod.opensplit.app",
+        "CONSOLE_CUSTOM_DOMAIN": "prod.opensplit.app,spliteco.live",
         "SOLO_MODE": "true"
       },
       "d1_databases": [

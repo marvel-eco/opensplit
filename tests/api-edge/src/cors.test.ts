@@ -317,6 +317,11 @@ describe("several custom domains", () => {
     expect(isAllowedOrigin("https://stage.opensplit.app", env)).toBe(true);
     expect(isAllowedOrigin("https://stage.spliteco.live", env)).toBe(true);
   });
+  it("allows the prod apex domain", () => {
+    const prod: Env = { ENVIRONMENT: "prod", CONSOLE_CUSTOM_DOMAIN: "prod.opensplit.app,spliteco.live" };
+    expect(isAllowedOrigin("https://spliteco.live", prod)).toBe(true);
+    expect(isAllowedOrigin("https://stage.spliteco.live", prod)).toBe(false);
+  });
   it("still refuses a domain not on the list", () => {
     expect(isAllowedOrigin("https://evil.spliteco.live", env)).toBe(false);
   });
