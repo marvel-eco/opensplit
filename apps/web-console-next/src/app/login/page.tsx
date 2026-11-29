@@ -46,7 +46,7 @@ function Spinner() {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { client, target, availableTargets, setTarget, setToken, isLocked } = useSession();
+  const { client, target, setToken } = useSession();
   const [step, setStep] = React.useState<Step>("start");
   const [mode, setMode] = React.useState<Mode>("signin");
   const [email, setEmail] = React.useState("");
@@ -60,8 +60,6 @@ export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [providers, setProviders] = React.useState<OAuthProviderInfo[]>([]);
   const [token, setLocalToken] = React.useState<string | null>(null);
-  const [showToken, setShowToken] = React.useState(false);
-  const [tokenInput, setTokenInput] = React.useState("");
 
   // `/login?next=/connect?req=…`: come back there after signing in.
   React.useEffect(() => {
@@ -381,50 +379,6 @@ export default function LoginPage() {
           </motion.div>
         </AnimatePresence>
 
-        {step === "start" && (
-          <div className="pt-4 text-center">
-            {!showToken ? (
-              <button type="button" onClick={() => setShowToken(true)} className="text-[13px] text-[var(--sw-muted)] underline-offset-2 hover:underline">
-                Developer sign-in
-              </button>
-            ) : (
-              <div className="space-y-2 text-left">
-                <input
-                  type="password"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Paste a bearer token"
-                  className={INPUT}
-                />
-                <button
-                  type="button"
-                  disabled={!tokenInput}
-                  onClick={() => {
-                    setToken(tokenInput);
-                    void finish(tokenInput);
-                  }}
-                  className={PRIMARY}
-                >
-                  Continue with token
-                </button>
-                {!isLocked && availableTargets.length > 1 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {availableTargets.map((t) => (
-                      <button
-                        key={t.name}
-                        type="button"
-                        onClick={() => setTarget(t)}
-                        className={`rounded-full border px-3 py-1 text-[13px] ${t.name === target.name ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]"}`}
-                      >
-                        {t.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
