@@ -74,6 +74,8 @@ export const DEPLOY_ENVIRONMENTS = ["stage", "prod"] as const;
  */
 export function environmentFromHost(host: string | null | undefined): string | undefined {
   const label = (host ?? "").toLowerCase().split(":")[0]!.split(".")[0]!;
+  // A custom domain whose first label IS the environment (stage.spliteco.live).
+  if ((DEPLOY_ENVIRONMENTS as readonly string[]).includes(label)) return label;
   const suffix = label.slice(label.lastIndexOf("-") + 1);
   return label.includes("-") && (DEPLOY_ENVIRONMENTS as readonly string[]).includes(suffix) ? suffix : undefined;
 }

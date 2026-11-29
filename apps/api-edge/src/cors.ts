@@ -41,15 +41,21 @@ export function isAllowedOrigin(origin: string | null, env: Env): boolean {
   if (VITE_DEV_RE.test(origin)) return true;
 
   const environment = env.ENVIRONMENT;
-  const customDomain = env.CONSOLE_CUSTOM_DOMAIN;
+  // CONSOLE_CUSTOM_DOMAIN may list several hosts, comma-separated (e.g. the
+  // old and the new brand's domain while both are served).
+  const customDomains = (env.CONSOLE_CUSTOM_DOMAIN ?? "")
+    .split(",")
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const isCustom = customDomains.some((d) => origin === `https://${d}`);
 
   if (environment === "stage" || environment === "prod") {
-    if (customDomain && origin === `https://${customDomain}`) return true;
+    if (isCustom) return true;
     if (origin === WORKERS_ORIGINS[environment]) return true;
     return false;
   }
 
-  if (customDomain && origin === `https://${customDomain}`) return true;
+  if (isCustom) return true;
   for (const workerOrigin of Object.values(WORKERS_ORIGINS)) {
     if (origin === workerOrigin) return true;
   }
