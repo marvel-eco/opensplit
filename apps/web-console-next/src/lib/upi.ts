@@ -27,7 +27,7 @@ function params(p: UpiPayment): string {
     pn: p.name.slice(0, 40),
     am: (p.amountCents / 100).toFixed(2),
     cu: "INR",
-    tn: (p.note ?? "OpenSplit settle up").slice(0, 50),
+    tn: (p.note ?? "SplitEco settle up").slice(0, 50),
   });
   // UPI apps expect %20 rather than + for spaces, and some reject an encoded "@" in pa.
   return q.toString().replace(/\+/g, "%20").replace(/%40/g, "@");

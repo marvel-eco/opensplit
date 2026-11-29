@@ -82,7 +82,18 @@ describe("google provider", () => {
       email: "dev@example.com",
       emailVerified: true,
       displayName: "Dev Example",
+      avatarUrl: null,
     });
+  });
+
+  it("carries the https picture claim as avatarUrl, and drops a non-https one", async () => {
+    globalThis.fetch = (async () =>
+      jsonResponse({ sub: "7", email: "a@b.com", email_verified: true, picture: "https://lh3.googleusercontent.com/a/pic" })) as unknown as typeof fetch;
+    expect((await googleProvider.fetchIdentity("t"))?.avatarUrl).toBe("https://lh3.googleusercontent.com/a/pic");
+
+    globalThis.fetch = (async () =>
+      jsonResponse({ sub: "7", email: "a@b.com", email_verified: true, picture: "http://insecure/pic" })) as unknown as typeof fetch;
+    expect((await googleProvider.fetchIdentity("t"))?.avatarUrl).toBeNull();
   });
 
   it("treats a stringified email_verified as verified, and missing sub as failure", async () => {

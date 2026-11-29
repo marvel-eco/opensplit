@@ -18,6 +18,11 @@ export interface AuthUser {
    * hint. Optional: only the profile/session read populates it.
    */
   lastOrgSlug?: string | null;
+  /**
+   * Profile picture: an https URL or a small image data URL; null when none.
+   * Optional: only the profile/session read populates it.
+   */
+  avatarUrl?: string | null;
 }
 
 export interface LoginStartResponse {
@@ -104,6 +109,11 @@ export interface UpdateProfileRequest {
   displayName?: string | null;
   /** Omit to leave unchanged (partial update). */
   lastOrgSlug?: string | null;
+  /**
+   * Omit to leave unchanged; null removes the picture. An https:// URL
+   * (<= 2048 chars) or a data:image/(jpeg|png|webp);base64 URL (<= 300 KB).
+   */
+  avatarUrl?: string | null;
 }
 
 export interface ApiSuccessEnvelope<T> {

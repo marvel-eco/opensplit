@@ -22,7 +22,8 @@ import { errorResponse } from "./http";
 // projects, and in the splits API: settlements (recording, deleting or
 // restoring a payment), payment-handle writes, group create/edit/delete,
 // group and friend membership changes, invite preview/join/claim, recurring
-// expense writes, the Splitwise import and the export.
+// expense writes, the Splitwise import and the export, and the inbox
+// (notifications, notification preferences, reminders).
 //
 // Paths are matched whole (anchored). An id segment is one path segment.
 

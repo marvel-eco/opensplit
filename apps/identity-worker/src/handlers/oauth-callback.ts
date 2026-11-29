@@ -124,6 +124,7 @@ export async function handleOAuthCallback(
       email: identity.email,
       emailVerified: identity.emailVerified,
       displayName: identity.displayName,
+      avatarUrl: identity.avatarUrl ?? null,
     });
 
     if ("error" in result) {

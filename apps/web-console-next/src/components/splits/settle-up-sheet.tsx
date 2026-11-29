@@ -99,7 +99,7 @@ export function SettleUpSheet({
   const payingWithUpi = !!prefill && prefill.fromName === "You" && prefill.currency === "INR" && !!receiverUpiId;
   const upi =
     payingWithUpi && cents > 0 && method === "upi"
-      ? { upiId: receiverUpiId!, name: prefill!.toName, amountCents: cents, note: "OpenSplit settle up" }
+      ? { upiId: receiverUpiId!, name: prefill!.toName, amountCents: cents, note: "SplitEco settle up" }
       : null;
 
   // Desktop: the payment link as a QR code to scan with a phone.
@@ -355,7 +355,7 @@ export function SettleUpSheet({
                 )}
                 {upi && device !== "desktop" && (
                   <p className="mt-4 text-center text-[13px] text-[var(--sw-muted)]">
-                    To {receiverUpiId} · your UPI app asks for your PIN; OpenSplit never sees it
+                    To {receiverUpiId} · your UPI app asks for your PIN; SplitEco never sees it
                   </p>
                 )}
                 {openedUpi && (
@@ -402,7 +402,7 @@ export function SettleUpSheet({
                         </button>
                       )
                     ) : (
-                      <span className="text-[var(--sw-muted)]">Ask {prefill.toName} to add their UPI ID in OpenSplit to pay in one tap.</span>
+                      <span className="text-[var(--sw-muted)]">Ask {prefill.toName} to add their UPI ID in SplitEco to pay in one tap.</span>
                     )}
                     {upiErr && <p className="mt-1 text-[13px] text-[var(--sw-err-fg)]">{upiErr}</p>}
                   </div>

@@ -465,3 +465,79 @@ export interface SetSplitPaymentHandleRequest {
   /** A UPI ID such as name@okhdfcbank; null removes it. */
   upiId: string | null;
 }
+
+// ── Notifications ───────────────────────────────────────────────────────────
+
+export type SplitNotificationType =
+  | "expense_added"
+  | "expense_updated"
+  | "expense_deleted"
+  | "comment_added"
+  | "payment_recorded"
+  | "reminder"
+  | "member_added";
+
+export const SPLIT_NOTIFICATION_TYPES: readonly SplitNotificationType[] = [
+  "expense_added",
+  "expense_updated",
+  "expense_deleted",
+  "comment_added",
+  "payment_recorded",
+  "reminder",
+  "member_added",
+];
+
+/** One entry in a person's inbox. Lists across every org they belong to. */
+export interface SplitNotification {
+  id: string;
+  type: SplitNotificationType;
+  title: string;
+  body: string;
+  groupId: string | null;
+  groupName: string | null;
+  expenseId: string | null;
+  settlementId: string | null;
+  actorUserId: string | null;
+  actorName: string | null;
+  amountCents: number | null;
+  currency: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface ListSplitNotificationsResponse {
+  notifications: SplitNotification[];
+  unreadCount: number;
+  nextCursor: string | null;
+}
+
+export interface MarkSplitNotificationsReadRequest {
+  ids?: string[];
+  all?: boolean;
+}
+
+export interface MarkSplitNotificationsReadResponse {
+  unreadCount: number;
+}
+
+export type SplitNotificationPreferences = Record<SplitNotificationType, boolean>;
+
+export interface SplitNotificationPreferencesResponse {
+  preferences: SplitNotificationPreferences;
+}
+
+export interface SetSplitNotificationPreferencesRequest {
+  preferences: Partial<SplitNotificationPreferences>;
+}
+
+export interface SendSplitReminderRequest {
+  toUserId: string;
+  groupId?: string | null;
+  amountCents: number;
+  currency: string;
+  note?: string;
+}
+
+export type SendSplitReminderResponse =
+  | { sent: true }
+  | { sent: false; reason: "placeholder" | "disabled" };

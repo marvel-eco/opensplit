@@ -19,6 +19,7 @@ interface GitHubUser {
   login?: string;
   name?: string | null;
   email?: string | null;
+  avatar_url?: string | null;
 }
 
 interface GitHubEmail {
@@ -102,6 +103,11 @@ export const githubProvider: OAuthProvider = {
       emailVerified = false;
     }
 
-    return { subject, email, emailVerified, displayName };
+    const avatarUrl =
+      typeof user.avatar_url === "string" && user.avatar_url.startsWith("https://") && user.avatar_url.length <= 2048
+        ? user.avatar_url
+        : null;
+
+    return { subject, email, emailVerified, displayName, avatarUrl };
   },
 };

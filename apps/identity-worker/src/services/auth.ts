@@ -70,6 +70,8 @@ export interface LoginWithOAuthInput {
   emailVerified: boolean;
   /** Display name reported by the provider, if any. */
   displayName: string | null;
+  /** Profile picture URL reported by the provider, if any. Saved only when the user has none. */
+  avatarUrl?: string | null;
 }
 
 export interface LoginWithOAuthResult {
@@ -85,7 +87,7 @@ export interface LoginWithOAuthError {
 
 export interface GetSessionResult {
   session: { id: string; expiresAt: Date; createdAt: Date };
-  user: { id: string; email: string; displayName: string | null; lastOrgSlug: string | null };
+  user: { id: string; email: string; displayName: string | null; lastOrgSlug: string | null; avatarUrl: string | null };
 }
 
 export interface GetSessionError {
@@ -117,7 +119,7 @@ export interface ResolveBearerError {
 }
 
 export interface UpdateProfileResult {
-  user: { id: string; email: string; displayName: string | null; lastOrgSlug: string | null };
+  user: { id: string; email: string; displayName: string | null; lastOrgSlug: string | null; avatarUrl: string | null };
 }
 
 export interface UpdateProfileError {
@@ -206,6 +208,7 @@ export function createAuthService(deps: AuthServiceDeps) {
         email: user.email,
         displayName: user.displayName,
         lastOrgSlug: user.lastOrgSlug,
+        avatarUrl: user.avatarUrl,
       },
     };
   }
@@ -427,7 +430,17 @@ export function createAuthService(deps: AuthServiceDeps) {
       }
 
       // 2. Resolve the user record for the response payload.
-      const userResult = await repo.getUserById(userId);
+      let userResult = await repo.getUserById(userId);
+      // Seed the provider's picture only when the person has none; never
+      // overwrite one they already have (COALESCE in the repo guards races).
+      if (userResult.ok && !userResult.value.avatarUrl && input.avatarUrl) {
+        const seeded = await repo.updateUserProfile(userId, {
+          avatarUrl: input.avatarUrl,
+          avatarOnlyIfUnset: true,
+          updatedAt: now(),
+        });
+        if (seeded.ok) userResult = seeded;
+      }
       if (!userResult.ok) {
         return { error: "internal_error", message: "Failed to resolve user" };
       }
@@ -481,7 +494,7 @@ export function createAuthService(deps: AuthServiceDeps) {
 
     async updateProfile(
       token: string,
-      input: { displayName?: string | null; lastOrgSlug?: string | null },
+      input: { displayName?: string | null; lastOrgSlug?: string | null; avatarUrl?: string | null },
     ): Promise<UpdateProfileResult | UpdateProfileError> {
       // Validate session
       const sessionResult = await getSession(token);
@@ -503,7 +516,12 @@ export function createAuthService(deps: AuthServiceDeps) {
       }
 
       // Partial update: forward only the fields the caller provided.
-      const patch: { displayName?: string | null; lastOrgSlug?: string | null; updatedAt: Date } = {
+      const patch: {
+        displayName?: string | null;
+        lastOrgSlug?: string | null;
+        avatarUrl?: string | null;
+        updatedAt: Date;
+      } = {
         updatedAt: now(),
       };
       const changedFields: string[] = [];
@@ -515,6 +533,10 @@ export function createAuthService(deps: AuthServiceDeps) {
         patch.lastOrgSlug = input.lastOrgSlug;
         changedFields.push("lastOrgSlug");
       }
+      if (input.avatarUrl !== undefined) {
+        patch.avatarUrl = input.avatarUrl;
+        changedFields.push("avatarUrl");
+      }
 
       const updateResult = await repo.updateUserProfile(uuid, patch);
 
@@ -525,7 +547,7 @@ export function createAuthService(deps: AuthServiceDeps) {
       // Record a security event only for meaningful identity changes. The
       // last-org hint updates on routine navigation, so it must not spam the
       // audit log.
-      if (changedFields.includes("displayName")) {
+      if (changedFields.includes("displayName") || changedFields.includes("avatarUrl")) {
         await repo.recordSecurityEvent({
           ...eventBase(),
           eventType: "user.profile.updated",
@@ -542,6 +564,7 @@ export function createAuthService(deps: AuthServiceDeps) {
           email: user.email,
           displayName: user.displayName,
           lastOrgSlug: user.lastOrgSlug,
+          avatarUrl: user.avatarUrl,
         },
       };
     },

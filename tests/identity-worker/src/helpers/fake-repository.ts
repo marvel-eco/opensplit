@@ -79,6 +79,7 @@ export function createFakeRepository(): IdentityRepository & {
         emailLower: input.emailLower,
         displayName: input.displayName ?? null,
         lastOrgSlug: null,
+        avatarUrl: null,
         status: "active",
         createdAt: input.createdAt,
         updatedAt: input.createdAt,
@@ -105,6 +106,7 @@ export function createFakeRepository(): IdentityRepository & {
       if (!user) return { ok: false, error: { kind: "not_found" } };
       if (input.displayName !== undefined) user.displayName = input.displayName;
       if (input.lastOrgSlug !== undefined) user.lastOrgSlug = input.lastOrgSlug;
+      if (input.avatarUrl !== undefined && !(input.avatarOnlyIfUnset && user.avatarUrl)) user.avatarUrl = input.avatarUrl;
       user.updatedAt = input.updatedAt;
       return { ok: true, value: user };
     },

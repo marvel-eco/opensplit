@@ -1,19 +1,26 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
 import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/contracts/splits";
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { SwModal, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL, SW_INPUT } from "./sw-ui";
+import { SwAvatar } from "./sw-ui";
+import { ROUND_BTN, SwitchKnob } from "./kit";
 
-const TYPES: Array<[SplitGroupType, string]> = [
-  ["trip", "✈️"],
-  ["home", "🏠"],
-  ["couple", "💛"],
-  ["other", "📋"],
+const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
+  { id: "trip", emoji: "✈️", label: "Trip" },
+  { id: "home", emoji: "🏠", label: "Home" },
+  { id: "couple", emoji: "💛", label: "Couple" },
+  { id: "other", emoji: "📋", label: "Other" },
 ];
 
-/** Splitwise "Group settings": rename, type, currency, simplify debts, delete. */
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
+
+/** Group settings as a full page: name and type, members, currency and debts, and the danger zone. */
 export function GroupSettingsSheet({
   group,
   onClose,
@@ -48,10 +55,15 @@ export function GroupSettingsSheet({
     setError(null);
   }, [group]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!group || !name.trim()) return setError("Enter a group name");
+  const dirty =
+    !!group &&
+    (name.trim() !== group.name || type !== group.type || currency !== group.defaultCurrency || simplify !== group.simplifyDebts);
+  const ready = dirty && name.trim().length > 0 && !busy;
+
+  const save = async () => {
+    if (!group || !ready) return;
     setBusy(true);
+    setError(null);
     try {
       await onSave(group.id, { name: name.trim(), type, icon: type, defaultCurrency: currency, simplifyDebts: simplify });
       onClose();
@@ -75,143 +87,219 @@ export function GroupSettingsSheet({
     }
   };
 
+  const emoji = TYPES.find((t) => t.id === type)?.emoji ?? "📋";
+  const members = group?.members ?? [];
+  const placeholders = members.filter((m) => m.userId.startsWith("frn_"));
+
   return (
-    <SwModal
-      open={!!group}
-      onClose={onClose}
-      title="Group settings"
-      formId="group-settings-form"
-      width={420}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className={cn(SW_BTN, SW_BTN_GREY)}>
-            Cancel
-          </button>
-          <button type="submit" form="group-settings-form" disabled={busy} className={cn(SW_BTN, SW_BTN_TEAL)}>
-            Save
-          </button>
-        </>
-      }
-    >
-      <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[15px]">
-        <div>
-          <p className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Group name</p>
-          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[17px]")} />
-        </div>
-        <div>
-          <p className="mb-1.5 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Group type</p>
-          <div className="flex flex-wrap gap-1.5">
-            {TYPES.map(([t, emoji]) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setType(t)}
-                className={cn(
-                  "rounded-full border px-3 py-0.5 text-[15px] capitalize",
-                  type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)]",
-                )}
+    <AnimatePresence>
+      {group && (
+        <motion.form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ duration: 0.28, ease: EASE }}
+          className="fixed inset-0 z-[70] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
+          role="dialog"
+          aria-label="Group settings"
+        >
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+            <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <h2 className="flex-1 text-[20px] font-bold">Group settings</h2>
+            <button type="submit" aria-label="Save" disabled={!ready} className={cn(ROUND_BTN, ready ? "text-[var(--sw-pos)]" : "opacity-40")}>
+              {busy ? (
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <Check className="h-6 w-6" />
+              )}
+            </button>
+          </header>
+
+          <div className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+32px)] pt-6">
+            {/* Identity */}
+            <div className="flex flex-col items-center text-center">
+              <motion.span
+                key={type}
+                initial={{ scale: 0.7, rotate: -10 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 18 }}
+                className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-[40px]"
+                aria-hidden
               >
-                {emoji} {t}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="flex items-center gap-2">
-          Default currency
-          <select
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            className="rounded-[3px] border border-[var(--sw-line-strong)] px-1.5 py-0.5 outline-none"
-          >
-            {CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div>
-          <p className="mb-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Advanced settings</p>
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={simplify}
-              onChange={(e) => setSimplify(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--sw-teal)]"
-            />
-            <span>
-              <strong>Simplify group debts</strong>
-              <br />
-              <span className="text-[13px] text-[var(--sw-muted)]">
-                Automatically combines debts to reduce the total number of repayments between group members.
-              </span>
-            </span>
-          </label>
-        </div>
-        {(() => {
-          const placeholders = (group?.members ?? []).filter((m) => m.userId.startsWith("frn_"));
-          if (placeholders.length === 0) return null;
-          return (
-            <div>
-              <p className="mb-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Are you one of these people?</p>
-              <p className="mb-2 text-[13px] text-[var(--sw-muted)]">
-                They were added by name and have no account. Claiming one moves their expenses and payments to you.
+                {emoji}
+              </motion.span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label="Group name"
+                placeholder="Group name"
+                className="mt-4 w-full bg-transparent text-center text-[28px] font-bold outline-none placeholder:text-[var(--sw-muted)]"
+              />
+              <p className="text-[13px] text-[var(--sw-muted)]">
+                {members.length} {members.length === 1 ? "person" : "people"}
               </p>
-              <ul className="space-y-1">
-                {placeholders.map((m) => (
-                  <li key={m.userId} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{m.displayName}</span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!group) return;
-                        onClose();
-                        await onClaim(group.id, m.userId, m.displayName);
-                      }}
-                      className="text-[15px] text-[var(--sw-link)] hover:underline"
-                    >
-                      That&rsquo;s me
-                    </button>
-                  </li>
-                ))}
-              </ul>
             </div>
-          );
-        })()}
-        <div className="border-t border-[var(--sw-line)] pt-4">
-          {confirmDelete ? (
-            <div className="space-y-2 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[var(--sw-err-fg)]">
-              <p>Delete &ldquo;{group?.name}&rdquo;? Its expenses will no longer show in your balances.</p>
-              <div className="flex gap-1.5">
-                <button type="button" onClick={remove} disabled={busy} className={cn(SW_BTN, SW_BTN_ORANGE)}>
-                  Yes, delete group
-                </button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className={cn(SW_BTN, SW_BTN_GREY)}>
-                  Keep it
-                </button>
-              </div>
+
+            <div className="mt-6 grid grid-cols-4 gap-2">
+              {TYPES.map((t) => {
+                const on = t.id === type;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setType(t.id)}
+                    aria-pressed={on}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
+                      on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                    )}
+                  >
+                    <span className="text-[24px]">{t.emoji}</span>
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <div className="flex flex-col items-start gap-2">
+
+            {/* Members */}
+            <p className={LABEL}>Members</p>
+            <div className={CARD}>
+              {members.map((m) => {
+                const placeholder = m.userId.startsWith("frn_");
+                return (
+                  <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0">
+                    <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[17px]">{m.displayName}</span>
+                      {placeholder && <span className="block text-[13px] text-[var(--sw-muted)]">No account yet</span>}
+                    </span>
+                    {placeholder && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          onClose();
+                          await onClaim(group.id, m.userId, m.displayName);
+                        }}
+                        className="rounded-full bg-[var(--sw-tint)] px-3 py-1.5 text-[13px] font-bold text-[var(--sw-pos)]"
+                      >
+                        That&rsquo;s me
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {placeholders.length > 0 && (
+              <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
+                Claiming someone added by name moves their expenses and payments to you.
+              </p>
+            )}
+
+            {/* Money */}
+            <p className={LABEL}>Money</p>
+            <div className={CARD}>
+              <label className="relative flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
+                <span className="flex-1 text-[17px]">Default currency</span>
+                <span className="text-[15px] text-[var(--sw-muted)]">{currency}</span>
+                <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  aria-label="Default currency"
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={simplify}
+                onClick={() => setSimplify((v) => !v)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[17px]">Simplify debts</span>
+                  <span className="block text-[13px] text-[var(--sw-muted)]">Combine debts so everyone settles in fewer payments</span>
+                </span>
+                <SwitchKnob on={simplify} />
+              </button>
+            </div>
+
+            {error && <p className="pt-4 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
+
+            {/* Danger zone */}
+            <p className={LABEL}>Leave or delete</p>
+            <div className={CARD}>
               <button
                 type="button"
                 onClick={async () => {
-                  if (!group) return;
                   onClose();
                   await onLeave(group.id);
                 }}
-                className="text-[15px] text-[var(--sw-err-fg)] hover:underline"
+                className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[17px] text-[var(--sw-err-fg)]"
               >
-                Leave this group
+                <LogOut className="h-5 w-5" /> Leave this group
               </button>
-              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[15px] text-[var(--sw-err-fg)] hover:underline">
-                Delete this group
-              </button>
+              <AnimatePresence initial={false} mode="wait">
+                {confirmDelete ? (
+                  <motion.div
+                    key="confirm"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="space-y-3 px-4 py-3">
+                      <p className="text-[15px]">
+                        Delete &ldquo;{group.name}&rdquo;? Its expenses will no longer count in anyone&rsquo;s balances.
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={remove}
+                          disabled={busy}
+                          className="h-10 flex-1 rounded-full bg-[var(--sw-err-fg)] text-[15px] font-bold text-white"
+                        >
+                          Delete group
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="h-10 flex-1 rounded-full bg-[var(--sw-bg-3)] text-[15px] font-bold"
+                        >
+                          Keep it
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.button
+                    key="delete"
+                    type="button"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    onClick={() => setConfirmDelete(true)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] text-[var(--sw-err-fg)]"
+                  >
+                    <Trash2 className="h-5 w-5" /> Delete this group
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
-          )}
-        </div>
-        {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
-      </form>
-    </SwModal>
+          </div>
+        </motion.form>
+      )}
+    </AnimatePresence>
   );
 }
