@@ -2,6 +2,7 @@ import {
   computeExpenseSplit,
   computeNetBalancesByCurrency,
   simplifyDebts,
+  pairwiseDebts,
 } from "../../../apps/projects-worker/src/splits/math.js";
 
 describe("OpenSplit integer-cent split engine", () => {
@@ -182,6 +183,44 @@ describe("OpenSplit greedy min-cash-flow debt simplifier", () => {
     const transfers = simplifyDebts(net);
     expect(transfers).toEqual([
       { fromUserId: "A", toUserId: "B", currency: "USD", amountCents: 2500 },
+    ]);
+  });
+});
+
+describe("pairwiseDebts (simplify off)", () => {
+  // A paid 30 split A/B/C; B paid 30 split A/B/C. Simplified: C owes A 10 and
+  // B 10 only. Pairwise: C owes A 10, C owes B 10, A and B cancel out.
+  const exp = (payer: string) => ({
+    currency: "INR",
+    payers: [{ userId: payer, paidCents: 3000 }],
+    shares: ["a", "b", "c"].map((u) => ({ userId: u, owedCents: 1000 })),
+  });
+
+  it("keeps each pair's own debt and nets a pair to one line", () => {
+    const t = pairwiseDebts([exp("a"), exp("b")] as never, []);
+    expect(t).toEqual([
+      { fromUserId: "c", toUserId: "a", currency: "INR", amountCents: 1000 },
+      { fromUserId: "c", toUserId: "b", currency: "INR", amountCents: 1000 },
+    ]);
+  });
+
+  it("does not reroute debts the way simplification does", () => {
+    // A paid 20 for B; B paid 20 for C. Simplified: C owes A 20. Pairwise: B owes A, C owes B.
+    const e1 = { currency: "INR", payers: [{ userId: "a", paidCents: 2000 }], shares: [{ userId: "b", owedCents: 2000 }] };
+    const e2 = { currency: "INR", payers: [{ userId: "b", paidCents: 2000 }], shares: [{ userId: "c", owedCents: 2000 }] };
+    expect(pairwiseDebts([e1, e2] as never, [])).toEqual([
+      { fromUserId: "b", toUserId: "a", currency: "INR", amountCents: 2000 },
+      { fromUserId: "c", toUserId: "b", currency: "INR", amountCents: 2000 },
+    ]);
+    const net = computeNetBalancesByCurrency([e1, e2] as never, []);
+    expect(simplifyDebts(net)).toEqual([{ fromUserId: "c", toUserId: "a", currency: "INR", amountCents: 2000 }]);
+  });
+
+  it("pays a pair down with a settlement", () => {
+    const e1 = { currency: "INR", payers: [{ userId: "a", paidCents: 2000 }], shares: [{ userId: "b", owedCents: 2000 }] };
+    const st = { currency: "INR", fromUserId: "b", toUserId: "a", amountCents: 500 };
+    expect(pairwiseDebts([e1] as never, [st] as never)).toEqual([
+      { fromUserId: "b", toUserId: "a", currency: "INR", amountCents: 1500 },
     ]);
   });
 });

@@ -107,8 +107,8 @@ function stub(input: unknown, opts: { fail?: boolean; noTool?: boolean } = {}) {
       if (opts.fail) throw new Error("boom");
       const content = opts.noTool
         ? [{ type: "text", text: "hi", citations: null }]
-        : [{ type: "tool_use", id: "tu_1", name: "record_scan", input }];
-      return { content } as unknown as AiMessage;
+        : [{ type: "text", text: JSON.stringify(input), citations: null }];
+      return { content, stop_reason: "end_turn" } as unknown as AiMessage;
     },
   });
   return calls;
@@ -145,7 +145,7 @@ beforeEach(() => {
 });
 
 describe("POST /splits/scan", () => {
-  it("maps a receipt, forcing one tool call on the requested model", async () => {
+  it("maps a receipt, asking for structured JSON on the requested model", async () => {
     const calls = stub(RECEIPT);
     const warned: unknown[] = [];
     const orig = console.warn;
@@ -153,7 +153,8 @@ describe("POST /splits/scan", () => {
     const r = await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/jpeg", hint: "receipt" });
     expect(r.status).toBe(200);
     expect(calls[0]!.model).toBe(SCAN_MODEL);
-    expect(calls[0]!.tool_choice).toEqual({ type: "tool", name: "record_scan" });
+    expect(calls[0]!.tool_choice).toBeUndefined();
+    expect(calls[0]!.output_config?.format?.type).toBe("json_schema");
     const scan = r.data.scan;
     expect(scan.kind).toBe("receipt");
     expect(scan.receipt.currency).toBe("USD");
