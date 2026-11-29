@@ -384,3 +384,56 @@ export function simplifyDebts(
 
   return transfers;
 }
+
+/**
+ * Who owes whom without simplification: every sharer owes each payer of an
+ * expense their share (split across payers in proportion to what each paid),
+ * settlements pay a pair down, and each pair nets to one transfer per currency.
+ * Used when a group turns "Simplify debts" off.
+ */
+export function pairwiseDebts(
+  expenses: LedgerEntryForBalance[],
+  settlements: SettlementForBalance[],
+): SimplifiedTransfer[] {
+  // owed.get(currency).get("debtor\u0000creditor") = cents
+  const owed = new Map<string, Map<string, number>>();
+  const add = (currency: string, from: string, to: string, cents: number) => {
+    if (from === to || cents === 0) return;
+    let m = owed.get(currency);
+    if (!m) owed.set(currency, (m = new Map()));
+    const k = `${from}\u0000${to}`;
+    m.set(k, (m.get(k) ?? 0) + cents);
+  };
+
+  for (const exp of expenses) {
+    const payers = exp.payers.filter((p) => p.paidCents > 0);
+    const paidTotal = payers.reduce((s, p) => s + p.paidCents, 0);
+    if (paidTotal <= 0) continue;
+    for (const s of exp.shares) {
+      if (s.owedCents <= 0) continue;
+      let left = s.owedCents;
+      payers.forEach((p, i) => {
+        const part = i === payers.length - 1 ? left : Math.round((s.owedCents * p.paidCents) / paidTotal);
+        left -= part;
+        add(exp.currency, s.userId, p.userId, part);
+      });
+    }
+  }
+  for (const st of settlements) add(st.currency, st.toUserId, st.fromUserId, st.amountCents);
+
+  const transfers: SimplifiedTransfer[] = [];
+  for (const currency of [...owed.keys()].sort()) {
+    const m = owed.get(currency)!;
+    const seen = new Set<string>();
+    for (const k of [...m.keys()].sort()) {
+      const [a, b] = k.split("\u0000") as [string, string];
+      const pair = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
+      if (seen.has(pair)) continue;
+      seen.add(pair);
+      const net = (m.get(`${a}\u0000${b}`) ?? 0) - (m.get(`${b}\u0000${a}`) ?? 0);
+      if (net > 0) transfers.push({ fromUserId: a, toUserId: b, currency, amountCents: net });
+      else if (net < 0) transfers.push({ fromUserId: b, toUserId: a, currency, amountCents: -net });
+    }
+  }
+  return transfers;
+}

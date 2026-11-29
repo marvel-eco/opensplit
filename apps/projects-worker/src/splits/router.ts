@@ -59,6 +59,7 @@ import {
   computeExpenseSplit,
   computeNetBalancesByCurrency,
   simplifyDebts,
+  pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
 import { deleteBill, getBillImage, getExpenseReceipt, linkBill, listBills, saveBill } from "./bills.js";
@@ -1767,7 +1768,8 @@ async function getGroupBalances(
   const settlements = (settlementsRes.results ?? []).map(mapSettlement);
 
   const netByCurrency = computeNetBalancesByCurrency(expenses, settlements);
-  const transfers = simplifyDebts(netByCurrency);
+  // Off: who owes whom as the expenses say, pair by pair. On: fewest transfers.
+  const transfers = group.simplify_debts === 1 ? simplifyDebts(netByCurrency) : pairwiseDebts(expenses, settlements);
 
   const totalSpentMap = new Map<string, number>();
   for (const e of expenses) {
