@@ -113,7 +113,7 @@ export const SW_GLOBAL_CSS = `
    text sizes follow the iOS scale (13 caption · 15 subhead · 17 body). */
 .sw-root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; text-rendering: optimizeLegibility; letter-spacing: -0.01em; }
 .sw-root :where(.font-bold, strong, b, h1, h2, h3) { font-weight: 600; }
-.sw-root :where(input, textarea, select, button) { font: inherit; letter-spacing: inherit; }
+:where(.sw-root) :where(input, textarea, select, button) { font-family: inherit; letter-spacing: inherit; }
 .sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 @media (prefers-reduced-motion: reduce) {
   .sw-root :where(button, [role="button"]):active { transform: none; }
