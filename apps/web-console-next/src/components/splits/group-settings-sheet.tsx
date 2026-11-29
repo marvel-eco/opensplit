@@ -93,13 +93,13 @@ export function GroupSettingsSheet({
         </>
       }
     >
-      <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[14px]">
+      <form id="group-settings-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[15px]">
         <div>
-          <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group name</p>
-          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[16px]")} />
+          <p className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Group name</p>
+          <input value={name} onChange={(e) => setName(e.target.value)} className={cn(SW_INPUT, "text-[17px]")} />
         </div>
         <div>
-          <p className="mb-1.5 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group type</p>
+          <p className="mb-1.5 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Group type</p>
           <div className="flex flex-wrap gap-1.5">
             {TYPES.map(([t, emoji]) => (
               <button
@@ -107,7 +107,7 @@ export function GroupSettingsSheet({
                 type="button"
                 onClick={() => setType(t)}
                 className={cn(
-                  "rounded-full border px-3 py-0.5 text-[14px] capitalize",
+                  "rounded-full border px-3 py-0.5 text-[15px] capitalize",
                   type === t ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)]",
                 )}
               >
@@ -131,7 +131,7 @@ export function GroupSettingsSheet({
           </select>
         </label>
         <div>
-          <p className="mb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Advanced settings</p>
+          <p className="mb-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Advanced settings</p>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -142,7 +142,7 @@ export function GroupSettingsSheet({
             <span>
               <strong>Simplify group debts</strong>
               <br />
-              <span className="text-[12px] text-[var(--sw-muted)]">
+              <span className="text-[13px] text-[var(--sw-muted)]">
                 Automatically combines debts to reduce the total number of repayments between group members.
               </span>
             </span>
@@ -153,8 +153,8 @@ export function GroupSettingsSheet({
           if (placeholders.length === 0) return null;
           return (
             <div>
-              <p className="mb-1 text-[12px] font-bold uppercase text-[var(--sw-muted)]">Are you one of these people?</p>
-              <p className="mb-2 text-[12px] text-[var(--sw-muted)]">
+              <p className="mb-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Are you one of these people?</p>
+              <p className="mb-2 text-[13px] text-[var(--sw-muted)]">
                 They were added by name and have no account. Claiming one moves their expenses and payments to you.
               </p>
               <ul className="space-y-1">
@@ -168,7 +168,7 @@ export function GroupSettingsSheet({
                         onClose();
                         await onClaim(group.id, m.userId, m.displayName);
                       }}
-                      className="text-[14px] text-[var(--sw-link)] hover:underline"
+                      className="text-[15px] text-[var(--sw-link)] hover:underline"
                     >
                       That&rsquo;s me
                     </button>
@@ -200,17 +200,17 @@ export function GroupSettingsSheet({
                   onClose();
                   await onLeave(group.id);
                 }}
-                className="text-[14px] text-[var(--sw-err-fg)] hover:underline"
+                className="text-[15px] text-[var(--sw-err-fg)] hover:underline"
               >
                 Leave this group
               </button>
-              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[14px] text-[var(--sw-err-fg)] hover:underline">
+              <button type="button" onClick={() => setConfirmDelete(true)} className="text-[15px] text-[var(--sw-err-fg)] hover:underline">
                 Delete this group
               </button>
             </div>
           )}
         </div>
-        {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+        {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
       </form>
     </SwModal>
   );

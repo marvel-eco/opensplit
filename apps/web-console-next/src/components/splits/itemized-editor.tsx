@@ -206,10 +206,10 @@ export function ItemizedEditor({
                     }}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block text-[14px] text-[var(--sw-muted)]">
+                    <span className="block text-[15px] text-[var(--sw-muted)]">
                       {qty > 1 && it.unitText ? `${qty} × ${it.unitText}` : "Tap to name and price"}
                     </span>
-                    <span className="flex items-baseline justify-between gap-2.5 text-[16px] font-bold">
+                    <span className="flex items-baseline justify-between gap-2.5 text-[17px] font-bold">
                       <span className="truncate">{label}</span>
                       <span className="shrink-0 font-bold">{total === null ? "—" : fmt(total)}</span>
                     </span>
@@ -244,9 +244,9 @@ export function ItemizedEditor({
                           style={{ background: `${p.color}33` }}
                         >
                           <PatternAvatar seed={p.userId} color={p.color} size={38} />
-                          <span className="text-[14px] font-medium tabular-nums">{fmt(amounts.get(p.userId) ?? 0)}</span>
+                          <span className="text-[15px] font-medium tabular-nums">{fmt(amounts.get(p.userId) ?? 0)}</span>
                           {badge && (
-                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-teal)] px-1.5 text-[12px] font-bold text-white">
+                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-teal)] px-1.5 text-[13px] font-bold text-white">
                               {badge}
                             </span>
                           )}
@@ -265,7 +265,7 @@ export function ItemizedEditor({
                     +
                   </button>
                 </div>
-                <span className={cn("mt-auto text-[14px]", status.bad ? "text-[var(--sw-neg)]" : "text-[var(--sw-muted)]")}>
+                <span className={cn("mt-auto text-[15px]", status.bad ? "text-[var(--sw-neg)]" : "text-[var(--sw-muted)]")}>
                   {status.text}
                 </span>
               </motion.article>
@@ -277,13 +277,13 @@ export function ItemizedEditor({
       </div>
 
       <div className="flex flex-wrap justify-center gap-2 px-4 pt-4">
-        <button type="button" onClick={addItem} className="inline-flex h-10 items-center gap-1 rounded-full bg-[var(--sw-bg-3)] px-4 text-[14px] font-bold">
+        <button type="button" onClick={addItem} className="inline-flex h-10 items-center gap-1 rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold">
           <Plus className="h-4 w-4" /> Item
         </button>
         <button
           type="button"
           onClick={() => setOpen({ kind: "adjustments" })}
-          className="inline-flex h-10 items-center rounded-full bg-[var(--sw-bg-3)] px-4 text-[14px] font-bold"
+          className="inline-flex h-10 items-center rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold"
         >
           Tax, service &amp; discount
           {result.adjustments !== 0 ? ` · ${result.adjustments > 0 ? "+" : "−"}${fmt(Math.abs(result.adjustments))}` : ""}
@@ -294,12 +294,12 @@ export function ItemizedEditor({
       <div className="sticky bottom-0 mt-auto bg-[linear-gradient(transparent,var(--sw-bg)_18%)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
         <div className="flex gap-1.5 overflow-x-auto rounded-[22px] bg-[var(--sw-bg-2)] px-3.5 py-3 [scrollbar-width:none]" aria-label="Each person's total">
           {[...result.owed.entries()].filter(([, v]) => v !== 0).length === 0 ? (
-            <span className="text-[14px] text-[var(--sw-muted)]">Tap + on an item to say who had it</span>
+            <span className="text-[15px] text-[var(--sw-muted)]">Tap + on an item to say who had it</span>
           ) : (
             people
               .filter((p) => (result.owed.get(p.userId) ?? 0) !== 0)
               .map((p) => (
-                <div key={p.userId} className="flex w-[64px] shrink-0 flex-col items-center gap-1 text-[12px] font-medium">
+                <div key={p.userId} className="flex w-[64px] shrink-0 flex-col items-center gap-1 text-[13px] font-medium">
                   <PatternAvatar seed={p.userId} color={p.color} size={30} />
                   <span className="max-w-full truncate">{p.name}</span>
                   <span className="tabular-nums">{fmt(result.owed.get(p.userId) ?? 0)}</span>
@@ -307,7 +307,7 @@ export function ItemizedEditor({
               ))
           )}
         </div>
-        <p className="mt-2 text-center text-[14px] text-[var(--sw-muted)]">
+        <p className="mt-2 text-center text-[15px] text-[var(--sw-muted)]">
           Bill {fmt(result.total)}
           {result.problems > 0 && (
             <span className="text-[var(--sw-neg)]">
@@ -333,7 +333,7 @@ export function ItemizedEditor({
                     return { ...it, shares };
                   })
                 }
-                className="rounded-full bg-[var(--sw-bg-3)] px-4 py-2 text-[14px] font-bold"
+                className="rounded-full bg-[var(--sw-bg-3)] px-4 py-2 text-[15px] font-bold"
               >
                 Everyone
               </button>
@@ -345,7 +345,7 @@ export function ItemizedEditor({
                   const prev = items[cur - 1]!;
                   update(item.key, (it) => ({ ...it, shares: Object.fromEntries(Object.entries(prev.shares).map(([k, v]) => [k, { ...v }])) }));
                 }}
-                className="self-start rounded-full bg-[var(--sw-bg-3)] px-4 py-2 text-[14px] font-bold"
+                className="self-start rounded-full bg-[var(--sw-bg-3)] px-4 py-2 text-[15px] font-bold"
               >
                 Same as last item
               </button>
@@ -360,7 +360,7 @@ export function ItemizedEditor({
                     aria-pressed={on}
                     onClick={() => setShare(item.key, p.userId, on ? null : { ...DEFAULT_SHARE })}
                     className={cn(
-                      "flex h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-[12px] font-medium",
+                      "flex h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-[13px] font-medium",
                       on ? "shadow-[0_0_0_2px_var(--sw-teal)]" : "bg-[var(--sw-bg-3)]",
                     )}
                     style={on ? { background: `${p.color}33` } : undefined}
@@ -409,7 +409,7 @@ export function ItemizedEditor({
               maxLength={120}
               value={item.name}
               onChange={(e) => update(item.key, (it) => ({ ...it, name: e.target.value }))}
-              className="h-12 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[16px] focus:border-[var(--sw-teal)]"
+              className="h-12 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-teal)]"
             />
             <div className="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,1fr)] gap-2">
               {(
@@ -419,14 +419,14 @@ export function ItemizedEditor({
                   ["Total", "totalText", itemTotal(item) !== null && !item.totalText ? String((itemTotal(item) ?? 0) / 100) : "total"],
                 ] as const
               ).map(([label, field, ph]) => (
-                <label key={field} className="flex flex-col gap-1 text-[12px] text-[var(--sw-muted)]">
+                <label key={field} className="flex flex-col gap-1 text-[13px] text-[var(--sw-muted)]">
                   {label}
                   <input
                     inputMode="decimal"
                     placeholder={ph}
                     value={item[field]}
                     onChange={(e) => update(item.key, (it) => ({ ...it, [field]: e.target.value }))}
-                    className="h-11 min-w-0 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-2.5 text-[16px] text-[var(--sw-fg)] focus:border-[var(--sw-teal)]"
+                    className="h-11 min-w-0 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-2.5 text-[17px] text-[var(--sw-fg)] focus:border-[var(--sw-teal)]"
                   />
                 </label>
               ))}
@@ -499,8 +499,8 @@ function FacePanel({
     <>
       <div className="flex items-center gap-3">
         <PatternAvatar seed={who} color={color} size={40} />
-        <span className="flex-1 text-[16px] font-bold">{name}</span>
-        <span className="text-[16px] font-bold tabular-nums">{fmt(current)}</span>
+        <span className="flex-1 text-[17px] font-bold">{name}</span>
+        <span className="text-[17px] font-bold tabular-nums">{fmt(current)}</span>
       </div>
       <div role="tablist" aria-label="Measure by" className="grid grid-cols-3 gap-1 rounded-[12px] bg-[var(--sw-bg-3)] p-1">
         {(["portion", "pct", "exact"] as ShareMode[]).map((m) => (
@@ -510,7 +510,7 @@ function FacePanel({
             role="tab"
             aria-selected={share.mode === m}
             onClick={() => share.mode !== m && onChange(switchMode(m, current, total))}
-            className={cn("h-10 rounded-[10px] text-[16px] font-bold", share.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
+            className={cn("h-10 rounded-[10px] text-[17px] font-bold", share.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
           >
             {m === "portion" ? "Portions" : m === "pct" ? "%" : "Amount"}
           </button>
@@ -525,7 +525,7 @@ function FacePanel({
               aria-pressed={share.value === c.value}
               onClick={() => onChange({ mode: share.mode, value: c.value })}
               className={cn(
-                "h-11 rounded-[12px] text-[16px] font-medium",
+                "h-11 rounded-[12px] text-[17px] font-medium",
                 share.value === c.value ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg-3)]",
               )}
             >
@@ -563,14 +563,14 @@ function FacePanel({
           </button>
         </div>
       )}
-      <p className="text-[12px] text-[var(--sw-muted)]">
+      <p className="text-[13px] text-[var(--sw-muted)]">
         {share.mode === "portion"
           ? "People on portions share whatever is left after any % or amounts."
           : share.mode === "pct"
             ? "Their percentage comes off the top; everyone on portions shares the rest."
             : "A fixed amount for them; everyone on portions shares the rest."}
       </p>
-      <button type="button" onClick={onRemove} className="h-11 rounded-[12px] text-[16px] font-bold text-[var(--sw-err-fg)]">
+      <button type="button" onClick={onRemove} className="h-11 rounded-[12px] text-[17px] font-bold text-[var(--sw-err-fg)]">
         Remove from item
       </button>
       <DoneButton onClick={onDone} />
@@ -601,7 +601,7 @@ function Adjustments({
   return (
     <section aria-label="Tax and discount" className="flex flex-col gap-3">
       <h3 className="text-[20px] font-bold">Tax, service &amp; discount</h3>
-      {adjustments.length === 0 && <span className="text-[14px] text-[var(--sw-muted)]">None yet.</span>}
+      {adjustments.length === 0 && <span className="text-[15px] text-[var(--sw-muted)]">None yet.</span>}
       {adjustments.map((a) => {
         const amount = adjustmentAmount(a, subtotal);
         return (
@@ -613,9 +613,9 @@ function Adjustments({
                 value={a.label}
                 maxLength={60}
                 onChange={(e) => update(a.key, (x) => ({ ...x, label: e.target.value }))}
-                className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--sw-fg-2)]"
+                className="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--sw-fg-2)]"
               />
-              <span className={cn("text-[14px] tabular-nums", a.kind === "discount" && "text-[var(--sw-pos)]")}>
+              <span className={cn("text-[15px] tabular-nums", a.kind === "discount" && "text-[var(--sw-pos)]")}>
                 {amount === null ? "—" : `${amount < 0 ? "−" : ""}${fmt(Math.abs(amount))}`}
               </span>
             </div>
@@ -628,7 +628,7 @@ function Adjustments({
                     role="radio"
                     aria-checked={a.mode === m}
                     onClick={() => update(a.key, (x) => ({ ...x, mode: m }))}
-                    className={cn("h-9 rounded-[8px] text-[16px] font-bold", a.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
+                    className={cn("h-9 rounded-[8px] text-[17px] font-bold", a.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
                   >
                     {m === "pct" ? "%" : "Amt"}
                   </button>
@@ -639,7 +639,7 @@ function Adjustments({
                 aria-label={a.mode === "pct" ? "Percentage of the subtotal" : "Amount"}
                 value={a.valueText}
                 onChange={(e) => update(a.key, (x) => ({ ...x, valueText: e.target.value }))}
-                className="h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[16px] focus:border-[var(--sw-teal)]"
+                className="h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-teal)]"
               />
               <button
                 type="button"
@@ -670,13 +670,13 @@ function Adjustments({
                 },
               ])
             }
-            className="h-11 rounded-full bg-[var(--sw-bg-3)] px-4 text-[14px] font-bold"
+            className="h-11 rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold"
           >
             + {k.label}
           </button>
         ))}
       </div>
-      <span className="text-[12px] text-[var(--sw-muted)]">
+      <span className="text-[13px] text-[var(--sw-muted)]">
         {net !== 0 ? `${net > 0 ? "Adds" : "Takes off"} ${fmt(Math.abs(net))}. ` : ""}Spread by what each person had.
       </span>
     </section>
@@ -716,7 +716,7 @@ function SheetAction({ children, onClick, danger }: { children: React.ReactNode;
     <button
       type="button"
       onClick={onClick}
-      className={cn("h-12 rounded-[12px] bg-[var(--sw-bg-3)] text-[16px] font-bold", danger && "text-[var(--sw-err-fg)]")}
+      className={cn("h-12 rounded-[12px] bg-[var(--sw-bg-3)] text-[17px] font-bold", danger && "text-[var(--sw-err-fg)]")}
     >
       {children}
     </button>
@@ -725,7 +725,7 @@ function SheetAction({ children, onClick, danger }: { children: React.ReactNode;
 
 function DoneButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="h-12 rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white">
+    <button type="button" onClick={onClick} className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white">
       Done
     </button>
   );
@@ -777,7 +777,7 @@ function EntryCard({
       aria-label={`New item ${index + 1}`}
       className="flex min-h-[300px] flex-col gap-5 rounded-[26px] bg-[var(--sw-bg-2)] p-5"
     >
-      <span className="text-[14px] text-[var(--sw-muted)]">Item {index + 1}</span>
+      <span className="text-[15px] text-[var(--sw-muted)]">Item {index + 1}</span>
       <input
         autoFocus
         placeholder="What was it?"
@@ -785,7 +785,7 @@ function EntryCard({
         maxLength={120}
         value={item.name}
         onChange={(e) => onChange({ name: e.target.value })}
-        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[16px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
       />
       <div className="flex items-end gap-3">
         <span className="pb-1 text-[20px] text-[var(--sw-muted)]">{symbol}</span>
@@ -800,7 +800,7 @@ function EntryCard({
       </div>
       <div className="mt-auto flex items-center justify-end gap-3">
         {onCancel && (
-          <button type="button" onClick={onCancel} className="px-3 py-2 text-[16px] text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
+          <button type="button" onClick={onCancel} className="px-3 py-2 text-[17px] text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
             Cancel
           </button>
         )}
@@ -808,7 +808,7 @@ function EntryCard({
           type="button"
           disabled={!ready}
           onClick={onDone}
-          className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[16px] font-bold disabled:opacity-40", ready && "text-[var(--sw-pos)]")}
+          className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[17px] font-bold disabled:opacity-40", ready && "text-[var(--sw-pos)]")}
         >
           <Check className="h-5 w-5" /> Add
         </button>
