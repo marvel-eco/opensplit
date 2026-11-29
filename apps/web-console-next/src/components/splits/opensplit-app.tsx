@@ -77,6 +77,7 @@ import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
+import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
@@ -107,6 +108,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [oweOpen, setOweOpen] = React.useState(true);
   const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
   const installApp = useInstallApp();
+  const [barColor, setBarColor] = React.useState("#ffffff");
   const [installHidden, setInstallHidden] = React.useState(true);
   React.useEffect(() => {
     try {
@@ -123,6 +125,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       const bg = dark ? "#17191a" : "#ffffff";
+      setBarColor(bg);
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
       let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-sw]');
@@ -949,6 +952,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       <style>{SW_GLOBAL_CSS}</style>
       <MotionConfig reducedMotion="user">
       <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
+      <StatusBarFill color={barColor} />
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
       <header className="shrink-0 border-b border-[var(--sw-teal)] bg-[var(--sw-teal)] pt-safe max-md:hidden text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
