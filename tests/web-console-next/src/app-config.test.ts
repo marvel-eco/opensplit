@@ -4,6 +4,7 @@ import {
   apiEdgeWorkersDevUrl,
   consoleTitle,
   environmentFromHost,
+  environmentFromDomainMap,
   resolveAppConfig,
   type AppConfig,
 } from "@web-console-next/lib/app-config";
@@ -100,5 +101,17 @@ describe("environmentFromHost", () => {
     expect(resolveAppConfig({}, { ...unbuilt, deployEnv: "stage" }, host).deployEnv).toBe("stage");
     expect(isLocked(resolveAppConfig({}, unbuilt, host))).toBe(true);
     expect(isLocked(resolveAppConfig({}, unbuilt, "console.acme.dev"))).toBe(false);
+  });
+});
+
+describe("environmentFromDomainMap", () => {
+  it("maps a listed custom domain to its environment", () => {
+    expect(environmentFromDomainMap("spliteco.live=prod", "spliteco.live")).toBe("prod");
+    expect(environmentFromDomainMap("a.com=stage, spliteco.live=prod", "SPLITECO.LIVE:443")).toBe("prod");
+  });
+  it("ignores unlisted hosts, unknown environments and an empty map", () => {
+    expect(environmentFromDomainMap("spliteco.live=prod", "evil.live")).toBeUndefined();
+    expect(environmentFromDomainMap("spliteco.live=dev", "spliteco.live")).toBeUndefined();
+    expect(environmentFromDomainMap(undefined, "spliteco.live")).toBeUndefined();
   });
 });

@@ -17,6 +17,8 @@
     "CONSOLE_API_WORKER_PREFIX": "opensplit-api-edge",
     "CONSOLE_MCP_WORKER_PREFIX": "opensplit-mcp-worker",
     "CONSOLE_STORAGE_PREFIX": "opensplit.next",
-    "CONSOLE_SALES_EMAIL": "sales@sourceplane.ai"
+    "CONSOLE_SALES_EMAIL": "sales@sourceplane.ai",
+    // Custom domains whose name doesn't say the environment.
+    "CONSOLE_DOMAIN_ENVIRONMENTS": "spliteco.live=prod"
   }
 }
