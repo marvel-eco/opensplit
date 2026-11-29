@@ -264,5 +264,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco in-app notifications — split_notifications (per recipient user, across orgs, 90-day retention) and split_notification_preferences",
     },
+    {
+      id: "290_opensplit_bills",
+      context: "projects",
+      path: "290_opensplit_bills/up.sql",
+      checksum:
+        "793f0790d67282f7c1940f6ac223ed8373de1d9e535469ff13029a82bd194d51",
+      description:
+        "SplitEco saved scans — split_bills (per owner user across orgs; scan JSON, image data URL, pending/used with the linked expense)",
+    },
   ],
 };

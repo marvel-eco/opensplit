@@ -3,7 +3,8 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Repeat, Users, X } from "lucide-react";
-import { computeItemized, type BillAdjustment, type BillItem } from "@/lib/itemized";
+import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
+import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
@@ -41,7 +42,19 @@ interface AddExpenseSheetProps {
   onSubmit: (
     payload: CreateSplitExpenseRequest,
     recurring?: { cadence: RecurringCadence; nextRunDate: string } | null,
+    /** The saved bill (scanned receipt) this expense came from, to link to it. */
+    billId?: string | null,
   ) => Promise<void>;
+  /** AI scanning: read a photo, and keep scans as bills. */
+  scanApi?: {
+    scan: (image: string, mediaType: "image/jpeg", hint: "receipt" | "odometer" | null) => Promise<ScanResult>;
+    saveBill: (result: ScanResult, imageDataUrl: string) => Promise<string>;
+    onSavedForLater: () => void;
+  };
+  /** Open pre-filled from a bill saved earlier (Account → Bills). */
+  startBill?: { id: string; scan: ScanResult; imageDataUrl: string | null } | null;
+  /** Open straight into the scanner. */
+  startWithScan?: boolean;
 }
 
 
@@ -56,6 +69,9 @@ export function AddExpenseSheet({
   editExpense = null,
   copyExpense = null,
   onSubmit,
+  scanApi,
+  startBill = null,
+  startWithScan = false,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
   // Re-create an edited expense's split: equal when every share matches, exact otherwise.
@@ -190,6 +206,8 @@ export function AddExpenseSheet({
     setAdjMap({});
     setBillItems([]);
     setBillAdjs([]);
+    setScanNote(null);
+    if (!startBill) setBillId(null);
   }, [open, editExpense, copyExpense]);
 
   React.useEffect(() => {
@@ -380,7 +398,8 @@ export function AddExpenseSheet({
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit(payload, isRecurring ? { cadence, nextRunDate: expenseDate } : null);
+      await onSubmit(payload, isRecurring ? { cadence, nextRunDate: expenseDate } : null, billId);
+      setBillId(null);
       if (!editExpense) writeLastAdd({ groupId: groupId || null, currency });
       setDescription("");
       setAmountStr("");
@@ -402,6 +421,9 @@ export function AddExpenseSheet({
   // Item cards stay here when you switch to another method, so switching back keeps them.
   const [billItems, setBillItems] = React.useState<BillItem[]>([]);
   const [billAdjs, setBillAdjs] = React.useState<BillAdjustment[]>([]);
+  const [scanOpen, setScanOpen] = React.useState(false);
+  const [billId, setBillId] = React.useState<string | null>(null);
+  const [scanNote, setScanNote] = React.useState<string | null>(null);
   const [adjMap, setAdjMap] = React.useState<Record<string, string>>({});
   type Snap = {
     splitMethod: SplitMethod;
@@ -595,6 +617,80 @@ export function AddExpenseSheet({
     }
   };
 
+  // ── From a scan (or a saved bill) into this expense ──────────────────
+  const CATEGORY_FROM_SCAN: Record<string, SplitExpenseCategory> = {
+    food: "food", groceries: "groceries", transport: "transport", travel: "lodging",
+    utilities: "utilities", entertainment: "entertainment", shopping: "general", general: "general",
+  };
+  const applyReceipt = (c: ReceiptChoice) => {
+    const r = c.receipt;
+    setDescription(r.merchant ?? "Receipt");
+    if (r.category && CATEGORY_FROM_SCAN[r.category]) {
+      setCategory(CATEGORY_FROM_SCAN[r.category]!);
+      setCategoryTouched(true);
+    }
+    if (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) setExpenseDate(r.date);
+    if (r.currency && CURRENCIES.some((x) => x.code === r.currency)) setCurrency(r.currency);
+    const extras: BillAdjustment[] = [];
+    const add = (on: boolean, kind: BillAdjustment["kind"], label: string, cents: number | null) => {
+      if (on && cents) extras.push({ key: newKey("adj"), kind, label, mode: "amount", valueText: (cents / 100).toFixed(2) });
+    };
+    add(c.include.tax, "tax", r.taxLabel || "Tax", r.taxCents);
+    add(c.include.service, "service", "Service", r.serviceCents);
+    add(c.include.tip, "service", "Tip", r.tipCents);
+    add(c.include.discount, "discount", "Discount", r.discountCents);
+    if (c.itemized && r.items.length > 0) {
+      setBillItems(
+        r.items.map((it) => ({
+          key: newKey("item"),
+          name: it.name,
+          qtyText: String(it.quantity || 1),
+          unitText: it.unitCents != null ? (it.unitCents / 100).toFixed(2) : "",
+          totalText: (it.totalCents / 100).toFixed(2),
+          shares: {},
+        })),
+      );
+      setBillAdjs(extras);
+      chooseMethod("items");
+    } else {
+      const itemsSum = r.items.reduce((a, it) => a + it.totalCents, 0);
+      const base = r.subtotalCents ?? (itemsSum || r.totalCents || 0);
+      const extra =
+        (c.include.tax ? r.taxCents ?? 0 : 0) + (c.include.service ? r.serviceCents ?? 0 : 0) + (c.include.tip ? r.tipCents ?? 0 : 0) - (c.include.discount ? r.discountCents ?? 0 : 0);
+      const total = r.subtotalCents != null || itemsSum ? base + extra : r.totalCents ?? 0;
+      setAmountStr((Math.max(0, total) / 100).toFixed(2));
+    }
+    setScanNote(c.itemized ? "Scanned · now pick who had each item" : "Scanned · check the amount, then split");
+  };
+  const applyTrip = (t: TripChoice) => {
+    setDescription(t.description);
+    setCategory("transport");
+    setCategoryTouched(true);
+    setAmountStr((t.amountCents / 100).toFixed(2));
+    setNotes(t.notes);
+    setScanNote(`Trip · ${t.distance} ${t.unit}`);
+  };
+  React.useEffect(() => {
+    if (open && startWithScan && scanApi) setScanOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, startWithScan]);
+  React.useEffect(() => {
+    if (!open || !startBill) return;
+    setBillId(startBill.id);
+    const sc = startBill.scan;
+    if (sc.kind === "receipt" && sc.receipt) {
+      applyReceipt({
+        itemized: sc.receipt.items.length > 1,
+        include: { tax: true, service: true, discount: true, tip: true },
+        receipt: sc.receipt,
+        imageDataUrl: startBill.imageDataUrl ?? "",
+      });
+    } else if (sc.kind === "odometer") {
+      setScanOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, startBill?.id]);
+
   const takeSnapshot = () =>
     setSnapshot({
       splitMethod,
@@ -676,6 +772,33 @@ export function AddExpenseSheet({
   };
 
   return (
+    <>
+    {scanApi && (
+      <ScanSheet
+        open={scanOpen}
+        currency={currency}
+        onClose={() => setScanOpen(false)}
+        onScan={scanApi.scan}
+        onReceipt={async (c) => {
+          setScanOpen(false);
+          applyReceipt(c);
+          try {
+            if (!billId) setBillId(await scanApi.saveBill({ kind: "receipt", confidence: 1, receipt: c.receipt, odometer: null, summary: c.receipt.merchant ?? "Receipt" }, c.imageDataUrl));
+          } catch {
+            // the expense can still be saved; the receipt just won't be attached
+          }
+        }}
+        onTrip={(t) => {
+          setScanOpen(false);
+          applyTrip(t);
+        }}
+        onSaveLater={async (result, image) => {
+          await scanApi.saveBill(result, image);
+          setScanOpen(false);
+          scanApi.onSavedForLater();
+        }}
+      />
+    )}
     <AnimatePresence>
       {open && (
         <div
@@ -957,6 +1080,11 @@ export function AddExpenseSheet({
                           {splitLabel}
                         </button>
                       </p>
+                      {scanNote && (
+                        <p className="flex items-center gap-1.5 rounded-full bg-[var(--sw-tint)] px-3 py-1 text-[13px] font-bold text-[var(--sw-pos)]">
+                          ✦ {scanNote}
+                        </p>
+                      )}
                       {amountCents > 0 && (
                         <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
                           {!splitSummary.valid ? (
@@ -1008,9 +1136,9 @@ export function AddExpenseSheet({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setView("more")}
-                        aria-label="Receipt"
-                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", receiptUrl && "bg-[var(--sw-tint)]")}
+                        onClick={() => (scanApi ? setScanOpen(true) : setView("more"))}
+                        aria-label="Scan a receipt"
+                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (receiptUrl || billId) && "bg-[var(--sw-tint)]")}
                       >
                         <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
                       </button>
@@ -1453,6 +1581,7 @@ export function AddExpenseSheet({
         </div>
       )}
     </AnimatePresence>
+    </>
   );
 }
 

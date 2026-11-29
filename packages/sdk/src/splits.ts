@@ -1,4 +1,13 @@
 import type {
+  SaveSplitBillRequest,
+  SplitBillResponse,
+  ListSplitBillsResponse,
+  SplitBillImageResponse,
+  DeleteSplitBillResponse,
+  SplitExpenseReceiptResponse,
+  SplitBillStatus,
+  SplitScanRequest,
+  SplitScanResponse,
   ListSplitNotificationsResponse,
   MarkSplitNotificationsReadRequest,
   MarkSplitNotificationsReadResponse,
@@ -227,6 +236,59 @@ export class SplitsClient {
         path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}/comments`,
         body,
       },
+      opts,
+    );
+  }
+
+  /** Read a receipt or odometer photo with AI. Writes nothing. */
+  scan(orgId: string, body: SplitScanRequest, opts: RequestOptions = {}): Promise<SplitScanResponse> {
+    return this.transport.request<SplitScanResponse>(
+      { method: "POST", path: `${this.base(orgId)}/scan`, body },
+      opts,
+    );
+  }
+
+  /** Save a scan (and its photo) as a bill to split later. */
+  saveBill(orgId: string, body: SaveSplitBillRequest, opts: RequestOptions = {}): Promise<SplitBillResponse> {
+    return this.transport.request<SplitBillResponse>({ method: "POST", path: `${this.base(orgId)}/bills`, body }, opts);
+  }
+
+  /** The caller's bills (across orgs), newest first, without images. Default status: all. */
+  listBills(
+    orgId: string,
+    params: { status?: SplitBillStatus | "all" } = {},
+    opts: RequestOptions = {},
+  ): Promise<ListSplitBillsResponse> {
+    const qs = params.status ? `?status=${encodeURIComponent(params.status)}` : "";
+    return this.transport.request<ListSplitBillsResponse>({ method: "GET", path: `${this.base(orgId)}/bills${qs}` }, opts);
+  }
+
+  getBillImage(orgId: string, billId: string, opts: RequestOptions = {}): Promise<SplitBillImageResponse> {
+    return this.transport.request<SplitBillImageResponse>(
+      { method: "GET", path: `${this.base(orgId)}/bills/${encodeURIComponent(billId)}/image` },
+      opts,
+    );
+  }
+
+  /** Link a bill to an expense (→ used), or null to unlink (→ pending). */
+  linkBill(orgId: string, billId: string, expenseId: string | null, opts: RequestOptions = {}): Promise<SplitBillResponse> {
+    return this.transport.request<SplitBillResponse>(
+      { method: "PATCH", path: `${this.base(orgId)}/bills/${encodeURIComponent(billId)}`, body: { expenseId } },
+      opts,
+    );
+  }
+
+  deleteBill(orgId: string, billId: string, opts: RequestOptions = {}): Promise<DeleteSplitBillResponse> {
+    return this.transport.request<DeleteSplitBillResponse>(
+      { method: "DELETE", path: `${this.base(orgId)}/bills/${encodeURIComponent(billId)}` },
+      opts,
+    );
+  }
+
+  /** The bill linked to an expense, with its image; for anyone involved in the expense. */
+  getExpenseReceipt(orgId: string, expenseId: string, opts: RequestOptions = {}): Promise<SplitExpenseReceiptResponse> {
+    return this.transport.request<SplitExpenseReceiptResponse>(
+      { method: "GET", path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}/receipt` },
       opts,
     );
   }

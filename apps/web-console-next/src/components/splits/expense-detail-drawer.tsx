@@ -20,6 +20,8 @@ interface ExpenseDetailInlineProps {
   onDeleteExpense: (expenseId: string) => Promise<void>;
   onEdit: () => void;
   onCopy: () => void;
+  /** The scanned receipt photo attached to this expense, if any. */
+  receiptImage?: string | null;
 }
 
 /**
@@ -229,7 +231,9 @@ export function ExpenseDetailPage({
   onDeleteExpense,
   onEdit,
   onCopy,
+  receiptImage = null,
 }: ExpenseDetailInlineProps & { groupName: string | null; onBack: () => void }) {
+  const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
@@ -340,6 +344,30 @@ export function ExpenseDetailPage({
           ))}
         </ul>
 
+        {receiptImage && (
+          <div className="border-t border-[var(--sw-line)] px-4 py-3">
+            <p className="pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Receipt</p>
+            <button type="button" onClick={() => setReceiptOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] p-2 text-left">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={receiptImage} alt="Scanned receipt" className="h-20 w-16 rounded-xl object-cover" />
+              <span className="flex-1 text-[15px]">
+                <span className="block font-bold">Scanned receipt</span>
+                <span className="text-[13px] text-[var(--sw-muted)]">Tap to view</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {receiptOpen && receiptImage && (
+          <button
+            type="button"
+            aria-label="Close receipt"
+            onClick={() => setReceiptOpen(false)}
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 p-4"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={receiptImage} alt="Scanned receipt" className="max-h-full max-w-full rounded-xl object-contain" />
+          </button>
+        )}
         {expense.receiptUrl && (
           <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[var(--sw-line)] px-4 py-3 text-[17px] text-[var(--sw-link)]">
             🧾 View receipt

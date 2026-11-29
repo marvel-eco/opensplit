@@ -47,6 +47,13 @@ spec:
     WIRING_CLOUDFLARE_D1_STAGE: "secret://ws_CHJ34A13/opensplit/stage/WIRING_CLOUDFLARE_D1"
     WIRING_CLOUDFLARE_D1_PROD: "secret://ws_CHJ34A13/opensplit/prod/WIRING_CLOUDFLARE_D1"
 
+  # Runtime secrets, wire-now-seed-later: an unseeded key is skipped at
+  # resolve, so this is inert until stored in orun secrets. The Anthropic key
+  # POST /splits/scan reads photos with; until it is stored the route answers
+  # 503 ai_unavailable.
+  optionalSecretEnv:
+    ANTHROPIC_API_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/ANTHROPIC_API_KEY"
+
   subscribe:
     environments:
       - name: dev
@@ -84,6 +91,10 @@ spec:
     orgName: sourceplane
     owner: sourceplane
     repo: opensplit
+
+    # Runtime worker secrets, pushed by the secrets-live step from the
+    # values orun resolves for the optionalSecretEnv references above.
+    runtimeSecrets: "ANTHROPIC_API_KEY"
 
     turboFilter: "@saas/projects-worker"
     wranglerConfig: wrangler.jsonc
