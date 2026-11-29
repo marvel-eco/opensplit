@@ -79,6 +79,8 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights } from "./home-insights";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
+import { BillsList } from "./bills";
+import type { ScanResult } from "./scan-sheet";
 import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
@@ -152,7 +154,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | "notifications" | null
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -281,6 +283,20 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   // In-app notifications: polled every minute and whenever the app comes back to the front.
   const [notifOpen, setNotifOpen] = React.useState(false);
+  // Scanned bills (Account → Bills) and the one being split now.
+  const [billToSplit, setBillToSplit] = React.useState<{ id: string; scan: ScanResult; imageDataUrl: string | null } | null>(null);
+  const [scanOnOpen, setScanOnOpen] = React.useState(false);
+  const billsQuery = useApiQuery(
+    ["splitBills", orgId] as const,
+    () => wrap(async () => (await client.splits.listBills(orgId, { status: "all" })).bills),
+    { enabled: !!orgId },
+  );
+  const receiptQuery = useApiQuery(
+    ["splitExpenseReceipt", orgId, detailExpense?.id ?? "none"] as const,
+    () => wrap(async () => (await client.splits.getExpenseReceipt(orgId, detailExpense!.id)).image),
+    { enabled: !!orgId && !!detailExpense },
+  );
+  const pendingBills = (billsQuery.data ?? []).filter((b) => b.status === "pending").length;
   const notificationsQuery = useApiQuery(
     ["splitNotifications", orgId] as const,
     () => wrap(async () => await client.splits.listNotifications(orgId, { limit: 50 })),
@@ -506,6 +522,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const handleCreateExpense = async (
     payload: CreateSplitExpenseRequest,
     recurring?: { cadence: RecurringCadence; nextRunDate: string } | null,
+    billId?: string | null,
   ) => {
     if (editingExpense) {
       const { groupId: _groupId, ...rest } = payload;
@@ -516,7 +533,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showToast(`Updated "${payload.description}"`);
       return;
     }
-    await client.splits.createExpense(orgId, payload);
+    const created = await client.splits.createExpense(orgId, payload);
+    if (billId) {
+      try {
+        await client.splits.linkBill(orgId, billId, created.expense.id);
+      } catch {
+        // the expense is saved; the receipt just stays in Bills
+      }
+      void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
+    }
     if (recurring) {
       await client.splits.createRecurring(orgId, {
         groupId: payload.groupId ?? null,
@@ -2011,6 +2036,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow icon={<IconTile color="#f59e0b"><Receipt className="h-5 w-5" /></IconTile>} label="All expenses" onClick={() => goTab("all")} />
                   <AccountRow icon={<IconTile color="#ec4899"><Repeat className="h-5 w-5" /></IconTile>} label="Recurring expenses" onClick={() => goTab("recurring")} />
                   <AccountRow icon={<IconTile color="#64748b"><Upload className="h-5 w-5" /></IconTile>} label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
+                  <AccountRow
+                    icon={<IconTile color="#1f8a6d"><ReceiptText className="h-5 w-5" /></IconTile>}
+                    label="Bills"
+                    {...(pendingBills ? { detail: `${pendingBills} to split` } : {})}
+                    onClick={() => setAccountPage("bills")}
+                  />
                   <AccountRow icon={<IconTile color="#0ea5e9"><Download className="h-5 w-5" /></IconTile>} label="Import from Splitwise" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
@@ -2750,6 +2781,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setAddExpenseOpen(false);
           setEditingExpense(null);
           setCopyingExpense(null);
+          setBillToSplit(null);
+          setScanOnOpen(false);
         }}
         editExpense={editingExpense}
         copyExpense={copyingExpense}
@@ -2759,6 +2792,20 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         actorName={actorName}
         allParticipants={allParticipants}
         onSubmit={handleCreateExpense}
+        startBill={billToSplit}
+        startWithScan={scanOnOpen}
+        scanApi={{
+          scan: async (image, mediaType, hint) => (await client.splits.scan(orgId, { image, mediaType, hint })).scan as ScanResult,
+          saveBill: async (result, imageDataUrl) => {
+            const r = await client.splits.saveBill(orgId, { scan: result as unknown as Parameters<typeof client.splits.saveBill>[1]["scan"], image: imageDataUrl });
+            void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
+            return r.bill.id;
+          },
+          onSavedForLater: () => {
+            setAddExpenseOpen(false);
+            showToast("Saved to Bills — split it whenever you're ready");
+          },
+        }}
       />
       <AnimatePresence>
         {isPhone && detailExpense && (
@@ -2771,6 +2818,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             comments={commentsQuery.data ?? []}
             history={historyQuery.data ?? []}
             loadingComments={commentsQuery.loading}
+            receiptImage={receiptQuery.data ?? null}
             onBack={() => setDetailExpense(null)}
             onAddComment={handleAddComment}
             onEdit={() => {
@@ -2819,6 +2867,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   ai: "AI assistants",
                   install: "Install SplitEco",
                   notifications: "Notifications",
+                  bills: "Bills",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -3046,6 +3095,38 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "ai" && <AiAssistantsPage />}
+
+              {accountPage === "bills" && (
+                <BillsList
+                  bills={billsQuery.data ?? []}
+                  loading={billsQuery.loading}
+                  onScan={() => {
+                    setAccountPage(null);
+                    setScanOnOpen(true);
+                    setAddExpenseOpen(true);
+                  }}
+                  onSplit={async (b) => {
+                    let imageDataUrl: string | null = null;
+                    try {
+                      imageDataUrl = (await client.splits.getBillImage(orgId, b.id)).image;
+                    } catch {
+                      // the split works without the picture
+                    }
+                    setAccountPage(null);
+                    setBillToSplit({ id: b.id, scan: b.scan as ScanResult, imageDataUrl });
+                    setAddExpenseOpen(true);
+                  }}
+                  onDelete={async (b) => {
+                    if (!(await askConfirm("Delete this bill?", "The scan and its photo are removed. Expenses already split from it stay.", "Delete"))) return;
+                    try {
+                      await client.splits.deleteBill(orgId, b.id);
+                      await queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
+                    } catch (err) {
+                      showError(errText(err, "Could not delete the bill"));
+                    }
+                  }}
+                />
+              )}
 
               {accountPage === "notifications" && (
                 <NotificationSettings
