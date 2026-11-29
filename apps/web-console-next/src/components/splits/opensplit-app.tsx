@@ -103,6 +103,27 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
   const [showSettled, setShowSettled] = React.useState(false);
   const [oweOpen, setOweOpen] = React.useState(true);
   const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
+  React.useEffect(() => {
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const bg = dark ? "#17191a" : "#ffffff";
+      document.documentElement.style.backgroundColor = bg;
+      document.body.style.backgroundColor = bg;
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-sw]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.dataset.sw = "1";
+        document.head.appendChild(meta);
+      }
+      meta.content = bg;
+      document.querySelectorAll('meta[name="theme-color"]:not([data-sw])').forEach((m) => m.setAttribute("media", "not all"));
+    };
+    apply();
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
     "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | null
@@ -1190,7 +1211,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
 
       <div
         ref={scrollerRef}
-        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+140px)]"
+        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+128px)]"
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
         }}
@@ -1286,7 +1307,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
           </nav>
 
           {/* ── Center column ───────────────────────────────────── */}
-          <main className="min-w-0 flex-1 md:min-h-[calc(100dvh-50px)] md:border-x md:border-[var(--sw-line)] md:shadow-[0_0_12px_rgba(0,0,0,0.12)]">
+          <motion.main
+            key={activeTab === "group" ? `g-${selectedGroupId}` : activeTab === "friend" ? `f-${selectedFriendId}` : activeTab}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="min-w-0 flex-1 md:min-h-[calc(100dvh-50px)] md:border-x md:border-[var(--sw-line)] md:shadow-[0_0_12px_rgba(0,0,0,0.12)]"
+          >
             {/* ── Phone group header (Splitwise app) ─────────────── */}
             {/* Slim top bar, pinned so the group name never scrolls away. */}
             {activeTab === "group" && selectedGroup && (
@@ -2340,7 +2367,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 ))
               ))}
-          </main>
+          </motion.main>
 
           {/* ── Right sidebar ───────────────────────────────────── */}
           <aside className="sticky top-0 hidden w-[220px] shrink-0 px-4 pt-4 text-[14px] lg:block">
@@ -2547,13 +2574,13 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
       <button
         type="button"
         onClick={() => setAddExpenseOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[16px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[16px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
       >
         <ReceiptText className="h-6 w-6" /> Add expense
       </button>
       <nav
         aria-label="Main"
-        className="fixed inset-x-6 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-50 grid grid-cols-4 gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.35)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-2 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
       >
         {(
           [
@@ -2575,7 +2602,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
               aria-current={active ? "page" : undefined}
               onClick={() => goTab(id)}
               className={cn(
-                "relative flex flex-col items-center rounded-full py-1 text-[12px]",
+                "relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[12px]",
                 active ? "font-bold text-[var(--sw-pos)]" : "text-[var(--sw-muted)]",
               )}
             >
@@ -2583,7 +2610,7 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                 <motion.span
                   layoutId="tabPill"
                   transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  className="absolute inset-0 rounded-full bg-[var(--sw-tint)]"
+                  className="absolute inset-x-3 inset-y-0 rounded-2xl bg-[var(--sw-tint)]"
                 />
               )}
               <span className="relative">

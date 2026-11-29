@@ -101,6 +101,18 @@ export const SW_GLOBAL_CSS = `
 .sw-root :where(input, textarea, select):focus-visible {
   outline: none;
 }
+/* Native feel on phones: no grey tap flash, no 300ms delay, no rubber-band
+   on the shell, momentum scrolling, and a quick press-down on anything tappable. */
+.sw-root { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+.sw-root :where(button, a, label, [role="button"]) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.sw-root :where(button, [role="button"]):not(:disabled) { transition: transform 120ms ease, opacity 120ms ease, background-color 150ms ease; }
+@media (hover: none) {
+  .sw-root :where(button, [role="button"]):not(:disabled):active { transform: scale(0.97); }
+}
+.sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+@media (prefers-reduced-motion: reduce) {
+  .sw-root :where(button, [role="button"]):active { transform: none; }
+}
 .sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-teal);
   outline-offset: 2px;
