@@ -28,6 +28,10 @@ export function GroupSettingsSheet({
   onDelete,
   onLeave,
   onClaim,
+  canClaim,
+  actions = [],
+  settleBy = null,
+  onSettleBy,
 }: {
   group: SplitGroup | null;
   onClose: () => void;
@@ -36,6 +40,13 @@ export function GroupSettingsSheet({
   onLeave: (groupId: string) => Promise<void>;
   /** "That's me": take over a placeholder person in this group. */
   onClaim: (groupId: string, placeholderUserId: string, name: string) => Promise<void>;
+  /** Whether you may claim this person: no email, or your own. */
+  canClaim: (m: { userId: string; email?: string | null }) => boolean;
+  /** The group page's quick actions, repeated here. Each closes settings first. */
+  actions?: Array<{ id: string; label: string; icon: React.ReactNode; detail?: string; onClick: () => void }>;
+  /** "Settle up by" date for this group (local only), and its setter. */
+  settleBy?: string | null;
+  onSettleBy?: (date: string | null) => void;
 }) {
   const [name, setName] = React.useState("");
   const [type, setType] = React.useState<SplitGroupType>("other");
@@ -89,7 +100,7 @@ export function GroupSettingsSheet({
 
   const emoji = TYPES.find((t) => t.id === type)?.emoji ?? "📋";
   const members = group?.members ?? [];
-  const placeholders = members.filter((m) => m.userId.startsWith("frn_"));
+  const placeholders = members.filter((m) => canClaim(m));
 
   return (
     <AnimatePresence>
@@ -167,6 +178,50 @@ export function GroupSettingsSheet({
               })}
             </div>
 
+            {/* Quick actions */}
+            {(actions.length > 0 || onSettleBy) && (
+              <>
+                <p className={LABEL}>Quick actions</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {actions.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        a.onClick();
+                      }}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 rounded-2xl px-1 py-3 text-[13px] font-bold",
+                        a.id === "settle" ? "bg-[var(--sw-orange)] text-white" : "bg-[var(--sw-bg-2)]",
+                      )}
+                    >
+                      <span className={a.id === "settle" ? "" : "text-[var(--sw-pos)]"}>{a.icon}</span>
+                      <span className="truncate">{a.label}</span>
+                      {a.detail && <span className="-mt-1 text-[11px] font-normal opacity-70">{a.detail}</span>}
+                    </button>
+                  ))}
+                </div>
+                {onSettleBy && (
+                  <div className={cn(CARD, "mt-2")}>
+                    <label className="relative flex items-center gap-3 px-4 py-3">
+                      <span className="flex-1">
+                        <span className="block text-[17px]">Settle up by</span>
+                        <span className="block text-[13px] text-[var(--sw-muted)]">A reminder date for this group</span>
+                      </span>
+                      <input
+                        type="date"
+                        value={settleBy ?? ""}
+                        onChange={(e) => onSettleBy(e.target.value || null)}
+                        aria-label="Settle up by"
+                        className="bg-transparent text-right text-[15px] text-[var(--sw-pos)] outline-none"
+                      />
+                    </label>
+                  </div>
+                )}
+              </>
+            )}
+
             {/* Members */}
             <p className={LABEL}>Members</p>
             <div className={CARD}>
@@ -177,9 +232,9 @@ export function GroupSettingsSheet({
                     <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px]">{m.displayName}</span>
-                      {placeholder && <span className="block text-[13px] text-[var(--sw-muted)]">No account yet</span>}
+                      {placeholder && <span className="block text-[13px] text-[var(--sw-muted)]">{m.email ?? "No account yet"}</span>}
                     </span>
-                    {placeholder && (
+                    {canClaim(m) && (
                       <button
                         type="button"
                         onClick={async () => {

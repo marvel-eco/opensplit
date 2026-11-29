@@ -42,6 +42,10 @@ import {
   Home as HomeIcon,
   Handshake,
   PartyPopper,
+  HandCoins,
+  Scale,
+  Sigma,
+  BarChart3,
   LogOut,
 } from "lucide-react";
 import type {
@@ -52,6 +56,7 @@ import type {
   SplitEvent,
   SplitExpense,
   SplitGroup,
+  SplitRecurringRule,
   SplitSettlement,
   UpdateSplitGroupRequest,
 } from "@saas/contracts/splits";
@@ -75,6 +80,7 @@ import { CreateGroupSheet } from "./create-group-sheet";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
+import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -103,6 +109,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const orgId = org?.id ?? "";
 
   const [activeTab, setActiveTab] = React.useState<TabId>("dashboard");
+  const [recurringRule, setRecurringRule] = React.useState<SplitRecurringRule | null>(null);
   const [selectedGroupId, setSelectedGroupId] = React.useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = React.useState<string | null>(null);
   const [addExpenseOpen, setAddExpenseOpen] = React.useState(false);
@@ -505,6 +512,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   );
 
   const actorUserId = balancesQuery.data?.actorUserId ?? profileQuery.data?.id ?? "me";
+  const myEmail = profileQuery.data?.email?.trim().toLowerCase() ?? null;
+  /** A placeholder you could be: no email, or your email. */
+  const canClaim = (m: { userId: string; email?: string | null }) =>
+    m.userId.startsWith("frn_") && (!m.email || m.email.trim().toLowerCase() === myEmail);
   const myAvatarUrl = (profileQuery.data as { avatarUrl?: string | null } | undefined)?.avatarUrl ?? null;
   const actorName =
     profileQuery.data?.displayName || profileQuery.data?.email?.split("@")[0] || "You";
@@ -626,12 +637,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     showToast("Payment restored");
   };
 
-  const handleRecurring = async (ruleId: string, body: { active?: boolean; nextRunDate?: string }) => {
+  const handleRecurring = async (ruleId: string, body: RecurringChange) => {
     await client.splits.updateRecurring(orgId, ruleId, body);
     await invalidateAll();
     showToast(
-      body.active === false ? "Recurring expense paused" : body.active ? "Recurring expense resumed" : "Next date updated",
+      body.active === false ? "Recurring expense paused" : body.active ? "Recurring expense resumed" : "Recurring expense updated",
     );
+  };
+
+  const handleDeleteRecurring = async (ruleId: string) => {
+    await client.splits.deleteRecurring(orgId, ruleId);
+    await invalidateAll();
+    showToast("Recurring expense deleted");
   };
 
   const errText = (err: unknown, fallback: string) => apiMessage(err, fallback);
@@ -2556,42 +2573,31 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </p>
               ) : (
                 (recurringQuery.data ?? []).map((rule) => (
-                  <div
+                  <button
                     key={rule.id}
-                    className={cn(
-                      "flex flex-wrap items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3",
-                      !rule.active && "bg-[var(--sw-bg-2)]",
-                    )}
+                    type="button"
+                    onClick={() => setRecurringRule(rule)}
+                    className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[var(--sw-bg-3)] text-[20px]">🔁</div>
-                    <div className="min-w-0 flex-1">
-                      <p className={cn("text-[17px] font-bold", !rule.active && "text-[var(--sw-muted)]")}>
-                        {rule.description}
-                        {!rule.active && (
-                          <span className="ml-2 rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 py-0.5 text-[13px] font-normal uppercase text-[var(--sw-muted)]">
-                            paused
-                          </span>
-                        )}
-                      </p>
-                      <p className="flex flex-wrap items-center gap-1 text-[13px] text-[var(--sw-muted)]">
-                        <span className="capitalize">{rule.cadence}</span> · next on
-                        <input
-                          type="date"
-                          value={rule.nextRunDate}
-                          onChange={(e) => e.target.value && handleRecurring(rule.id, { nextRunDate: e.target.value })}
-                          className="rounded-[3px] border border-[var(--sw-line)] px-1 text-[13px] text-[var(--sw-fg)] outline-none focus:border-[var(--sw-teal)]"
-                        />
-                      </p>
-                    </div>
-                    <span className="text-[17px] font-bold">{formatCents(rule.amountCents, rule.currency)}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRecurring(rule.id, { active: !rule.active })}
-                      className={cn(SW_BTN, rule.active ? SW_BTN_GREY : SW_BTN_TEAL, "px-3 py-1 text-[15px]")}
+                    <span
+                      className={cn(
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-white",
+                        rule.active ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-line-strong)]",
+                      )}
                     >
-                      {rule.active ? "Pause" : "Resume"}
-                    </button>
-                  </div>
+                      <Repeat className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate text-[17px] font-bold", !rule.active && "text-[var(--sw-muted)]")}>{rule.description}</span>
+                      <span className="block text-[13px] text-[var(--sw-muted)]">
+                        {rule.active
+                          ? `${rule.cadence === "biweekly" ? "Every 2 weeks" : rule.cadence[0]!.toUpperCase() + rule.cadence.slice(1)} · next ${new Date(`${rule.nextRunDate}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+                          : "Paused"}
+                      </span>
+                    </span>
+                    <span className="text-[17px] font-bold tabular-nums">{formatCents(rule.amountCents, rule.currency)}</span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
+                  </button>
                 ))
               ))}
           </motion.main>
@@ -3389,7 +3395,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             </p>
                           </div>
                           <div className="flex flex-col items-end gap-1 text-[15px]">
-                            {placeholder && (
+                            {canClaim(m) && (
                               <button type="button" onClick={() => handleClaim(selectedGroup.id, m.userId, m.displayName)} className="text-[var(--sw-link)]">
                                 That&rsquo;s me
                               </button>
@@ -3687,6 +3693,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
 
 
+      <RecurringSettingsSheet
+        rule={recurringRule}
+        onClose={() => setRecurringRule(null)}
+        onSave={handleRecurring}
+        onDelete={handleDeleteRecurring}
+      />
       <ImportSplitwiseSheet
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -3712,6 +3724,31 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
         onClaim={handleClaim}
+        canClaim={canClaim}
+        {...(settingsGroup
+          ? {
+              settleBy: settleBy[settingsGroup.id] ?? null,
+              onSettleBy: (d: string | null) => saveSettleBy(settingsGroup.id, d),
+              actions: (() => {
+                const g = settingsGroup;
+                const open = () => setSelectedGroupId(g.id);
+                const panel = (p: "people" | "balances" | "totals" | "charts") => () => {
+                  open();
+                  setGroupPanel(p);
+                };
+                return [
+                  { id: "settle", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
+                  { id: "events", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
+                  { id: "people", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
+                  { id: "balances", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
+                  { id: "totals", label: "Totals", icon: <Sigma className="h-6 w-6" />, onClick: panel("totals") },
+                  { id: "charts", label: "Charts", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("charts") },
+                  { id: "invite", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
+                  { id: "export", label: "Export", icon: <Download className="h-6 w-6" />, onClick: () => void handleExportCsv(g.id, "splitwise") },
+                ];
+              })(),
+            }
+          : {})}
       />
       <SwModal
         open={!!settleChoices}

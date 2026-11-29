@@ -34,6 +34,7 @@ import type {
   SplitFriendResponse,
   AddGroupMemberRequest,
   CreateRecurringRuleRequest,
+  RecurringCadence,
   CreateSplitCommentRequest,
   CreateSplitExpenseRequest,
   CreateSplitGroupRequest,
@@ -388,11 +389,19 @@ export class SplitsClient {
   updateRecurring(
     orgId: string,
     ruleId: string,
-    body: { active?: boolean; nextRunDate?: string },
+    body: { active?: boolean; nextRunDate?: string; cadence?: RecurringCadence },
     opts: RequestOptions = {},
   ): Promise<SplitRecurringRuleResponse> {
     return this.transport.request<SplitRecurringRuleResponse>(
       { method: "PATCH", path: `${this.base(orgId)}/recurring/${encodeURIComponent(ruleId)}`, body },
+      opts,
+    );
+  }
+
+  /** Delete a recurring rule. Expenses it already added stay. */
+  deleteRecurring(orgId: string, ruleId: string, opts: RequestOptions = {}): Promise<{ deleted: boolean }> {
+    return this.transport.request<{ deleted: boolean }>(
+      { method: "DELETE", path: `${this.base(orgId)}/recurring/${encodeURIComponent(ruleId)}` },
       opts,
     );
   }
