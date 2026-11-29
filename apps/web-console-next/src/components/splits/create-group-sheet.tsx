@@ -21,7 +21,7 @@ const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
   { id: "other", emoji: "📋", label: "Other" },
 ];
 
-const LABEL = "px-1 pb-2 text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
 
 /** New group: a full page in the app's grouped-list style. */
@@ -129,7 +129,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Group name"
-                className="h-12 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[16px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+                className="h-12 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
               />
             </div>
 
@@ -145,7 +145,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                     onClick={() => setType(t.id)}
                     aria-pressed={on}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[12px]",
+                      "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
                       on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
@@ -160,8 +160,8 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
             <p className={cn(LABEL, "pt-6")}>Members</p>
             <div className={CARD}>
               <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[12px] font-bold text-white">You</span>
-                <span className="text-[16px]">You</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[13px] font-bold text-white">You</span>
+                <span className="text-[17px]">You</span>
               </div>
               <AnimatePresence initial={false}>
                 {members.map((m) => (
@@ -174,7 +174,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                     className="overflow-hidden border-b border-[var(--sw-line)]"
                   >
                     <div className="flex items-center gap-3 px-4 py-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[12px] font-bold">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[13px] font-bold">
                         {m.displayName.trim().charAt(0).toUpperCase() || "?"}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -183,14 +183,14 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                           value={m.displayName}
                           onChange={(e) => setMembers((prev) => prev.map((x) => (x.key === m.key ? { ...x, displayName: e.target.value } : x)))}
                           placeholder="Name"
-                          className="w-full bg-transparent text-[16px] outline-none placeholder:text-[var(--sw-muted)]"
+                          className="w-full bg-transparent text-[17px] outline-none placeholder:text-[var(--sw-muted)]"
                         />
                         <input
                           type="email"
                           value={m.email}
                           onChange={(e) => setMembers((prev) => prev.map((x) => (x.key === m.key ? { ...x, email: e.target.value } : x)))}
                           placeholder="Email (optional)"
-                          className="w-full bg-transparent text-[12px] text-[var(--sw-muted)] outline-none placeholder:text-[var(--sw-muted)]"
+                          className="w-full bg-transparent text-[13px] text-[var(--sw-muted)] outline-none placeholder:text-[var(--sw-muted)]"
                         />
                       </div>
                       <button
@@ -205,21 +205,21 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <button type="button" onClick={addPerson} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[16px] font-bold text-[var(--sw-pos)]">
+              <button type="button" onClick={addPerson} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-pos)]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)]">
                   <Plus className="h-4 w-4" />
                 </span>
                 Add a person
               </button>
             </div>
-            <p className="px-1 pt-2 text-[12px] text-[var(--sw-muted)]">With an email they can join and see the group. You can also invite people later.</p>
+            <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">With an email they can join and see the group. You can also invite people later.</p>
 
             {/* Settings */}
             <p className={cn(LABEL, "pt-6")}>Settings</p>
             <div className={CARD}>
-              <label className="relative flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-[16px]">
+              <label className="relative flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-[17px]">
                 <span className="flex-1">Currency</span>
-                <span className="text-[14px] text-[var(--sw-muted)]">{defaultCurrency}</span>
+                <span className="text-[15px] text-[var(--sw-muted)]">{defaultCurrency}</span>
                 <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
                 <select
                   value={defaultCurrency}
@@ -242,8 +242,8 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
                 className="flex w-full items-center gap-3 px-4 py-3 text-left"
               >
                 <span className="flex-1">
-                  <span className="block text-[16px]">Simplify debts</span>
-                  <span className="block text-[12px] text-[var(--sw-muted)]">Fewer payments: settle in the fewest steps</span>
+                  <span className="block text-[17px]">Simplify debts</span>
+                  <span className="block text-[13px] text-[var(--sw-muted)]">Fewer payments: settle in the fewest steps</span>
                 </span>
                 <span
                   className={cn(
@@ -260,12 +260,12 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               </button>
             </div>
 
-            {error && <p className="pt-4 text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+            {error && <p className="pt-4 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
 
             <button
               type="submit"
               disabled={!ready}
-              className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white disabled:opacity-40"
+              className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
             >
               {saving ? "Creating…" : "Create group"}
             </button>

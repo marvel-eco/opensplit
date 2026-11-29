@@ -630,9 +630,9 @@ export function AddExpenseSheet({
   }, [view]);
 
   const SECTION = "border-t border-[var(--sw-line)] px-4 py-3";
-  const LABEL = "mb-2 flex items-center justify-between text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+  const LABEL = "mb-2 flex items-center justify-between text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
   const SMALL_INPUT =
-    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[14px] tabular-nums outline-none focus:border-[var(--sw-teal)]";
+    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[15px] tabular-nums outline-none focus:border-[var(--sw-teal)]";
 
   const today = new Date().toISOString().slice(0, 10);
   const shortDate =
@@ -678,7 +678,7 @@ export function AddExpenseSheet({
       {open && (
         <div
           className="fixed inset-0 z-[70] flex items-stretch justify-center text-[var(--sw-fg)] sm:items-center sm:p-4"
-          style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
+          style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
@@ -740,13 +740,13 @@ export function AddExpenseSheet({
                     </div>
 
         {/* With you and: — chips + type-ahead over groups and people */}
-        <div className="relative border-b border-[var(--sw-line)] px-4 py-2.5 text-[14px]">
+        <div className="relative border-b border-[var(--sw-line)] px-4 py-2.5 text-[15px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <span>
               With <strong>you</strong> and:
             </span>
             {selectedGroup && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-2 pr-1 text-[14px]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-2 pr-1 text-[15px]">
                 All of {selectedGroup.name}
                 <button type="button" onClick={() => setGroupId("")} aria-label="Remove group" className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
                   ×
@@ -755,7 +755,7 @@ export function AddExpenseSheet({
             )}
             {!selectedGroup &&
               pickedPeople.map((p) => (
-                <span key={p.userId} className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-0.5 pr-1 text-[14px]">
+                <span key={p.userId} className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-0.5 pr-1 text-[15px]">
                   <SwAvatar name={p.displayName} color={p.avatarColor} size={18} />
                   {p.displayName}
                   <button
@@ -777,7 +777,7 @@ export function AddExpenseSheet({
                 onFocus={() => setWithFocus(true)}
                 onBlur={() => setTimeout(() => setWithFocus(false), 150)}
                 placeholder={pickedPeople.length ? "" : "Just you · add names or a group"}
-                className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[14px] outline-none placeholder:text-[var(--sw-muted)]"
+                className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[15px] outline-none placeholder:text-[var(--sw-muted)]"
               />
             )}
           </div>
@@ -800,7 +800,7 @@ export function AddExpenseSheet({
                       (!q || p.displayName.toLowerCase().includes(q)),
                   );
                   if (!gs.length && !ps.length)
-                    return <li className="px-3 py-2 text-[14px] text-[var(--sw-muted)]">No matches</li>;
+                    return <li className="px-3 py-2 text-[15px] text-[var(--sw-muted)]">No matches</li>;
                   return (
                     <>
                       {gs.map((g) => (
@@ -815,9 +815,9 @@ export function AddExpenseSheet({
                               setWithQuery("");
                               setWithFocus(false);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white"
                           >
-                            <span className="text-[16px]">👥</span> All of {g.name}
+                            <span className="text-[17px]">👥</span> All of {g.name}
                           </button>
                         </li>
                       ))}
@@ -830,7 +830,7 @@ export function AddExpenseSheet({
                               setPickedPeople((prev) => [...prev, p]);
                               setWithQuery("");
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white"
+                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white"
                           >
                             <SwAvatar name={p.displayName} color={p.avatarColor} size={22} /> {p.displayName}
                           </button>
@@ -865,7 +865,7 @@ export function AddExpenseSheet({
                           }}
                           placeholder="Enter a description"
                           aria-label="Description"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[16px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
                         />
           <AnimatePresence>
             {showCategories && (
@@ -886,7 +886,7 @@ export function AddExpenseSheet({
                       setShowCategories(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[14px] hover:bg-[var(--sw-teal)] hover:text-white",
+                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white",
                       category === cat && "font-bold",
                     )}
                   >
@@ -928,12 +928,12 @@ export function AddExpenseSheet({
                         />
                       </div>
                       {personal ? (
-                        <p className="mt-2 text-[14px] text-[var(--sw-muted)]">
+                        <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
                           Personal expense · only you see it
                         </p>
                       ) : (
                         <>
-                      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[14px]">
+                      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[15px]">
                         Paid by
                         <button
                           type="button"
@@ -956,7 +956,7 @@ export function AddExpenseSheet({
                         </button>
                       </p>
                       {amountCents > 0 && (
-                        <p className="text-[14px] text-[var(--sw-muted)]" aria-live="polite">
+                        <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
                           {!splitSummary.valid ? (
                             <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
                           ) : myNet > 0 ? (
@@ -977,7 +977,7 @@ export function AddExpenseSheet({
                         </>
                       )}
                       {error && (
-                        <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+                        <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
                           {error}
                         </p>
                       )}
@@ -985,7 +985,7 @@ export function AddExpenseSheet({
 
                     {/* Bottom toolbar: date · group · receipt · notes */}
                     <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-                      <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[16px] hover:bg-[var(--sw-bg-2)]">
+                      <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[17px] hover:bg-[var(--sw-bg-2)]">
                         <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
                         {shortDate}
                         <input
@@ -999,7 +999,7 @@ export function AddExpenseSheet({
                       <button
                         type="button"
                         onClick={() => setView("group")}
-                        className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[16px] hover:bg-[var(--sw-bg-2)]"
+                        className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[17px] hover:bg-[var(--sw-bg-2)]"
                       >
                         <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
                         <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
@@ -1014,7 +1014,7 @@ export function AddExpenseSheet({
                       </button>
                       <label
                         className={cn(
-                          "relative flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[12px] font-bold hover:bg-[var(--sw-bg-2)]",
+                          "relative flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[13px] font-bold hover:bg-[var(--sw-bg-2)]",
                           isRecurring && "bg-[var(--sw-tint)] text-[var(--sw-pos)]",
                         )}
                       >
@@ -1108,7 +1108,7 @@ export function AddExpenseSheet({
                     setPaidByUserId(m.userId);
                   }}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[14px] transition-colors",
+                    "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[15px] transition-colors",
                     on
                       ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] hover:bg-[var(--sw-bg-2)]",
@@ -1126,7 +1126,7 @@ export function AddExpenseSheet({
                 aria-checked={multiPay}
                 onClick={() => setMultiPay(true)}
                 className={cn(
-                  "shrink-0 rounded-full border px-3 py-1 text-[14px] transition-colors",
+                  "shrink-0 rounded-full border px-3 py-1 text-[15px] transition-colors",
                   multiPay
                     ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
                     : "border-dashed border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
@@ -1146,7 +1146,7 @@ export function AddExpenseSheet({
                 className="mt-2 space-y-1.5 overflow-hidden"
               >
                 {availableMembers.map((m) => (
-                  <li key={m.userId} className="flex items-center gap-2 text-[14px]">
+                  <li key={m.userId} className="flex items-center gap-2 text-[15px]">
                     <SwAvatar name={cleanName(m)} color={m.avatarColor} size={24} />
                     <span className="min-w-0 flex-1 truncate">{cleanName(m)} paid</span>
                     <input
@@ -1172,8 +1172,8 @@ export function AddExpenseSheet({
                       {view === "split" && (
                         <div className="flex min-h-full flex-col">
                           <div className="px-4 pt-5 text-center">
-                            <p className="text-[16px] font-bold">{METHOD_INFO[uiMethod].title}</p>
-                            <p className="mx-auto mt-1 max-w-[340px] text-[16px] text-[var(--sw-fg-2)]">{METHOD_INFO[uiMethod].body}</p>
+                            <p className="text-[17px] font-bold">{METHOD_INFO[uiMethod].title}</p>
+                            <p className="mx-auto mt-1 max-w-[340px] text-[17px] text-[var(--sw-fg-2)]">{METHOD_INFO[uiMethod].body}</p>
                           </div>
                           <div role="tablist" aria-label="How to split" className="mt-5 grid grid-cols-6 gap-2 px-4">
                             {(["equal", "exact", "percentage", "shares", "adjust", "items"] as const).map((m) => {
@@ -1187,7 +1187,7 @@ export function AddExpenseSheet({
                                   aria-label={METHOD_INFO[m].title}
                                   onClick={() => chooseMethod(m)}
                                   className={cn(
-                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[16px] font-bold transition-colors",
+                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[17px] font-bold transition-colors",
                                     on
                                       ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
                                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-muted)]",
@@ -1223,9 +1223,9 @@ export function AddExpenseSheet({
                                 <li key={m.userId} className="flex items-center gap-4 px-4 py-3">
                                   <SwAvatar name={cleanName(m)} seed={m.userId} color={m.avatarColor} size={48} />
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate text-[16px]">{m.userId === actorUserId ? actorName.replace(/ \(You\)$/, "") : cleanName(m)}</p>
+                                    <p className="truncate text-[17px]">{m.userId === actorUserId ? actorName.replace(/ \(You\)$/, "") : cleanName(m)}</p>
                                     {uiMethod !== "equal" && amountCents > 0 && (
-                                      <p className="text-[14px] text-[var(--sw-muted)]">{formatCents(Math.round(owed), currency)}</p>
+                                      <p className="text-[15px] text-[var(--sw-muted)]">{formatCents(Math.round(owed), currency)}</p>
                                     )}
                                   </div>
                                   {uiMethod === "equal" && (
@@ -1246,7 +1246,7 @@ export function AddExpenseSheet({
                                     </button>
                                   )}
                                   {(uiMethod === "exact" || uiMethod === "adjust") && (
-                                    <span className="flex items-center gap-1 text-[14px] text-[var(--sw-muted)]">
+                                    <span className="flex items-center gap-1 text-[15px] text-[var(--sw-muted)]">
                                       {uiMethod === "adjust" ? "+" : ""}
                                       {CURRENCIES.find((c) => c.code === currency)?.symbol}
                                       <input
@@ -1260,12 +1260,12 @@ export function AddExpenseSheet({
                                         onChange={(e) =>
                                           (uiMethod === "adjust" ? setAdjMap : setExactMap)((p) => ({ ...p, [m.userId]: e.target.value }))
                                         }
-                                        className="w-24 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[16px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-24 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
                                       />
                                     </span>
                                   )}
                                   {uiMethod === "percentage" && (
-                                    <span className="flex items-center gap-1 text-[14px] text-[var(--sw-muted)]">
+                                    <span className="flex items-center gap-1 text-[15px] text-[var(--sw-muted)]">
                                       <input
                                         type="number"
                                         inputMode="decimal"
@@ -1276,13 +1276,13 @@ export function AddExpenseSheet({
                                         aria-label={`${cleanName(m)} percent`}
                                         value={pctMap[m.userId] ?? ""}
                                         onChange={(e) => setPctMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                                        className="w-16 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[16px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-16 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
                                       />
                                       %
                                     </span>
                                   )}
                                   {uiMethod === "shares" && (
-                                    <span className="flex items-center gap-1.5 text-[16px] text-[var(--sw-muted)]">
+                                    <span className="flex items-center gap-1.5 text-[17px] text-[var(--sw-muted)]">
                                       <input
                                         type="number"
                                         inputMode="decimal"
@@ -1291,7 +1291,7 @@ export function AddExpenseSheet({
                                         aria-label={`${cleanName(m)} shares`}
                                         value={sharesMap[m.userId] ?? "1"}
                                         onChange={(e) => setSharesMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                                        className="w-14 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[16px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-14 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
                                       />
                                       share(s)
                                     </span>
@@ -1305,34 +1305,34 @@ export function AddExpenseSheet({
                             <div className="flex-1 text-center" aria-live="polite">
                               {uiMethod === "equal" ? (
                                 <>
-                                  <p className="text-[16px] font-bold">
+                                  <p className="text-[17px] font-bold">
                                     {formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person
                                   </p>
-                                  <p className="text-[14px] text-[var(--sw-muted)]">
+                                  <p className="text-[15px] text-[var(--sw-muted)]">
                                     ({selectedIds.length} {selectedIds.length === 1 ? "person" : "people"})
                                   </p>
                                 </>
                               ) : uiMethod === "shares" ? (
                                 <>
-                                  <p className="text-[16px] font-bold">
+                                  <p className="text-[17px] font-bold">
                                     {selectedIds.reduce((a, id) => a + toNum(sharesMap[id] ?? "1"), 0)} total shares
                                   </p>
-                                  <p className="text-[14px] text-[var(--sw-muted)]">{formatCents(amountCents, currency)} split by shares</p>
+                                  <p className="text-[15px] text-[var(--sw-muted)]">{formatCents(amountCents, currency)} split by shares</p>
                                 </>
                               ) : uiMethod === "adjust" ? (
                                 <>
-                                  <p className={cn("text-[16px] font-bold", adjOver && "text-[var(--sw-neg)]")}>
+                                  <p className={cn("text-[17px] font-bold", adjOver && "text-[var(--sw-neg)]")}>
                                     {adjOver
                                       ? "Adjustments are more than the total"
                                       : `${formatCents(Math.round(adjBase), currency)}/person + adjustments`}
                                   </p>
-                                  <p className="text-[14px] text-[var(--sw-muted)]">({availableMembers.length} people)</p>
+                                  <p className="text-[15px] text-[var(--sw-muted)]">({availableMembers.length} people)</p>
                                 </>
                               ) : progress ? (
                                 <>
                                   <p
                                     className={cn(
-                                      "text-[16px] font-bold",
+                                      "text-[17px] font-bold",
                                       progress.done === progress.target
                                         ? "text-[var(--sw-pos)]"
                                         : progress.done > progress.target && "text-[var(--sw-neg)]",
@@ -1340,7 +1340,7 @@ export function AddExpenseSheet({
                                   >
                                     {fmtProgress(progress.done, progress.unit)} of {fmtProgress(progress.target, progress.unit)}
                                   </p>
-                                  <p className="text-[14px] text-[var(--sw-muted)]">
+                                  <p className="text-[15px] text-[var(--sw-muted)]">
                                     {progress.done === progress.target
                                       ? "All assigned"
                                       : progress.done > progress.target
@@ -1360,7 +1360,7 @@ export function AddExpenseSheet({
                                     selectedIds.length === availableMembers.length ? [paidByUserId] : availableMembers.map((m) => m.userId),
                                   )
                                 }
-                                className="flex items-center gap-3 border-l border-[var(--sw-line)] pl-6 text-[16px]"
+                                className="flex items-center gap-3 border-l border-[var(--sw-line)] pl-6 text-[17px]"
                               >
                                 All
                                 <span
@@ -1379,7 +1379,7 @@ export function AddExpenseSheet({
                               <button
                                 type="button"
                                 onClick={splitRestEvenly}
-                                className="border-l border-[var(--sw-line)] pl-4 text-[14px] font-bold text-[var(--sw-link)]"
+                                className="border-l border-[var(--sw-line)] pl-4 text-[15px] font-bold text-[var(--sw-link)]"
                               >
                                 Split the rest
                               </button>
@@ -1404,7 +1404,7 @@ export function AddExpenseSheet({
                                   if (!g.id) setTimeout(() => withRef.current?.focus(), 300);
                                 }}
                                 className={cn(
-                                  "flex w-full items-center gap-3 px-4 py-3 text-left text-[16px] hover:bg-[var(--sw-bg-2)]",
+                                  "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",
                                   groupId === g.id && "font-bold text-[var(--sw-pos)]",
                                 )}
                               >
@@ -1417,27 +1417,27 @@ export function AddExpenseSheet({
                         </ul>
                       )}
                       {view === "more" && (
-                        <div className="space-y-5 px-4 py-4 text-[14px]">
+                        <div className="space-y-5 px-4 py-4 text-[15px]">
                           <label className="block">
-                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Notes</span>
+                            <span className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Notes</span>
                             <textarea
                               value={notes}
                               onChange={(e) => setNotes(e.target.value)}
                               placeholder="Add notes"
                               rows={4}
-                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
+                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
                             />
                           </label>
                           <label className="block">
-                            <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Receipt link</span>
+                            <span className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Receipt link</span>
                             <input
                               type="url"
                               value={receiptUrl}
                               onChange={(e) => setReceiptUrl(e.target.value)}
                               placeholder="https://…"
-                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[16px] outline-none focus:border-[var(--sw-teal)]"
+                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
                             />
-                            <span className="mt-1 block text-[12px] text-[var(--sw-muted)]">Photo upload isn&rsquo;t available yet — paste a link to the receipt.</span>
+                            <span className="mt-1 block text-[13px] text-[var(--sw-muted)]">Photo upload isn&rsquo;t available yet — paste a link to the receipt.</span>
                           </label>
                         </div>
                       )}

@@ -194,7 +194,7 @@ export function SettleUpSheet({
                   <p className="mt-1 text-[20px] font-bold">
                     All square with {prefill.fromName === "You" ? prefill.toName : prefill.fromName}
                   </p>
-                  <p className="text-[14px] text-[var(--sw-muted)]">Nobody owes anybody here.</p>
+                  <p className="text-[15px] text-[var(--sw-muted)]">Nobody owes anybody here.</p>
                 </>
               ) : (
                 <>
@@ -210,7 +210,7 @@ export function SettleUpSheet({
                 <ArrowRight className="h-8 w-8 text-[var(--sw-pos)]" />
                 <SwAvatar name={prefill.toName} color={toYou ? "#5bc5a7" : "#8a6dd1"} size={64} />
               </div>
-              <p className="mt-4 text-[16px]">{sentence}</p>
+              <p className="mt-4 text-[17px]">{sentence}</p>
               <div className="mx-auto mt-2 flex max-w-[220px] items-baseline justify-center gap-1">
                 <span className="text-[20px] text-[var(--sw-muted)]">{symbol}</span>
                 <input
@@ -226,19 +226,19 @@ export function SettleUpSheet({
                 <div className="mt-5 rounded-[8px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] p-3">
                   {device === "desktop" ? (
                     <>
-                      <p className="text-[14px] font-bold">Scan to pay with any UPI app</p>
+                      <p className="text-[15px] font-bold">Scan to pay with any UPI app</p>
                       {qr ? (
                         <img src={qr} alt={`UPI QR code to pay ${prefill.toName}`} width={180} height={180} className="mx-auto mt-2 rounded-[4px] bg-white p-1" />
                       ) : (
                         <div className="mx-auto mt-2 h-[180px] w-[180px] animate-pulse rounded-[4px] bg-[var(--sw-bg-3)]" />
                       )}
-                      <button type="button" onClick={() => setOpenedUpi(true)} className="mt-2 text-[12px] text-[var(--sw-link)] hover:underline">
+                      <button type="button" onClick={() => setOpenedUpi(true)} className="mt-2 text-[13px] text-[var(--sw-link)] hover:underline">
                         I&rsquo;ve paid
                       </button>
                     </>
                   ) : device === "ios" ? (
                     <>
-                      <p className="text-[14px] font-bold">Pay with</p>
+                      <p className="text-[15px] font-bold">Pay with</p>
                       <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                         {upiAppLinks(upi).map((a) => (
                           <a
@@ -256,24 +256,24 @@ export function SettleUpSheet({
                     <a
                       href={upiLink(upi)}
                       onClick={() => setOpenedUpi(true)}
-                      className={cn(SW_BTN, SW_BTN_TEAL, "w-full py-2.5 text-[16px]")}
+                      className={cn(SW_BTN, SW_BTN_TEAL, "w-full py-2.5 text-[17px]")}
                     >
                       Pay {symbol}
                       {(upiCents / 100).toFixed(2)} with UPI
                     </a>
                   )}
-                  <p className="mt-2 text-[12px] text-[var(--sw-muted)]">
+                  <p className="mt-2 text-[13px] text-[var(--sw-muted)]">
                     To {receiverUpiId}. Your UPI app asks for your PIN; OpenSplit never sees it.
                   </p>
                   {openedUpi && (
-                    <p className="mt-2 rounded-[4px] bg-[var(--sw-tint)] px-2 py-1.5 text-[14px] text-[var(--sw-pos)]" role="status">
+                    <p className="mt-2 rounded-[4px] bg-[var(--sw-tint)] px-2 py-1.5 text-[15px] text-[var(--sw-pos)]" role="status">
                       Did it go through? Tap <strong>Save</strong> to record the payment.
                     </p>
                   )}
                 </div>
               )}
               {!upi && prefill.fromName === "You" && prefill.currency === "INR" && !receiverUpiId && (
-                <div className="mt-4 text-[12px] text-[var(--sw-muted)]">
+                <div className="mt-4 text-[13px] text-[var(--sw-muted)]">
                   {onSaveReceiverUpi ? (
                     addingUpi ? (
                       <span className="flex items-center justify-center gap-1.5">
@@ -283,7 +283,7 @@ export function SettleUpSheet({
                           onChange={(e) => setUpiDraft(e.target.value)}
                           placeholder={`${prefill.toName.toLowerCase().split(" ")[0]}@bank`}
                           aria-label={`${prefill.toName}'s UPI ID`}
-                          className="w-44 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px] text-[var(--sw-fg)]"
+                          className="w-44 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] text-[var(--sw-fg)]"
                         />
                         <button
                           type="button"
@@ -298,7 +298,7 @@ export function SettleUpSheet({
                               setUpiErr(err instanceof Error ? err.message : "Could not save");
                             }
                           }}
-                          className={cn(SW_BTN, SW_BTN_TEAL, "px-2.5 py-1 text-[14px]")}
+                          className={cn(SW_BTN, SW_BTN_TEAL, "px-2.5 py-1 text-[15px]")}
                         >
                           Save
                         </button>
@@ -321,7 +321,7 @@ export function SettleUpSheet({
                     type="button"
                     onClick={() => setMethod(m.id)}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[14px]",
+                      "rounded-full border px-2.5 py-0.5 text-[15px]",
                       method === m.id
                         ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
                         : "border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] text-[var(--sw-fg)]",
@@ -336,19 +336,19 @@ export function SettleUpSheet({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Add a note"
-                className={cn(SW_INPUT, "mt-4 text-center text-[14px]")}
+                className={cn(SW_INPUT, "mt-4 text-center text-[15px]")}
               />
               {prefill.toName === "You" && onRequest && (
                 <button
                   type="button"
                   onClick={() => onRequest(prefill.fromName, prefill.amountCents, prefill.currency)}
-                  className="mt-4 text-[14px] text-[var(--sw-link)] hover:underline"
+                  className="mt-4 text-[15px] text-[var(--sw-link)] hover:underline"
                 >
                   Not paid yet? Send {prefill.fromName} a payment request
                 </button>
               )}
               {error && (
-                <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[14px] text-[var(--sw-err-fg)]">
+                <p className="mt-3 rounded-[3px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
                   {error}
                 </p>
               )}

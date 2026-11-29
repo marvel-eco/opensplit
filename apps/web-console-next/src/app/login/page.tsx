@@ -23,11 +23,11 @@ type Mode = "signin" | "signup";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const INPUT =
-  "h-12 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[16px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]";
+  "h-12 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]";
 const PRIMARY =
-  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[16px] font-bold text-white transition-opacity disabled:opacity-40";
+  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white transition-opacity disabled:opacity-40";
 const SECONDARY =
-  "flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[var(--sw-line-strong)] text-[16px] font-bold";
+  "flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[var(--sw-line-strong)] text-[17px] font-bold";
 
 const GOOGLE = (
   <svg viewBox="0 0 18 18" aria-hidden="true" className="h-5 w-5">
@@ -165,10 +165,9 @@ export default function LoginPage() {
   return (
     <div
       className="sw-root fixed inset-0 flex flex-col overflow-y-auto bg-[var(--sw-bg)] text-[var(--sw-fg)]"
-      style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
+      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
     >
       <style>{SW_GLOBAL_CSS}</style>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" />
 
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
         <div className="flex h-11 items-center">
@@ -214,7 +213,7 @@ export default function LoginPage() {
                     <span className="absolute left-1/2 top-[14px] h-[52px] w-[5px] -translate-x-1/2 rotate-45 rounded-full bg-white" />
                   </motion.div>
                   <h1 className="mt-6 text-[28px] font-bold">OpenSplit</h1>
-                  <p className="mt-2 max-w-[280px] text-[16px] text-[var(--sw-muted)]">
+                  <p className="mt-2 max-w-[280px] text-[17px] text-[var(--sw-muted)]">
                     Split bills with friends. Settle up with UPI in one tap.
                   </p>
                 </div>
@@ -238,12 +237,12 @@ export default function LoginPage() {
                       setMode("signin");
                       go("email");
                     }}
-                    className="h-11 w-full text-[16px] font-bold text-[var(--sw-pos)]"
+                    className="h-11 w-full text-[17px] font-bold text-[var(--sw-pos)]"
                   >
                     I already have an account
                   </button>
-                  {error && <p className="text-center text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
-                  <p className="pt-2 text-center text-[12px] text-[var(--sw-muted)]">
+                  {error && <p className="text-center text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
+                  <p className="pt-2 text-center text-[13px] text-[var(--sw-muted)]">
                     By continuing you agree to the Acceptable Use Policy.
                   </p>
                 </div>
@@ -283,13 +282,13 @@ export default function LoginPage() {
                       autoComplete="email"
                       className={INPUT}
                     />
-                    <p className="text-[12px] text-[var(--sw-muted)]">We&apos;ll email you a code. No password to remember.</p>
+                    <p className="text-[13px] text-[var(--sw-muted)]">We&apos;ll email you a code. No password to remember.</p>
                   </div>
                 )}
 
                 {step === "code" && (
                   <div className="mt-2">
-                    <p className="text-[14px] text-[var(--sw-muted)]">
+                    <p className="text-[15px] text-[var(--sw-muted)]">
                       We sent a code to <span className="font-bold text-[var(--sw-fg)]">{emailHint}</span>
                     </p>
                     <input
@@ -302,8 +301,8 @@ export default function LoginPage() {
                       maxLength={8}
                       className={`${INPUT} mt-6 h-14 text-center text-[28px] font-bold tracking-[0.4em]`}
                     />
-                    {debugCode && <p className="mt-2 text-center text-[12px] text-[var(--sw-muted)]">Test code: {debugCode}</p>}
-                    <button type="button" onClick={() => void sendCode()} className="mt-4 text-[14px] font-bold text-[var(--sw-pos)]">
+                    {debugCode && <p className="mt-2 text-center text-[13px] text-[var(--sw-muted)]">Test code: {debugCode}</p>}
+                    <button type="button" onClick={() => void sendCode()} className="mt-4 text-[15px] font-bold text-[var(--sw-pos)]">
                       Send a new code
                     </button>
                   </div>
@@ -319,13 +318,13 @@ export default function LoginPage() {
                       autoComplete="name"
                       className={INPUT}
                     />
-                    <p className="text-[12px] text-[var(--sw-muted)]">This is how you show up in groups and expenses.</p>
+                    <p className="text-[13px] text-[var(--sw-muted)]">This is how you show up in groups and expenses.</p>
                   </div>
                 )}
 
                 {step === "upi" && (
                   <div className="mt-2">
-                    <p className="text-[14px] text-[var(--sw-muted)]">
+                    <p className="text-[15px] text-[var(--sw-muted)]">
                       Add your UPI ID and friends who owe you can pay in one tap. Only people in your groups see it.
                     </p>
                     <input
@@ -340,7 +339,7 @@ export default function LoginPage() {
                   </div>
                 )}
 
-                {error && <p className="mt-3 text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+                {error && <p className="mt-3 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
 
                 <div className="mt-auto space-y-2 pt-8">
                   <button
@@ -360,7 +359,7 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={() => token && void finish(token)}
-                      className="h-11 w-full text-[16px] font-bold text-[var(--sw-muted)]"
+                      className="h-11 w-full text-[17px] font-bold text-[var(--sw-muted)]"
                     >
                       Skip for now
                     </button>
@@ -372,7 +371,7 @@ export default function LoginPage() {
                         setMode(mode === "signup" ? "signin" : "signup");
                         setError(null);
                       }}
-                      className="h-11 w-full text-[14px] text-[var(--sw-muted)]"
+                      className="h-11 w-full text-[15px] text-[var(--sw-muted)]"
                     >
                       {mode === "signup" ? "Already have an account? " : "New here? "}
                       <span className="font-bold text-[var(--sw-pos)]">{mode === "signup" ? "Sign in" : "Create account"}</span>
@@ -387,7 +386,7 @@ export default function LoginPage() {
         {step === "start" && (
           <div className="pt-4 text-center">
             {!showToken ? (
-              <button type="button" onClick={() => setShowToken(true)} className="text-[12px] text-[var(--sw-muted)] underline-offset-2 hover:underline">
+              <button type="button" onClick={() => setShowToken(true)} className="text-[13px] text-[var(--sw-muted)] underline-offset-2 hover:underline">
                 Developer sign-in
               </button>
             ) : (
@@ -417,7 +416,7 @@ export default function LoginPage() {
                         key={t.name}
                         type="button"
                         onClick={() => setTarget(t)}
-                        className={`rounded-full border px-3 py-1 text-[12px] ${t.name === target.name ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]"}`}
+                        className={`rounded-full border px-3 py-1 text-[13px] ${t.name === target.name ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]"}`}
                       >
                         {t.name}
                       </button>

@@ -119,7 +119,7 @@ export function HomeInsights({
         transition={{ duration: 0.5, ease: EASE }}
         className="px-4 pt-4"
       >
-        <p className="text-[12px] text-[var(--sw-muted)]">
+        <p className="text-[13px] text-[var(--sw-muted)]">
           {settled ? "Balance" : net >= 0 ? "You're owed" : "You owe"}
         </p>
         <p
@@ -130,7 +130,7 @@ export function HomeInsights({
         >
           {settled ? "All square" : formatCents(Math.abs(net), currency)}
         </p>
-        <p className="mt-1 text-[12px] text-[var(--sw-muted)]">
+        <p className="mt-1 text-[13px] text-[var(--sw-muted)]">
           {sentence}
           {others.length > 0 && (
             <>
@@ -151,14 +151,14 @@ export function HomeInsights({
       {mine.length > 0 && (
         <div className="px-4 pt-4">
           <div className="flex items-baseline justify-between">
-            <p className="text-[12px] text-[var(--sw-muted)]">Your share in {monthName}</p>
+            <p className="text-[13px] text-[var(--sw-muted)]">Your share in {monthName}</p>
             {delta !== null && delta !== 0 && (
-              <p className={cn("text-[12px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
+              <p className={cn("text-[13px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
                 {delta > 0 ? "↑" : "↓"} {Math.abs(delta)}% from last month
               </p>
             )}
           </div>
-          <p className="text-[16px] font-bold tabular-nums">
+          <p className="text-[17px] font-bold tabular-nums">
             {formatCents(monthCount, currency)}
           </p>
           <Curve values={monthVals} labels={months.map((d) => d.toLocaleDateString(undefined, { month: "short" }))} />
@@ -169,16 +169,16 @@ export function HomeInsights({
       {mine.length > 0 && (
         <div className="mx-4 mt-4 grid grid-cols-3 divide-x divide-[var(--sw-line)] rounded-xl bg-[var(--sw-bg-2)] py-2.5 text-center">
           <div>
-            <p className="text-[16px] font-bold tabular-nums">{monthExpenses}</p>
-            <p className="text-[12px] text-[var(--sw-muted)]">expenses</p>
+            <p className="text-[17px] font-bold tabular-nums">{monthExpenses}</p>
+            <p className="text-[13px] text-[var(--sw-muted)]">expenses</p>
           </div>
           <div>
-            <p className="text-[16px] font-bold tabular-nums">{formatCents(avg, currency)}</p>
-            <p className="text-[12px] text-[var(--sw-muted)]">avg share</p>
+            <p className="text-[17px] font-bold tabular-nums">{formatCents(avg, currency)}</p>
+            <p className="text-[13px] text-[var(--sw-muted)]">avg share</p>
           </div>
           <div>
-            <p className="truncate px-1 text-[16px] font-bold">{topMeta ? topMeta.emoji : "—"}</p>
-            <p className="truncate px-1 text-[12px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
+            <p className="truncate px-1 text-[17px] font-bold">{topMeta ? topMeta.emoji : "—"}</p>
+            <p className="truncate px-1 text-[13px] text-[var(--sw-muted)]">{topMeta ? topMeta.label : "top"}</p>
           </div>
         </div>
       )}
@@ -228,7 +228,7 @@ function Curve({ values, labels }: { values: number[]; labels: string[] }) {
           transition={{ duration: 1.1, ease: EASE }}
         />
       </svg>
-      <div className="mt-1 flex justify-between text-[12px] text-[var(--sw-muted)]">
+      <div className="mt-1 flex justify-between text-[13px] text-[var(--sw-muted)]">
         {labels.map((l, i) => (
           <span key={l + i} className={i === labels.length - 1 ? "font-bold text-[var(--sw-fg)]" : ""}>
             {l}

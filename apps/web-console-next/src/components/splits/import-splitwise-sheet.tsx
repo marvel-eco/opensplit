@@ -155,7 +155,7 @@ export function ImportSplitwiseSheet({
       }
     >
       {!preview ? (
-        <div className="space-y-4 px-6 py-5 text-[14px]">
+        <div className="space-y-4 px-6 py-5 text-[15px]">
           <ol className="list-decimal space-y-1 pl-5 text-[var(--sw-fg-2)]">
             <li>In Splitwise on the web, open the group you want to bring over.</li>
             <li>
@@ -177,7 +177,7 @@ export function ImportSplitwiseSheet({
           >
             <Upload className="h-6 w-6 text-[var(--sw-pos)]" />
             <span className="font-bold">{busy ? "Reading…" : "Choose the CSV file"}</span>
-            <span className="text-[12px] text-[var(--sw-muted)]">or drop it here · up to 5 MB</span>
+            <span className="text-[13px] text-[var(--sw-muted)]">or drop it here · up to 5 MB</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -188,14 +188,14 @@ export function ImportSplitwiseSheet({
               }}
             />
           </label>
-          <p className="text-[12px] text-[var(--sw-muted)]">
+          <p className="text-[13px] text-[var(--sw-muted)]">
             Splitwise&rsquo;s export has names and amounts only — no emails, comments or receipts. Balances come across
             exactly; for each expense, who paid and who owed is rebuilt to give the same balances.
           </p>
-          {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+          {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
         </div>
       ) : (
-        <form id="import-splitwise-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[14px]">
+        <form id="import-splitwise-form" onSubmit={submit} className="space-y-5 px-6 py-5 text-[15px]">
           <div className="rounded-[4px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-3 py-2">
             <p className="truncate font-bold">{fileName}</p>
             <p className="text-[var(--sw-fg-2)]">
@@ -211,7 +211,7 @@ export function ImportSplitwiseSheet({
               </p>
             )}
             {preview.warnings.length > 0 && (
-              <details className="mt-1 text-[12px] text-[var(--sw-muted)]">
+              <details className="mt-1 text-[13px] text-[var(--sw-muted)]">
                 <summary className="cursor-pointer">{preview.warnings.length} rows skipped</summary>
                 <ul className="mt-1 list-disc pl-4">
                   {preview.warnings.slice(0, 20).map((w) => (
@@ -224,11 +224,11 @@ export function ImportSplitwiseSheet({
 
           <div className="flex gap-2">
             <label className="flex-1">
-              <span className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Group name</span>
-              <input value={groupName} onChange={(e) => setGroupName(e.target.value)} className={cn(SW_INPUT, "text-[16px]")} />
+              <span className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Group name</span>
+              <input value={groupName} onChange={(e) => setGroupName(e.target.value)} className={cn(SW_INPUT, "text-[17px]")} />
             </label>
             <label>
-              <span className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Type</span>
+              <span className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Type</span>
               <select
                 value={groupType}
                 onChange={(e) => setGroupType(e.target.value as SplitGroupType)}
@@ -243,7 +243,7 @@ export function ImportSplitwiseSheet({
           </div>
 
           <div>
-            <p className="text-[12px] font-bold uppercase text-[var(--sw-muted)]">Who is who</p>
+            <p className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Who is who</p>
             <ul className="mt-1 divide-y divide-[var(--sw-line)]">
               {preview.members.map((name) => {
                 const bal = Object.entries(preview.balances[name] ?? {}).filter(([, v]) => v !== 0);
@@ -254,7 +254,7 @@ export function ImportSplitwiseSheet({
                       <SwAvatar name={name} color="#8a8a8a" size={28} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold">{name}</p>
-                        <p className="text-[12px] text-[var(--sw-muted)]">
+                        <p className="text-[13px] text-[var(--sw-muted)]">
                           {bal.length === 0
                             ? "settled up"
                             : bal
@@ -287,7 +287,7 @@ export function ImportSplitwiseSheet({
                         value={emails[name] ?? ""}
                         onChange={(e) => setEmails((prev) => ({ ...prev, [name]: e.target.value }))}
                         placeholder="Email (optional)"
-                        className="ml-9 mt-1 w-[calc(100%-2.25rem)] rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[14px]"
+                        className="ml-9 mt-1 w-[calc(100%-2.25rem)] rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px]"
                       />
                     )}
                   </li>
@@ -295,17 +295,17 @@ export function ImportSplitwiseSheet({
               })}
             </ul>
             {meCount === 0 && (
-              <p className="mt-1 text-[12px] text-[var(--sw-neg)]">
+              <p className="mt-1 text-[13px] text-[var(--sw-neg)]">
                 None of these is marked as you. That&rsquo;s fine for someone else&rsquo;s group, but your balances won&rsquo;t include it.
               </p>
             )}
           </div>
 
-          {error && <p className="text-[14px] text-[var(--sw-err-fg)]">{error}</p>}
+          {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
           <button
             type="button"
             onClick={() => setPreview(null)}
-            className="text-[12px] text-[var(--sw-link)] hover:underline"
+            className="text-[13px] text-[var(--sw-link)] hover:underline"
           >
             Choose a different file
           </button>

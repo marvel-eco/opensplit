@@ -109,6 +109,11 @@ export const SW_GLOBAL_CSS = `
 @media (hover: none) {
   .sw-root :where(button, [role="button"]):not(:disabled):active { transform: scale(0.97); }
 }
+/* System type, like the Splitwise apps: iOS uses semibold, not heavy bold;
+   text sizes follow the iOS scale (13 caption · 15 subhead · 17 body). */
+.sw-root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; text-rendering: optimizeLegibility; letter-spacing: -0.01em; }
+.sw-root :where(.font-bold, strong, b, h1, h2, h3) { font-weight: 600; }
+.sw-root :where(input, textarea, select, button) { font: inherit; letter-spacing: inherit; }
 .sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 @media (prefers-reduced-motion: reduce) {
   .sw-root :where(button, [role="button"]):active { transform: none; }
@@ -122,7 +127,7 @@ export const SW_GLOBAL_CSS = `
 export const SW_ORANGE = "#ff652f";
 
 export const SW_BTN =
-  "inline-flex items-center justify-center rounded-[4px] border px-3.5 py-[6px] text-[14px] font-bold leading-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(0,0,0,0.05)] transition-[filter,background-color] hover:brightness-95 active:brightness-90 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)] disabled:opacity-60";
+  "inline-flex items-center justify-center rounded-[4px] border px-3.5 py-[6px] text-[15px] font-bold leading-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(0,0,0,0.05)] transition-[filter,background-color] hover:brightness-95 active:brightness-90 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)] disabled:opacity-60";
 export const SW_BTN_ORANGE = "border-[var(--sw-orange)] bg-[var(--sw-orange)] text-white";
 export const SW_BTN_TEAL = "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white";
 export const SW_BTN_GREY =
@@ -130,7 +135,7 @@ export const SW_BTN_GREY =
 
 /** A bordered "pill" link-button used inline in sentences: "Paid by [you] and split [equally]". */
 export const SW_PILL =
-  "mx-0.5 inline-flex items-center rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-2.5 py-[1px] text-[14px] font-bold text-[var(--sw-pos)] transition-colors hover:bg-[var(--sw-bg-3)]";
+  "mx-0.5 inline-flex items-center rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-2.5 py-[1px] text-[15px] font-bold text-[var(--sw-pos)] transition-colors hover:bg-[var(--sw-bg-3)]";
 
 export function SwModal({
   open,
@@ -167,7 +172,7 @@ export function SwModal({
       {open && (
         <div
           className="fixed inset-0 z-[70] overflow-y-auto text-[var(--sw-fg)]"
-          style={{ fontFamily: "Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif" }}
+          style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -191,13 +196,13 @@ export function SwModal({
                 <div style={{ width: "min(100vw, " + width + "px)" }} className="flex flex-1 flex-col max-sm:!w-full">
                   <div className="flex items-center justify-between bg-[var(--sw-teal)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-white">
                     {formId && (
-                      <button type="button" onClick={onClose} className="text-[16px] sm:hidden">
+                      <button type="button" onClick={onClose} className="text-[17px] sm:hidden">
                         Cancel
                       </button>
                     )}
                     <h3 className="text-[20px] font-bold leading-6">{title}</h3>
                     {formId && (
-                      <button type="submit" form={formId} className="text-[16px] font-bold sm:hidden">
+                      <button type="submit" form={formId} className="text-[17px] font-bold sm:hidden">
                         {saveLabel}
                       </button>
                     )}
@@ -330,7 +335,7 @@ export function BalanceLine({
   className?: string;
 }) {
   return (
-    <p className={cn("text-[14px]", className)}>
+    <p className={cn("text-[15px]", className)}>
       {cents > 0 ? `${name} owes you ` : `You owe ${name} `}
       <Amount cents={cents} currency={currency} />
       {suffix}
@@ -357,7 +362,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-[6px] border px-4 py-2 text-[14px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors",
+        "shrink-0 rounded-[6px] border px-4 py-2 text-[15px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors",
         variant === "primary" && "border-[var(--sw-orange)] bg-[var(--sw-orange)] text-white",
         variant === "plain" &&
           (active
