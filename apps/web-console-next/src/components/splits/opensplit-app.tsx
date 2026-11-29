@@ -1975,14 +1975,12 @@ export function OpenSplitApp({ orgSlug }: { orgSlug: string }) {
                     detail={defaultCurrency ?? "INR"}
                     onClick={() => setAccountPage("currency")}
                   />
-                  <AccountRow icon={<IconTile color="#ef4444"><Shield className="h-5 w-5" /></IconTile>} label="Security" onClick={() => (window.location.href = "/account/security")} />
                 </AccountSection>
                 <AccountSection title="More">
                   {!installApp.installed && (
                     <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
                   )}
                   <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About OpenSplit" onClick={() => setAccountPage("about")} />
-                  <AccountRow icon={<IconTile color="#64748b"><HomeIcon className="h-5 w-5" /></IconTile>} label="Back to console" onClick={() => (window.location.href = `/orgs/${orgSlug}`)} />
                 </AccountSection>
                 <button
                   type="button"
