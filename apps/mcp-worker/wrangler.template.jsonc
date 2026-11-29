@@ -1,0 +1,86 @@
+// Rendered to wrangler.jsonc by tooling/wire/render.mjs (BF6 deploy-time wiring).
+// Resource IDs are NEVER committed: @@wiring(<component>/<env>:<key>)@@ tokens are
+// resolved from the workspace's orun secrets at deploy time (wire-live) or from the
+// committed wiring.fixture.json for offline dry-runs (wire-fixture).
+//
+// mcp-worker: the MCP server assistants connect to, with its own OAuth 2.1
+// authorization server (ported from Cookpool's). Unlike the rest of the fleet
+// it has a public workers.dev URL in stage and prod: that is the connector URL
+// (MCP_PUBLIC_ORIGIN + /mcp). It reads no database: every tool calls api-edge
+// over API_EDGE with the person's delegated token, so api-edge's scope
+// allowlist (apps/api-edge/src/delegation-scopes.ts) is the security boundary.
+{
+  "name": "opensplit-mcp-worker",
+  "compatibility_date": "2025-05-01",
+  // global_fetch_strictly_public: the OAuth provider fetches Client ID
+  // Metadata Documents from the internet only with it (SSRF protection).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "main": "src/index.ts",
+  "minify": false,
+  "vars": {
+    "ENVIRONMENT": "local",
+    "CONSOLE_ORIGIN": "http://localhost:3000",
+    "MCP_PUBLIC_ORIGIN": "http://localhost:8787"
+  },
+  "env": {
+    "dev": {
+      "vars": {
+        "ENVIRONMENT": "dev",
+        "CONSOLE_ORIGIN": "http://localhost:3000",
+        "MCP_PUBLIC_ORIGIN": "http://localhost:8787"
+      }
+    },
+    "stage": {
+      // Public on purpose: assistants reach it here.
+      "workers_dev": true,
+      "vars": {
+        "ENVIRONMENT": "stage",
+        "CONSOLE_ORIGIN": "https://opensplit-web-console-next-stage.cookpool.workers.dev",
+        "MCP_PUBLIC_ORIGIN": "https://opensplit-mcp-worker-stage.cookpool.workers.dev"
+      },
+      "kv_namespaces": [
+        {
+          "binding": "MCP_OAUTH_KV",
+          "id": "@@wiring(cloudflare-kv/stage:mcp_oauth_kv_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "API_EDGE",
+          "service": "opensplit-api-edge-stage"
+        },
+        {
+          // Only for POST /v1/internal/delegations/refresh, which api-edge never routes.
+          "binding": "IDENTITY_WORKER",
+          "service": "opensplit-identity-worker-stage"
+        }
+      ]
+    },
+    "prod": {
+      // Public on purpose: assistants reach it here.
+      "workers_dev": true,
+      "vars": {
+        "ENVIRONMENT": "prod",
+        "CONSOLE_ORIGIN": "https://opensplit-web-console-next-prod.cookpool.workers.dev",
+        "MCP_PUBLIC_ORIGIN": "https://opensplit-mcp-worker-prod.cookpool.workers.dev"
+      },
+      "kv_namespaces": [
+        {
+          "binding": "MCP_OAUTH_KV",
+          "id": "@@wiring(cloudflare-kv/prod:mcp_oauth_kv_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "API_EDGE",
+          "service": "opensplit-api-edge-prod"
+        },
+        {
+          // Only for POST /v1/internal/delegations/refresh, which api-edge never routes.
+          "binding": "IDENTITY_WORKER",
+          "service": "opensplit-identity-worker-prod"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,286 @@
+// The split as projects-worker will save it: a copy of
+// apps/projects-worker/src/splits/math.ts computeExpenseSplit (and its
+// largest-remainder allocator), so a draft shows the exact cents the save
+// will store. Keep the two in step; tests/mcp-worker checks they agree.
+
+import type {
+  SplitExpensePayer,
+  SplitExpenseShare,
+  SplitMethod,
+  SplitParticipantInput,
+} from "@saas/contracts/splits";
+
+export interface SplitComputationResult {
+  ok: true;
+  payers: SplitExpensePayer[];
+  shares: SplitExpenseShare[];
+  primaryPayerUserId: string;
+}
+
+export interface SplitComputationError {
+  ok: false;
+  field: string;
+  message: string;
+}
+
+/**
+ * Computes exact integer-cent payers and shares for an expense.
+ * Guarantees:
+ *   sum(payers.paidCents) === amountCents
+ *   sum(shares.owedCents) === amountCents
+ * Remainder cents from division are deterministically assigned +1 cent to the
+ * first R participants sorted lexicographically by userId.
+ */
+export function computeExpenseSplit(
+  amountCents: number,
+  splitMethod: SplitMethod,
+  participants: SplitParticipantInput[],
+  payersInput?: SplitExpensePayer[],
+  paidByUserId?: string,
+): SplitComputationResult | SplitComputationError {
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    return {
+      ok: false,
+      field: "amountCents",
+      message: "Amount must be a positive integer in minor units (cents)",
+    };
+  }
+
+  if (!Array.isArray(participants) || participants.length === 0) {
+    return {
+      ok: false,
+      field: "participants",
+      message: "At least one participant is required",
+    };
+  }
+
+  // Deduplicate check
+  const seenUsers = new Set<string>();
+  for (const p of participants) {
+    if (!p.userId || typeof p.userId !== "string") {
+      return { ok: false, field: "participants", message: "Each participant must have a userId" };
+    }
+    if (seenUsers.has(p.userId)) {
+      return {
+        ok: false,
+        field: "participants",
+        message: `Duplicate participant userId: ${p.userId}`,
+      };
+    }
+    seenUsers.add(p.userId);
+  }
+
+  // Normalize payers
+  let payers: SplitExpensePayer[];
+  if (payersInput && payersInput.length > 0) {
+    for (const p of payersInput) {
+      if (!p.userId || !Number.isInteger(p.paidCents) || p.paidCents < 0) {
+        return {
+          ok: false,
+          field: "payers",
+          message: "Each payer must have a userId and non-negative integer paidCents",
+        };
+      }
+    }
+    const payerSum = payersInput.reduce((acc, p) => acc + p.paidCents, 0);
+    if (payerSum !== amountCents) {
+      return {
+        ok: false,
+        field: "payers",
+        message: `Payer totals (${payerSum}) must equal expense amount (${amountCents})`,
+      };
+    }
+    payers = payersInput.filter((p) => p.paidCents > 0);
+  } else if (paidByUserId) {
+    payers = [{ userId: paidByUserId, paidCents: amountCents }];
+  } else {
+    return {
+      ok: false,
+      field: "paidByUserId",
+      message: "Either paidByUserId or payers must be provided",
+    };
+  }
+
+  const primaryPayerUserId =
+    payers.slice().sort((a, b) => b.paidCents - a.paidCents)[0]!.userId;
+
+  // Deterministic ordering for remainder cent distribution
+  const sorted = [...participants].sort((a, b) => a.userId.localeCompare(b.userId));
+
+  let shares: SplitExpenseShare[] = [];
+
+  if (splitMethod === "equal") {
+    const n = sorted.length;
+    const base = Math.floor(amountCents / n);
+    const remainder = amountCents - base * n;
+    shares = sorted.map((p, idx) => ({
+      userId: p.userId,
+      owedCents: base + (idx < remainder ? 1 : 0),
+      shareInput: "1",
+    }));
+  } else if (splitMethod === "exact") {
+    let sum = 0;
+    for (const p of sorted) {
+      if (!Number.isInteger(p.exactCents) || (p.exactCents ?? -1) < 0) {
+        return {
+          ok: false,
+          field: "participants",
+          message: `Exact split requires non-negative integer exactCents for ${p.userId}`,
+        };
+      }
+      sum += p.exactCents!;
+    }
+    if (sum !== amountCents) {
+      return {
+        ok: false,
+        field: "participants",
+        message: `Exact split totals (${sum}) must equal expense amount (${amountCents})`,
+      };
+    }
+    shares = sorted.map((p) => ({
+      userId: p.userId,
+      owedCents: p.exactCents!,
+      shareInput: String(p.exactCents!),
+    }));
+  } else if (splitMethod === "percentage") {
+    // Convert percentages to integer basis points (100.00% = 10000 bps)
+    const bpsList: Array<{ userId: string; bps: number; raw: number }> = [];
+    let totalBps = 0;
+    for (const p of sorted) {
+      const pct = p.percentage;
+      if (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0) {
+        return {
+          ok: false,
+          field: "participants",
+          message: `Percentage split requires non-negative percentage for ${p.userId}`,
+        };
+      }
+      const bps = Math.round(pct * 100);
+      totalBps += bps;
+      bpsList.push({ userId: p.userId, bps, raw: pct });
+    }
+    if (totalBps !== 10000) {
+      return {
+        ok: false,
+        field: "participants",
+        message: `Percentages must sum to 100% (got ${(totalBps / 100).toFixed(2)}%)`,
+      };
+    }
+    const allocated = allocateByWeights(
+      amountCents,
+      bpsList.map((b) => ({ userId: b.userId, weight: b.bps })),
+    );
+    shares = bpsList.map((b, idx) => ({
+      userId: b.userId,
+      owedCents: allocated[idx]!,
+      shareInput: String(b.raw),
+    }));
+  } else if (splitMethod === "shares") {
+    const weights: Array<{ userId: string; weight: number; raw: number }> = [];
+    let totalWeight = 0;
+    for (const p of sorted) {
+      const s = p.shares;
+      if (typeof s !== "number" || !Number.isFinite(s) || s < 0) {
+        return {
+          ok: false,
+          field: "participants",
+          message: `Shares split requires non-negative shares weight for ${p.userId}`,
+        };
+      }
+      // Scale by 1000 to support up to 3 decimal share weights cleanly in integer math
+      const scaled = Math.round(s * 1000);
+      totalWeight += scaled;
+      weights.push({ userId: p.userId, weight: scaled, raw: s });
+    }
+    if (totalWeight <= 0) {
+      return {
+        ok: false,
+        field: "participants",
+        message: "Total shares must be greater than zero",
+      };
+    }
+    const allocated = allocateByWeights(
+      amountCents,
+      weights.map((w) => ({ userId: w.userId, weight: w.weight })),
+    );
+    shares = weights.map((w, idx) => ({
+      userId: w.userId,
+      owedCents: allocated[idx]!,
+      shareInput: String(w.raw),
+    }));
+  } else if (splitMethod === "itemized") {
+    let sum = 0;
+    const perUser: Array<{ userId: string; owedCents: number; items: Array<{ label: string; amountCents: number }> }> = [];
+    for (const p of sorted) {
+      const items = p.items ?? [];
+      let userSum = 0;
+      for (const item of items) {
+        if (!Number.isInteger(item.amountCents) || item.amountCents < 0) {
+          return {
+            ok: false,
+            field: "participants",
+            message: `Itemized amounts must be non-negative integers for ${p.userId}`,
+          };
+        }
+        userSum += item.amountCents;
+      }
+      sum += userSum;
+      perUser.push({ userId: p.userId, owedCents: userSum, items });
+    }
+    if (sum !== amountCents) {
+      return {
+        ok: false,
+        field: "participants",
+        message: `Itemized totals (${sum}) must equal expense amount (${amountCents})`,
+      };
+    }
+    shares = perUser.map((u) => ({
+      userId: u.userId,
+      owedCents: u.owedCents,
+      shareInput: JSON.stringify(u.items),
+    }));
+  } else {
+    return {
+      ok: false,
+      field: "splitMethod",
+      message: `Unsupported split method: ${String(splitMethod)}`,
+    };
+  }
+
+  return { ok: true, payers, shares, primaryPayerUserId };
+}
+
+/**
+ * Largest-remainder (Hamilton) integer cent allocation with lexicographic tie-breaking.
+ * Guarantees sum(result) === totalCents.
+ */
+function allocateByWeights(
+  totalCents: number,
+  entries: Array<{ userId: string; weight: number }>,
+): number[] {
+  const totalWeight = entries.reduce((acc, e) => acc + e.weight, 0);
+  if (totalWeight <= 0) return entries.map(() => 0);
+
+  const floors = entries.map((e, index) => {
+    const numerator = totalCents * e.weight;
+    const floor = Math.floor(numerator / totalWeight);
+    const remainder = numerator - floor * totalWeight;
+    return { index, userId: e.userId, floor, remainder };
+  });
+
+  let remaining = totalCents - floors.reduce((acc, f) => acc + f.floor, 0);
+
+  // Distribute remaining cents to largest fractional remainders first, tie-broken by userId
+  const order = [...floors].sort((a, b) => {
+    if (b.remainder !== a.remainder) return b.remainder - a.remainder;
+    return a.userId.localeCompare(b.userId);
+  });
+
+  const result = floors.map((f) => f.floor);
+  for (let i = 0; i < remaining; i++) {
+    const target = order[i % order.length]!;
+    result[target.index] = (result[target.index] ?? 0) + 1;
+  }
+  return result;
+}
+

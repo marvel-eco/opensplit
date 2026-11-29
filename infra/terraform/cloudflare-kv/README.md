@@ -53,6 +53,7 @@ bodyEncoding: "utf8"|"base64", storedAt, requestId }`.
 | Resource | Per-env | Description |
 |---|---|---|
 | `cloudflare_workers_kv_namespace.api_edge_idempotency` | stage, prod | KV namespace bound to the `api-edge` Worker as `IDEMPOTENCY_KV` |
+| `cloudflare_workers_kv_namespace.mcp_oauth` | stage, prod | KV namespace bound to the `mcp-worker` Worker as `MCP_OAUTH_KV`: OAuth clients, grants, tokens, pending connect requests and expense drafts, titled `${namespacePrefix}${repo}-mcp-oauth-${environment}` |
 
 ## Parameters
 
@@ -80,6 +81,8 @@ Standard Orun parameters (matching `cloudflare-hyperdrive`):
 |---|---|---|
 | `api_edge_idempotency_kv_id` | KV namespace ID | Referenced from `apps/api-edge/wrangler.jsonc` `kv_namespaces[*].id` |
 | `api_edge_idempotency_kv_title` | KV namespace title (human-readable) | Cross-checked by the verifier via `wrangler kv namespace list` |
+| `mcp_oauth_kv_id` | KV namespace ID | `@@wiring(cloudflare-kv/<env>:mcp_oauth_kv_id)@@` in `apps/mcp-worker/wrangler.template.jsonc` |
+| `mcp_oauth_kv_title` | KV namespace title (human-readable) | — |
 
 ## Dependencies
 

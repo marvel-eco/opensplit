@@ -25,7 +25,8 @@
     "./notifications": "./src/notifications.ts",
     "./integrations": "./src/integrations.ts",
     "./idempotency": "./src/idempotency.ts",
-    "./splits": "./src/splits.ts"
+    "./splits": "./src/splits.ts",
+    "./mcp-connect": "./src/mcp-connect.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
