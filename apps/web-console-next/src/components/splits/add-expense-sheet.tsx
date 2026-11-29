@@ -234,6 +234,7 @@ export function AddExpenseSheet({
     setBillAdjs([]);
     setScanNote(null);
     if (!startBill) setBillId(null);
+    setAttachedImage(null);
   }, [open, editExpense, copyExpense]);
 
   React.useEffect(() => {
@@ -450,6 +451,8 @@ export function AddExpenseSheet({
   const [billAdjs, setBillAdjs] = React.useState<BillAdjustment[]>([]);
   const [scanOpen, setScanOpen] = React.useState(false);
   const [billId, setBillId] = React.useState<string | null>(null);
+  /** The receipt photo going with this expense, shown on the camera button. */
+  const [attachedImage, setAttachedImage] = React.useState<string | null>(null);
   const [scanNote, setScanNote] = React.useState<string | null>(null);
   const [adjMap, setAdjMap] = React.useState<Record<string, string>>({});
   type Snap = {
@@ -704,6 +707,7 @@ export function AddExpenseSheet({
   React.useEffect(() => {
     if (!open || !startBill) return;
     setBillId(startBill.id);
+    setAttachedImage(startBill.imageDataUrl);
     const sc = startBill.scan;
     if (sc.kind === "receipt" && sc.receipt) {
       applyReceipt({
@@ -811,6 +815,7 @@ export function AddExpenseSheet({
         onReceipt={async (c) => {
           setScanOpen(false);
           applyReceipt(c);
+          if (c.imageDataUrl) setAttachedImage(c.imageDataUrl);
           try {
             if (!billId) setBillId(await scanApi.saveBill({ kind: "receipt", confidence: 1, receipt: c.receipt, odometer: null, summary: c.receipt.merchant ?? "Receipt" }, c.imageDataUrl));
           } catch {
@@ -820,6 +825,15 @@ export function AddExpenseSheet({
         onTrip={(t) => {
           setScanOpen(false);
           applyTrip(t);
+        }}
+        onAttach={async (image) => {
+          const id = await scanApi.saveBill(
+            { kind: "other", confidence: 0, receipt: null, odometer: null, summary: "Receipt photo" },
+            image,
+          );
+          setBillId(id);
+          setAttachedImage(image);
+          setScanOpen(false);
         }}
         onSaveLater={async (result, image) => {
           await scanApi.saveBill(result, image);
@@ -1187,7 +1201,12 @@ export function AddExpenseSheet({
                         aria-label="Scan a receipt"
                         className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (receiptUrl || billId) && "bg-[var(--sw-tint)]")}
                       >
-                        <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
+                        {attachedImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-teal)]" />
+                        ) : (
+                          <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
+                        )}
                       </button>
                       <label
                         className={cn(

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, ChevronLeft, Gauge, ImageUp, ListChecks, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
+import { Camera, ChevronLeft, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
 import { CURRENCIES, formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN, SwitchKnob } from "./kit";
@@ -45,7 +45,7 @@ export interface TripChoice {
 }
 
 type Hint = "receipt" | "odometer" | null;
-type Stage = "pick" | "scanning" | "receipt" | "odometer" | "other" | "error";
+type Stage = "pick" | "photo" | "scanning" | "receipt" | "odometer" | "other" | "error";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
@@ -110,7 +110,10 @@ export function ScanSheet({
   onTrip,
   onSaveLater,
   initialFile = null,
+  onAttach,
 }: {
+  /** Attach the photo to the expense as is, without reading it. */
+  onAttach?: (imageDataUrl: string) => Promise<void>;
   /** A photo shared into SplitEco from another app: read it straight away. */
   initialFile?: File | null;
   /** Keep the scan in Account → Bills to split later. */
@@ -142,12 +145,15 @@ export function ScanSheet({
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const saveLater = async () => {
-    if (!result || !image || saving) return;
+  const [base64, setBase64] = React.useState<string | null>(null);
+  /** The photo as is, unread: what a bill holds when AI wasn't asked. */
+  const PHOTO_ONLY: ScanResult = { kind: "other", confidence: 0, receipt: null, odometer: null, summary: "Receipt photo" };
+  const saveLater = async (photoOnly = false) => {
+    if ((!result && !photoOnly) || !image || saving) return;
     setSaving(true);
     setError(null);
     try {
-      await onSaveLater(result, image);
+      await onSaveLater(photoOnly ? PHOTO_ONLY : result!, image);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save it");
     } finally {
@@ -190,12 +196,43 @@ export function ScanSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialFile]);
 
+  /** A photo was taken or picked: show it and let the person choose what to do. */
   const run = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     try {
-      const { base64, dataUrl } = await prepare(file);
+      const { base64: b64, dataUrl } = await prepare(file);
       setImage(dataUrl);
+      setBase64(b64);
+      setResult(null);
+      setStage("photo");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't open that photo");
+      setStage("error");
+    } finally {
+      if (camRef.current) camRef.current.value = "";
+      if (libRef.current) libRef.current.value = "";
+    }
+  };
+
+  const attach = async () => {
+    if (!image || !onAttach || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onAttach(image);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't attach it");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Read the photo with AI. */
+  const analyse = async () => {
+    if (!base64) return;
+    setError(null);
+    try {
       setStage("scanning");
       const r = await onScan(base64, "image/jpeg", hint === "auto" ? null : hint);
       setResult(r);
@@ -276,8 +313,7 @@ export function ScanSheet({
                     </motion.span>
                     <p className="mt-5 text-[20px] font-bold">Snap a bill</p>
                     <p className="mt-1 max-w-[260px] text-center text-[15px] text-[var(--sw-muted)]">
-                      <Sparkles className="mr-1 inline h-4 w-4 align-[-2px] text-[var(--sw-pos)]" />
-                      We read it and set up the split for you
+                      Attach the photo, or let AI read it and set up the split
                     </p>
                   </div>
                   <div className="py-3" />
@@ -293,6 +329,48 @@ export function ScanSheet({
                       className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
                     >
                       <Camera className="h-5 w-5" /> Take photo
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* 1b · Photo taken: attach it, read it, or keep it for later */}
+            {stage === "photo" && image && (
+              <motion.div key="photo" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {header("Receipt", () => setStage("pick"))}
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={image} alt="Receipt" className="block max-h-[50vh] w-full max-w-[340px] rounded-[24px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.25)]" />
+                  {error && <p className="mt-3 text-center text-[13px] text-[var(--sw-err-fg)]">{error}</p>}
+                </div>
+                <div className="shrink-0 space-y-2 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+                  <div className="mx-auto max-w-[480px] space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => void analyse()}
+                      disabled={saving}
+                      className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
+                    >
+                      <Sparkles className="h-5 w-5" /> Read with AI
+                    </button>
+                    {onAttach && (
+                      <button
+                        type="button"
+                        onClick={() => void attach()}
+                        disabled={saving}
+                        className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-bg-2)] text-[17px] font-bold disabled:opacity-50"
+                      >
+                        <Paperclip className="h-5 w-5" /> {saving ? "Attaching…" : "Just attach it"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void saveLater(true)}
+                      disabled={saving}
+                      className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[var(--sw-pos)] disabled:opacity-50"
+                    >
+                      Split later · save to Bills
                     </button>
                   </div>
                 </div>
@@ -558,6 +636,11 @@ export function ScanSheet({
                   <button type="button" onClick={() => setStage("pick")} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-[var(--sw-teal)] px-6 text-[17px] font-bold text-white">
                     <RotateCcw className="h-5 w-5" /> Try again
                   </button>
+                  {image && (onAttach || true) && (
+                    <button type="button" onClick={() => setStage("photo")} className="mt-3 text-[15px] font-bold text-[var(--sw-pos)]">
+                      Keep the photo without AI
+                    </button>
+                  )}
                 </div>
               </motion.div>
             )}

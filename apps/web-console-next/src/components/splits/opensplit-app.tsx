@@ -3737,14 +3737,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   setGroupPanel(p);
                 };
                 return [
-                  { id: "settle", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
-                  { id: "events", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
-                  { id: "people", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
-                  { id: "balances", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
-                  { id: "totals", label: "Totals", icon: <Sigma className="h-6 w-6" />, onClick: panel("totals") },
-                  { id: "charts", label: "Charts", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("charts") },
-                  { id: "invite", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
-                  { id: "export", label: "Export", icon: <Download className="h-6 w-6" />, onClick: () => void handleExportCsv(g.id, "splitwise") },
+                  { id: "settle", color: "#ff652f", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
+                  { id: "events", color: "#ec4899", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
+                  { id: "people", color: "#3b82f6", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
+                  { id: "balances", color: "#5bc5a7", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
+                  { id: "totals", color: "#a855f7", label: "Totals", icon: <Sigma className="h-6 w-6" />, onClick: panel("totals") },
+                  { id: "charts", color: "#f59e0b", label: "Charts", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("charts") },
+                  { id: "invite", color: "#14b8a6", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
+                  { id: "export", color: "#0ea5e9", label: "Export", icon: <Download className="h-6 w-6" />, onClick: () => void handleExportCsv(g.id, "splitwise") },
                 ];
               })(),
             }

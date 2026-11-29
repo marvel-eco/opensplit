@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
 import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/contracts/splits";
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
@@ -43,7 +43,7 @@ export function GroupSettingsSheet({
   /** Whether you may claim this person: no email, or your own. */
   canClaim: (m: { userId: string; email?: string | null }) => boolean;
   /** The group page's quick actions, repeated here. Each closes settings first. */
-  actions?: Array<{ id: string; label: string; icon: React.ReactNode; detail?: string; onClick: () => void }>;
+  actions?: Array<{ id: string; label: string; icon: React.ReactNode; color?: string; detail?: string; onClick: () => void }>;
   /** "Settle up by" date for this group (local only), and its setter. */
   settleBy?: string | null;
   onSettleBy?: (date: string | null) => void;
@@ -181,8 +181,8 @@ export function GroupSettingsSheet({
             {/* Quick actions */}
             {(actions.length > 0 || onSettleBy) && (
               <>
-                <p className={LABEL}>Quick actions</p>
-                <div className="grid grid-cols-3 gap-2">
+                <p className={LABEL}>Group</p>
+                <div className={CARD}>
                   {actions.map((a) => (
                     <button
                       key={a.id}
@@ -191,24 +191,29 @@ export function GroupSettingsSheet({
                         onClose();
                         a.onClick();
                       }}
-                      className={cn(
-                        "flex flex-col items-center gap-1.5 rounded-2xl px-1 py-3 text-[13px] font-bold",
-                        a.id === "settle" ? "bg-[var(--sw-orange)] text-white" : "bg-[var(--sw-bg-2)]",
-                      )}
+                      className="group flex w-full items-center gap-3 pl-3 text-left text-[17px] active:bg-[var(--sw-line)] md:hover:bg-[var(--sw-line)]"
                     >
-                      <span className={a.id === "settle" ? "" : "text-[var(--sw-pos)]"}>{a.icon}</span>
-                      <span className="truncate">{a.label}</span>
-                      {a.detail && <span className="-mt-1 text-[11px] font-normal opacity-70">{a.detail}</span>}
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white [&_svg]:h-5 [&_svg]:w-5"
+                        style={{ background: a.color ?? "#5bc5a7" }}
+                      >
+                        {a.icon}
+                      </span>
+                      <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-[var(--sw-line)] py-3 pr-3 group-last:border-0">
+                        <span className="flex-1 truncate">{a.label}</span>
+                        {a.detail && <span className="text-[15px] text-[var(--sw-muted)]">{a.detail}</span>}
+                        <ChevronRight className="h-5 w-5 text-[var(--sw-muted)]" />
+                      </span>
                     </button>
                   ))}
                 </div>
                 {onSettleBy && (
                   <div className={cn(CARD, "mt-2")}>
-                    <label className="relative flex items-center gap-3 px-4 py-3">
-                      <span className="flex-1">
-                        <span className="block text-[17px]">Settle up by</span>
-                        <span className="block text-[13px] text-[var(--sw-muted)]">A reminder date for this group</span>
+                    <label className="flex items-center gap-3 py-3 pl-3 pr-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#64748b] text-white">
+                        <CalendarClock className="h-5 w-5" />
                       </span>
+                      <span className="flex-1 text-[17px]">Settle up by</span>
                       <input
                         type="date"
                         value={settleBy ?? ""}
