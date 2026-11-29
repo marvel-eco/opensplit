@@ -44,7 +44,7 @@
         "ENVIRONMENT": "stage",
         "DEBUG_DELIVERY": "true",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23liKBsjAqJJsmBavV",
-        "GOOGLE_OAUTH_CLIENT_ID": "441163126775-7fabhvpbl9tsga921rklpdlde7mduq34.apps.googleusercontent.com",
+        "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",
         "OAUTH_REDIRECT_BASE_URL": "https://opensplit-api-edge-stage.cookpool.workers.dev",
         "OAUTH_ALLOWED_CONSOLE_ORIGINS": "https://stage.opensplit.app,https://opensplit-web-console-next-stage.cookpool.workers.dev",
         "SOLO_MODE": "true"
@@ -76,7 +76,7 @@
         "ENVIRONMENT": "prod",
         "DEBUG_DELIVERY": "false",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23lilp2aoyeBDVU8Vc",
-        "GOOGLE_OAUTH_CLIENT_ID": "441163126775-7fabhvpbl9tsga921rklpdlde7mduq34.apps.googleusercontent.com",
+        "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",
         "OAUTH_REDIRECT_BASE_URL": "https://opensplit-api-edge-prod.cookpool.workers.dev",
         "OAUTH_ALLOWED_CONSOLE_ORIGINS": "https://prod.opensplit.app,https://opensplit-web-console-next-prod.cookpool.workers.dev",
         "SOLO_MODE": "true"
