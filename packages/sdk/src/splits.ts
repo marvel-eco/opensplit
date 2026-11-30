@@ -23,6 +23,7 @@ import type {
   SplitPaymentHandle,
   JoinSplitInviteRequest,
   SplitInvitePreview,
+  SplitPersonInvite,
   SplitwiseImportPreview,
   SplitwiseImportRequest,
   SplitwiseImportResult,
@@ -559,6 +560,22 @@ export class SplitsClient {
   /** Send yourself a test push on every device you turned it on in. */
   sendTestPush(orgId: string, opts: RequestOptions = {}): Promise<{ sent: number }> {
     return this.transport.request<{ sent: number }>({ method: "POST", path: `${this.base(orgId)}/push/test` }, opts);
+  }
+
+  /** A personal invite link for someone in the group who hasn't joined: opening it joins as them. */
+  createPersonInvite(
+    orgId: string,
+    groupId: string,
+    userId: string,
+    opts: RequestOptions = {},
+  ): Promise<{ invite: SplitPersonInvite }> {
+    return this.transport.request<{ invite: SplitPersonInvite }>(
+      {
+        method: "POST",
+        path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}/invite`,
+      },
+      opts,
+    );
   }
 
   /** New invite code for a group; the old link and code stop working. */

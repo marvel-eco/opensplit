@@ -100,10 +100,11 @@ import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
+import { NotJoinedPill } from "./not-joined-pill";
 import { resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
-import { parseInvite, takePendingJoin } from "@/lib/pending-join";
+import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -538,9 +539,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const actorUserId = balancesQuery.data?.actorUserId ?? profileQuery.data?.id ?? "me";
   const myEmail = profileQuery.data?.email?.trim().toLowerCase() ?? null;
-  /** A placeholder you could be: no email, or your email. */
-  const canClaim = (m: { userId: string; email?: string | null }) =>
-    m.userId.startsWith("frn_") && (!m.email || m.email.trim().toLowerCase() === myEmail);
+  void myEmail;
   const myAvatarUrl = (profileQuery.data as { avatarUrl?: string | null } | undefined)?.avatarUrl ?? null;
   const actorName =
     profileQuery.data?.displayName || profileQuery.data?.email?.split("@")[0] || "You";
@@ -772,16 +771,28 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     openJoin(code);
   };
 
-  const handleClaim = async (groupId: string, placeholderUserId: string, name: string) => {
-    if (!(await askConfirm(`Are you ${name}?`, `Everything ${name} paid or owes, in every group, becomes yours.`, "Yes, that's me"))) return;
+  /** Share the personal invite for someone who hasn't joined: opening it joins as them. */
+  const handleInvitePerson = async (groupId: string, userId: string, name: string) => {
+    let code: string;
     try {
-      await client.splits.claimGroupMember(orgId, groupId, placeholderUserId);
+      code = (await client.splits.createPersonInvite(orgId, groupId, userId)).invite.code;
     } catch (err) {
-      showError(errText(err, `Could not claim ${name}`));
+      showError(errText(err, `Could not make ${name}'s invite`));
       return;
     }
-    await invalidateAll();
-    showToast(`You are now ${name} in this group`);
+    const groupName = (groupsQuery.data ?? []).find((g) => g.id === groupId)?.name ?? "our group";
+    const link = joinUrl(code);
+    const text = `Hi ${name}, join "${groupName}" on SplitEco to see what we've split: ${link}`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: `Join ${groupName}`, text });
+        return;
+      } catch {
+        /* closed the share sheet: fall back to copying */
+      }
+    }
+    await navigator.clipboard.writeText(text).catch(() => undefined);
+    showToast(`${name}'s invite link copied — send it to them`);
   };
 
 
@@ -2037,7 +2048,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             className="flex w-full items-center gap-3 px-5 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                           >
                             <Avatar name={f.displayName} seed={f.userId} color={f.avatarColor} size={40} />
-                            <p className="min-w-0 flex-1 truncate text-[17px]">{f.displayName}</p>
+                            <p className="min-w-0 flex-1 truncate text-[17px]">
+                              {f.displayName}
+                              {f.userId.startsWith("frn_") && <NotJoinedPill />}
+                            </p>
                             {!b ? (
                               <span className="text-[13px] text-[var(--sw-muted)]">settled up</span>
                             ) : (
@@ -3395,6 +3409,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[17px]">
                               {me ? `${m.displayName} (you)` : m.displayName}
+                              {placeholder && <NotJoinedPill />}
                               {m.role === "admin" && <span className="ml-2 rounded-full bg-[var(--sw-bg-3)] px-2 text-[13px] text-[var(--sw-muted)]">admin</span>}
                             </p>
                             <p className="truncate text-[15px] text-[var(--sw-muted)]">
@@ -3408,9 +3423,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             </p>
                           </div>
                           <div className="flex flex-col items-end gap-1 text-[15px]">
-                            {canClaim(m) && (
-                              <button type="button" onClick={() => handleClaim(selectedGroup.id, m.userId, m.displayName)} className="text-[var(--sw-link)]">
-                                That&rsquo;s me
+                            {placeholder && (
+                              <button
+                                type="button"
+                                onClick={() => void handleInvitePerson(selectedGroup.id, m.userId, m.displayName)}
+                                className="text-[var(--sw-link)]"
+                              >
+                                Invite
                               </button>
                             )}
                             {!me && !bal && (
@@ -3719,6 +3738,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         people={allParticipants.filter((p) => p.userId !== actorUserId)}
         onPreview={async (csv) => (await client.splits.previewSplitwiseImport(orgId, csv)).preview}
         onImport={(args) => client.splits.importSplitwise(orgId, args)}
+        onInvitePerson={handleInvitePerson}
         onDone={async (r) => {
           await invalidateAll();
           goGroup(r.group.id);
@@ -3736,8 +3756,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onSave={handleSaveGroup}
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
-        onClaim={handleClaim}
-        canClaim={canClaim}
+        onInvitePerson={handleInvitePerson}
         {...(settingsGroup
           ? {
               settleBy: settleBy[settingsGroup.id] ?? null,

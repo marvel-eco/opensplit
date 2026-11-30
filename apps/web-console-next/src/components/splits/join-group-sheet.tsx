@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ClipboardPaste, KeyRound, UserCheck, UserPlus, Users } from "lucide-react";
+import { ChevronLeft, ClipboardPaste, KeyRound, UserCheck, Users } from "lucide-react";
 import type { SplitInvitePreview } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { parseInvite, prettyCode } from "@/lib/pending-join";
@@ -13,8 +13,8 @@ const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
 
 /**
- * Join a group: paste a link or type a code, see which group it is, say
- * whether you are someone already in it, then join.
+ * Join a group: paste a link or type a code, see which group it is (and, for
+ * a personal invite, who you join as), then join.
  */
 export function JoinGroupSheet({
   open,
@@ -33,7 +33,6 @@ export function JoinGroupSheet({
 }) {
   const [input, setInput] = React.useState("");
   const [preview, setPreview] = React.useState<{ code: string; data: SplitInvitePreview } | null>(null);
-  const [claim, setClaim] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -46,7 +45,6 @@ export function JoinGroupSheet({
       try {
         const data = await onPreview(code);
         setPreview({ code, data });
-        setClaim(data.claimable.find((c) => c.emailMatches)?.userId ?? null);
       } catch {
         setPreview(null);
         setError("That link or code didn't match a group. Check it, or ask for a new one.");
@@ -60,7 +58,6 @@ export function JoinGroupSheet({
   React.useEffect(() => {
     if (!open) return;
     setPreview(null);
-    setClaim(null);
     setError(null);
     setInput(initialCode ? prettyCode(initialCode) : "");
     if (initialCode) void look(initialCode);
@@ -81,7 +78,7 @@ export function JoinGroupSheet({
     setBusy(true);
     setError(null);
     try {
-      await onJoin(preview.code, claim);
+      await onJoin(preview.code, null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't join that group");
     } finally {
@@ -162,46 +159,31 @@ export function JoinGroupSheet({
                   </p>
                 </div>
 
-                {preview.data.alreadyMember ? (
+                {preview.data.used ? (
+                  <p className="mt-6 rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-center text-[15px]">
+                    Someone already used this invite. Ask {preview.data.person?.invitedBy ?? "the group"} for a new one.
+                  </p>
+                ) : preview.data.alreadyMember ? (
                   <p className="mt-6 rounded-2xl bg-[var(--sw-tint)] px-4 py-3 text-center text-[15px]">You&rsquo;re already in this group.</p>
+                ) : preview.data.person ? (
+                  <div className="mt-6 flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#a855f7] text-white">
+                      <UserCheck className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="flex-1 text-[15px]">
+                      You&rsquo;ll join as <b>{preview.data.person.displayName}</b>
+                      {preview.data.person.invitedBy ? `, invited by ${preview.data.person.invitedBy}` : ""}. What they paid and owe
+                      becomes yours.
+                    </span>
+                  </div>
+                ) : preview.data.claimable.length > 0 ? (
+                  <p className="mt-6 rounded-2xl bg-[var(--sw-tint)] px-4 py-3 text-center text-[15px]">
+                    You were added as <b>{preview.data.claimable[0]!.displayName}</b> with your email, so you&rsquo;ll join as them.
+                  </p>
                 ) : (
-                  preview.data.claimable.length > 0 && (
-                    <>
-                      <p className={LABEL}>Are you one of these people?</p>
-                      <div className={CARD}>
-                        {[...preview.data.claimable.map((c) => ({ id: c.userId as string | null, name: c.displayName, hint: c.emailMatches ? "Matches your email" : "Their history becomes yours" })),
-                          { id: null, name: "I'm new here", hint: "Join as yourself" }].map((o) => {
-                          const on = claim === o.id;
-                          return (
-                            <button
-                              key={o.id ?? "new"}
-                              type="button"
-                              onClick={() => setClaim(o.id)}
-                              aria-pressed={on}
-                              className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left last:border-b-0"
-                            >
-                              <span
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white"
-                                style={{ background: o.id ? "#a855f7" : "#14b8a6" }}
-                              >
-                                {o.id ? <UserCheck className="h-[18px] w-[18px]" /> : <UserPlus className="h-[18px] w-[18px]" />}
-                              </span>
-                              <span className="flex-1">
-                                <span className="block text-[17px]">{o.name}</span>
-                                <span className="block text-[13px] text-[var(--sw-muted)]">{o.hint}</span>
-                              </span>
-                              <span
-                                className={cn(
-                                  "h-5 w-5 rounded-full border-2",
-                                  on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] shadow-[inset_0_0_0_3px_var(--sw-bg-2)]" : "border-[var(--sw-line-strong)]",
-                                )}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )
+                  <p className="mt-6 px-1 text-center text-[13px] text-[var(--sw-muted)]">
+                    You&rsquo;ll join as yourself. If someone added you by name, ask them for your personal invite link instead.
+                  </p>
                 )}
               </>
             )}
@@ -211,11 +193,11 @@ export function JoinGroupSheet({
             <footer className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !!preview.data.used}
                 onClick={() => (preview.data.alreadyMember ? onOpenGroup(g.id) : void join())}
                 className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
               >
-                {preview.data.alreadyMember ? "Open group" : busy ? "Joining…" : `Join ${g.name}`}
+                {preview.data.alreadyMember ? "Open group" : busy ? "Joining…" : preview.data.person ? `Join as ${preview.data.person.displayName}` : `Join ${g.name}`}
               </button>
             </footer>
           )}
