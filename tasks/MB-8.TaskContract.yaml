@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: SplitEco is installable from TestFlight and the Play internal testing track.
+  affects:
+    - apps/mobile/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-8.TaskContract.yaml
+  doneWhen:
+    - the iOS build is on TestFlight and the Android bundle on Play internal testing
+    - privacy labels and the Data safety form are filed
+  gates: []

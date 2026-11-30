@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A home-screen widget on both phones shows your overall balance.
+  affects:
+    - apps/mobile/**
+    - apps/projects-worker/src/splits/**
+    - tests/projects-worker/**
+    - tasks/MB-7.TaskContract.yaml
+  doneWhen:
+    - iOS and Android widgets show Overall, you owe/are owed X in teal or coral
+    - the widget updates within a minute of a balance-changing save and every 30 minutes otherwise
+    - signed out, the widget says Sign in to SplitEco
+  gates: []

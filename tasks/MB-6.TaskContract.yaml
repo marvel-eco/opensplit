@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A photo shared to SplitEco opens the scanner with it on iOS and Android.
+  affects:
+    - apps/mobile/**
+    - apps/web-console-next/src/lib/native.ts
+    - tasks/MB-6.TaskContract.yaml
+  doneWhen:
+    - sharing an image from Photos or WhatsApp opens the scanner with it on both phones
+    - the scanner component is unchanged
+  gates: []

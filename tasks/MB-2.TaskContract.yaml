@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A Capacitor shell opens the prod SplitEco site as a full-screen app on iOS and Android.
+  affects:
+    - apps/mobile/**
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/public/.well-known/**
+    - tasks/MB-2.TaskContract.yaml
+  doneWhen:
+    - iOS simulator and Android emulator open the prod site full screen with SplitEco icon and splash
+    - upi/gpay/phonepe/paytmmp/tel links open outside the app
+    - lib/native.ts is a no-op in browsers; web-console-next typecheck and lint pass
+  gates: []

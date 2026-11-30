@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Expense and settle-up notifications reach both phone apps through FCM.
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/db/src/migrations/340_*/**
+    - apps/mobile/**
+    - apps/web-console-next/src/**
+    - tests/projects-worker/**
+    - tasks/MB-5.TaskContract.yaml
+  doneWhen:
+    - migration 340 adds split_native_push_tokens; the app registers its token on sign-in and removes it on sign-out
+    - notifications that reach browsers also reach both phone apps; a tap opens the expense
+    - tokens FCM reports unregistered are deleted
+  gates: []

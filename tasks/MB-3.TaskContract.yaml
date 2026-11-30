@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Both apps sign in through the system browser sheet, and Sign in with Apple works on iOS and the web.
+  affects:
+    - apps/identity-worker/src/**
+    - apps/web-console-next/src/**
+    - apps/mobile/**
+    - tests/identity-worker/**
+    - tasks/MB-3.TaskContract.yaml
+  doneWhen:
+    - Google and GitHub sign-in complete in both apps via the system browser and land signed in
+    - the spliteco://auth code is single-use, expires in 60s, and is covered by identity-worker tests
+    - Sign in with Apple works on iOS and the web
+    - clearing web view data and relaunching keeps the user signed in
+  gates: []

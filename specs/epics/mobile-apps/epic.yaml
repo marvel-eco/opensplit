@@ -1,0 +1,48 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-mobile-apps
+  key: MB
+spec:
+  title: "SplitEco on iOS and Android"
+  summary: "One Capacitor project ships SplitEco to the App Store and Google Play. The live web app stays the only UI; native code fills the gaps the web cannot reach on a phone: sign-in, haptics, contacts, push, share-in and a balance widget."
+  state: backlog
+  milestones:
+    - name: "MB0 — the spec"
+      exitCriteria:
+        - "this doc set and the MB task contracts are on main"
+      tasks: [MB-1]
+    - name: "MB1 — the shell"
+      exitCriteria:
+        - "the iOS simulator and an Android emulator open the prod site as SplitEco, full screen, with its icon and splash"
+        - "a UPI button opens GPay/PhonePe/Paytm outside the app instead of a blank page"
+      tasks: [MB-2]
+    - name: "MB2 — sign-in"
+      exitCriteria:
+        - "Google and GitHub sign-in work in both apps through the system browser sheet"
+        - "Sign in with Apple works on iOS and on the web"
+        - "killing the app and its web data keeps you signed in"
+      tasks: [MB-3]
+    - name: "MB3 — device features"
+      exitCriteria:
+        - "settle-up gives a real haptic on both phones"
+        - "the UPI sheet lists only installed payment apps"
+        - "add friend opens the phone's contacts picker"
+      tasks: [MB-4]
+    - name: "MB4 — push"
+      exitCriteria:
+        - "adding an expense in a shared group notifies the other member's phone app"
+        - "tapping it opens that expense"
+      tasks: [MB-5]
+    - name: "MB5 — share a bill in"
+      exitCriteria:
+        - "sharing a photo from Photos/WhatsApp to SplitEco opens the scanner with that photo on both phones"
+      tasks: [MB-6]
+    - name: "MB6 — balance widget"
+      exitCriteria:
+        - "a home-screen widget on both phones shows 'Overall, you owe ₹X' and updates within a minute of a save"
+      tasks: [MB-7]
+    - name: "MB7 — release"
+      exitCriteria:
+        - "SplitEco is installable from TestFlight and the Play internal testing track"
+      tasks: [MB-8]
