@@ -41,6 +41,14 @@ membership check is cached 60s per isolate. Groups ~2.9s -> ~0.3-1.7s,
 balances ~3.5-5.4s -> ~1.4s. Remaining: D1 read replication (an account
 setting, awaiting the owner).
 
+PG-3 instant save: tapping Save on a new expense closes the sheet at once and
+puts the row at the top marked "Saving…" (shares worked out on the phone);
+the server's row replaces it. Linking a receipt and setting up repeating run
+after the save, side by side. If the save fails the row stays, marked
+"Not saved" with the reason, Retry and Discard. `once()` still keys the
+write (a retry reuses the key, so it can't save twice), and
+the same entry tapped twice adds one row. Edits still wait for the server.
+
 ## PG-4 as built
 - New group: an "Add friends" list (search past six) to tick people you
   already split with; "Someone new" rows stay for names and emails.
