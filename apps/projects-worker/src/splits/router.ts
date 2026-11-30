@@ -443,6 +443,33 @@ function mapRecurring(row: RecurringRow): SplitRecurringRule {
   };
 }
 
+/** Expenses with their payers and shares, from rows already loaded. */
+function assembleExpenses(
+  rows: ExpenseRow[],
+  payers: PayerRow[],
+  shares: ShareRow[],
+  commentCounts: Array<{ expense_id: string; cnt: number }> = [],
+): SplitExpense[] {
+  const payersByExp = new Map<string, SplitExpensePayer[]>();
+  for (const p of payers) {
+    const list = payersByExp.get(p.expense_id) ?? [];
+    list.push({ userId: p.user_id, paidCents: p.paid_cents });
+    payersByExp.set(p.expense_id, list);
+  }
+  const sharesByExp = new Map<string, SplitExpenseShare[]>();
+  for (const sh of shares) {
+    const list = sharesByExp.get(sh.expense_id) ?? [];
+    list.push({ userId: sh.user_id, owedCents: sh.owed_cents, shareInput: sh.share_input });
+    sharesByExp.set(sh.expense_id, list);
+  }
+  const comments = new Map(commentCounts.map((c) => [c.expense_id, Number(c.cnt) || 0]));
+  return rows.map((row) => mapExpense(row, payersByExp.get(row.id) ?? [], sharesByExp.get(row.id) ?? [], comments.get(row.id) ?? 0));
+}
+
+/** Groups you see beyond your org (joined elsewhere), as SQL over ?1 = org, ?2 = you. */
+const SHARED_GROUPS_SQL = `SELECT sm.group_id FROM split_group_members sm JOIN split_groups sg ON sg.id = sm.group_id
+  WHERE sm.user_id = ?2 AND sg.org_id != ?1 AND sg.archived_at IS NULL`;
+
 async function hydrateExpenses(
   db: D1Database,
   rows: ExpenseRow[],
@@ -472,37 +499,7 @@ async function hydrateExpenses(
       .all<{ expense_id: string; cnt: number }>(),
   ]);
 
-  const payersByExp = new Map<string, SplitExpensePayer[]>();
-  for (const p of payersRes.results ?? []) {
-    const list = payersByExp.get(p.expense_id) ?? [];
-    list.push({ userId: p.user_id, paidCents: p.paid_cents });
-    payersByExp.set(p.expense_id, list);
-  }
-
-  const sharesByExp = new Map<string, SplitExpenseShare[]>();
-  for (const s of sharesRes.results ?? []) {
-    const list = sharesByExp.get(s.expense_id) ?? [];
-    list.push({
-      userId: s.user_id,
-      owedCents: s.owed_cents,
-      shareInput: s.share_input,
-    });
-    sharesByExp.set(s.expense_id, list);
-  }
-
-  const commentsByExp = new Map<string, number>();
-  for (const c of commentsRes.results ?? []) {
-    commentsByExp.set(c.expense_id, Number(c.cnt) || 0);
-  }
-
-  return rows.map((row) =>
-    mapExpense(
-      row,
-      payersByExp.get(row.id) ?? [],
-      sharesByExp.get(row.id) ?? [],
-      commentsByExp.get(row.id) ?? 0,
-    ),
-  );
+  return assembleExpenses(rows, payersRes.results ?? [], sharesRes.results ?? [], commentsRes.results ?? []);
 }
 
 // A member of an org stays one for the next minute: skip the membership call.
@@ -1125,7 +1122,7 @@ async function routeSplits(
   // ── Balances & Settlements ─────────────────────────────────────────────
   if (subPath === "/balances") {
     if (request.method === "GET") {
-      return getOrgBalances(db, orgUuid, actor.subjectId, await shared(), requestId);
+      return getOrgBalances(db, orgUuid, actor.subjectId, requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -2225,34 +2222,47 @@ async function getOrgBalances(
   db: D1Database,
   orgUuid: string,
   actorUserId: string,
-  shared: string[],
   requestId: string,
 ): Promise<Response> {
-  const g = scoped(orgUuid, shared, "id");
-  const m = scoped(orgUuid, shared);
-  const [groupsRes, membersRes, expensesRes, settlementsRes] = await Promise.all([
+  // Everything in one D1 round trip: your org plus groups you joined elsewhere.
+  const inScope = `(org_id = ?1 OR group_id IN (${SHARED_GROUPS_SQL}))`;
+  const expenseIds = `SELECT id FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL`;
+  const membersSql = `SELECT * FROM split_group_members WHERE ${inScope}`;
+  const stmts = (withNames: boolean) => [
+    db
+      .prepare(`SELECT * FROM split_groups WHERE (org_id = ?1 OR id IN (${SHARED_GROUPS_SQL})) AND archived_at IS NULL ORDER BY created_at DESC`)
+      .bind(orgUuid, actorUserId),
     db
       .prepare(
-        `SELECT * FROM split_groups WHERE ${g.sql} AND archived_at IS NULL ORDER BY created_at DESC`,
+        withNames
+          ? `SELECT mm.*, u.display_name AS account_name FROM (${membersSql}) mm
+             LEFT JOIN identity_users u ON mm.user_id LIKE 'usr\\_%' ESCAPE '\\' AND u.id = ${ACCOUNT_UUID_SQL("mm.user_id")}`
+          : membersSql,
       )
-      .bind(...g.binds)
-      .all<GroupRow>(),
+      .bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_settlements WHERE ${inScope} AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
     db
-      .prepare(`SELECT * FROM split_group_members WHERE ${m.sql}`)
-      .bind(...m.binds)
-      .all<MemberRow>(),
+      .prepare(`SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${expenseIds})`)
+      .bind(orgUuid, actorUserId),
     db
-      .prepare(`SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL`)
-      .bind(...m.binds)
-      .all<ExpenseRow>(),
-    db
-      .prepare(`SELECT * FROM split_settlements WHERE ${m.sql} AND deleted_at IS NULL`)
-      .bind(...m.binds)
-      .all<SettlementRow>(),
-  ]);
-
-  const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
-  const settlements = (settlementsRes.results ?? []).map(mapSettlement);
+      .prepare(`SELECT expense_id, user_id, owed_cents, share_input FROM split_expense_shares WHERE expense_id IN (${expenseIds})`)
+      .bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_friends WHERE org_id = ?1`).bind(orgUuid),
+  ];
+  let results: Array<{ results?: unknown[] }>;
+  try {
+    results = (await db.batch(stmts(true))) as Array<{ results?: unknown[] }>;
+  } catch {
+    results = (await db.batch(stmts(false))) as Array<{ results?: unknown[] }>; // no identity table (tests)
+  }
+  const rowsOf = <T,>(i: number) => (results[i]?.results ?? []) as T[];
+  const groupsRes = { results: rowsOf<GroupRow>(0) };
+  const membersRes = { results: rowsOf<MemberRow & { account_name?: string | null }>(1) };
+  const expenses = assembleExpenses(rowsOf<ExpenseRow>(2), rowsOf<PayerRow>(4), rowsOf<ShareRow>(5));
+  const settlements = rowsOf<SettlementRow>(3).map(mapSettlement);
+  const accountName = new Map<string, string>();
+  for (const m of membersRes.results) if (m.account_name?.trim()) accountName.set(m.user_id, m.account_name.trim());
 
   const memberInfo = new Map<
     string,
@@ -2276,11 +2286,7 @@ async function getOrgBalances(
   }
 
   // Standalone friends (no shared group) still belong in the friends list.
-  const friendRows = await db
-    .prepare(`SELECT * FROM split_friends WHERE org_id = ?`)
-    .bind(orgUuid)
-    .all<FriendRow>();
-  for (const f of friendRows.results ?? []) {
+  for (const f of rowsOf<FriendRow>(6)) {
     if (!memberInfo.has(f.user_id)) {
       memberInfo.set(f.user_id, {
         displayName: f.display_name,
@@ -2377,7 +2383,9 @@ async function getOrgBalances(
       }
     }
   }
-  const realNames = await accountNames(db, friendIds);
+  const realNames = new Map(accountName);
+  const missing = [...friendIds].filter((id) => id.startsWith("usr_") && !realNames.has(id));
+  if (missing.length) for (const [id, name] of await accountNames(db, missing)) realNames.set(id, name);
   for (const [id, name] of realNames) {
     const info = memberInfo.get(id);
     if (info) info.displayName = name;
