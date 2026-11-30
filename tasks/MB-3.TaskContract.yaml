@@ -1,16 +1,22 @@
 apiVersion: orun.io/v1
 kind: TaskContract
 spec:
-  goal: Both apps sign in through the system browser sheet, and Sign in with Apple works on iOS and the web.
+  goal: Both apps sign in with Google through the system browser sheet and keep the session when the web view's storage is lost.
   affects:
     - apps/identity-worker/src/**
+    - apps/api-edge/src/auth-facade.ts
     - apps/web-console-next/src/**
     - apps/mobile/**
+    - packages/db/src/migrations/335_identity_native_auth_codes/**
+    - packages/db/src/manifest.ts
     - tests/identity-worker/**
+    - tests/api-edge/**
+    - specs/epics/mobile-apps/**
     - tasks/MB-3.TaskContract.yaml
+    - tasks/MB-9.TaskContract.yaml
+    - pnpm-lock.yaml
   doneWhen:
-    - Google and GitHub sign-in complete in both apps via the system browser and land signed in
-    - the spliteco://auth code is single-use, expires in 60s, and is covered by identity-worker tests
-    - Sign in with Apple works on iOS and the web
-    - clearing web view data and relaunching keeps the user signed in
+    - Google sign-in in both apps opens the system sheet (ASWebAuthenticationSession / Custom Tabs) and lands signed in
+    - the spliteco://auth code is single-use, PKCE-bound, expires in 60s, and is covered by identity-worker tests
+    - wiping the web view's storage and relaunching keeps the user signed in (Keychain / EncryptedSharedPreferences copy)
   gates: []

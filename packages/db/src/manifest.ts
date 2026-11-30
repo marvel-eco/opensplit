@@ -309,5 +309,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco idempotent writes — split_idempotency replays a write's first response for a repeated Idempotency-Key (24h)",
     },
+    {
+      id: "335_identity_native_auth_codes",
+      context: "identity",
+      path: "335_identity_native_auth_codes/up.sql",
+      checksum:
+        "6108662aaaedaf34972f0254bb3bac30deafe29c4c31ef2829d20d705a3f782f",
+      description:
+        "Native app sign-in — native_auth_codes holds single-use, PKCE-bound, 60-second codes that hand an OAuth sign-in back to the phone app",
+    },
   ],
 };

@@ -21,8 +21,8 @@ spec:
       exitCriteria:
         - "Google and GitHub sign-in work in both apps through the system browser sheet"
         - "Sign in with Apple works on iOS and on the web"
-        - "killing the app and its web data keeps you signed in"
-      tasks: [MB-3]
+        - "wiping the app's web view storage keeps you signed in"
+      tasks: [MB-3, MB-9]
     - name: "MB3 — device features"
       exitCriteria:
         - "settle-up gives a real haptic on both phones"

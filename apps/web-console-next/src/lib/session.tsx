@@ -10,6 +10,7 @@ import {
   type ApiTarget,
 } from "./api";
 import { appConfig } from "./app-config";
+import { isNative, mirrorToken, restoreToken } from "./native";
 
 // Keys are built per call, not at import: the storage prefix is runtime config
 // (saas-console-artifact CA1), installed by <AppConfigProvider> before any of
@@ -67,6 +68,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setToken = React.useCallback((t: string | null) => {
     setTokenState(t);
+    // MB-3: inside the phone app, keep a copy outside the web view's storage.
+    mirrorToken(t);
     if (typeof window !== "undefined") {
       try {
         if (t) window.localStorage.setItem(tokenKey(), t);
@@ -75,6 +78,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         /* ignore */
       }
     }
+  }, []);
+
+  // MB-3: the phone app's web view storage can be cleared (iOS storage
+  // pressure, Android "clear data"); the Keychain / encrypted copy survives.
+  React.useEffect(() => {
+    if (token || !isNative()) return;
+    let live = true;
+    void restoreToken().then((t) => {
+      if (live && t) setToken(t);
+    });
+    return () => {
+      live = false;
+    };
+    // Only at launch: a later sign-out must not be undone by the mirror.
   }, []);
 
   const setTarget = React.useCallback((t: ApiTarget) => {

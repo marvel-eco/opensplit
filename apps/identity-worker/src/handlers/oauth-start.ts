@@ -10,6 +10,7 @@ import {
 } from "../oauth/config.js";
 import { getConfiguredProvider } from "../oauth/providers.js";
 import { generateStateNonce, signState } from "../oauth/state.js";
+import { isValidChallenge } from "../oauth/native.js";
 
 const START_RE = /^\/v1\/auth\/oauth\/([^/]+)\/start$/;
 
@@ -39,9 +40,20 @@ export async function handleOAuthStart(request: Request, env: Env, requestId: st
     return validationError(requestId, { return_to: ["A valid, allow-listed return_to is required"] });
   }
 
+  // MB-3: the phone app starts here in the system browser sheet with its
+  // PKCE challenge; the callback then hands back a code, not a token.
+  let challenge: string | undefined;
+  if (url.searchParams.get("native") === "1") {
+    const c = url.searchParams.get("challenge");
+    if (!isValidChallenge(c)) {
+      return validationError(requestId, { challenge: ["A native sign-in needs an S256 PKCE challenge"] });
+    }
+    challenge = c;
+  }
+
   const nonce = generateStateNonce();
   const state = await signState(
-    { n: nonce, p: providerId, r: returnTo, exp: Date.now() + STATE_TTL_MS },
+    { n: nonce, p: providerId, r: returnTo, exp: Date.now() + STATE_TTL_MS, ...(challenge ? { c: challenge } : {}) },
     stateSecret,
   );
   const authorizeUrl = cfg.provider.buildAuthorizeUrl({ clientId: cfg.clientId, redirectUri, state });
