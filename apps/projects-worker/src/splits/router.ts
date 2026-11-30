@@ -739,7 +739,11 @@ export async function handleSplitsRoute(
   // Writes with an Idempotency-Key run once per person and key.
   if (env.PLATFORM_DB && request.headers.has("idempotency-key") && SPLITS_PREFIX_RE.test(new URL(request.url).pathname)) {
     const timing: SplitsTiming = { queries: 0, ms: 0, authMs: 0 };
-    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor, background, timing));
+    const started = Date.now();
+    const res = await withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () =>
+      routeSplits(request, env, requestId, actor, background, timing),
+    );
+    return withSplitsTiming(res, started, timing);
   }
   const started = Date.now();
   const timing: SplitsTiming = { queries: 0, ms: 0, authMs: 0 };
@@ -754,6 +758,19 @@ interface SplitsTiming {
   queries: number;
   ms: number;
   authMs: number;
+  session?: { bookmark: () => string | null };
+}
+
+const BOOKMARK_HEADER = "x-d1-bookmark";
+const BOOKMARK_RE = /^[A-Za-z0-9_.:-]{1,200}$/;
+
+function openSession(db: D1Database, request: Request): { db: D1Database; bookmark: () => string | null } {
+  if (typeof (db as { withSession?: unknown }).withSession !== "function") return { db, bookmark: () => null };
+  const sent = request.headers.get(BOOKMARK_HEADER);
+  const constraint =
+    sent && BOOKMARK_RE.test(sent) ? sent : request.method === "GET" ? "first-unconstrained" : "first-primary";
+  const session = db.withSession(constraint);
+  return { db: session as unknown as D1Database, bookmark: () => session.getBookmark() };
 }
 
 function timedDb(db: D1Database, t: SplitsTiming): D1Database {
@@ -787,6 +804,15 @@ function timedDb(db: D1Database, t: SplitsTiming): D1Database {
 }
 
 function withSplitsTiming(res: Response, started: number, t: SplitsTiming): Response {
+  const bookmark = t.session?.bookmark() ?? null;
+  if (bookmark) {
+    try {
+      res.headers.set(BOOKMARK_HEADER, bookmark);
+    } catch {
+      res = new Response(res.body, res);
+      res.headers.set(BOOKMARK_HEADER, bookmark);
+    }
+  }
   const header = `splits_auth;dur=${t.authMs}, splits_db;dur=${t.ms};desc="${t.queries} queries", splits_total;dur=${Date.now() - started}`;
   try {
     res.headers.append("Server-Timing", header);
@@ -825,7 +851,12 @@ async function routeSplits(
   timing.authMs = Date.now() - t0;
   if (denied) return denied;
 
-  const db = timedDb(env.PLATFORM_DB!, timing);
+  // D1 read replication: reads may come from a nearby replica, but never
+  // older than the caller's last bookmark (so you always see your own writes);
+  // writes start at the primary. The response carries the new bookmark.
+  const session = openSession(env.PLATFORM_DB!, request);
+  timing.session = session;
+  const db = timedDb(session.db, timing);
   configurePush(env.VAPID_PRIVATE_KEY, env.PUSH_SUBJECT);
   // A group someone else made lives in their org. Joining it makes you a
   // member there; requests about that group run in the group's org.
