@@ -63,7 +63,8 @@ export function PatternAvatar({
   /** Accessible name; omit when the name is printed beside it. */
   label?: string | undefined;
 }) {
-  const polys = patternPolys(seed, color, 100, 100);
+  const w = waveBands(seed);
+  const cid = `w${hash(seed)}`;
   return (
     <svg
       viewBox="0 0 100 100"
@@ -74,17 +75,36 @@ export function PatternAvatar({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <clipPath id={`c${hash(seed)}`}>
+      <clipPath id={cid}>
         <circle cx="50" cy="50" r="50" />
       </clipPath>
-      <g clipPath={`url(#c${hash(seed)})`}>
+      <g clipPath={`url(#${cid})`}>
         <rect width="100" height="100" fill={color} />
-        {polys.map((p, i) => (
-          <polygon key={i} points={p.d} fill={p.fill} opacity={0.9} />
-        ))}
+        <path d={w.upper} fill={shade(color, 0.35)} />
+        <path d={w.lower} fill={shade(color, -0.35)} />
       </g>
     </svg>
   );
+}
+
+/**
+ * "Waves" avatar: two curved bands across a filled circle. The seed sets each
+ * band's height, how deep it curves and which way, so every person differs.
+ */
+function waveBands(seed: string) {
+  const h = hash(seed);
+  const band = (y: number, amp: number, up: boolean) => {
+    const a = up ? -amp : amp;
+    return `M0 ${y} Q25 ${y + a} 50 ${y} T100 ${y} V100 H0 Z`;
+  };
+  const y1 = 38 + (h % 14); // 38–51
+  const y2 = y1 + 20 + ((h >>> 8) % 10); // 20–29 below the first
+  const amp1 = 10 + ((h >>> 14) % 12);
+  const amp2 = 8 + ((h >>> 19) % 10);
+  return {
+    upper: band(y1, amp1, ((h >>> 24) & 1) === 0),
+    lower: band(y2, amp2, ((h >>> 25) & 1) === 0),
+  };
 }
 
 /** Full-bleed patterned cover for a group page. */
