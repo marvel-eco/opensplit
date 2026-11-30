@@ -38,7 +38,17 @@ today, then redirects to `spliteco://auth?code=…` with a single-use code that
 expires in 60 s. The app swaps the code for a session token over HTTPS. The
 token stays in `localStorage` (where the web app reads it) and is mirrored to
 Keychain / EncryptedSharedPreferences, then restored on launch if the web view's
-storage was cleared.
+storage was cleared. (This covers losing the web view's storage, such as iOS
+evicting it. Android's Settings → "Clear data" erases the app's encrypted
+copy too, so that one does sign you out.)
+
+As built (MB-3): the app sends a PKCE S256 challenge with `?native=1` on the
+ordinary start URL, so a stolen `spliteco://` code is useless without the
+verifier that never leaves the phone. The code row stores only a hash of the
+code and the token sealed with a key derived from the code. Exchange deletes
+the row before checking, so a wrong verifier burns the code. The shell's own
+plugin (`apps/mobile/plugins/native-auth`) is read from `Capacitor.Plugins`,
+because remote-URL mode has no `registerPlugin`.
 
 **§4 Sign in with Apple everywhere.** Rule 4.8 requires it on iOS when Google is
 offered. It is added as an `identity-worker` OAuth provider beside `google.ts`,

@@ -12,6 +12,8 @@ const AUTH_ROUTES: Record<string, string> = {
   "/v1/auth/resolve": "GET",
   "/v1/auth/logout": "POST",
   "/v1/auth/security-events": "GET",
+  // MB-3: the phone app trades its single-use sign-in code for a session.
+  "/v1/auth/native/exchange": "POST",
 };
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {

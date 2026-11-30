@@ -12,7 +12,8 @@
   "dependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",
-    "@capacitor/ios": "^8.0.0"
+    "@capacitor/ios": "^8.0.0",
+    "@spliteco/native-auth": "link:./plugins/native-auth"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

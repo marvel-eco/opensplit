@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Sign in with Apple works on iOS, Android and the web, through the same native code exchange as Google.
+  affects:
+    - apps/identity-worker/src/**
+    - apps/web-console-next/src/**
+    - apps/mobile/**
+    - tests/identity-worker/**
+    - tasks/MB-9.TaskContract.yaml
+  doneWhen:
+    - an apple provider beside oauth/google.ts signs in with a client-secret JWT built from the owner's Apple key
+    - Continue with Apple shows on the login page on every surface and lands signed in
+    - identity-worker tests cover the Apple callback, including Apple's form_post response
+  gates: []

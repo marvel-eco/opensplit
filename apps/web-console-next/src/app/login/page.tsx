@@ -9,6 +9,7 @@ import { resolvePostAuthDestination } from "@/lib/last-org";
 import { wrap, createClient } from "@/lib/api";
 import { UPI_ID_RE } from "@/lib/upi";
 import { rememberReturnPath, takeReturnPath } from "@/lib/return-path";
+import { isNative, nativeSignIn } from "@/lib/native";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
 import { BrandMark } from "@/components/splits/brand-mark";
@@ -87,7 +88,21 @@ export default function LoginPage() {
       setError("Google sign-in isn't switched on for this server yet. Use your email for now.");
       return;
     }
-    window.location.href = client.auth.oauthStartUrl("google", `${window.location.origin}/auth/callback`);
+    const startUrl = client.auth.oauthStartUrl("google", `${window.location.origin}/auth/callback`);
+    if (!isNative()) {
+      window.location.href = startUrl;
+      return;
+    }
+    // MB-3: Google refuses sign-in inside the app's web view, so the app runs
+    // it in the system sheet and trades the returned code for the session.
+    void nativeSignIn(startUrl).then((r) => {
+      if ("token" in r) {
+        setToken(r.token);
+        void finish(r.token);
+      } else if (r.error !== "access_denied") {
+        setError("Google sign-in didn't finish. Please try again.");
+      }
+    });
   };
 
   const finish = async (t: string) => {

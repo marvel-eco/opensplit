@@ -17,6 +17,8 @@ export interface OAuthStatePayload {
   r: string;
   /** Expiry, epoch milliseconds. */
   exp: number;
+  /** MB-3: the phone app's PKCE challenge; present only on a native sign-in. */
+  c?: string;
 }
 
 function bytesToBase64url(bytes: Uint8Array): string {
@@ -98,11 +100,12 @@ export async function verifyState(
   }
   if (!parsed || typeof parsed !== "object") return null;
 
-  const { n, p, r, exp } = parsed as Record<string, unknown>;
+  const { n, p, r, exp, c } = parsed as Record<string, unknown>;
   if (typeof n !== "string" || typeof p !== "string" || typeof r !== "string" || typeof exp !== "number") {
     return null;
   }
+  if (c !== undefined && typeof c !== "string") return null;
   if (exp <= nowMs) return null;
 
-  return { n, p, r, exp };
+  return typeof c === "string" ? { n, p, r, exp, c } : { n, p, r, exp };
 }

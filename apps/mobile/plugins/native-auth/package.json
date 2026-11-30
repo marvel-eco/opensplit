@@ -1,0 +1,12 @@
+{
+  "name": "@spliteco/native-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SplitEco's own Capacitor plugin: system-sheet OAuth sign-in and a Keychain / encrypted copy of the session (epic mobile-apps, MB-3).",
+  "capacitor": {
+    "ios": { "src": "ios" },
+    "android": { "src": "android" }
+  },
+  "files": ["ios", "android", "Package.swift"],
+  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+}

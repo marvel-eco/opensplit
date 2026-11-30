@@ -15,6 +15,8 @@ import {
 import { getConfiguredProvider, type OAuthProvider } from "../oauth/providers.js";
 import { verifyState } from "../oauth/state.js";
 import { ensurePersonalOrg } from "../solo-mode.js";
+import type { SqlExecutor } from "@saas/db/d1";
+import { issueNativeCode, nativeRedirect } from "../oauth/native.js";
 
 const CALLBACK_RE = /^\/v1\/auth\/oauth\/([^/]+)\/callback$/;
 
@@ -23,6 +25,8 @@ export interface HandleOAuthCallbackDeps {
   repo?: IdentityRepository;
   /** Injectable provider override for unit tests (avoids real provider HTTP). */
   provider?: OAuthProvider;
+  /** MB-3: where native sign-in codes are stored (tests); defaults to PLATFORM_DB. */
+  nativeDb?: SqlExecutor;
 }
 
 /**
@@ -45,13 +49,13 @@ export async function handleOAuthCallback(
 
   // Redirect to the (already-validated) console target with a result fragment,
   // always clearing the one-time state cookie.
-  function redirectToConsole(returnTo: string, fragment: string): Response {
+  let redirectToConsole = function (returnTo: string, fragment: string): Response {
     const headers = new Headers();
     headers.set("location", `${returnTo}#${fragment}`);
     headers.set("cache-control", "no-store");
     headers.append("set-cookie", clearStateCookie(secure));
     return new Response(null, { status: 302, headers });
-  }
+  };
 
   const stateSecret = getStateSecret(env);
   const stateParam = url.searchParams.get("state");
@@ -73,6 +77,21 @@ export async function handleOAuthCallback(
   // Defense in depth: re-validate the return target before trusting it.
   if (!isAllowedReturnTo(state.r, env)) {
     return errorResponse("bad_request", "Invalid OAuth return target", 400, requestId);
+  }
+
+  // MB-3: a native sign-in returns to the phone app, never with a token.
+  const native = state.c;
+  if (native) {
+    const toConsole = redirectToConsole;
+    redirectToConsole = (returnTo: string, fragment: string): Response => {
+      const err = new URLSearchParams(fragment).get("error");
+      if (!err) return toConsole(returnTo, fragment);
+      const headers = new Headers();
+      headers.set("location", nativeRedirect(env.NATIVE_AUTH_REDIRECT, { error: err }));
+      headers.set("cache-control", "no-store");
+      headers.append("set-cookie", clearStateCookie(secure));
+      return new Response(null, { status: 302, headers });
+    };
   }
 
   // The user denied access (or the provider reported an error).
@@ -138,6 +157,22 @@ export async function handleOAuthCallback(
     // M0 / Solo profile: provision the user's invisible personal workspace
     // before handing the token back to the console. No-op off the profile.
     await ensurePersonalOrg(env, requestId, result.user);
+
+    if (native) {
+      const db = deps?.nativeDb ?? executor;
+      if (!db) return redirectToConsole(state.r, "error=server_error");
+      const code = await issueNativeCode(
+        db,
+        native,
+        { token: result.token, expiresAt: result.expiresAt.toISOString() },
+        new Date(),
+      );
+      const headers = new Headers();
+      headers.set("location", nativeRedirect(env.NATIVE_AUTH_REDIRECT, { code }));
+      headers.set("cache-control", "no-store");
+      headers.append("set-cookie", clearStateCookie(secure));
+      return new Response(null, { status: 302, headers });
+    }
 
     const fragment =
       `token=${encodeURIComponent(result.token)}` +
