@@ -531,6 +531,36 @@ export class SplitsClient {
     );
   }
 
+  /** The key to subscribe this browser to push with; null when push isn't set up. */
+  getPushKey(orgId: string, opts: RequestOptions = {}): Promise<{ publicKey: string | null }> {
+    return this.transport.request<{ publicKey: string | null }>({ method: "GET", path: `${this.base(orgId)}/push/key` }, opts);
+  }
+
+  /** Turn push on for this browser (a PushSubscription's JSON). */
+  savePushSubscription(
+    orgId: string,
+    sub: { endpoint: string; keys: { p256dh: string; auth: string } },
+    opts: RequestOptions = {},
+  ): Promise<{ subscribed: boolean }> {
+    return this.transport.request<{ subscribed: boolean }>(
+      { method: "POST", path: `${this.base(orgId)}/push/subscriptions`, body: sub },
+      opts,
+    );
+  }
+
+  /** Turn push off for this browser. */
+  deletePushSubscription(orgId: string, endpoint: string, opts: RequestOptions = {}): Promise<{ subscribed: boolean }> {
+    return this.transport.request<{ subscribed: boolean }>(
+      { method: "DELETE", path: `${this.base(orgId)}/push/subscriptions`, body: { endpoint } },
+      opts,
+    );
+  }
+
+  /** Send yourself a test push on every device you turned it on in. */
+  sendTestPush(orgId: string, opts: RequestOptions = {}): Promise<{ sent: number }> {
+    return this.transport.request<{ sent: number }>({ method: "POST", path: `${this.base(orgId)}/push/test` }, opts);
+  }
+
   /** New invite code for a group; the old link and code stop working. */
   resetInviteCode(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
     return this.transport.request<SplitGroupResponse>(

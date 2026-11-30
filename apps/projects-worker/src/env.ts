@@ -8,4 +8,8 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** Comma-separated emails that may see product analytics. */
   ADMIN_EMAILS?: string;
+  /** Runtime secret: the VAPID key pair as a P-256 JWK. Unset → no push, inbox only. */
+  VAPID_PRIVATE_KEY?: string;
+  /** VAPID contact, e.g. mailto:support@spliteco.app. */
+  PUSH_SUBJECT?: string;
 }

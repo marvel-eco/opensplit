@@ -18,14 +18,16 @@
     "dev": {
       "vars": {
         "ENVIRONMENT": "dev",
-        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
+        "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app"
       }
     },
     "stage": {
       "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "stage",
-        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
+        "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app"
       },
       "d1_databases": [
         {
@@ -53,7 +55,8 @@
       "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "prod",
-        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
+        "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app"
       },
       "d1_databases": [
         {

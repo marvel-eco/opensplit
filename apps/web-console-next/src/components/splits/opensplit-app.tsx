@@ -99,6 +99,8 @@ import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
+import { PushCard } from "./push-card";
+import { resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { parseInvite, takePendingJoin } from "@/lib/pending-join";
@@ -132,6 +134,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setJoinCode(code);
     setJoinOpen(true);
   };
+  // Push already on in this browser: keep the API's record pointing at whoever is signed in.
+  React.useEffect(() => {
+    if (orgId) void resyncPush(client, orgId).catch(() => undefined);
+  }, [client, orgId]);
   // An invite link (`/join?code=…`) opened before or during sign-in.
   React.useEffect(() => {
     const code = takePendingJoin();
@@ -3291,6 +3297,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 />
               )}
 
+              {accountPage === "notifications" && (
+                <div className="mb-4">
+                  <PushCard client={client} orgId={orgId} onToast={showToast} onError={showError} />
+                </div>
+              )}
               {accountPage === "notifications" && (
                 <NotificationSettings
                   prefs={(notifPrefsQuery.data as NotificationPrefs | undefined) ?? null}

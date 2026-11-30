@@ -68,6 +68,11 @@ import {
   getNotificationPreferences,
   listNotifications,
   markNotificationsRead,
+  configurePush,
+  deletePushSubscription,
+  getPushKey,
+  savePushSubscription,
+  sendTestPush,
   notifyExpense,
   notifyExpenseComment,
   notifyMemberAdded,
@@ -592,6 +597,7 @@ export async function handleSplitsRoute(
   if (denied) return denied;
 
   const db = env.PLATFORM_DB!;
+  configurePush(env.VAPID_PRIVATE_KEY, env.PUSH_SUBJECT);
   // A group someone else made lives in their org. Joining it makes you a
   // member there; requests about that group run in the group's org.
   const orgUuid = (await resolveSharedOrg(request, url, subPath, db, homeOrg, actor.subjectId)) ?? homeOrg;
@@ -616,6 +622,19 @@ export async function handleSplitsRoute(
   }
   if (subPath === "/notifications/read") {
     if (request.method === "POST") return markNotificationsRead(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/push/key") {
+    if (request.method === "GET") return getPushKey(requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/push/subscriptions") {
+    if (request.method === "POST") return savePushSubscription(request, db, actor, requestId);
+    if (request.method === "DELETE") return deletePushSubscription(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/push/test") {
+    if (request.method === "POST") return sendTestPush(db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/notification-preferences") {
