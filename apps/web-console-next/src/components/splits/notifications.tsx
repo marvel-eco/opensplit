@@ -97,6 +97,8 @@ export function NotificationsPage({
   onOpen,
   onMarkAll,
   onSettings,
+  onDismiss,
+  onClearRead,
 }: {
   open: boolean;
   items: AppNotification[];
@@ -106,7 +108,12 @@ export function NotificationsPage({
   onOpen: (n: AppNotification) => void;
   onMarkAll: () => void;
   onSettings: () => void;
+  /** Swiped away: remove this one. */
+  onDismiss: (id: string) => void;
+  /** Remove every notification you've already read. */
+  onClearRead: () => void;
 }) {
+  const readCount = items.filter((n) => n.readAt).length;
   const startToday = new Date();
   startToday.setHours(0, 0, 0, 0);
   const today = items.filter((n) => new Date(n.createdAt) >= startToday);
@@ -117,30 +124,49 @@ export function NotificationsPage({
     return (
       <motion.li
         key={n.id}
+        layout
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }}
         transition={{ duration: 0.25, delay: Math.min(i, 8) * 0.03, ease: EASE }}
+        className="relative overflow-hidden"
       >
-        <button
-          type="button"
-          onClick={() => onOpen(n)}
-          className={cn(
-            "flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[var(--sw-bg-2)]",
-            !n.readAt && "bg-[color-mix(in_srgb,var(--sw-teal)_7%,transparent)]",
-          )}
+        {/* Behind the row: what a swipe does. */}
+        <span className="absolute inset-0 flex items-center justify-between bg-[var(--sw-neg)] px-5 text-[14px] font-bold text-white" aria-hidden>
+          <span className="flex items-center gap-1.5"><Trash2 className="h-4 w-4" /> Clear</span>
+          <span className="flex items-center gap-1.5">Clear <Trash2 className="h-4 w-4" /></span>
+        </span>
+        <motion.div
+          drag="x"
+          dragDirectionLock
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.6}
+          onDragEnd={(_, info) => {
+            if (Math.abs(info.offset.x) > 96 || Math.abs(info.velocity.x) > 600) onDismiss(n.id);
+          }}
+          className="relative bg-[var(--sw-bg)]"
         >
-          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: m.color }}>
-            <m.Icon className="h-5 w-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className={cn("block text-[15px] leading-snug", !n.readAt && "font-bold")}>{n.title}</span>
-            {n.body && <span className="mt-0.5 block text-[13px] text-[var(--sw-muted)]">{n.body}</span>}
-          </span>
-          <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
-            <span className="text-[12px] text-[var(--sw-muted)]">{when(n.createdAt)}</span>
-            {!n.readAt && <span className="h-2.5 w-2.5 rounded-full bg-[var(--sw-teal)]" aria-label="Unread" />}
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onOpen(n)}
+            className={cn(
+              "flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[var(--sw-bg-2)]",
+              !n.readAt && "bg-[color-mix(in_srgb,var(--sw-teal)_7%,var(--sw-bg))]",
+            )}
+          >
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: m.color }}>
+              <m.Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cn("block text-[15px] leading-snug", !n.readAt && "font-bold")}>{n.title}</span>
+              {n.body && <span className="mt-0.5 block text-[13px] text-[var(--sw-muted)]">{n.body}</span>}
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
+              <span className="text-[12px] text-[var(--sw-muted)]">{when(n.createdAt)}</span>
+              {!n.readAt && <span className="h-2.5 w-2.5 rounded-full bg-[var(--sw-teal)]" aria-label="Unread" />}
+            </span>
+          </button>
+        </motion.div>
       </motion.li>
     );
   };
@@ -162,10 +188,16 @@ export function NotificationsPage({
               <ChevronLeft className="h-6 w-6" />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Notifications</h2>
-            {unread > 0 && (
+            {unread > 0 ? (
               <button type="button" onClick={onMarkAll} className="px-2 text-[15px] font-bold text-[var(--sw-pos)]">
                 Mark all read
               </button>
+            ) : (
+              readCount > 0 && (
+                <button type="button" onClick={onClearRead} className="px-2 text-[15px] font-bold text-[var(--sw-pos)]">
+                  Clear all
+                </button>
+              )
             )}
           </header>
           <div className="mx-auto w-full max-w-[640px] min-h-0 flex-1 overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+24px)]">
@@ -199,16 +231,23 @@ export function NotificationsPage({
                 {today.length > 0 && (
                   <>
                     <p className="px-4 pb-1 pt-4 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Today</p>
-                    <ul>{today.map(row)}</ul>
+                    <ul>
+                      <AnimatePresence initial={false}>{today.map(row)}</AnimatePresence>
+                    </ul>
                   </>
                 )}
                 {earlier.length > 0 && (
                   <>
                     <p className="px-4 pb-1 pt-4 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Earlier</p>
-                    <ul>{earlier.map((n, i) => row(n, i + today.length))}</ul>
+                    <ul>
+                      <AnimatePresence initial={false}>{earlier.map((n, i) => row(n, i + today.length))}</AnimatePresence>
+                    </ul>
                   </>
                 )}
               </>
+            )}
+            {items.length > 0 && (
+              <p className="px-4 pt-4 text-center text-[12px] text-[var(--sw-muted)]">Swipe a notification sideways to clear it.</p>
             )}
             <div className="px-4 pt-6 text-center">
               <button type="button" onClick={onSettings} className="text-[15px] font-bold text-[var(--sw-pos)]">

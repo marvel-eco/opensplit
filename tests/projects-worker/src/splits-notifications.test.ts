@@ -239,6 +239,30 @@ describe("SplitEco notifications: inbox", () => {
     expect((await inbox(db, BOB)).notifications.every((n: { readAt: string | null }) => n.readAt)).toBe(true);
   });
 
+  it("clears one (a swipe), the read ones, or all — only your own", async () => {
+    const { db } = d1();
+    await setup(db);
+    const inB = await call(db, "POST", "/groups", { name: "Flat" }, CAT, ORG_B);
+    await call(db, "POST", `/groups/${inB.data.group.id}/members`, { displayName: "Bob", userId: BOB }, CAT, ORG_B);
+    const [first, second] = (await inbox(db, BOB, ORG_A)).notifications;
+
+    // Cat can't clear Bob's.
+    await call(db, "POST", "/notifications/clear", { ids: [first.id] }, CAT);
+    expect((await inbox(db, BOB)).notifications).toHaveLength(2);
+
+    const swiped = await call(db, "POST", "/notifications/clear", { ids: [first.id] }, BOB);
+    expect(swiped.data).toEqual({ unreadCount: 1 });
+    expect((await inbox(db, BOB)).notifications.map((n: { id: string }) => n.id)).toEqual([second.id]);
+
+    // "Clear read" leaves unread ones alone.
+    await call(db, "POST", "/notifications/clear", { read: true }, BOB);
+    expect((await inbox(db, BOB)).notifications).toHaveLength(1);
+    await call(db, "POST", "/notifications/read", { all: true }, BOB);
+    await call(db, "POST", "/notifications/clear", { read: true }, BOB);
+    expect((await inbox(db, BOB)).notifications).toHaveLength(0);
+    expect((await call(db, "POST", "/notifications/clear", {}, BOB)).status).toBe(422);
+  });
+
   it("prunes rows older than 90 days on write and hides them on list", async () => {
     const { db, sqlite } = d1();
     sqlite.exec(`INSERT INTO split_notifications (id, recipient_user_id, org_id, type, title, body, created_at)
