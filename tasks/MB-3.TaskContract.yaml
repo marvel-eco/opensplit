@@ -14,6 +14,7 @@ spec:
     - specs/epics/mobile-apps/**
     - tasks/MB-3.TaskContract.yaml
     - tasks/MB-9.TaskContract.yaml
+    - pnpm-lock.yaml
   doneWhen:
     - Google sign-in in both apps opens the system sheet (ASWebAuthenticationSession / Custom Tabs) and lands signed in
     - the spliteco://auth code is single-use, PKCE-bound, expires in 60s, and is covered by identity-worker tests
