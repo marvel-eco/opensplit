@@ -4363,9 +4363,26 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
       {platform === "ios" && (
         <p className="text-[13px] text-[var(--sw-muted)]">On iPhone this only works in Safari. In Chrome or another app, open this page in Safari first.</p>
       )}
+      {platform !== "ios" && (
+        <div className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-4">
+          <p className="text-[17px] font-bold">Android app</p>
+          <p className="mt-1 text-[13px] text-[var(--sw-muted)]">
+            Prefer a regular app? Download it and open the file. Android may ask you to allow installs from your browser once.
+          </p>
+          <a
+            href={ANDROID_APK_URL}
+            className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[15px] font-bold text-white"
+          >
+            <Download className="h-4 w-4" /> Download for Android
+          </a>
+        </div>
+      )}
     </div>
   );
 }
+
+/** The newest signed APK, published by the Android app workflow as a GitHub Release. */
+const ANDROID_APK_URL = "https://github.com/marvel-eco/opensplit/releases/latest/download/spliteco.apk";
 
 /**
  * AI assistants: the SplitEco MCP server URL with how to add it to Claude,

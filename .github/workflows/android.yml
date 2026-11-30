@@ -1,0 +1,67 @@
+name: Android app
+
+# Builds SplitEco's Android app (a Trusted Web Activity around
+# https://spliteco.app) with Bubblewrap, signs it with the release key from the
+# repo secrets, and publishes spliteco.apk (+ .aab for the Play Store) as a
+# GitHub Release. Run it by hand after bumping the version in
+# android/twa-manifest.json.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli@1.24.1
+          mkdir -p ~/.bubblewrap
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.bubblewrap/config.json
+
+      - name: Signing key
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error::ANDROID_KEYSTORE_B64 is not set (see android/README.md)"; exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/spliteco.p12
+
+      - name: Generate and build
+        working-directory: android
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          yes | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+          ls -la *.apk *.aab
+
+      - name: Release
+        working-directory: android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./twa-manifest.json').appVersionName")
+          code=$(node -p "require('./twa-manifest.json').appVersionCode")
+          cp app-release-signed.apk spliteco.apk
+          cp app-release-bundle.aab spliteco.aab
+          gh release create "android-v${version}-${code}" spliteco.apk spliteco.aab \
+            --title "SplitEco for Android ${version}" \
+            --notes "Install: download spliteco.apk on your Android phone and open it. Play Store upload: spliteco.aab." \
+            --latest
