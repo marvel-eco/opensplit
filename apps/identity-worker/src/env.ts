@@ -31,4 +31,6 @@ export interface Env {
   OAUTH_REDIRECT_BASE_URL?: string;
   /** Comma-separated console origins allowed as post-login redirect targets. */
   OAUTH_ALLOWED_CONSOLE_ORIGINS?: string;
+  /** MB-3: where a native (phone app) sign-in returns; default spliteco://auth. */
+  NATIVE_AUTH_REDIRECT?: string;
 }

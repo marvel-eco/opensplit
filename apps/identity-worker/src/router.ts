@@ -11,6 +11,7 @@ import { handleProfile } from "./handlers/profile.js";
 import { handleOAuthProviders } from "./handlers/oauth-providers.js";
 import { handleOAuthStart } from "./handlers/oauth-start.js";
 import { handleOAuthCallback } from "./handlers/oauth-callback.js";
+import { handleNativeExchange } from "./handlers/native-exchange.js";
 import { handleCreateApiKey, handleListApiKeys, handleRevokeApiKey } from "./handlers/api-key-admin.js";
 import {
   handleCreateDelegation,
@@ -95,6 +96,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (OAUTH_CALLBACK_RE.test(url.pathname)) {
       if (request.method !== "GET") return methodNotAllowed(requestId);
       return handleOAuthCallback(request, env, requestId);
+    }
+
+    // MB-3: the phone app trades its single-use sign-in code for a session.
+    if (url.pathname === "/v1/auth/native/exchange") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleNativeExchange(request, env, requestId);
     }
 
     // Delegated tokens for assistants: a signed-in session only.
