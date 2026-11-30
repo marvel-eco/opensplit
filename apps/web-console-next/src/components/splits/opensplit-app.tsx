@@ -653,38 +653,116 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showToast(`Updated "${payload.description}"`);
       return;
     }
-    await once("addExpense", { payload, recurring, billId }, async (idempotencyKey) => {
+    // PG-3: close the sheet now and show the row; the save finishes behind it.
+    const onceArgs = { payload, recurring, billId };
+    const sig = JSON.stringify(onceArgs);
+    if (pendingAdds.current.has(sig)) return; // a double tap: already saving this one
+    const pending = optimisticExpense(payload, `pending-${Date.now().toString(36)}`);
+    pendingAdds.current.add(sig);
+    showExpenseNow(pending);
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      // vibration unsupported
+    }
+    void once("addExpense", onceArgs, async (idempotencyKey) => {
       const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
-      showExpenseNow(created.expense);
+      replaceExpense(pending.id, created.expense);
+      showToast(`Added "${payload.description}"`);
+      const after: Promise<unknown>[] = [];
       if (billId) {
-        try {
-          await client.splits.linkBill(orgId, billId, created.expense.id);
-        } catch {
-          // the expense is saved; the receipt just stays in Bills
-        }
-        void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
-      }
-      if (recurring) {
-        await client.splits.createRecurring(
-          orgId,
-          {
-          groupId: payload.groupId ?? null,
-          description: payload.description,
-          cadence: recurring.cadence,
-          nextRunDate: recurring.nextRunDate,
-          expenseTemplate: payload,
-          },
-          { idempotencyKey: `${idempotencyKey}-recurring` },
+        after.push(
+          client.splits
+            .linkBill(orgId, billId, created.expense.id)
+            .catch(() => undefined) // the expense is saved; the receipt just stays in Bills
+            .then(() => queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] })),
         );
       }
-      void invalidateAll();
-      try {
-        navigator.vibrate?.(10);
-      } catch {
-        // vibration unsupported
+      if (recurring) {
+        after.push(
+          client.splits
+            .createRecurring(
+              orgId,
+              {
+                groupId: payload.groupId ?? null,
+                description: payload.description,
+                cadence: recurring.cadence,
+                nextRunDate: recurring.nextRunDate,
+                expenseTemplate: payload,
+              },
+              { idempotencyKey: `${idempotencyKey}-recurring` },
+            )
+            .catch((err: unknown) => showError(errText(err, `"${payload.description}" was added, but repeating it could not be set up.`))),
+        );
       }
-      showToast(`Added "${payload.description}"`);
-    });
+      await Promise.all(after);
+      void invalidateAll();
+      return created;
+    })
+      .catch((err: unknown) => {
+        // Roll back: take the row out and reopen the sheet with the entry and the reason.
+        replaceExpense(pending.id, null);
+        const reason = errText(err, "Could not save the expense. Try again.");
+        showError(`"${payload.description}" was not saved. ${reason}`);
+        setRetryError(reason);
+        setCopyingExpense(pending);
+        setAddExpenseOpen(true);
+      })
+      .finally(() => pendingAdds.current.delete(sig));
+  };
+
+  const pendingAdds = React.useRef(new Set<string>());
+  const [retryError, setRetryError] = React.useState<string | null>(null);
+
+  /** The row a new expense shows while it saves; the server's row replaces it. */
+  const optimisticExpense = (payload: CreateSplitExpenseRequest, id: string): SplitExpense => {
+    const weight = (pt: CreateSplitExpenseRequest["participants"][number]) =>
+      payload.splitMethod === "exact"
+        ? (pt.exactCents ?? 0)
+        : payload.splitMethod === "percentage"
+          ? (pt.percentage ?? 0)
+          : payload.splitMethod === "shares"
+            ? (pt.shares ?? 0)
+            : payload.splitMethod === "itemized"
+              ? (pt.items ?? []).reduce((a, it) => a + it.amountCents, 0)
+              : 1;
+    const weights = payload.participants.map(weight);
+    const total = weights.reduce((a, w) => a + w, 0) || 1;
+    const owed = weights.map((w) => Math.floor((payload.amountCents * w) / total));
+    if (owed.length) owed[0]! += payload.amountCents - owed.reduce((a, c) => a + c, 0);
+    const now = new Date().toISOString();
+    return {
+      id,
+      orgId,
+      groupId: payload.groupId ?? null,
+      description: payload.description,
+      category: payload.category ?? "general",
+      currency: payload.currency ?? "USD",
+      amountCents: payload.amountCents,
+      splitMethod: payload.splitMethod,
+      paidByUserId: payload.paidByUserId ?? actorUserId,
+      expenseDate: payload.expenseDate ?? now.slice(0, 10),
+      notes: payload.notes ?? null,
+      receiptUrl: payload.receiptUrl ?? null,
+      recurringRuleId: null,
+      eventId: payload.eventId ?? null,
+      createdBy: actorUserId,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      payers: payload.payers ?? [{ userId: payload.paidByUserId ?? actorUserId, paidCents: payload.amountCents }],
+      shares: payload.participants.map((pt, i) => ({ userId: pt.userId, owedCents: owed[i] ?? 0, shareInput: null })),
+    };
+  };
+
+  /** Swap a row in every cached expense list (or drop it with `next = null`). */
+  const replaceExpense = (id: string, next: SplitExpense | null) => {
+    for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
+      if (!Array.isArray(list) || !list.some((e) => e.id === id)) continue;
+      const out = list.flatMap((e) => (e.id !== id ? [e] : next && !list.some((x) => x.id === next.id) ? [next] : []));
+      queryClient.setQueryData<SplitExpense[]>(key, out);
+    }
+    if (next) showExpenseNow(next);
   };
 
   const handleDeletePayment = async (settlementId: string) => {
@@ -2470,8 +2548,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         <React.Fragment key={exp.id}>
                         <button
                           type="button"
-                          onClick={() => setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
-                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2"
+                          onClick={() => !exp.id.startsWith("pending-") && setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
+                          aria-busy={exp.id.startsWith("pending-") || undefined}
+                          className={cn(exp.id.startsWith("pending-") && "opacity-60", "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2")}
                         >
                           <div className="w-9 shrink-0 text-center leading-tight text-[var(--sw-muted)]">
                             <div className="text-[13px] capitalize">{month.toLowerCase()}</div>
@@ -2484,6 +2563,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               {actorPaid === 0 && actorOwed === 0
                                 ? "You were not involved"
                                 : `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)}`}
+                              {exp.id.startsWith("pending-") && " · Saving…"}
                             </p>
                             {groupName && (
                               <span className="mt-0.5 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[13px] text-[var(--sw-fg-2)]">
@@ -2969,6 +3049,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setAddExpenseOpen(false);
           setEditingExpense(null);
           setCopyingExpense(null);
+          setRetryError(null);
           setBillToSplit(null);
           setScanOnOpen(false);
           setSharedFile(null);
@@ -2982,6 +3063,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         actorName={actorName}
         allParticipants={allParticipants}
         onSubmit={handleCreateExpense}
+        retryError={retryError}
         startBill={billToSplit}
         startWithScan={scanOnOpen}
         sharedFile={sharedFile}
