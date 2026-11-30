@@ -100,6 +100,7 @@ import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
+import { LaunchScreen } from "./launch-screen";
 import { NotJoinedPill } from "./not-joined-pill";
 import { resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
@@ -921,15 +922,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [refreshing, setRefreshing] = React.useState(false);
   const pullStart = React.useRef<number | null>(null);
 
-  if (orgLoading || !org) {
-    return (
-      <div className="sw-root fixed inset-0 z-40">
-        <style>{SW_GLOBAL_CSS}</style>
-        <div className="h-[50px] bg-[var(--sw-teal)]" />
-        <SkeletonRows square />
-      </div>
-    );
-  }
+  if (orgLoading || !org) return <LaunchScreen />;
 
   const balances = balancesQuery.data;
   const allExpenses = expensesQuery.data ?? [];
