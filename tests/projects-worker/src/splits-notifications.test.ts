@@ -50,9 +50,11 @@ function d1(): { db: D1Database; sqlite: SqliteDb } {
   };
   const db = {
     prepare: (sql: string) => stmt(sql),
-    batch: async (list: Array<{ run: () => Promise<unknown> }>) => {
-      for (const s of list) await s.run();
-      return [];
+    // Like D1: run each in order, return each statement's rows.
+    batch: async (list: Array<{ all: () => Promise<unknown> }>) => {
+      const out: unknown[] = [];
+      for (const s of list) out.push(await s.all());
+      return out;
     },
   } as unknown as D1Database;
   return { db, sqlite };
