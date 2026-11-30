@@ -582,6 +582,43 @@ export async function markNotificationsRead(
   return successResponse({ unreadCount: await unreadCount(db, actor.subjectId) }, requestId);
 }
 
+/**
+ * Clear notifications from your inbox: some by id (a swipe), every one you've
+ * already read, or all of them. Only ever your own.
+ */
+export async function clearNotifications(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: { ids?: unknown; read?: unknown; all?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  if (body?.all === true) {
+    await db.prepare(`DELETE FROM split_notifications WHERE recipient_user_id = ?`).bind(actor.subjectId).run();
+  } else if (body?.read === true) {
+    await db
+      .prepare(`DELETE FROM split_notifications WHERE recipient_user_id = ? AND read_at IS NOT NULL`)
+      .bind(actor.subjectId)
+      .run();
+  } else if (Array.isArray(body?.ids)) {
+    const ids = body.ids.filter((x): x is string => typeof x === "string").slice(0, 500);
+    if (ids.length > 0) {
+      await db
+        .prepare(`DELETE FROM split_notifications WHERE recipient_user_id = ? AND id IN (${ids.map(() => "?").join(",")})`)
+        .bind(actor.subjectId, ...ids)
+        .run();
+    }
+  } else {
+    return validationError(requestId, { ids: ["Pass ids, read: true or all: true"] });
+  }
+  return successResponse({ unreadCount: await unreadCount(db, actor.subjectId) }, requestId);
+}
+
 export async function getNotificationPreferences(db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {
   return successResponse({ preferences: await preferencesFor(db, actor.subjectId) }, requestId);
 }

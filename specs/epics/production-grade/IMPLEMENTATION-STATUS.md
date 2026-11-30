@@ -2,8 +2,8 @@
 
 | # | Milestone | State | PR |
 |---|-----------|-------|----|
-| PG-1 | Double taps | in review | this PR |
-| PG-2 | Notifications | planned | |
+| PG-1 | Double taps | done | #36 |
+| PG-2 | Notifications | in review | this PR |
 | PG-3 | Snappier | planned | |
 | PG-4 | Group creation | planned | |
 | PG-5 | Launch and install | planned | |
@@ -18,3 +18,10 @@
   expense, create a group, record a payment, comments, reminders, join). The
   same action while it runs, or just after it succeeded, gets the first
   result; a retry after a failure reuses the key.
+
+## PG-2 as built
+- `POST /notifications/clear` with `ids` (a swipe), `read: true` (everything
+  you've read) or `all: true`; only your own rows.
+- Inbox: swipe a row sideways past ~96px (or flick) to clear it; the header
+  shows "Mark all read" while anything is unread, then "Clear all". Reads and
+  clears update the list on screen first, then sync.

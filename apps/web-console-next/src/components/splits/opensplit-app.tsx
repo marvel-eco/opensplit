@@ -375,9 +375,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.getNotificationPreferences(orgId)).preferences),
     { enabled: !!orgId && accountPage === "notifications" },
   );
+  type Inbox = { notifications: AppNotification[]; unreadCount: number; nextCursor: string | null };
+  /** Change the inbox on screen now; the server catches up (and wins on refetch). */
+  const editInbox = (fn: (list: AppNotification[]) => AppNotification[]) =>
+    queryClient.setQueryData<Inbox>(["splitNotifications", orgId], (prev) => {
+      if (!prev) return prev;
+      const notifications = fn(prev.notifications);
+      return { ...prev, notifications, unreadCount: notifications.filter((n) => !n.readAt).length };
+    });
   const markRead = async (body: { ids?: string[]; all?: boolean }) => {
+    const now = new Date().toISOString();
+    editInbox((list) => list.map((n) => (!n.readAt && (body.all || body.ids?.includes(n.id)) ? { ...n, readAt: now } : n)));
     try {
       await client.splits.markNotificationsRead(orgId, body);
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
+    }
+  };
+  const clearNotifications = async (body: { ids?: string[]; read?: boolean }) => {
+    editInbox((list) => list.filter((n) => !(body.ids?.includes(n.id) || (body.read && n.readAt))));
+    try {
+      await client.splits.clearNotifications(orgId, body);
+    } catch (err) {
+      showError(errText(err, "Could not clear that notification"));
     } finally {
       await queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
     }
@@ -3866,6 +3886,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         unread={unreadCount}
         onBack={() => setNotifOpen(false)}
         onMarkAll={() => void markRead({ all: true })}
+        onDismiss={(id) => void clearNotifications({ ids: [id] })}
+        onClearRead={() => void clearNotifications({ read: true })}
         onSettings={() => {
           setNotifOpen(false);
           goTab("account");

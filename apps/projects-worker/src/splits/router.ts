@@ -70,6 +70,7 @@ import {
   getNotificationPreferences,
   listNotifications,
   markNotificationsRead,
+  clearNotifications,
   configurePush,
   deletePushSubscription,
   getPushKey,
@@ -759,6 +760,10 @@ async function routeSplits(
   // ── Notifications (the caller's inbox, across every org) ───────────────
   if (subPath === "/notifications") {
     if (request.method === "GET") return listNotifications(url, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/notifications/clear") {
+    if (request.method === "POST") return clearNotifications(request, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/notifications/read") {

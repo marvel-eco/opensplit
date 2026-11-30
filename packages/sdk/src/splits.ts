@@ -666,6 +666,18 @@ export class SplitsClient {
   }
 
   /** Mark some (ids) or all of the caller's notifications read. */
+  /** Remove notifications: by id (a swipe), every read one, or all. */
+  clearNotifications(
+    orgId: string,
+    body: { ids?: string[]; read?: boolean; all?: boolean },
+    opts: RequestOptions = {},
+  ): Promise<MarkSplitNotificationsReadResponse> {
+    return this.transport.request<MarkSplitNotificationsReadResponse>(
+      { method: "POST", path: `${this.base(orgId)}/notifications/clear`, body },
+      opts,
+    );
+  }
+
   markNotificationsRead(
     orgId: string,
     body: MarkSplitNotificationsReadRequest,
