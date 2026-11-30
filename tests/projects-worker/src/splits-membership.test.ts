@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events", "320_opensplit_person_invites", "330_opensplit_idempotency"]) {
+  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "280_opensplit_notifications", "290_opensplit_bills", "300_opensplit_events", "310_opensplit_push", "320_opensplit_person_invites", "330_opensplit_idempotency"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -767,5 +767,30 @@ describe("SplitEco: idempotent writes", () => {
     await post(db, "draft-other999", body);
     await post(db, null, body);
     expect((await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toHaveLength(3);
+  });
+});
+
+describe("SplitEco: forgetting an account before it is deleted", () => {
+  it("removes what is only yours and leaves balances others rely on, under 'Deleted user'", async () => {
+    const db = d1();
+    const RAHUL = { id: "usr_e0a0becf4d5043d2b5f757e49136e0e5", email: "rahul@example.com" };
+    const g = (await call(db, "POST", "/groups", { name: "Flat" })).data.group;
+    await callAs(db, RAHUL, "POST", `/invites/${g.inviteCode}/join`);
+    await callAs(db, RAHUL, "PUT", `/payment-handles/${RAHUL.id}`, { upiId: "rahul@oksbi" });
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Rent", amountCents: 1000, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: RAHUL.id }],
+    });
+
+    expect((await callAs(db, RAHUL, "POST", "/account/forget")).status).toBe(200);
+
+    const members = (await call(db, "GET", `/groups/${g.id}`)).data.group.members;
+    expect(members.find((m: { userId: string }) => m.userId === RAHUL.id)).toEqual(
+      expect.objectContaining({ displayName: "Deleted user", email: null }),
+    );
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([]);
+    // The expense (and what Rahul owes) is still there for the group.
+    expect((await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toHaveLength(1);
+    expect((await call(db, "GET", "/balances")).data.friends.find((f: { userId: string }) => f.userId === RAHUL.id).displayName).toBe("Deleted user");
   });
 });

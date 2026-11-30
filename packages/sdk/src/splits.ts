@@ -578,6 +578,11 @@ export class SplitsClient {
     );
   }
 
+  /** Before deleting your account: remove what is only yours; your name leaves groups. */
+  forgetAccount(orgId: string, opts: RequestOptions = {}): Promise<{ forgotten: boolean }> {
+    return this.transport.request<{ forgotten: boolean }>({ method: "POST", path: `${this.base(orgId)}/account/forget` }, opts);
+  }
+
   /** New invite code for a group; the old link and code stop working. */
   resetInviteCode(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
     return this.transport.request<SplitGroupResponse>(

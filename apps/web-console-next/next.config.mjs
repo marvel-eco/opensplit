@@ -36,6 +36,23 @@ const nextConfig = {
     // the build deterministic across Node/ESLint flat-config quirks.
     ignoreDuringBuilds: true,
   },
+  // Security headers on every page. No full CSP yet (Next inlines scripts
+  // and styles); framing is denied with frame-ancestors, which is safe.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
   env: {
     NEXT_PUBLIC_DEPLOY_ENV: process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "",
     // M0 / Solo profile (OpenSplit ships single-user). Build with

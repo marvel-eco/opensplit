@@ -3,6 +3,8 @@
   "name": "opensplit-web-console-next",
   "main": ".open-next/worker.js",
   "compatibility_date": "2024-12-30",
+  // Workers Logs: keep request logs and console output to debug production.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "directory": ".open-next/assets",
