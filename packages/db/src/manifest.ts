@@ -291,5 +291,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco Web Push — split_push_subscriptions (per user, one row per browser endpoint)",
     },
+    {
+      id: "320_opensplit_person_invites",
+      context: "projects",
+      path: "320_opensplit_person_invites/up.sql",
+      checksum:
+        "0e79a36552f9c11ccc220745a91ae469228fd33c242a4336f250566f294cb7e8",
+      description:
+        "SplitEco personal invites — split_person_invites: a code that joins a group as one named person",
+    },
   ],
 };

@@ -36,6 +36,7 @@ import type {
   SplitwiseImportPreview,
   SplitwiseImportRequest,
   SplitInvitePreview,
+  SplitPersonInvite,
   JoinSplitInviteRequest,
   SplitPaymentHandle,
   SetSplitPaymentHandleRequest,
@@ -559,10 +560,13 @@ async function resolveSharedOrg(
 ): Promise<string | null> {
   const invite = subPath.match(/^\/invites\/([^/]+)(?:\/join)?$/);
   if (invite) {
-    const row = await db
-      .prepare(`SELECT org_id FROM split_groups WHERE invite_code = ? AND archived_at IS NULL`)
-      .bind(normalizeInviteCode(decodeURIComponent(invite[1]!)))
-      .first<{ org_id: string }>();
+    const code = normalizeInviteCode(decodeURIComponent(invite[1]!));
+    const row =
+      (await db
+        .prepare(`SELECT org_id FROM split_groups WHERE invite_code = ? AND archived_at IS NULL`)
+        .bind(code)
+        .first<{ org_id: string }>()) ??
+      (await db.prepare(`SELECT org_id FROM split_person_invites WHERE code = ?`).bind(code).first<{ org_id: string }>());
     return row && row.org_id !== homeOrg ? row.org_id : null;
   }
 
@@ -598,6 +602,79 @@ async function resolveSharedOrg(
     .bind(groupId, userId)
     .first<{ org_id: string }>();
   return row && row.org_id !== homeOrg ? row.org_id : null;
+}
+
+interface PersonInviteRow {
+  code: string;
+  org_id: string;
+  group_id: string;
+  user_id: string;
+  created_by: string;
+  used_by: string | null;
+}
+
+/** A group code, or a personal code (which also names the person it is for). */
+async function findInvite(
+  db: D1Database,
+  orgUuid: string,
+  inviteCode: string,
+): Promise<{ group: GroupRow; person: PersonInviteRow | null } | null> {
+  const code = normalizeInviteCode(decodeURIComponent(inviteCode));
+  const group = await db
+    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
+    .bind(code, orgUuid)
+    .first<GroupRow>();
+  if (group) return { group, person: null };
+  const person = await db
+    .prepare(`SELECT * FROM split_person_invites WHERE code = ? AND org_id = ?`)
+    .bind(code, orgUuid)
+    .first<PersonInviteRow>();
+  if (!person) return null;
+  const g = await db
+    .prepare(`SELECT * FROM split_groups WHERE id = ? AND org_id = ? AND archived_at IS NULL`)
+    .bind(person.group_id, orgUuid)
+    .first<GroupRow>();
+  return g ? { group: g, person } : null;
+}
+
+/**
+ * The personal invite for someone in a group who hasn't joined (a placeholder):
+ * the same unused code each time, so a link already sent keeps working.
+ * Any member of the group may make one.
+ */
+async function createPersonInvite(
+  db: D1Database,
+  orgUuid: string,
+  groupId: string,
+  userId: string,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  const [me, person] = await Promise.all([
+    db
+      .prepare(`SELECT id FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+      .bind(orgUuid, groupId, actor.subjectId)
+      .first<{ id: string }>(),
+    db
+      .prepare(`SELECT display_name FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+      .bind(orgUuid, groupId, userId)
+      .first<{ display_name: string }>(),
+  ]);
+  if (!me || !person) return errorResponse("not_found", "That person isn't in this group", 404, requestId);
+  if (!isPlaceholderId(userId)) return errorResponse("conflict", "They've already joined", 409, requestId);
+  const existing = await db
+    .prepare(`SELECT code FROM split_person_invites WHERE org_id = ? AND group_id = ? AND user_id = ? AND used_by IS NULL LIMIT 1`)
+    .bind(orgUuid, groupId, userId)
+    .first<{ code: string }>();
+  const code = existing?.code ?? inviteToken();
+  if (!existing) {
+    await db
+      .prepare(`INSERT INTO split_person_invites (code, org_id, group_id, user_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(code, orgUuid, groupId, userId, actor.subjectId, new Date().toISOString())
+      .run();
+  }
+  const invite: SplitPersonInvite = { code, userId, displayName: person.display_name };
+  return successResponse({ invite }, requestId);
 }
 
 /** Codes are typed by people: ignore case, spaces and dashes. */
@@ -737,6 +814,14 @@ export async function handleSplitsRoute(
     return methodNotAllowed(requestId);
   }
 
+  const personInviteMatch = subPath.match(/^\/groups\/([^/]+)\/members\/([^/]+)\/invite$/);
+  if (personInviteMatch) {
+    if (request.method === "POST") {
+      return createPersonInvite(db, orgUuid, personInviteMatch[1]!, decodeURIComponent(personInviteMatch[2]!), actor, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
   const groupMemberIdMatch = subPath.match(/^\/groups\/([^/]+)\/members\/([^/]+)$/);
   if (groupMemberIdMatch) {
     if (request.method === "DELETE") {
@@ -859,6 +944,15 @@ export async function handleSplitsRoute(
         .bind(orgUuid, groupClaimMatch[1]!, actor.subjectId)
         .first<{ id: string }>();
       if (!member) return errorResponse("forbidden", "Join the group before claiming someone in it", 403, requestId);
+      // Only a person added with your own email: everyone else joins through their personal invite.
+      const target = await db
+        .prepare(`SELECT email FROM split_group_members WHERE org_id = ? AND group_id = ? AND user_id = ?`)
+        .bind(orgUuid, groupClaimMatch[1]!, body.claimUserId)
+        .first<{ email: string | null }>();
+      const mine = actorEmail?.trim().toLowerCase();
+      if (target && (!mine || target.email?.trim().toLowerCase() !== mine)) {
+        return errorResponse("forbidden", "Ask a group member for this person's invite link", 403, requestId);
+      }
       const claimed = await claimPlaceholder(db, orgUuid, groupClaimMatch[1]!, body.claimUserId, actor, actorDisplayName, actorEmail);
       if (claimed) return errorResponse(claimed.code, claimed.message, claimed.status, requestId);
       return getGroup(db, orgUuid, groupClaimMatch[1]!, requestId);
@@ -1345,12 +1439,26 @@ async function joinByInvite(
   actorEmail: string | null,
   requestId: string,
 ): Promise<Response> {
-  const group = await db
-    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
-    .bind(normalizeInviteCode(decodeURIComponent(inviteCode)), orgUuid)
-    .first<GroupRow>();
-  if (!group) {
+  const found = await findInvite(db, orgUuid, inviteCode);
+  if (!found) {
     return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  }
+  const { group, person } = found;
+
+  // A personal invite: you join as the person it was made for.
+  if (person) {
+    if (person.used_by && person.used_by !== actor.subjectId) {
+      return errorResponse("gone", "Someone already used this invite. Ask for a new one.", 410, requestId);
+    }
+    if (isPlaceholderId(person.user_id)) {
+      const failed = await claimPlaceholder(db, orgUuid, group.id, person.user_id, actor, actorDisplayName, actorEmail, true);
+      if (failed) return errorResponse(failed.code, failed.message, failed.status, requestId);
+    }
+    await db
+      .prepare(`UPDATE split_person_invites SET used_by = ?, used_at = ? WHERE code = ?`)
+      .bind(actor.subjectId, new Date().toISOString(), person.code)
+      .run();
+    return getGroup(db, orgUuid, group.id, requestId);
   }
 
   let body: JoinSplitInviteRequest = {};
@@ -1361,9 +1469,11 @@ async function joinByInvite(
     return validationError(requestId, { body: ["Invalid JSON"] });
   }
 
-  // "I'm this person" — explicit, or automatic when a placeholder carries your email.
-  let claimId = typeof body.claimUserId === "string" && body.claimUserId ? body.claimUserId : null;
-  if (!claimId && actorEmail) {
+  // Nobody picks who they are: only a placeholder carrying your own email
+  // becomes you. Everyone else is claimed through their personal invite.
+  void body;
+  let claimId: string | null = null;
+  if (actorEmail) {
     const match = (await claimablePeople(db, orgUuid, group.id, actorEmail)).find((p) => p.emailMatches);
     if (match) claimId = match.userId;
   }
@@ -3276,11 +3386,9 @@ async function previewInvite(
   actorEmail: string | null,
   requestId: string,
 ): Promise<Response> {
-  const group = await db
-    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
-    .bind(normalizeInviteCode(decodeURIComponent(inviteCode)), orgUuid)
-    .first<GroupRow>();
-  if (!group) return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  const found = await findInvite(db, orgUuid, inviteCode);
+  if (!found) return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
+  const { group, person } = found;
   const [count, me, claimable] = await Promise.all([
     db.prepare(`SELECT COUNT(*) AS n FROM split_group_members WHERE group_id = ?`).bind(group.id).first<{ n: number }>(),
     db
@@ -3289,10 +3397,31 @@ async function previewInvite(
       .first<{ id: string }>(),
     claimablePeople(db, orgUuid, group.id, actorEmail),
   ]);
+  let personOut: SplitInvitePreview["person"] = null;
+  if (person) {
+    const [who, by] = await Promise.all([
+      db
+        .prepare(`SELECT display_name FROM split_group_members WHERE group_id = ? AND user_id = ?`)
+        .bind(group.id, person.used_by ?? person.user_id)
+        .first<{ display_name: string }>(),
+      db
+        .prepare(`SELECT display_name FROM split_group_members WHERE group_id = ? AND user_id = ?`)
+        .bind(group.id, person.created_by)
+        .first<{ display_name: string }>(),
+    ]);
+    const names = await accountNames(db, [person.created_by]);
+    personOut = {
+      userId: person.user_id,
+      displayName: who?.display_name ?? "someone",
+      invitedBy: names.get(person.created_by) ?? by?.display_name ?? null,
+    };
+  }
   const payload: SplitInvitePreview = {
     group: { id: group.id, name: group.name, type: group.type, memberCount: Number(count?.n ?? 0) },
-    alreadyMember: !!me,
-    claimable,
+    alreadyMember: !!me && !(person && !person.used_by && isPlaceholderId(person.user_id)),
+    claimable: person ? [] : claimable.filter((c) => c.emailMatches),
+    person: personOut,
+    used: !!person?.used_by && person.used_by !== actor.subjectId,
   };
   return successResponse(payload, requestId);
 }
@@ -3310,6 +3439,7 @@ async function claimPlaceholder(
   actor: ActorContext,
   actorDisplayName: string,
   actorEmail: string | null,
+  viaPersonalInvite = false,
 ): Promise<{ code: string; message: string; status: number } | null> {
   if (placeholderId === actor.subjectId) return null;
   if (!isPlaceholderId(placeholderId)) {
@@ -3322,7 +3452,7 @@ async function claimPlaceholder(
   if (!inGroup) return { code: "not_found", message: "That person isn't in this group", status: 404 };
   // Someone added with an email belongs to that email's account: only it can claim them.
   const placeholderEmail = inGroup.email?.trim().toLowerCase() || null;
-  if (placeholderEmail && placeholderEmail !== (actorEmail?.trim().toLowerCase() ?? null)) {
+  if (!viaPersonalInvite && placeholderEmail && placeholderEmail !== (actorEmail?.trim().toLowerCase() ?? null)) {
     return { code: "forbidden", message: "This person has an email, so only their own account can claim them", status: 403 };
   }
 

@@ -7,6 +7,7 @@ import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { SwAvatar } from "./sw-ui";
+import { NotJoinedPill } from "./not-joined-pill";
 import { ROUND_BTN, SwitchKnob } from "./kit";
 
 const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
@@ -27,8 +28,7 @@ export function GroupSettingsSheet({
   onSave,
   onDelete,
   onLeave,
-  onClaim,
-  canClaim,
+  onInvitePerson,
   actions = [],
   settleBy = null,
   onSettleBy,
@@ -38,10 +38,8 @@ export function GroupSettingsSheet({
   onSave: (groupId: string, body: UpdateSplitGroupRequest) => Promise<void>;
   onDelete: (groupId: string) => Promise<void>;
   onLeave: (groupId: string) => Promise<void>;
-  /** "That's me": take over a placeholder person in this group. */
-  onClaim: (groupId: string, placeholderUserId: string, name: string) => Promise<void>;
-  /** Whether you may claim this person: no email, or your own. */
-  canClaim: (m: { userId: string; email?: string | null }) => boolean;
+  /** Share the personal invite for someone who hasn't joined. */
+  onInvitePerson: (groupId: string, userId: string, name: string) => Promise<void>;
   /** The group page's quick actions, repeated here. Each closes settings first. */
   actions?: Array<{ id: string; label: string; icon: React.ReactNode; color?: string; detail?: string; onClick: () => void }>;
   /** "Settle up by" date for this group (local only), and its setter. */
@@ -100,7 +98,7 @@ export function GroupSettingsSheet({
 
   const emoji = TYPES.find((t) => t.id === type)?.emoji ?? "📋";
   const members = group?.members ?? [];
-  const placeholders = members.filter((m) => canClaim(m));
+  const placeholders = members.filter((m) => m.userId.startsWith("frn_"));
 
   return (
     <AnimatePresence>
@@ -236,19 +234,19 @@ export function GroupSettingsSheet({
                   <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0">
                     <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[17px]">{m.displayName}</span>
-                      {placeholder && <span className="block text-[13px] text-[var(--sw-muted)]">{m.email ?? "No account yet"}</span>}
+                      <span className="block truncate text-[17px]">
+                        {m.displayName}
+                        {placeholder && <NotJoinedPill />}
+                      </span>
+                      {placeholder && m.email && <span className="block text-[13px] text-[var(--sw-muted)]">{m.email}</span>}
                     </span>
-                    {canClaim(m) && (
+                    {placeholder && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          onClose();
-                          await onClaim(group.id, m.userId, m.displayName);
-                        }}
+                        onClick={() => void onInvitePerson(group.id, m.userId, m.displayName)}
                         className="rounded-full bg-[var(--sw-tint)] px-3 py-1.5 text-[13px] font-bold text-[var(--sw-pos)]"
                       >
-                        That&rsquo;s me
+                        Invite
                       </button>
                     )}
                   </div>
@@ -257,7 +255,7 @@ export function GroupSettingsSheet({
             </div>
             {placeholders.length > 0 && (
               <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
-                Claiming someone added by name moves their expenses and payments to you.
+                People marked Not joined were added by name. Send each one their invite: opening it makes them that person, with everything they paid and owe.
               </p>
             )}
 

@@ -446,11 +446,23 @@ export interface SplitClaimablePerson {
 export interface SplitInvitePreview {
   group: { id: string; name: string; type: SplitGroupType; memberCount: number };
   alreadyMember: boolean;
+  /** Placeholders carrying your email: joining makes you them automatically. */
   claimable: SplitClaimablePerson[];
+  /** A personal invite: joining makes you this person. */
+  person?: { userId: string; displayName: string; invitedBy: string | null } | null;
+  /** A personal invite someone already used. */
+  used?: boolean;
+}
+
+/** A personal invite link for one person who hasn't joined yet. */
+export interface SplitPersonInvite {
+  code: string;
+  userId: string;
+  displayName: string;
 }
 
 export interface JoinSplitInviteRequest {
-  /** "I'm this person": take over a placeholder's history instead of joining as someone new. */
+  /** Ignored unless the placeholder carries your email: people are claimed through their personal invite. */
   claimUserId?: string | null;
 }
 

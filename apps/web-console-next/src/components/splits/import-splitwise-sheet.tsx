@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, FileSpreadsheet, RefreshCw, Upload, UserPlus, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, FileSpreadsheet, RefreshCw, Share2, Upload, UserPlus, UserRound, Users } from "lucide-react";
 import type {
   SplitGroupType,
   SplitwiseImportMapping,
@@ -54,6 +54,7 @@ export function ImportSplitwiseSheet({
   onPreview,
   onImport,
   onDone,
+  onInvitePerson,
 }: {
   open: boolean;
   onClose: () => void;
@@ -68,6 +69,8 @@ export function ImportSplitwiseSheet({
     mapping: Record<string, SplitwiseImportMapping>;
   }) => Promise<SplitwiseImportResult>;
   onDone: (result: SplitwiseImportResult) => void;
+  /** Share the personal invite for someone brought in by name. */
+  onInvitePerson: (groupId: string, userId: string, name: string) => Promise<void>;
 }) {
   const [csv, setCsv] = React.useState("");
   const [fileName, setFileName] = React.useState("");
@@ -80,6 +83,8 @@ export function ImportSplitwiseSheet({
   const [dragging, setDragging] = React.useState(false);
   const [showSkipped, setShowSkipped] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState<SplitwiseImportResult | null>(null);
+  const [shared, setShared] = React.useState<Set<string>>(new Set());
 
   React.useEffect(() => {
     if (!open) return;
@@ -92,6 +97,8 @@ export function ImportSplitwiseSheet({
     setEmails({});
     setShowSkipped(false);
     setError(null);
+    setDone(null);
+    setShared(new Set());
   }, [open]);
 
   const readFile = async (file: File) => {
@@ -150,7 +157,9 @@ export function ImportSplitwiseSheet({
       }
       const result = await onImport({ csv, groupName: groupName.trim() || "Imported from Splitwise", groupType, mapping });
       onDone(result);
-      onClose();
+      // Everyone brought in by name gets their own invite link next.
+      if (result.group.members.some((m) => m.userId.startsWith("frn_"))) setDone(result);
+      else onClose();
     } catch (err) {
       setError(apiMessage(err, "The import failed. Nothing was saved."));
     } finally {
@@ -179,17 +188,57 @@ export function ImportSplitwiseSheet({
             <button
               type="button"
               aria-label="Back"
-              onClick={() => (preview && !busy ? setPreview(null) : onClose())}
+              onClick={() => (done ? onClose() : preview && !busy ? setPreview(null) : onClose())}
               className={ROUND_BTN}
             >
               <ChevronLeft className="h-6 w-6" />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Import from Splitwise</h2>
-            <span className="text-[13px] font-bold text-[var(--sw-muted)]">{preview ? "2 of 2" : "1 of 2"}</span>
+            <span className="text-[13px] font-bold text-[var(--sw-muted)]">{done ? "Invite" : preview ? "2 of 2" : "1 of 2"}</span>
           </header>
 
           <div className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6">
-            {!preview ? (
+            {done ? (
+              <>
+                <div className="flex flex-col items-center text-center">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+                    <Check className="h-10 w-10" />
+                  </span>
+                  <h3 className="mt-4 text-[26px] font-bold leading-tight">Imported. Now invite everyone</h3>
+                  <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
+                    Each person gets their own link. Opening it makes them that person here, with everything they paid and owe.
+                  </p>
+                </div>
+                <p className="px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Not joined yet</p>
+                <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+                  {done.group.members
+                    .filter((m) => m.userId.startsWith("frn_"))
+                    .map((m) => (
+                      <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
+                        <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
+                        <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onInvitePerson(done.group.id, m.userId, m.displayName);
+                            setShared((prev) => new Set(prev).add(m.userId));
+                          }}
+                          className={cn(
+                            "flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold",
+                            shared.has(m.userId) ? "bg-[var(--sw-bg)] text-[var(--sw-muted)]" : "bg-[var(--sw-teal)] text-white",
+                          )}
+                        >
+                          <Share2 className="h-4 w-4" />
+                          {shared.has(m.userId) ? "Share again" : "Share invite"}
+                        </button>
+                      </div>
+                    ))}
+                </div>
+                <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
+                  You can also do this later from the group&rsquo;s members.
+                </p>
+              </>
+            ) : !preview ? (
               <>
                 <div className="flex flex-col items-center text-center">
                   <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-tint)] text-[var(--sw-pos)]">
@@ -451,7 +500,18 @@ export function ImportSplitwiseSheet({
             {error && <p className="px-1 pt-4 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
           </div>
 
-          {preview && (
+          {done && (
+            <footer className="shrink-0 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+              >
+                Done
+              </button>
+            </footer>
+          )}
+          {preview && !done && (
             <footer className="shrink-0 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
               <div className="mx-auto max-w-[560px]">
                 {problem && <p className="pb-2 text-center text-[13px] font-bold text-[var(--sw-neg)]">{problem}</p>}
