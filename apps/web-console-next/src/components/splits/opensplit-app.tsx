@@ -658,16 +658,33 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const sig = JSON.stringify(onceArgs);
     if (pendingAdds.current.has(sig)) return; // a double tap: already saving this one
     const pending = optimisticExpense(payload, `pending-${Date.now().toString(36)}`);
-    pendingAdds.current.add(sig);
     showExpenseNow(pending);
     try {
       navigator.vibrate?.(10);
     } catch {
       // vibration unsupported
     }
+    saveNewExpense(pending.id, onceArgs);
+  };
+
+  /** Send a new expense whose row is already on screen. A failure keeps the row with Retry. */
+  const saveNewExpense = (
+    pendingId: string,
+    onceArgs: { payload: CreateSplitExpenseRequest; recurring?: { cadence: RecurringCadence; nextRunDate: string } | null | undefined; billId?: string | null | undefined },
+  ) => {
+    const { payload, recurring, billId } = onceArgs;
+    const sig = JSON.stringify(onceArgs);
+    if (pendingAdds.current.has(sig)) return;
+    pendingAdds.current.add(sig);
+    setFailedAdds((m) => {
+      if (!m.has(pendingId)) return m;
+      const n = new Map(m);
+      n.delete(pendingId);
+      return n;
+    });
     void once("addExpense", onceArgs, async (idempotencyKey) => {
       const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
-      replaceExpense(pending.id, created.expense);
+      replaceExpense(pendingId, created.expense);
       showToast(`Added "${payload.description}"`);
       const after: Promise<unknown>[] = [];
       if (billId) {
@@ -700,19 +717,25 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       return created;
     })
       .catch((err: unknown) => {
-        // Roll back: take the row out and reopen the sheet with the entry and the reason.
-        replaceExpense(pending.id, null);
-        const reason = errText(err, "Could not save the expense. Try again.");
-        showError(`"${payload.description}" was not saved. ${reason}`);
-        setRetryError(reason);
-        setCopyingExpense(pending);
-        setAddExpenseOpen(true);
+        // Keep the row, marked Not saved, with Retry. once() reuses the key, so a retry can't save twice.
+        setFailedAdds((m) => new Map(m).set(pendingId, { args: onceArgs, reason: errText(err, "Could not save.") }));
       })
       .finally(() => pendingAdds.current.delete(sig));
   };
 
+  const [failedAdds, setFailedAdds] = React.useState(
+    new Map<string, { args: Parameters<typeof saveNewExpense>[1]; reason: string }>(),
+  );
+  const discardFailedAdd = (pendingId: string) => {
+    replaceExpense(pendingId, null);
+    setFailedAdds((m) => {
+      const n = new Map(m);
+      n.delete(pendingId);
+      return n;
+    });
+  };
+
   const pendingAdds = React.useRef(new Set<string>());
-  const [retryError, setRetryError] = React.useState<string | null>(null);
 
   /** The row a new expense shows while it saves; the server's row replaces it. */
   const optimisticExpense = (payload: CreateSplitExpenseRequest, id: string): SplitExpense => {
@@ -2550,7 +2573,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           type="button"
                           onClick={() => !exp.id.startsWith("pending-") && setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
                           aria-busy={exp.id.startsWith("pending-") || undefined}
-                          className={cn(exp.id.startsWith("pending-") && "opacity-60", "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2")}
+                          className={cn(exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && "opacity-60", "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2")}
                         >
                           <div className="w-9 shrink-0 text-center leading-tight text-[var(--sw-muted)]">
                             <div className="text-[13px] capitalize">{month.toLowerCase()}</div>
@@ -2563,8 +2586,35 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               {actorPaid === 0 && actorOwed === 0
                                 ? "You were not involved"
                                 : `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)}`}
-                              {exp.id.startsWith("pending-") && " · Saving…"}
+                              {exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && " · Saving…"}
                             </p>
+                            {failedAdds.has(exp.id) && (
+                              <p className="flex items-center gap-3 text-[13px] text-[var(--sw-neg)]">
+                                <span className="truncate">Not saved · {failedAdds.get(exp.id)!.reason}</span>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    saveNewExpense(exp.id, failedAdds.get(exp.id)!.args);
+                                  }}
+                                  className="shrink-0 font-bold text-[var(--sw-pos)] underline"
+                                >
+                                  Retry
+                                </span>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    discardFailedAdd(exp.id);
+                                  }}
+                                  className="shrink-0 text-[var(--sw-muted)] underline"
+                                >
+                                  Discard
+                                </span>
+                              </p>
+                            )}
                             {groupName && (
                               <span className="mt-0.5 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[13px] text-[var(--sw-fg-2)]">
                                 {groupName}
@@ -3049,7 +3099,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setAddExpenseOpen(false);
           setEditingExpense(null);
           setCopyingExpense(null);
-          setRetryError(null);
           setBillToSplit(null);
           setScanOnOpen(false);
           setSharedFile(null);
@@ -3063,7 +3112,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         actorName={actorName}
         allParticipants={allParticipants}
         onSubmit={handleCreateExpense}
-        retryError={retryError}
         startBill={billToSplit}
         startWithScan={scanOnOpen}
         sharedFile={sharedFile}

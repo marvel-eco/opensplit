@@ -64,8 +64,6 @@ interface AddExpenseSheetProps {
   defaultEventId?: string | null;
   /** Make a new event in a group and return it. */
   onCreateEvent?: (groupId: string, name: string) => Promise<SplitEvent>;
-  /** Reopened after a background save failed: keep the entry's date and show why. */
-  retryError?: string | null;
 }
 
 
@@ -87,7 +85,6 @@ export function AddExpenseSheet({
   events = [],
   defaultEventId = null,
   onCreateEvent,
-  retryError = null,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
   // Re-create an edited expense's split: equal when every share matches, exact otherwise.
@@ -193,14 +190,13 @@ export function AddExpenseSheet({
       setCurrency(e.currency);
       setCategory(e.category);
       setPaidByUserId(e.paidByUserId);
-      setExpenseDate(editExpense || retryError ? e.expenseDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
+      setExpenseDate(editExpense ? e.expenseDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
       setNotes(e.notes ?? "");
       setReceiptUrl(e.receiptUrl ?? "");
       setMultiPay(e.payers.length > 1);
       setPayMap(Object.fromEntries(e.payers.map((p) => [p.userId, (p.paidCents / 100).toFixed(2)])));
       setIsRecurring(false);
       applyPrefillSplit(e);
-      if (retryError) setError(retryError);
       return;
     }
     prefillRef.current = null;

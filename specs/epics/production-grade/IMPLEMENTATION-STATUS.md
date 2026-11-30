@@ -44,8 +44,9 @@ setting, awaiting the owner).
 PG-3 instant save: tapping Save on a new expense closes the sheet at once and
 puts the row at the top marked "Saving…" (shares worked out on the phone);
 the server's row replaces it. Linking a receipt and setting up repeating run
-after the save, side by side. If the save fails the row goes, an error says
-why, and the sheet reopens with the entry. `once()` still keys the write, and
+after the save, side by side. If the save fails the row stays, marked
+"Not saved" with the reason, Retry and Discard. `once()` still keys the
+write (a retry reuses the key, so it can't save twice), and
 the same entry tapped twice adds one row. Edits still wait for the server.
 
 ## PG-4 as built
