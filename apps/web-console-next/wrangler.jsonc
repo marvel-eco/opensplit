@@ -19,6 +19,6 @@
     "CONSOLE_STORAGE_PREFIX": "opensplit.next",
     "CONSOLE_SALES_EMAIL": "sales@sourceplane.ai",
     // Custom domains whose name doesn't say the environment.
-    "CONSOLE_DOMAIN_ENVIRONMENTS": "spliteco.live=prod"
+    "CONSOLE_DOMAIN_ENVIRONMENTS": "spliteco.live=prod,spliteco.app=prod,www.spliteco.app=prod"
   }
 }
