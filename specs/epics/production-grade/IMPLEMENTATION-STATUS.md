@@ -4,8 +4,8 @@
 |---|-----------|-------|----|
 | PG-1 | Double taps | done | #36 |
 | PG-2 | Notifications | done | #37 |
-| PG-3 | Snappier | in review | #38 |
-| PG-4 | Group creation | planned | |
+| PG-3 | Snappier | done | #38, #40, #41, #43 |
+| PG-4 | Group creation | in review | this PR |
 | PG-5 | Launch and install | planned | |
 | PG-6 | Production pass | planned | |
 
@@ -33,3 +33,16 @@
 - Notifications and Web Push run after the response (`ctx.waitUntil`).
 - Console: a created group or expense shows from the save response; deletes
   leave the list immediately; the other lists refresh in the background.
+
+PG-3 follow-ups (#40, #41, #43): Server-Timing showed ~0.3-1.6s per D1 round
+trip from the worker's region (cf-placement: local, Smart Placement did not
+move it). The group list and balances now load in one D1 batch each; the
+membership check is cached 60s per isolate. Groups ~2.9s -> ~0.3-1.7s,
+balances ~3.5-5.4s -> ~1.4s. Remaining: D1 read replication (an account
+setting, awaiting the owner).
+
+## PG-4 as built
+- New group: an "Add friends" list (search past six) to tick people you
+  already split with; "Someone new" rows stay for names and emails.
+- After creating, everyone added by name gets a Share invite button with
+  their personal link (PR #35's person invites); Done closes.
