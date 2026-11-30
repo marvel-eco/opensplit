@@ -300,5 +300,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco personal invites — split_person_invites: a code that joins a group as one named person",
     },
+    {
+      id: "330_opensplit_idempotency",
+      context: "projects",
+      path: "330_opensplit_idempotency/up.sql",
+      checksum:
+        "6fa1e4686063fd004cb3cbd4560c0658356d3d077ca3e4e6e580d6242b3d9a36",
+      description:
+        "SplitEco idempotent writes — split_idempotency replays a write's first response for a repeated Idempotency-Key (24h)",
+    },
   ],
 };

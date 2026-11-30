@@ -55,6 +55,7 @@ import {
 } from "./splitwise-csv.js";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { adminAnalytics, isAdmin } from "./admin-analytics.js";
+import { withIdempotency } from "./idempotency.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
 import {
@@ -689,6 +690,19 @@ export function isSplitsPath(pathname: string): boolean {
 }
 
 export async function handleSplitsRoute(
+  request: Request,
+  env: Env,
+  requestId: string,
+  actor: ActorContext,
+): Promise<Response> {
+  // Writes with an Idempotency-Key run once per person and key.
+  if (env.PLATFORM_DB && request.headers.has("idempotency-key") && SPLITS_PREFIX_RE.test(new URL(request.url).pathname)) {
+    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor));
+  }
+  return routeSplits(request, env, requestId, actor);
+}
+
+async function routeSplits(
   request: Request,
   env: Env,
   requestId: string,

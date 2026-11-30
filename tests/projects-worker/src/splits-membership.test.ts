@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events", "320_opensplit_person_invites"]) {
+  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events", "320_opensplit_person_invites", "330_opensplit_idempotency"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -732,5 +732,38 @@ describe("SplitEco: names come from people's profiles", () => {
     await db.prepare(`UPDATE split_group_members SET org_id = 'other-org' WHERE user_id = ?`).bind(asha).run();
     const friends = (await call(db, "GET", "/balances")).data.friends;
     expect(friends.find((f: { userId: string }) => f.userId === asha).displayName).toBe("Asha");
+  });
+});
+
+describe("SplitEco: idempotent writes", () => {
+  async function post(db: D1Database, key: string | null, body: unknown) {
+    const res = await handleSplitsRoute(
+      new Request(`https://api.test/v1/organizations/${ORG}/splits/expenses`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-actor-email": "me@example.com", ...(key ? { "idempotency-key": key } : {}) },
+        body: JSON.stringify(body),
+      }),
+      env(db),
+      "req_test",
+      { subjectId: ME, subjectType: "user" },
+    );
+    return { status: res.status, replayed: res.headers.get("idempotent-replayed"), data: ((await res.json()) as { data?: any }).data }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
+
+  it("adds one expense for a double tap or a retry with the same key, even at the same moment", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Flat" })).data.group;
+    const body = { groupId: g.id, description: "Milk", amountCents: 500, currency: "INR", splitMethod: "equal", paidByUserId: ME, participants: [{ userId: ME }] };
+    const [a, b] = await Promise.all([post(db, "draft-abc12345", body), post(db, "draft-abc12345", body)]);
+    const c = await post(db, "draft-abc12345", body);
+    expect([a.status, b.status, c.status]).toEqual([201, 201, 201]);
+    expect(new Set([a.data.expense.id, b.data.expense.id, c.data.expense.id]).size).toBe(1);
+    expect(c.replayed).toBe("true");
+    expect((await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toHaveLength(1);
+
+    // A new key (or none) is a new expense.
+    await post(db, "draft-other999", body);
+    await post(db, null, body);
+    expect((await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toHaveLength(3);
   });
 });

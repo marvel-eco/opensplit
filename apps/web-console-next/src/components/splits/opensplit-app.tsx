@@ -105,6 +105,7 @@ import { resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
+import { once } from "@/lib/once";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -589,11 +590,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [groups, actorUserId, actorName, balancesQuery.data]);
 
   const handleCreateGroup = async (payload: CreateSplitGroupRequest) => {
-    const res = await client.splits.createGroup(orgId, payload);
-    await invalidateAll();
-    setSelectedGroupId(res.group.id);
-    setActiveTab("group");
-    showToast(`Created "${res.group.name}"`);
+    await once("createGroup", payload, async (idempotencyKey) => {
+      const res = await client.splits.createGroup(orgId, payload, { idempotencyKey });
+      await invalidateAll();
+      setSelectedGroupId(res.group.id);
+      setActiveTab("group");
+      showToast(`Created "${res.group.name}"`);
+    });
   };
 
   const handleCreateExpense = async (
@@ -604,37 +607,45 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     if (editingExpense) {
       const { groupId: _groupId, ...rest } = payload;
       void _groupId;
-      await client.splits.updateExpense(orgId, editingExpense.id, rest);
+      await once(`updateExpense:${editingExpense.id}`, rest, (idempotencyKey) =>
+        client.splits.updateExpense(orgId, editingExpense.id, rest, { idempotencyKey }),
+      );
       await invalidateAll();
       setDetailExpense(null);
       showToast(`Updated "${payload.description}"`);
       return;
     }
-    const created = await client.splits.createExpense(orgId, payload);
-    if (billId) {
-      try {
-        await client.splits.linkBill(orgId, billId, created.expense.id);
-      } catch {
-        // the expense is saved; the receipt just stays in Bills
+    await once("addExpense", { payload, recurring, billId }, async (idempotencyKey) => {
+      const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
+      if (billId) {
+        try {
+          await client.splits.linkBill(orgId, billId, created.expense.id);
+        } catch {
+          // the expense is saved; the receipt just stays in Bills
+        }
+        void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
       }
-      void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
-    }
-    if (recurring) {
-      await client.splits.createRecurring(orgId, {
-        groupId: payload.groupId ?? null,
-        description: payload.description,
-        cadence: recurring.cadence,
-        nextRunDate: recurring.nextRunDate,
-        expenseTemplate: payload,
-      });
-    }
-    await invalidateAll();
-    try {
-      navigator.vibrate?.(10);
-    } catch {
-      // vibration unsupported
-    }
-    showToast(`Added "${payload.description}"`);
+      if (recurring) {
+        await client.splits.createRecurring(
+          orgId,
+          {
+          groupId: payload.groupId ?? null,
+          description: payload.description,
+          cadence: recurring.cadence,
+          nextRunDate: recurring.nextRunDate,
+          expenseTemplate: payload,
+          },
+          { idempotencyKey: `${idempotencyKey}-recurring` },
+        );
+      }
+      await invalidateAll();
+      try {
+        navigator.vibrate?.(10);
+      } catch {
+        // vibration unsupported
+      }
+      showToast(`Added "${payload.description}"`);
+    });
   };
 
   const handleDeletePayment = async (settlementId: string) => {
@@ -725,9 +736,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleSettleUp = async (payload: CreateSplitSettlementRequest) => {
-    await client.splits.createSettlement(orgId, payload);
-    await invalidateAll();
-    showToast("Payment recorded");
+    await once("createSettlement", payload, async (idempotencyKey) => {
+      await client.splits.createSettlement(orgId, payload, { idempotencyKey });
+      await invalidateAll();
+      showToast("Payment recorded");
+    });
   };
 
   const handleDeleteExpense = async (expenseId: string) => {
@@ -743,7 +756,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleAddComment = async (expenseId: string, body: string) => {
-    await client.splits.addComment(orgId, expenseId, { body, authorName: actorName });
+    await once(`comment:${expenseId}`, body, (idempotencyKey) =>
+      client.splits.addComment(orgId, expenseId, { body, authorName: actorName }, { idempotencyKey }),
+    );
     await queryClient.invalidateQueries({ queryKey: qk.splitComments(orgId, expenseId) });
     await queryClient.invalidateQueries({ queryKey: qk.splitActivity(orgId) });
   };
@@ -802,7 +817,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const joinFromSheet = async (code: string, claimUserId: string | null) => {
-    const res = await client.splits.joinInvite(orgId, code, claimUserId);
+    const res = await once("join", code, (idempotencyKey) => client.splits.joinInvite(orgId, code, claimUserId, { idempotencyKey }));
     setJoinOpen(false);
     setJoinCode(null);
     await invalidateAll();
@@ -1038,7 +1053,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     // A real SplitEco user gets an in-app reminder; placeholders fall back to sharing a message.
     if (userId && !userId.startsWith("frn_")) {
       try {
-        const r = await client.splits.sendReminder(orgId, { toUserId: userId, groupId: groupId ?? null, amountCents, currency });
+        const remind = { toUserId: userId, groupId: groupId ?? null, amountCents, currency };
+        const r = await once("remind", remind, (idempotencyKey) => client.splits.sendReminder(orgId, remind, { idempotencyKey }));
         if (r.sent) {
           showToast(`Reminder sent to ${name}`);
           return;
@@ -3859,7 +3875,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onBack={() => setOpenPaymentId(null)}
         onDelete={(id) => void handleDeletePayment(id)}
         onComment={async (id, text) => {
-          await client.splits.addSettlementComment(orgId, id, { body: text, authorName: actorName });
+          await once(`paymentComment:${id}`, text, (idempotencyKey) =>
+            client.splits.addSettlementComment(orgId, id, { body: text, authorName: actorName }, { idempotencyKey }),
+          );
           await queryClient.invalidateQueries({ queryKey: ["splitSettlementComments", orgId, id] });
         }}
       />
