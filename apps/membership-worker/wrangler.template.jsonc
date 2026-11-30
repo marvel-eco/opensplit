@@ -6,6 +6,9 @@
   "name": "opensplit-membership-worker",
   "compatibility_date": "2025-05-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Run next to the D1 database: every request makes several sequential
+  // queries, and each one otherwise crosses the world.
+  "placement": { "mode": "smart" },
   "main": "src/index.ts",
   "minify": false,
   "vars": {

@@ -29,6 +29,8 @@ const ALLOWED_HEADERS = [
 
 const EXPOSED_HEADERS = [
   "x-request-id",
+  // Phase timings, so the console (and anyone debugging) can see where a slow request went.
+  "server-timing",
 ].join(", ");
 
 const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS";

@@ -38,7 +38,7 @@ const ORG_PROJECT_ID_RE = /^\/v1\/organizations\/([^/]+)\/projects\/([^/]+)$/;
 const ORG_PROJECT_ENVIRONMENTS_RE = /^\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/environments$/;
 const ORG_PROJECT_ENVIRONMENT_ID_RE = /^\/v1\/organizations\/([^/]+)\/projects\/([^/]+)\/environments\/([^/]+)$/;
 
-export async function route(request: Request, env: Env): Promise<Response> {
+export async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const requestId = resolveRequestId(request);
 
@@ -59,7 +59,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
       if (!actor) {
         return errorResponse("unauthenticated", "Authentication required", 401, requestId);
       }
-      return handleSplitsRoute(request, env, requestId, actor);
+      return handleSplitsRoute(request, env, requestId, actor, ctx);
     }
 
     const envIdMatch = url.pathname.match(ORG_PROJECT_ENVIRONMENT_ID_RE);

@@ -6,6 +6,9 @@
   "name": "opensplit-projects-worker",
   "compatibility_date": "2025-05-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Run next to the D1 database: every request makes several sequential
+  // queries, and each one otherwise crosses the world.
+  "placement": { "mode": "smart" },
   "main": "src/index.ts",
   "minify": false,
   // ANTHROPIC_API_KEY (splits scan) is a runtime secret pushed at deploy from
