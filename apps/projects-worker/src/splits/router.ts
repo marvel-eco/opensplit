@@ -708,9 +708,64 @@ export async function handleSplitsRoute(
   const background: Background = ctx ? (work) => ctx.waitUntil(work) : null;
   // Writes with an Idempotency-Key run once per person and key.
   if (env.PLATFORM_DB && request.headers.has("idempotency-key") && SPLITS_PREFIX_RE.test(new URL(request.url).pathname)) {
-    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor, background));
+    const timing: SplitsTiming = { queries: 0, ms: 0, authMs: 0 };
+    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor, background, timing));
   }
-  return routeSplits(request, env, requestId, actor, background);
+  const started = Date.now();
+  const timing: SplitsTiming = { queries: 0, ms: 0, authMs: 0 };
+  const res = await routeSplits(request, env, requestId, actor, background, timing);
+  return withSplitsTiming(res, started, timing);
+}
+
+// ── Server-Timing: where a splits request spends its time ─────────────────
+// Per request: auth (membership check), D1 query count and time. Requests in
+// one isolate can interleave, so the numbers live on the request's db wrapper.
+interface SplitsTiming {
+  queries: number;
+  ms: number;
+  authMs: number;
+}
+
+function timedDb(db: D1Database, t: SplitsTiming): D1Database {
+  const timeIt = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    const s = Date.now();
+    try {
+      return await fn();
+    } finally {
+      t.queries += 1;
+      t.ms += Date.now() - s;
+    }
+  };
+  const wrapStmt = (stmt: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(stmt, {
+      get(target, prop, recv) {
+        if (prop === "bind") return (...args: unknown[]) => wrapStmt(target.bind(...args));
+        if (prop === "all" || prop === "first" || prop === "run" || prop === "raw") {
+          return (...args: unknown[]) => timeIt(() => (target[prop] as (...a: unknown[]) => Promise<unknown>)(...args));
+        }
+        return Reflect.get(target, prop, recv);
+      },
+    });
+  const wrapped = new Proxy(db, {
+    get(target, prop, recv) {
+      if (prop === "prepare") return (sql: string) => wrapStmt(target.prepare(sql));
+      if (prop === "batch") return (list: D1PreparedStatement[]) => timeIt(() => target.batch(list));
+      return Reflect.get(target, prop, recv);
+    },
+  });
+  return wrapped;
+}
+
+function withSplitsTiming(res: Response, started: number, t: SplitsTiming): Response {
+  const header = `splits_auth;dur=${t.authMs}, splits_db;dur=${t.ms};desc="${t.queries} queries", splits_total;dur=${Date.now() - started}`;
+  try {
+    res.headers.append("Server-Timing", header);
+    return res;
+  } catch {
+    const out = new Response(res.body, res);
+    out.headers.append("Server-Timing", header);
+    return out;
+  }
 }
 
 async function routeSplits(
@@ -719,6 +774,7 @@ async function routeSplits(
   requestId: string,
   actor: ActorContext,
   background: Background,
+  timing: SplitsTiming,
 ): Promise<Response> {
   const afterOk = (res: Response, fn: (data: Record<string, any>) => Promise<void>) => afterOkWith(background, res, fn); // eslint-disable-line @typescript-eslint/no-explicit-any
   const url = new URL(request.url);
@@ -734,10 +790,12 @@ async function routeSplits(
     return errorResponse("not_found", "Organization not found", 404, requestId);
   }
 
+  const t0 = Date.now();
   const denied = await verifyOrgAccess(env, actor, homeOrg, requestId);
+  timing.authMs = Date.now() - t0;
   if (denied) return denied;
 
-  const db = env.PLATFORM_DB!;
+  const db = timedDb(env.PLATFORM_DB!, timing);
   configurePush(env.VAPID_PRIVATE_KEY, env.PUSH_SUBJECT);
   // A group someone else made lives in their org. Joining it makes you a
   // member there; requests about that group run in the group's org.
