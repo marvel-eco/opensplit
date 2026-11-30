@@ -476,6 +476,92 @@ async function verifyOrgAccess(
   return null;
 }
 
+/** Groups in other orgs that `userId` belongs to (joined through an invite). */
+async function sharedGroupIds(db: D1Database, homeOrg: string, userId: string): Promise<string[]> {
+  const res = await db
+    .prepare(
+      `SELECT g.id FROM split_group_members m JOIN split_groups g ON g.id = m.group_id
+       WHERE m.user_id = ? AND g.org_id != ? AND g.archived_at IS NULL LIMIT 90`,
+    )
+    .bind(userId, homeOrg)
+    .all<{ id: string }>();
+  return (res.results ?? []).map((r) => r.id);
+}
+
+/** `(org_id = ? OR <col> IN (…))` and its binds: your org plus the shared groups. */
+function scoped(orgUuid: string, shared: string[], col = "group_id", orgCol = "org_id"): { sql: string; binds: string[] } {
+  if (shared.length === 0) return { sql: `${orgCol} = ?`, binds: [orgUuid] };
+  return { sql: `(${orgCol} = ? OR ${col} IN (${shared.map(() => "?").join(", ")}))`, binds: [orgUuid, ...shared] };
+}
+
+const ENTITY_TABLE: Array<[RegExp, string]> = [
+  [/^\/expenses\/([^/]+)/, "split_expenses"],
+  [/^\/settlements\/([^/]+)/, "split_settlements"],
+  [/^\/events\/([^/]+)/, "split_events"],
+  [/^\/recurring\/([^/]+)/, "split_recurring_rules"],
+];
+
+/**
+ * The org a request should run in when it is about a group in someone else's
+ * org that the caller is a member of (or an invite code for one). Null means
+ * the caller's own org.
+ */
+async function resolveSharedOrg(
+  request: Request,
+  url: URL,
+  subPath: string,
+  db: D1Database,
+  homeOrg: string,
+  userId: string,
+): Promise<string | null> {
+  const invite = subPath.match(/^\/invites\/([^/]+)(?:\/join)?$/);
+  if (invite) {
+    const row = await db
+      .prepare(`SELECT org_id FROM split_groups WHERE invite_code = ? AND archived_at IS NULL`)
+      .bind(normalizeInviteCode(decodeURIComponent(invite[1]!)))
+      .first<{ org_id: string }>();
+    return row && row.org_id !== homeOrg ? row.org_id : null;
+  }
+
+  let groupId: string | null = subPath.match(/^\/groups\/([^/]+)/)?.[1] ?? null;
+  if (!groupId) {
+    for (const [re, table] of ENTITY_TABLE) {
+      const id = subPath.match(re)?.[1];
+      if (!id) continue;
+      const row = await db
+        .prepare(`SELECT org_id, group_id FROM ${table} WHERE id = ?`)
+        .bind(decodeURIComponent(id))
+        .first<{ org_id: string; group_id: string | null }>();
+      if (!row || row.org_id === homeOrg) return null;
+      groupId = row.group_id;
+      break;
+    }
+  }
+  if (!groupId) groupId = url.searchParams.get("groupId");
+  if (!groupId && request.method === "POST" && ["/expenses", "/settlements", "/recurring", "/reminders"].includes(subPath)) {
+    try {
+      const body = (await request.clone().json()) as { groupId?: unknown };
+      if (typeof body?.groupId === "string") groupId = body.groupId;
+    } catch {
+      /* the handler reports bad JSON */
+    }
+  }
+  if (!groupId) return null;
+  const row = await db
+    .prepare(
+      `SELECT g.org_id FROM split_groups g JOIN split_group_members m ON m.group_id = g.id
+       WHERE g.id = ? AND m.user_id = ?`,
+    )
+    .bind(groupId, userId)
+    .first<{ org_id: string }>();
+  return row && row.org_id !== homeOrg ? row.org_id : null;
+}
+
+/** Codes are typed by people: ignore case, spaces and dashes. */
+function normalizeInviteCode(code: string): string {
+  return code.trim().toLowerCase().replace(/[\s-]+/g, "");
+}
+
 const SPLITS_PREFIX_RE = /^\/v1\/organizations\/([^/]+)\/splits(\/.*)?$/;
 
 export function isSplitsPath(pathname: string): boolean {
@@ -496,15 +582,19 @@ export async function handleSplitsRoute(
 
   const orgPublic = match[1]!;
   const subPath = match[2] ?? "";
-  const orgUuid = parseOrgPublicId(orgPublic);
-  if (!orgUuid) {
+  const homeOrg = parseOrgPublicId(orgPublic);
+  if (!homeOrg) {
     return errorResponse("not_found", "Organization not found", 404, requestId);
   }
 
-  const denied = await verifyOrgAccess(env, actor, orgUuid, requestId);
+  const denied = await verifyOrgAccess(env, actor, homeOrg, requestId);
   if (denied) return denied;
 
   const db = env.PLATFORM_DB!;
+  // A group someone else made lives in their org. Joining it makes you a
+  // member there; requests about that group run in the group's org.
+  const orgUuid = (await resolveSharedOrg(request, url, subPath, db, homeOrg, actor.subjectId)) ?? homeOrg;
+  const shared = (): Promise<string[]> => sharedGroupIds(db, homeOrg, actor.subjectId);
   const actorEmail = request.headers.get("x-actor-email") ?? null;
   const actorDisplayName = actorEmail ? actorEmail.split("@")[0]! : "You";
 
@@ -560,7 +650,7 @@ export async function handleSplitsRoute(
   // ── Groups ─────────────────────────────────────────────────────────────
   if (subPath === "/groups") {
     if (request.method === "GET") {
-      return listGroups(db, orgUuid, requestId);
+      return listGroups(db, orgUuid, await shared(), requestId);
     }
     if (request.method === "POST") {
       return afterOk(
@@ -640,6 +730,20 @@ export async function handleSplitsRoute(
     return methodNotAllowed(requestId);
   }
 
+  const inviteCodeMatch = subPath.match(/^\/groups\/([^/]+)\/invite-code$/);
+  if (inviteCodeMatch) {
+    if (request.method === "POST") {
+      // A new code turns the old link off.
+      const res = await db
+        .prepare(`UPDATE split_groups SET invite_code = ?, updated_at = ? WHERE id = ? AND org_id = ? AND archived_at IS NULL`)
+        .bind(inviteToken(), new Date().toISOString(), inviteCodeMatch[1]!, orgUuid)
+        .run();
+      if (!res.meta.changes) return errorResponse("not_found", "Group not found", 404, requestId);
+      return getGroup(db, orgUuid, inviteCodeMatch[1]!, requestId);
+    }
+    return methodNotAllowed(requestId);
+  }
+
   const groupBalancesMatch = subPath.match(/^\/groups\/([^/]+)\/balances$/);
   if (groupBalancesMatch) {
     if (request.method === "GET") {
@@ -705,7 +809,7 @@ export async function handleSplitsRoute(
   // ── Expenses ───────────────────────────────────────────────────────────
   if (subPath === "/expenses") {
     if (request.method === "GET") {
-      return listExpenses(url, db, orgUuid, requestId);
+      return listExpenses(url, db, orgUuid, await shared(), requestId);
     }
     if (request.method === "POST") {
       return afterOk(await createExpense(request, db, orgUuid, actor, requestId), (d) =>
@@ -758,14 +862,14 @@ export async function handleSplitsRoute(
   // ── Balances & Settlements ─────────────────────────────────────────────
   if (subPath === "/balances") {
     if (request.method === "GET") {
-      return getOrgBalances(db, orgUuid, actor.subjectId, requestId);
+      return getOrgBalances(db, orgUuid, actor.subjectId, await shared(), requestId);
     }
     return methodNotAllowed(requestId);
   }
 
   if (subPath === "/settlements") {
     if (request.method === "GET") {
-      return listSettlements(url, db, orgUuid, requestId);
+      return listSettlements(url, db, orgUuid, await shared(), requestId);
     }
     if (request.method === "POST") {
       return afterOk(await createSettlement(request, db, orgUuid, actor, requestId), (d) =>
@@ -801,7 +905,7 @@ export async function handleSplitsRoute(
   // ── Activity ───────────────────────────────────────────────────────────
   if (subPath === "/activity") {
     if (request.method === "GET") {
-      return listActivity(db, orgUuid, requestId);
+      return listActivity(db, orgUuid, await shared(), requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -861,17 +965,19 @@ export async function handleSplitsRoute(
 
 // ── Group Handlers ──────────────────────────────────────────────────────────
 
-async function listGroups(db: D1Database, orgUuid: string, requestId: string): Promise<Response> {
+async function listGroups(db: D1Database, orgUuid: string, shared: string[], requestId: string): Promise<Response> {
+  const g = scoped(orgUuid, shared, "id");
+  const m = scoped(orgUuid, shared);
   const [groupsRes, membersRes] = await Promise.all([
     db
       .prepare(
-        `SELECT * FROM split_groups WHERE org_id = ? AND archived_at IS NULL ORDER BY created_at DESC`,
+        `SELECT * FROM split_groups WHERE ${g.sql} AND archived_at IS NULL ORDER BY created_at DESC`,
       )
-      .bind(orgUuid)
+      .bind(...g.binds)
       .all<GroupRow>(),
     db
-      .prepare(`SELECT * FROM split_group_members WHERE org_id = ? ORDER BY joined_at ASC`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_group_members WHERE ${m.sql} ORDER BY joined_at ASC`)
+      .bind(...m.binds)
       .all<MemberRow>(),
   ]);
 
@@ -1171,7 +1277,7 @@ async function joinByInvite(
 ): Promise<Response> {
   const group = await db
     .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
-    .bind(inviteCode, orgUuid)
+    .bind(normalizeInviteCode(decodeURIComponent(inviteCode)), orgUuid)
     .first<GroupRow>();
   if (!group) {
     return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
@@ -1218,6 +1324,7 @@ async function listExpenses(
   url: URL,
   db: D1Database,
   orgUuid: string,
+  shared: string[],
   requestId: string,
 ): Promise<Response> {
   const groupId = url.searchParams.get("groupId");
@@ -1255,11 +1362,12 @@ async function listExpenses(
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else {
+    const m = scoped(orgUuid, shared);
     const res = await db
       .prepare(
-        `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+        `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
       )
-      .bind(orgUuid, limit)
+      .bind(...m.binds, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   }
@@ -1825,26 +1933,29 @@ async function getOrgBalances(
   db: D1Database,
   orgUuid: string,
   actorUserId: string,
+  shared: string[],
   requestId: string,
 ): Promise<Response> {
+  const g = scoped(orgUuid, shared, "id");
+  const m = scoped(orgUuid, shared);
   const [groupsRes, membersRes, expensesRes, settlementsRes] = await Promise.all([
     db
       .prepare(
-        `SELECT * FROM split_groups WHERE org_id = ? AND archived_at IS NULL ORDER BY created_at DESC`,
+        `SELECT * FROM split_groups WHERE ${g.sql} AND archived_at IS NULL ORDER BY created_at DESC`,
       )
-      .bind(orgUuid)
+      .bind(...g.binds)
       .all<GroupRow>(),
     db
-      .prepare(`SELECT * FROM split_group_members WHERE org_id = ?`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_group_members WHERE ${m.sql}`)
+      .bind(...m.binds)
       .all<MemberRow>(),
     db
-      .prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL`)
+      .bind(...m.binds)
       .all<ExpenseRow>(),
     db
-      .prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_settlements WHERE ${m.sql} AND deleted_at IS NULL`)
+      .bind(...m.binds)
       .all<SettlementRow>(),
   ]);
 
@@ -2006,9 +2117,11 @@ async function listSettlements(
   url: URL,
   db: D1Database,
   orgUuid: string,
+  shared: string[],
   requestId: string,
 ): Promise<Response> {
   const groupId = url.searchParams.get("groupId");
+  const m = scoped(orgUuid, shared);
   const res = groupId
     ? await db
         .prepare(
@@ -2018,9 +2131,9 @@ async function listSettlements(
         .all<SettlementRow>()
     : await db
         .prepare(
-          `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 100`,
+          `SELECT * FROM split_settlements WHERE ${m.sql} AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 100`,
         )
-        .bind(orgUuid)
+        .bind(...m.binds)
         .all<SettlementRow>();
 
   return successResponse({ settlements: (res.results ?? []).map(mapSettlement) }, requestId);
@@ -2127,22 +2240,25 @@ async function deleteSettlement(
 async function listActivity(
   db: D1Database,
   orgUuid: string,
+  shared: string[],
   requestId: string,
 ): Promise<Response> {
+  const g = scoped(orgUuid, shared, "id");
+  const m = scoped(orgUuid, shared);
   const [groupsRes, membersRes, expensesRes, settlementsRes, commentsRes] = await Promise.all([
-    db.prepare(`SELECT id, name FROM split_groups WHERE org_id = ?`).bind(orgUuid).all<{ id: string; name: string }>(),
-    db.prepare(`SELECT user_id, display_name FROM split_group_members WHERE org_id = ?`).bind(orgUuid).all<{ user_id: string; display_name: string }>(),
+    db.prepare(`SELECT id, name FROM split_groups WHERE ${g.sql}`).bind(...g.binds).all<{ id: string; name: string }>(),
+    db.prepare(`SELECT user_id, display_name FROM split_group_members WHERE ${m.sql}`).bind(...m.binds).all<{ user_id: string; display_name: string }>(),
     db
       .prepare(
-        `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
+        `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
       )
-      .bind(orgUuid)
+      .bind(...m.binds)
       .all<ExpenseRow>(),
     db
       .prepare(
-        `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 50`,
+        `SELECT * FROM split_settlements WHERE ${m.sql} AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 50`,
       )
-      .bind(orgUuid)
+      .bind(...m.binds)
       .all<SettlementRow>(),
     db
       .prepare(
@@ -3068,7 +3184,7 @@ async function previewInvite(
 ): Promise<Response> {
   const group = await db
     .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
-    .bind(inviteCode, orgUuid)
+    .bind(normalizeInviteCode(decodeURIComponent(inviteCode)), orgUuid)
     .first<GroupRow>();
   if (!group) return errorResponse("not_found", "Invite link not found or expired", 404, requestId);
   const [count, me, claimable] = await Promise.all([

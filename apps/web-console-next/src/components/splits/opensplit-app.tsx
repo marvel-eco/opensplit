@@ -98,6 +98,9 @@ import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchK
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
+import { InviteSheet } from "./invite-sheet";
+import { JoinGroupSheet } from "./join-group-sheet";
+import { parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -120,6 +123,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [showAddMember, setShowAddMember] = React.useState(false);
   const [inviteCodeInput, setInviteCodeInput] = React.useState("");
   const [showJoinInvite, setShowJoinInvite] = React.useState(false);
+  const [inviteGroupId, setInviteGroupId] = React.useState<string | null>(null);
+  const [joinOpen, setJoinOpen] = React.useState(false);
+  const [joinCode, setJoinCode] = React.useState<string | null>(null);
+  const openJoin = (code: string | null = null) => {
+    setJoinCode(code);
+    setJoinOpen(true);
+  };
+  // An invite link (`/join?code=…`) opened before or during sign-in.
+  React.useEffect(() => {
+    const code = takePendingJoin();
+    if (code) openJoin(code);
+  }, []);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [settleChoices, setSettleChoices] = React.useState<SettleUpPrefill[] | null>(null);
   const [openPaymentId, setOpenPaymentId] = React.useState<string | null>(null);
@@ -213,11 +228,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [activeTab, selectedGroupId, selectedFriendId]);
   const [listFilter, setListFilter] = React.useState<"all" | "outstanding" | "owe" | "owed">("all");
   const [importOpen, setImportOpen] = React.useState(false);
-  const [joinChoice, setJoinChoice] = React.useState<{
-    code: string;
-    name: string;
-    claimable: Array<{ userId: string; displayName: string }>;
-  } | null>(null);
   const [isPhone, setIsPhone] = React.useState(false);
   React.useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -736,44 +746,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     showToast("Added member to group");
   };
 
-  const finishJoin = async (code: string, claimUserId: string | null) => {
-    try {
-      const res = await client.splits.joinInvite(orgId, code, claimUserId);
-      setInviteCodeInput("");
-      setShowJoinInvite(false);
-      setJoinChoice(null);
-      setSelectedGroupId(res.group.id);
-      setActiveTab("group");
-      await invalidateAll();
-      showToast(claimUserId ? `Joined "${res.group.name}" — their history is now yours` : `Joined "${res.group.name}"`);
-    } catch (err) {
-      showError(errText(err, "Could not join with that code"));
-    }
-  };
 
-  const handleJoinInvite = async (e: React.FormEvent) => {
+  // The small "Join a group" boxes hand the code to the Join page, which previews it.
+  const handleJoinInvite = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = inviteCodeInput.trim();
+    const code = parseInvite(inviteCodeInput);
     if (!code) return;
-    let preview;
-    try {
-      preview = await client.splits.previewInvite(orgId, code);
-    } catch (err) {
-      showError(errText(err, "That invite code wasn't found"));
-      return;
-    }
-    if (preview.alreadyMember) {
-      setInviteCodeInput("");
-      goGroup(preview.group.id);
-      showToast(`You're already in "${preview.group.name}"`);
-      return;
-    }
-    // A placeholder with your email is claimed automatically by the server; otherwise ask.
-    if (preview.claimable.length > 0 && !preview.claimable.some((c) => c.emailMatches)) {
-      setJoinChoice({ code, name: preview.group.name, claimable: preview.claimable });
-      return;
-    }
-    await finishJoin(code, null);
+    setInviteCodeInput("");
+    setShowJoinInvite(false);
+    openJoin(code);
   };
 
   const handleClaim = async (groupId: string, placeholderUserId: string, name: string) => {
@@ -789,9 +770,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
 
-  const handleCopyInvite = async (inviteCode: string) => {
-    await navigator.clipboard.writeText(inviteCode);
-    showToast(`Copied invite code: ${inviteCode}`);
+  const handleCopyInvite = (inviteCode: string) => {
+    const g = (groupsQuery.data ?? []).find((x) => x.inviteCode === inviteCode);
+    if (g) setInviteGroupId(g.id);
+  };
+
+  const joinFromSheet = async (code: string, claimUserId: string | null) => {
+    const res = await client.splits.joinInvite(orgId, code, claimUserId);
+    setJoinOpen(false);
+    setJoinCode(null);
+    await invalidateAll();
+    goGroup(res.group.id);
+    showToast(claimUserId ? `Joined "${res.group.name}" — their history is now yours` : `Joined "${res.group.name}"`);
   };
 
   const handleExportCsv = async (groupId?: string, format: "csv" | "splitwise" = "csv") => {
@@ -1196,7 +1186,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     [
                       ["Your account", () => goTab("account")],
                       ["Create a group", () => setCreateGroupOpen(true)],
-                      ["Join with invite code", () => setShowJoinInvite(true)],
+                      ["Join a group", () => openJoin()],
                       ["Import from Splitwise", () => setImportOpen(true)],
                       ["Export as CSV", () => handleExportCsv(selectedGroupId ?? undefined)],
                       ...(selectedGroupId
@@ -1476,7 +1466,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               ))
             )}
 
-            <SideHeader label="Friends" onAdd={() => setShowJoinInvite((v) => !v)} />
+            <SideHeader label="Friends" onAdd={() => openJoin()} />
             {friends.length === 0 ? (
               <p className="px-2 py-1 text-[13px] text-[var(--sw-muted)]">You have not added any friends yet.</p>
             ) : (
@@ -1503,7 +1493,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   type="text"
                   value={inviteCodeInput}
                   onChange={(e) => setInviteCodeInput(e.target.value)}
-                  placeholder="Enter an invite code"
+                  placeholder="Invite code or link"
                   className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none focus:border-[var(--sw-teal)]"
                 />
                 <button type="submit" className={cn(SW_BTN, SW_BTN_GREY, "w-full text-[13px]")}>
@@ -1814,7 +1804,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                         className="text-[var(--sw-link)] hover:underline"
                       >
-                        copy invite code
+                        invite people
                       </button>{" "}
                       ·{" "}
                       <button
@@ -2123,7 +2113,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </AccountSection>
                 <AccountSection title="Groups">
                   <AccountRow icon={<IconTile color="#1cc29f"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
-                  <AccountRow icon={<IconTile color="#a855f7"><KeyRound className="h-5 w-5" /></IconTile>} label="Join with an invite code" onClick={() => setAccountPage("join")} />
+                  <AccountRow icon={<IconTile color="#a855f7"><KeyRound className="h-5 w-5" /></IconTile>} label="Join a group" onClick={() => openJoin()} />
                 </AccountSection>
                 <AccountSection title="Preferences">
                   <AccountRow
@@ -2700,7 +2690,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                   className="mt-3 inline-flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
                 >
-                  <Copy className="h-3.5 w-3.5" /> Invite code
+                  <UserPlus className="h-3.5 w-3.5" /> Invite
                 </button>
               </>
             ) : activeTab === "friend" && selectedFriend ? (
@@ -2778,7 +2768,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowJoinInvite((v) => !v)}
+                  onClick={() => openJoin()}
                   className="mt-2 flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
                 >
                   <Settings className="h-3.5 w-3.5" /> Join with a code
@@ -3367,8 +3357,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <UserPlus className="h-6 w-6" />
                     </span>
                     <span className="flex-1">
-                      Invite with a code
-                      <span className="block text-[15px] text-[var(--sw-muted)]">Copies &ldquo;{selectedGroup.inviteCode}&rdquo;</span>
+                      Invite with a link or code
+                      <span className="block text-[15px] text-[var(--sw-muted)]">Share a link, or read out the code</span>
                     </span>
                   </button>
                   <ul>
@@ -3661,35 +3651,30 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         <p className="px-5 py-4 text-[15px]">{confirmState?.body}</p>
       </SwModal>
 
-      <SwModal open={!!joinChoice} onClose={() => setJoinChoice(null)} title={`Joining "${joinChoice?.name ?? ""}"`} width={400}>
-        <div className="px-5 py-4 text-[15px]">
-          <p className="font-bold">Which one are you?</p>
-          <p className="mt-1 text-[13px] text-[var(--sw-muted)]">
-            These people were added by name. Pick yours and their expenses and payments become yours.
-          </p>
-          <ul className="mt-3 divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
-            {(joinChoice?.claimable ?? []).map((c) => (
-              <li key={c.userId}>
-                <button
-                  type="button"
-                  onClick={() => joinChoice && finishJoin(joinChoice.code, c.userId)}
-                  className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-[var(--sw-bg-2)]"
-                >
-                  <Avatar name={c.displayName} color="#8a8a8a" size={32} />
-                  <span className="font-bold">I&rsquo;m {c.displayName}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            onClick={() => joinChoice && finishJoin(joinChoice.code, null)}
-            className="mt-3 text-[15px] text-[var(--sw-link)] hover:underline"
-          >
-            I&rsquo;m not on this list — join as someone new
-          </button>
-        </div>
-      </SwModal>
+      <InviteSheet
+        group={(groupsQuery.data ?? []).find((x) => x.id === inviteGroupId) ?? null}
+        onClose={() => setInviteGroupId(null)}
+        onReset={async (gid) => {
+          try {
+            await client.splits.resetInviteCode(orgId, gid);
+            await invalidateAll();
+            showToast("New invite link made; the old one no longer works");
+          } catch (err) {
+            showError(errText(err, "Could not reset the invite link"));
+          }
+        }}
+      />
+      <JoinGroupSheet
+        open={joinOpen}
+        initialCode={joinCode}
+        onClose={() => setJoinOpen(false)}
+        onPreview={(code) => client.splits.previewInvite(orgId, code)}
+        onJoin={joinFromSheet}
+        onOpenGroup={(gid) => {
+          setJoinOpen(false);
+          goGroup(gid);
+        }}
+      />
 
 
 
