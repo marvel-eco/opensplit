@@ -136,7 +136,7 @@ environments:
 
   stage:
     description: The fleet, the API edge and the console, deployed on every merge to main before prod.
-    url: https://opensplit-web-console-next-stage.cookpool.workers.dev
+    url: https://stage.spliteco.app
     links:
       - { title: API, url: https://opensplit-api-edge-stage.cookpool.workers.dev }
       - { title: Health, url: https://opensplit-api-edge-stage.cookpool.workers.dev/health }
@@ -159,7 +159,7 @@ environments:
 
   prod:
     description: Where customers are. Deploys after stage converges on the same commit.
-    url: https://opensplit-web-console-next-prod.cookpool.workers.dev
+    url: https://spliteco.app
     links:
       - { title: API, url: https://opensplit-api-edge-prod.cookpool.workers.dev }
       - { title: Health, url: https://opensplit-api-edge-prod.cookpool.workers.dev/health }
