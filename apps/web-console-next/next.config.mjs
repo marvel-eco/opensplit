@@ -36,8 +36,8 @@ const nextConfig = {
     // the build deterministic across Node/ESLint flat-config quirks.
     ignoreDuringBuilds: true,
   },
-  // Security headers on every page. No full CSP yet (Next inlines scripts
-  // and styles); framing is denied with frame-ancestors, which is safe.
+  // Security headers on every page, including a CSP that limits where the app
+  // may load from and connect to.
   async headers() {
     return [
       {
@@ -47,7 +47,29 @@ const nextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              // Next and next-themes inline their bootstrap scripts.
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              // Receipts, QR codes and photos are data:/blob: URLs; profile photos may be https.
+              "img-src 'self' data: blob: https:",
+              "font-src 'self' data:",
+              // The API lives on its own host per environment.
+              "connect-src 'self' https:",
+              "media-src 'self' blob:",
+              "worker-src 'self'",
+              "manifest-src 'self'",
+              "frame-src 'none'",
+              "frame-ancestors 'none'",
+              "form-action 'self'",
+              "base-uri 'self'",
+              "object-src 'none'",
+              "upgrade-insecure-requests",
+            ].join("; "),
+          },
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
         ],
       },
