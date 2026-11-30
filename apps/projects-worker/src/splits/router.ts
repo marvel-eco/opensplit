@@ -302,19 +302,33 @@ function mapMember(row: MemberRow): SplitGroupMember {
   };
 }
 
-/** Profile names (identity_users.display_name) for real accounts, by id. */
+/** `usr_<32 hex>` (the public id) → the UUID identity_users stores. */
+function accountUuid(userId: string): string | null {
+  const m = /^usr_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i.exec(userId);
+  return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}-${m[5]}`.toLowerCase() : null;
+}
+
+/** Profile names (identity_users.display_name) for real accounts, by public id. */
 async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<string, string>> {
-  const real = [...new Set(ids)].filter((id) => id.startsWith("usr_")).slice(0, 90);
+  const byUuid = new Map<string, string>();
+  for (const id of new Set(ids)) {
+    const u = accountUuid(id);
+    if (u) byUuid.set(u, id);
+  }
+  const uuids = [...byUuid.keys()].slice(0, 90);
   const out = new Map<string, string>();
-  if (real.length === 0) return out;
+  if (uuids.length === 0) return out;
   try {
     const res = await db
-      .prepare(`SELECT id, display_name FROM identity_users WHERE id IN (${real.map(() => "?").join(",")})`)
-      .bind(...real)
+      .prepare(`SELECT id, display_name FROM identity_users WHERE lower(id) IN (${uuids.map(() => "?").join(",")})`)
+      .bind(...uuids)
       .all<{ id: string; display_name: string | null }>();
-    for (const r of res.results ?? []) if (r.display_name?.trim()) out.set(r.id, r.display_name.trim());
-  } catch {
-    /* no identity table (tests, isolated DBs): keep the stored names */
+    for (const r of res.results ?? []) {
+      const pub = byUuid.get(r.id.toLowerCase());
+      if (pub && r.display_name?.trim()) out.set(pub, r.display_name.trim());
+    }
+  } catch (err) {
+    console.warn("splits: profile names unavailable", err);
   }
   return out;
 }

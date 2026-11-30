@@ -689,23 +689,25 @@ describe("SplitEco: UPI IDs across accounts", () => {
 describe("SplitEco: names come from people's profiles", () => {
   it("shows a member's profile name instead of their email, in the group and in balances", async () => {
     const db = d1();
-    await db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name) VALUES ('usr_rahul', 'r@x.com', 'r@x.com', 'Rahul Varghese')`).run();
+    // identity_users keeps the UUID; splits rows use the public usr_<hex> id.
+    const RID = "usr_e0a0becf4d5043d2b5f757e49136e0e5";
+    await db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name) VALUES ('e0a0becf-4d50-43d2-b5f7-57e49136e0e5', 'r@x.com', 'r@x.com', 'Rahul Varghese')`).run();
     const g = (await call(db, "POST", "/groups", { name: "Flat" })).data.group;
-    const joined = await callAs(db, { id: "usr_rahul", email: "rahul.v@example.com" }, "POST", `/invites/${g.inviteCode}/join`);
+    const joined = await callAs(db, { id: RID, email: "rahul.v@example.com" }, "POST", `/invites/${g.inviteCode}/join`);
     expect(joined.status).toBe(200);
     // Stored at join, and read back, as the profile name — never "rahul.v".
     const group = (await call(db, "GET", `/groups/${g.id}`)).data.group;
-    expect(group.members.find((m: { userId: string }) => m.userId === "usr_rahul").displayName).toBe("Rahul Varghese");
+    expect(group.members.find((m: { userId: string }) => m.userId === RID).displayName).toBe("Rahul Varghese");
     // Renamed later: everyone sees the new name.
-    await db.prepare(`UPDATE identity_users SET display_name = 'Rahul V' WHERE id = 'usr_rahul'`).run();
+    await db.prepare(`UPDATE identity_users SET display_name = 'Rahul V' WHERE email = 'r@x.com'`).run();
     const groups = (await call(db, "GET", "/groups")).data.groups;
-    expect(groups[0].members.find((m: { userId: string }) => m.userId === "usr_rahul").displayName).toBe("Rahul V");
+    expect(groups[0].members.find((m: { userId: string }) => m.userId === RID).displayName).toBe("Rahul V");
     await call(db, "POST", "/expenses", {
       groupId: g.id, description: "Rent", amountCents: 1000, currency: "INR", splitMethod: "equal",
-      paidByUserId: ME, participants: [{ userId: ME }, { userId: "usr_rahul" }],
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: RID }],
     });
     const friends = (await call(db, "GET", "/balances")).data.friends;
-    expect(friends.find((f: { userId: string }) => f.userId === "usr_rahul").displayName).toBe("Rahul V");
+    expect(friends.find((f: { userId: string }) => f.userId === RID).displayName).toBe("Rahul V");
   });
 
   it("names someone from another account's group instead of showing their id", async () => {
