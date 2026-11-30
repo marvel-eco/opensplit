@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import type { SplitExpense } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
+import { AreaChart, Segmented, type AreaPoint } from "./charts/area-chart";
 
 type Money = { currency: string; amountCents: number };
 export interface InsightFriend {
@@ -70,24 +71,29 @@ export function HomeInsights({
     .filter((p) => p.amt !== 0);
   const gross = owedTotal + oweTotal;
 
-  // Six months of your share.
+  // Your share over the chosen range, bucketed by day (1M) or month.
+  const [range, setRange] = React.useState<Range>("6M");
+  const [picked, setPicked] = React.useState<number | null>(null);
+  React.useEffect(() => setPicked(null), [range]);
   const now = new Date();
-  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
-  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const perMonth = new Map(months.map((d) => [key(d), 0]));
-  const cats = new Map<string, number>();
-  const thisKey = key(now);
-  for (const e of mine) {
-    if (e.currency !== currency) continue;
-    const k = e.expenseDate.slice(0, 7);
-    if (perMonth.has(k)) perMonth.set(k, perMonth.get(k)! + shareOf(e));
-    if (k === thisKey) cats.set(e.category, (cats.get(e.category) ?? 0) + shareOf(e));
-  }
-  const monthVals = months.map((d) => perMonth.get(key(d))!);
-  const maxMonth = Math.max(1, ...monthVals);
-  const thisMonth = monthVals[5]!;
-  const lastMonth = monthVals[4]!;
+  const series = buildSeries(range, now, mine.filter((e) => e.currency === currency).map((e) => ({ date: e.expenseDate, cents: shareOf(e), category: e.category })));
+  const sel = picked ?? series.points.length - 1;
+  const selBucket = series.buckets[sel];
+  const thisMonth = series.points[sel]?.value ?? 0;
+  const lastMonth =
+    series.unit === "day"
+      ? (series.compare[sel] ?? 0)
+      : sel > 0
+        ? series.points[sel - 1]!.value
+        : (series.compare[series.compare.length - 1] ?? 0);
   const delta = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : null;
+  const cats = new Map<string, number>();
+  let monthExpenses = 0;
+  for (const e of mine) {
+    if (e.currency !== currency || !selBucket || !selBucket.has(e.expenseDate)) continue;
+    cats.set(e.category, (cats.get(e.category) ?? 0) + shareOf(e));
+    monthExpenses++;
+  }
   const catRows = [...cats.entries()].sort((a, b) => b[1] - a[1]);
   const catTotal = catRows.reduce((a, [, v]) => a + v, 0);
   void onExpense;
@@ -95,9 +101,8 @@ export function HomeInsights({
 
   const net = useCountUp(owedTotal - oweTotal);
   const monthCount = useCountUp(thisMonth);
-  const monthName = now.toLocaleDateString(undefined, { month: "long" });
-  const lastMonthName = months[4]!.toLocaleDateString(undefined, { month: "long" });
-  const monthExpenses = mine.filter((e) => e.currency === currency && e.expenseDate.slice(0, 7) === thisKey).length;
+  const monthName = series.points[sel]?.title ?? "";
+  const lastMonthName = series.unit === "day" ? "the 30 days before" : sel > 0 ? series.points[sel - 1]!.title : "last period";
   const avg = monthExpenses > 0 ? Math.round(thisMonth / monthExpenses) : 0;
   const topMeta = catRows[0] ? (CATEGORY_META[catRows[0][0] as keyof typeof CATEGORY_META] ?? CATEGORY_META.general) : null;
   const settled = gross === 0 && others.length === 0;
@@ -153,7 +158,7 @@ export function HomeInsights({
       {mine.length > 0 && (
         <div className="px-5 pt-6">
           <div className="flex items-baseline justify-between">
-            <p className="text-[13px] text-[var(--sw-muted)]">Your share in {monthName}</p>
+            <p className="text-[13px] text-[var(--sw-muted)]">{series.unit === "day" ? (picked === null ? "Your share, last 30 days" : `Your share, ${series.points[0]?.title} – ${monthName}`) : `Your share in ${monthName}`}</p>
             {delta !== null && delta !== 0 && (
               <p className={cn("text-[13px]", delta > 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-pos)]")}>
                 {delta > 0 ? "↑" : "↓"} {Math.abs(delta)}% vs {lastMonthName}
@@ -163,7 +168,20 @@ export function HomeInsights({
           <p className="mt-0.5 text-[22px] font-bold tabular-nums">
             {formatCents(monthCount, currency)}
           </p>
-          <Curve values={monthVals} labels={months.map((d) => d.toLocaleDateString(undefined, { month: "short" }))} />
+          <AreaChart
+            points={series.points}
+            compare={series.compare}
+            selected={sel}
+            onSelect={(i) => setPicked(i === series.points.length - 1 ? null : i)}
+            format={(v) => formatCents(v, currency)}
+          />
+          <div className="mt-3 flex items-center justify-between">
+            <Segmented options={RANGES} value={range} onChange={setRange} />
+            {series.compare.length > 0 && <span className="flex items-center gap-1.5 text-[13px] text-[var(--sw-muted)]">
+              <svg width="16" height="2" aria-hidden><line x1="0" x2="16" y1="1" y2="1" stroke="currentColor" strokeDasharray="3 3" /></svg>
+              previous
+            </span>}
+          </div>
         </div>
       )}
 
@@ -189,63 +207,64 @@ export function HomeInsights({
   );
 }
 
-/** A smooth area curve over six months; draws itself in. */
-function Curve({ values, labels }: { values: number[]; labels: string[] }) {
-  const W = 320;
-  const H = 90;
-  const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 6 - (v / max) * (H - 14)] as const);
-  let d = `M ${pts[0]![0]} ${pts[0]![1]}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1]!;
-    const [x1, y1] = pts[i]!;
-    const cx = (x0 + x1) / 2;
-    d += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
-  }
-  return (
-    <div className="relative mt-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[90px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden>
-        <defs>
-          <linearGradient id="hi-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--sw-teal)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--sw-teal)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <motion.path
-          d={`${d} L ${W} ${H} L 0 ${H} Z`}
-          fill="url(#hi-fill)"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.6 }}
-        />
-        <motion.path
-          d={d}
-          fill="none"
-          stroke="var(--sw-teal)"
-          strokeWidth="2.25"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 1.1, ease: EASE }}
-        />
-      </svg>
-      <motion.span
-        aria-hidden
-        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sw-bg)] bg-[var(--sw-teal)]"
-        style={{ left: "100%", top: `${(pts[pts.length - 1]![1] / H) * 90}px` }}
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        transition={{ delay: 1.1, type: "spring", stiffness: 420, damping: 18 }}
-      />
-      <div className="mt-1 flex justify-between text-[13px] text-[var(--sw-muted)]">
-        {labels.map((l, i) => (
-          <span key={l + i} className={i === labels.length - 1 ? "font-bold text-[var(--sw-fg)]" : ""}>
-            {l}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
+type Range = "1M" | "3M" | "6M" | "1Y" | "All";
+const RANGES = [["1M", "1M"], ["3M", "3M"], ["6M", "6M"], ["1Y", "1Y"], ["All", "All"]] as const;
 
+interface Bucket { has: (isoDate: string) => boolean }
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ym = (d: Date) => ymd(d).slice(0, 7);
+
+/**
+ * Buckets your share for a range: 30 days for 1M, otherwise months. `compare`
+ * is the same-length window right before it (the dashed "previous" line).
+ */
+export function buildSeries(
+  range: Range,
+  now: Date,
+  rows: { date: string; cents: number }[],
+): { unit: "day" | "month"; points: AreaPoint[]; compare: number[]; buckets: Bucket[] } {
+  if (range === "1M") {
+    const days = Array.from({ length: 60 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 59 + i));
+    const sums = new Map(days.map((d) => [ymd(d), 0]));
+    for (const r of rows) { const k = r.date.slice(0, 10); if (sums.has(k)) sums.set(k, sums.get(k)! + r.cents); }
+    const daily = days.map((d) => sums.get(ymd(d))!);
+    // Running totals: the last 30 days, and the 30 days before for the dashed line.
+    const run = (xs: number[]) => xs.reduce<number[]>((acc, v) => (acc.push((acc.at(-1) ?? 0) + v), acc), []);
+    const curVals = run(daily.slice(30));
+    const cur = days.slice(30);
+    const startKey = ymd(cur[0]!);
+    return {
+      unit: "day",
+      points: cur.map((d, i) => ({
+        label: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+        title: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+        value: curVals[i]!,
+      })),
+      compare: run(daily.slice(0, 30)),
+      buckets: cur.map((d) => { const k = ymd(d); return { has: (iso) => iso.slice(0, 10) >= startKey && iso.slice(0, 10) <= k }; }),
+    };
+  }
+  let n = range === "3M" ? 3 : range === "6M" ? 6 : 12;
+  if (range === "All") {
+    const first = rows.reduce((m, r) => (r.date < m ? r.date : m), ymd(now));
+    const f = new Date(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, 1);
+    n = Math.max(2, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1);
+  }
+  const total = range === "All" ? n : n * 2;
+  const months = Array.from({ length: total }, (_, i) => new Date(now.getFullYear(), now.getMonth() - total + 1 + i, 1));
+  const sums = new Map(months.map((d) => [ym(d), 0]));
+  for (const r of rows) { const k = r.date.slice(0, 7); if (sums.has(k)) sums.set(k, sums.get(k)! + r.cents); }
+  const vals = months.map((d) => sums.get(ym(d))!);
+  const cur = months.slice(total - n);
+  const spansYears = cur[0]!.getFullYear() !== cur[cur.length - 1]!.getFullYear();
+  return {
+    unit: "month",
+    points: cur.map((d, i) => ({
+      label: d.toLocaleDateString(undefined, spansYears && n > 6 ? { month: "short", year: "2-digit" } : { month: "short" }),
+      title: d.toLocaleDateString(undefined, { month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }),
+      value: vals[total - n + i]!,
+    })),
+    compare: range === "All" ? [] : vals.slice(0, n),
+    buckets: cur.map((d) => { const k = ym(d); return { has: (iso) => iso.slice(0, 7) === k }; }),
+  };
+}
