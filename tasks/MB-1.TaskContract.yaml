@@ -1,0 +1,11 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Adopt the mobile-apps epic so the MB doc set and task contracts are on main.
+  affects:
+    - specs/epics/mobile-apps/**
+    - tasks/MB-*.TaskContract.yaml
+  doneWhen:
+    - specs/epics/mobile-apps has epic.yaml, README, design, plan, risks and status
+    - tasks/MB-1..MB-8 contracts exist
+  gates: []

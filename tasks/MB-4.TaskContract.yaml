@@ -1,0 +1,13 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Native haptics, the contacts picker and an installed-apps-only UPI sheet work in both apps.
+  affects:
+    - apps/mobile/**
+    - apps/web-console-next/src/**
+    - tasks/MB-4.TaskContract.yaml
+  doneWhen:
+    - settle-up plays a native haptic on both phones; browsers keep navigator.vibrate
+    - the UPI sheet lists only installed payment apps
+    - Add friend opens the contacts picker and fills name and phone
+  gates: []
