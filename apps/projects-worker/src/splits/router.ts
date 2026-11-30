@@ -965,7 +965,7 @@ export async function handleSplitsRoute(
   // ── Export ─────────────────────────────────────────────────────────────
   // ── Payment handles (UPI IDs) ──────────────────────────────────────────
   if (subPath === "/payment-handles") {
-    if (request.method === "GET") return listPaymentHandles(db, orgUuid, requestId);
+    if (request.method === "GET") return listPaymentHandles(db, orgUuid, await shared(), requestId);
     return methodNotAllowed(requestId);
   }
   const handleMatch = subPath.match(/^\/payment-handles\/([^/]+)$/);
@@ -3329,17 +3329,23 @@ async function claimPlaceholder(
 /** UPI virtual payment address: handle@psp, e.g. rahul.v@okhdfcbank. */
 const UPI_ID_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
 
-async function listPaymentHandles(db: D1Database, orgUuid: string, requestId: string): Promise<Response> {
+async function listPaymentHandles(db: D1Database, orgUuid: string, shared: string[], requestId: string): Promise<Response> {
+  // Your org's handles, plus any handle (from any org) of someone you share a
+  // group with: a person sets their own UPI ID in their own account.
+  const m = scoped(orgUuid, shared);
   const res = await db
-    .prepare(`SELECT user_id, upi_id, updated_at FROM split_payment_handles WHERE org_id = ?`)
-    .bind(orgUuid)
+    .prepare(
+      `SELECT user_id, upi_id, updated_at FROM split_payment_handles
+       WHERE org_id = ? OR user_id IN (SELECT user_id FROM split_group_members WHERE ${m.sql})
+       ORDER BY updated_at DESC`,
+    )
+    .bind(orgUuid, ...m.binds)
     .all<{ user_id: string; upi_id: string; updated_at: string }>();
-  const handles: SplitPaymentHandle[] = (res.results ?? []).map((r) => ({
-    userId: r.user_id,
-    upiId: r.upi_id,
-    updatedAt: r.updated_at,
-  }));
-  return successResponse({ handles }, requestId);
+  const latest = new Map<string, SplitPaymentHandle>();
+  for (const r of res.results ?? []) {
+    if (!latest.has(r.user_id)) latest.set(r.user_id, { userId: r.user_id, upiId: r.upi_id, updatedAt: r.updated_at });
+  }
+  return successResponse({ handles: [...latest.values()] }, requestId);
 }
 
 /**
@@ -3363,8 +3369,13 @@ async function setPaymentHandle(
   } catch {
     return validationError(requestId, { body: ["Invalid JSON"] });
   }
+  // Your own UPI ID is one per person: setting or clearing it replaces it in every org.
+  const own = userId === actor.subjectId;
   if (body?.upiId === null) {
-    await db.prepare(`DELETE FROM split_payment_handles WHERE org_id = ? AND user_id = ?`).bind(orgUuid, userId).run();
+    await (own
+      ? db.prepare(`DELETE FROM split_payment_handles WHERE user_id = ?`).bind(userId)
+      : db.prepare(`DELETE FROM split_payment_handles WHERE org_id = ? AND user_id = ?`).bind(orgUuid, userId)
+    ).run();
     return successResponse({ handle: null }, requestId);
   }
   const upiId = typeof body?.upiId === "string" ? body.upiId.trim() : "";
@@ -3372,6 +3383,7 @@ async function setPaymentHandle(
     return validationError(requestId, { upiId: ["Enter a UPI ID like name@bank (for example rahul@okhdfcbank)"] });
   }
   const now = new Date().toISOString();
+  if (own) await db.prepare(`DELETE FROM split_payment_handles WHERE user_id = ? AND org_id != ?`).bind(userId, orgUuid).run();
   await db
     .prepare(
       `INSERT INTO split_payment_handles (org_id, user_id, upi_id, updated_at) VALUES (?, ?, ?, ?)

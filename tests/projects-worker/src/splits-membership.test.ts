@@ -644,3 +644,44 @@ describe("SplitEco: admin analytics", () => {
     expect(a.data.volume).toEqual([{ currency: "INR", cents: 5000 }]);
   });
 });
+
+describe("SplitEco: UPI IDs across accounts", () => {
+  const SAM_ORG_UUID = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  const SAM_ORG = orgPublicId(SAM_ORG_UUID);
+  const SAM = "usr_sam";
+  async function asSam(db: D1Database, method: string, path: string, body?: unknown) {
+    const res = await handleSplitsRoute(
+      new Request(`https://api.test/v1/organizations/${SAM_ORG}/splits${path}`, {
+        method,
+        headers: { "content-type": "application/json", "x-actor-email": "sam@example.com" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      {
+        PLATFORM_DB: db,
+        MEMBERSHIP_WORKER: { fetch: async () => Response.json({ data: { memberships: [{ orgId: SAM_ORG_UUID, role: "owner" }] } }) },
+      } as never,
+      "req_test",
+      { subjectId: SAM, subjectType: "user" },
+    );
+    return { status: res.status, data: ((await res.json()) as { data?: any }).data }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
+
+  it("shows a group member's own UPI ID, set in their account, to the person settling up", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Trip" })).data.group;
+    await asSam(db, "POST", `/invites/${g.inviteCode}/join`);
+    expect((await asSam(db, "PUT", `/payment-handles/${SAM}`, { upiId: "sam@okaxis" })).status).toBe(200);
+
+    const mine = (await call(db, "GET", "/payment-handles")).data.handles;
+    expect(mine).toContainEqual(expect.objectContaining({ userId: SAM, upiId: "sam@okaxis" }));
+
+    await asSam(db, "PUT", `/payment-handles/${SAM}`, { upiId: null });
+    expect((await call(db, "GET", "/payment-handles")).data.handles.some((h: { userId: string }) => h.userId === SAM)).toBe(false);
+  });
+
+  it("doesn't show the UPI ID of someone you share no group with", async () => {
+    const db = d1();
+    await asSam(db, "PUT", `/payment-handles/${SAM}`, { upiId: "sam@okaxis" });
+    expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([]);
+  });
+});
