@@ -302,6 +302,29 @@ function mapMember(row: MemberRow): SplitGroupMember {
   };
 }
 
+/** Profile names (identity_users.display_name) for real accounts, by id. */
+async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<string, string>> {
+  const real = [...new Set(ids)].filter((id) => id.startsWith("usr_")).slice(0, 90);
+  const out = new Map<string, string>();
+  if (real.length === 0) return out;
+  try {
+    const res = await db
+      .prepare(`SELECT id, display_name FROM identity_users WHERE id IN (${real.map(() => "?").join(",")})`)
+      .bind(...real)
+      .all<{ id: string; display_name: string | null }>();
+    for (const r of res.results ?? []) if (r.display_name?.trim()) out.set(r.id, r.display_name.trim());
+  } catch {
+    /* no identity table (tests, isolated DBs): keep the stored names */
+  }
+  return out;
+}
+
+/** Members with each real account's current profile name. */
+async function withAccountNames<T extends { userId: string; displayName: string }>(db: D1Database, list: T[]): Promise<T[]> {
+  const names = await accountNames(db, list.map((m) => m.userId));
+  return names.size ? list.map((m) => (names.has(m.userId) ? { ...m, displayName: names.get(m.userId)! } : m)) : list;
+}
+
 function mapGroup(row: GroupRow, members: SplitGroupMember[]): SplitGroup {
   return {
     id: row.id,
@@ -603,7 +626,8 @@ export async function handleSplitsRoute(
   const orgUuid = (await resolveSharedOrg(request, url, subPath, db, homeOrg, actor.subjectId)) ?? homeOrg;
   const shared = (): Promise<string[]> => sharedGroupIds(db, homeOrg, actor.subjectId);
   const actorEmail = request.headers.get("x-actor-email") ?? null;
-  const actorDisplayName = actorEmail ? actorEmail.split("@")[0]! : "You";
+  const actorDisplayName =
+    (await accountNames(db, [actor.subjectId])).get(actor.subjectId) ?? (actorEmail ? actorEmail.split("@")[0]! : "You");
 
   // ── Admin (product analytics; ADMIN_EMAILS only, a 404 for anyone else) ──
   if (subPath === "/admin/me" || subPath === "/admin/analytics") {
@@ -1012,9 +1036,11 @@ async function listGroups(db: D1Database, orgUuid: string, shared: string[], req
   ]);
 
   const membersByGroup = new Map<string, SplitGroupMember[]>();
+  const names = await accountNames(db, (membersRes.results ?? []).map((m) => m.user_id));
   for (const m of membersRes.results ?? []) {
     const list = membersByGroup.get(m.group_id) ?? [];
-    list.push(mapMember(m));
+    const member = mapMember(m);
+    list.push(names.has(member.userId) ? { ...member, displayName: names.get(member.userId)! } : member);
     membersByGroup.set(m.group_id, list);
   }
 
@@ -1041,7 +1067,7 @@ async function getGroup(
     .prepare(`SELECT * FROM split_group_members WHERE group_id = ? ORDER BY joined_at ASC`)
     .bind(groupId)
     .all<MemberRow>();
-  const members = (membersRes.results ?? []).map(mapMember);
+  const members = await withAccountNames(db, (membersRes.results ?? []).map(mapMember));
   return successResponse({ group: mapGroup(groupRow, members) }, requestId);
 }
 
@@ -2096,6 +2122,30 @@ async function getOrgBalances(
   const friends: FriendSummary[] = [];
   const friendIds = new Set<string>([...memberInfo.keys(), ...friendBalances.keys()]);
   friendIds.delete(actorUserId);
+
+  // Someone in a balance but not in a group or friend row here (a person
+  // from another account's group, or a removed member): find their name.
+  const unknown = [...friendIds].filter((id) => !memberInfo.has(id)).slice(0, 90);
+  if (unknown.length) {
+    const ph = unknown.map(() => "?").join(",");
+    const found = await db
+      .prepare(
+        `SELECT user_id, display_name, email, avatar_color FROM split_group_members WHERE user_id IN (${ph})
+         UNION ALL SELECT user_id, display_name, email, avatar_color FROM split_friends WHERE user_id IN (${ph})`,
+      )
+      .bind(...unknown, ...unknown)
+      .all<{ user_id: string; display_name: string; email: string | null; avatar_color: string }>();
+    for (const r of found.results ?? []) {
+      if (!memberInfo.has(r.user_id)) {
+        memberInfo.set(r.user_id, { displayName: r.display_name, email: r.email, avatarColor: r.avatar_color, sharedGroupIds: new Set() });
+      }
+    }
+  }
+  const realNames = await accountNames(db, friendIds);
+  for (const [id, name] of realNames) {
+    const info = memberInfo.get(id);
+    if (info) info.displayName = name;
+  }
 
   const owedTotals = new Map<string, number>();
   const oweTotals = new Map<string, number>();
