@@ -331,7 +331,7 @@ async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<
   if (uuids.length === 0) return out;
   try {
     const res = await db
-      .prepare(`SELECT id, display_name FROM identity_users WHERE lower(id) IN (${uuids.map(() => "?").join(",")})`)
+      .prepare(`SELECT id, display_name FROM identity_users WHERE id IN (${uuids.map(() => "?").join(",")})`)
       .bind(...uuids)
       .all<{ id: string; display_name: string | null }>();
     for (const r of res.results ?? []) {
@@ -505,12 +505,19 @@ async function hydrateExpenses(
   );
 }
 
+// A member of an org stays one for the next minute: skip the membership call.
+const accessCache = new Map<string, number>();
+const ACCESS_TTL_MS = 60_000;
+
 async function verifyOrgAccess(
   env: Env,
   actor: ActorContext,
   orgUuid: string,
   requestId: string,
 ): Promise<Response | null> {
+  const cacheKey = `${actor.subjectType}:${actor.subjectId}:${orgUuid}`;
+  const until = accessCache.get(cacheKey);
+  if (until && until > Date.now() && env.PLATFORM_DB) return null;
   if (!env.PLATFORM_DB) {
     return errorResponse("internal_error", "Database unavailable", 503, requestId);
   }
@@ -525,8 +532,11 @@ async function verifyOrgAccess(
     requestId,
   );
   if (!authz.ok || authz.memberships.length === 0) {
+    accessCache.delete(cacheKey);
     return errorResponse("forbidden", "Organization access denied", 403, requestId);
   }
+  if (accessCache.size > 5000) accessCache.clear();
+  accessCache.set(cacheKey, Date.now() + ACCESS_TTL_MS);
   return null;
 }
 
@@ -802,8 +812,10 @@ async function routeSplits(
   const orgUuid = (await resolveSharedOrg(request, url, subPath, db, homeOrg, actor.subjectId)) ?? homeOrg;
   const shared = (): Promise<string[]> => sharedGroupIds(db, homeOrg, actor.subjectId);
   const actorEmail = request.headers.get("x-actor-email") ?? null;
+  // Only writes record who did them; reads skip the profile lookup.
+  const fallbackName = actorEmail ? actorEmail.split("@")[0]! : "You";
   const actorDisplayName =
-    (await accountNames(db, [actor.subjectId])).get(actor.subjectId) ?? (actorEmail ? actorEmail.split("@")[0]! : "You");
+    request.method === "GET" ? fallbackName : ((await accountNames(db, [actor.subjectId])).get(actor.subjectId) ?? fallbackName);
 
   // ── Admin (product analytics; ADMIN_EMAILS only, a 404 for anyone else) ──
   if (subPath === "/admin/me" || subPath === "/admin/analytics") {
@@ -884,7 +896,7 @@ async function routeSplits(
   // ── Groups ─────────────────────────────────────────────────────────────
   if (subPath === "/groups") {
     if (request.method === "GET") {
-      return listGroups(db, orgUuid, await shared(), requestId);
+      return listGroups(db, orgUuid, actor.subjectId, requestId);
     }
     if (request.method === "POST") {
       return afterOk(
@@ -1216,34 +1228,45 @@ async function routeSplits(
 
 // ── Group Handlers ──────────────────────────────────────────────────────────
 
-async function listGroups(db: D1Database, orgUuid: string, shared: string[], requestId: string): Promise<Response> {
-  const g = scoped(orgUuid, shared, "id");
-  const m = scoped(orgUuid, shared);
-  const [groupsRes, membersRes] = await Promise.all([
-    db
-      .prepare(
-        `SELECT * FROM split_groups WHERE ${g.sql} AND archived_at IS NULL ORDER BY created_at DESC`,
-      )
-      .bind(...g.binds)
-      .all<GroupRow>(),
-    db
-      .prepare(`SELECT * FROM split_group_members WHERE ${m.sql} ORDER BY joined_at ASC`)
-      .bind(...m.binds)
-      .all<MemberRow>(),
-  ]);
+/** `usr_<hex>` as identity_users' dashed UUID, in SQL. */
+const ACCOUNT_UUID_SQL = (col: string) =>
+  `lower(substr(${col},5,8)||'-'||substr(${col},13,4)||'-'||substr(${col},17,4)||'-'||substr(${col},21,4)||'-'||substr(${col},25,12))`;
 
-  const membersByGroup = new Map<string, SplitGroupMember[]>();
-  const names = await accountNames(db, (membersRes.results ?? []).map((m) => m.user_id));
-  for (const m of membersRes.results ?? []) {
-    const list = membersByGroup.get(m.group_id) ?? [];
-    const member = mapMember(m);
-    list.push(names.has(member.userId) ? { ...member, displayName: names.get(member.userId)! } : member);
-    membersByGroup.set(m.group_id, list);
+/** The groups you can see: your org's plus those you joined elsewhere — one round trip. */
+async function listGroups(db: D1Database, orgUuid: string, actorUserId: string, requestId: string): Promise<Response> {
+  const visible = `(org_id = ?1 OR id IN (SELECT m.group_id FROM split_group_members m JOIN split_groups sg ON sg.id = m.group_id
+      WHERE m.user_id = ?2 AND sg.org_id != ?1 AND sg.archived_at IS NULL))`;
+  const groupsSql = `SELECT * FROM split_groups WHERE ${visible} AND archived_at IS NULL ORDER BY created_at DESC`;
+  const membersSql = `SELECT mm.* FROM split_group_members mm WHERE mm.group_id IN (SELECT id FROM split_groups WHERE ${visible}) ORDER BY mm.joined_at ASC`;
+  let groupRows: GroupRow[];
+  let memberRows: Array<MemberRow & { account_name?: string | null }>;
+  try {
+    const [gr, mr] = await db.batch([
+      db.prepare(groupsSql).bind(orgUuid, actorUserId),
+      db
+        .prepare(
+          `SELECT mm.*, u.display_name AS account_name FROM (${membersSql}) mm
+           LEFT JOIN identity_users u ON mm.user_id LIKE 'usr\\_%' ESCAPE '\\' AND u.id = ${ACCOUNT_UUID_SQL("mm.user_id")}`,
+        )
+        .bind(orgUuid, actorUserId),
+    ]);
+    groupRows = (gr?.results ?? []) as GroupRow[];
+    memberRows = (mr?.results ?? []) as typeof memberRows;
+  } catch {
+    // No identity table here (isolated DBs in tests): names from the rows.
+    const [gr, mr] = await db.batch([db.prepare(groupsSql).bind(orgUuid, actorUserId), db.prepare(membersSql).bind(orgUuid, actorUserId)]);
+    groupRows = (gr?.results ?? []) as GroupRow[];
+    memberRows = (mr?.results ?? []) as typeof memberRows;
   }
 
-  const groups = (groupsRes.results ?? []).map((g) =>
-    mapGroup(g, membersByGroup.get(g.id) ?? []),
-  );
+  const membersByGroup = new Map<string, SplitGroupMember[]>();
+  for (const m of memberRows) {
+    const list = membersByGroup.get(m.group_id) ?? [];
+    const member = mapMember(m);
+    list.push(m.account_name?.trim() ? { ...member, displayName: m.account_name.trim() } : member);
+    membersByGroup.set(m.group_id, list);
+  }
+  const groups = groupRows.map((g) => mapGroup(g, membersByGroup.get(g.id) ?? []));
   return successResponse({ groups }, requestId);
 }
 
