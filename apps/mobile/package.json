@@ -1,0 +1,21 @@
+{
+  "name": "@saas/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SplitEco for iOS and Android: a Capacitor shell over the prod site (epic mobile-apps, MB-2).",
+  "scripts": {
+    "sync": "cap sync",
+    "assets": "capacitor-assets generate",
+    "ios": "cap open ios",
+    "android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/ios": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.0.0"
+  }
+}

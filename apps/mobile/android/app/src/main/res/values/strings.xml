@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SplitEco</string>
+    <string name="title_activity_main">SplitEco</string>
+    <string name="package_name">eco.marvel.spliteco</string>
+    <string name="custom_url_scheme">eco.marvel.spliteco</string>
+</resources>
