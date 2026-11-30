@@ -114,6 +114,26 @@ resource "cloudflare_d1_database" "platform" {
   name       = local.database_name
 }
 
+# Read replicas near users (D1 read replication). Provider v4 has no argument
+# for it, so set it once through the API with the run's D1 token; it is
+# re-applied only if the database is replaced. Workers read replicas through
+# the Sessions API (withSession + bookmarks) so a person always sees their
+# own writes.
+resource "terraform_data" "read_replication" {
+  triggers_replace = [cloudflare_d1_database.platform.id, "auto"]
+
+  provisioner "local-exec" {
+    interpreter = ["/bin/sh", "-c"]
+    command     = <<-EOT
+      curl -fsS -X PATCH \
+        "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/${cloudflare_d1_database.platform.id}" \
+        -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+        -H "Content-Type: application/json" \
+        --data '{"read_replication":{"mode":"auto"}}' > /dev/null
+    EOT
+  }
+}
+
 # --- Wiring manifest (BF5, via orun secrets) ---
 #
 # The consumable outputs are published by the composition's wire-secrets step

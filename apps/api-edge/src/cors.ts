@@ -25,6 +25,7 @@ const ALLOWED_HEADERS = [
   "x-request-id",
   "traceparent",
   "idempotency-key",
+  "x-d1-bookmark",
 ].join(", ");
 
 const EXPOSED_HEADERS = [
@@ -33,6 +34,7 @@ const EXPOSED_HEADERS = [
   "server-timing",
   // Whether Smart Placement moved the worker next to its database.
   "cf-placement",
+  "x-d1-bookmark",
 ].join(", ");
 
 const ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS";

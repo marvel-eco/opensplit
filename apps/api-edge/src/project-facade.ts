@@ -20,6 +20,8 @@ const FORWARDED_HEADERS = [
   "x-request-id",
   "traceparent",
   "idempotency-key",
+  // D1 read replication: the caller's last-seen point, so replicas never serve older data.
+  "x-d1-bookmark",
 ];
 
 export function isProjectRoute(pathname: string): boolean {

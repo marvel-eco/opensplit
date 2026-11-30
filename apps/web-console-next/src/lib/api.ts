@@ -19,6 +19,7 @@
 //     happens here — that all comes from the SDK.
 
 import { OpenSplit, OpenSplitError, type ClientOptions } from "@saas/sdk";
+import { bookmarkedFetch } from "./d1-bookmark";
 import { DEPLOY_ENVIRONMENTS, apiEdgeWorkersDevUrl, appConfig, type AppConfig } from "./app-config";
 
 export type ApiClient = OpenSplit;
@@ -63,7 +64,7 @@ export type ApiResult<T> =
   | { ok: false; error: ApiErrorBody; status: number };
 
 export function createClient(target: ApiTarget, token: string | null): OpenSplit {
-  const opts: ClientOptions = { baseUrl: target.url };
+  const opts: ClientOptions = { baseUrl: target.url, fetch: bookmarkedFetch };
   if (token) opts.auth = { kind: "bearer", token };
   return new OpenSplit(opts);
 }
