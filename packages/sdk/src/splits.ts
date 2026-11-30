@@ -518,6 +518,14 @@ export class SplitsClient {
     );
   }
 
+  /** New invite code for a group; the old link and code stop working. */
+  resetInviteCode(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/invite-code` },
+      opts,
+    );
+  }
+
   /** Already in a group: say you are one of its placeholder people. */
   claimGroupMember(
     orgId: string,

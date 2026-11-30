@@ -550,3 +550,66 @@ describe("OpenSplit: managing a recurring expense", () => {
     expect((await call(db, "DELETE", `/recurring/${id}`)).status).toBe(404);
   });
 });
+
+describe("OpenSplit: joining a group from another account", () => {
+  const SAM_ORG_UUID = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  const SAM_ORG = orgPublicId(SAM_ORG_UUID);
+  const SAM = "usr_sam";
+
+  async function asSam(db: D1Database, method: string, path: string, body?: unknown) {
+    const res = await handleSplitsRoute(
+      new Request(`https://api.test/v1/organizations/${SAM_ORG}/splits${path}`, {
+        method,
+        headers: { "content-type": "application/json", "x-actor-email": "sam@example.com" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      {
+        PLATFORM_DB: db,
+        MEMBERSHIP_WORKER: {
+          fetch: async () => Response.json({ data: { memberships: [{ orgId: SAM_ORG_UUID, role: "owner" }] } }),
+        },
+      } as never,
+      "req_test",
+      { subjectId: SAM, subjectType: "user" },
+    );
+    const json = (await res.json()) as { data?: any; error?: { code: string } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    return { status: res.status, data: json.data };
+  }
+
+  it("joins by code from their own org, sees the group, and adds and settles in it", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Goa trip" })).data.group;
+    const typed = `${g.inviteCode.slice(0, 4).toUpperCase()}-${g.inviteCode.slice(4)} `;
+
+    const preview = await asSam(db, "GET", `/invites/${encodeURIComponent(typed)}`);
+    expect(preview.status).toBe(200);
+    expect(preview.data.group.name).toBe("Goa trip");
+    expect((await asSam(db, "POST", `/invites/${g.inviteCode}/join`)).status).toBe(200);
+
+    const groups = (await asSam(db, "GET", "/groups")).data.groups;
+    expect(groups.map((x: { id: string }) => x.id)).toContain(g.id);
+    expect((await asSam(db, "GET", `/groups/${g.id}`)).status).toBe(200);
+
+    const added = await asSam(db, "POST", "/expenses", {
+      groupId: g.id, description: "Fuel", amountCents: 2000, currency: "INR", splitMethod: "equal",
+      paidByUserId: SAM, participants: [{ userId: ME }, { userId: SAM }],
+    });
+    expect(added.status).toBe(201);
+    expect((await asSam(db, "GET", `/expenses/${added.data.expense.id}`)).status).toBe(200);
+
+    // The owner sees Sam's expense in their own org.
+    const mine = (await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses;
+    expect(mine.map((e: { id: string }) => e.id)).toContain(added.data.expense.id);
+    const samBal = (await asSam(db, "GET", "/balances")).data;
+    expect(JSON.stringify(samBal)).toContain(g.id);
+  });
+
+  it("can't reach a group in another org they never joined", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Private" })).data.group;
+    expect((await asSam(db, "GET", `/groups/${g.id}`)).status).toBe(404);
+    expect((await asSam(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toEqual([]);
+    expect((await asSam(db, "GET", "/groups")).data.groups).toEqual([]);
+    expect((await asSam(db, "GET", "/invites/nope")).status).toBe(404);
+  });
+});
