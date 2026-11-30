@@ -29,11 +29,15 @@ if (typeof window !== "undefined") {
     notify();
   });
   if ("serviceWorker" in navigator && window.location.protocol === "https:") {
-    window.addEventListener("load", () => {
+    // Register now if the page already loaded (we often arrive by in-app
+    // navigation, after "load" fired) — without a worker Chrome never offers
+    // its one-tap install.
+    const register = () =>
       navigator.serviceWorker.register("/sw.js").catch(() => {
         /* installability is a nice-to-have; never break the app */
       });
-    });
+    if (document.readyState === "complete") void register();
+    else window.addEventListener("load", () => void register(), { once: true });
   }
 }
 

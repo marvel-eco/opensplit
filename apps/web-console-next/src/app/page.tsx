@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { readStoredToken } from "@/lib/session";
 import { readLastOrgSlug, defaultOrgDestination } from "@/lib/last-org";
+import { LaunchScreen } from "@/components/splits/launch-screen";
 
 /**
  * App entry. Sends the operator to their last-used org (if remembered) so
@@ -19,9 +20,5 @@ export default function HomePage() {
     router.replace(dest);
   }, [router]);
 
-  return (
-    <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">
-      Loading…
-    </div>
-  );
+  return <LaunchScreen />;
 }

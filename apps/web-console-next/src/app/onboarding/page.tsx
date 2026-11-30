@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { LaunchScreen } from "@/components/splits/launch-screen";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
@@ -56,6 +57,12 @@ export default function OnboardingPage() {
   }, [orgs.data, router]);
 
   const selfHeal = useSoloSelfHeal(SOLO_MODE && orgs.data?.length === 0);
+
+  // SplitEco never shows the old workspace page on the way in: while we load,
+  // redirect, or quietly make your personal workspace, it's the launch screen.
+  const redirecting = !!orgs.data && orgs.data.length > 0;
+  const healing = SOLO_MODE && !selfHeal.error && (orgs.loading || orgs.data?.length === 0);
+  if (orgs.loading || redirecting || healing) return <LaunchScreen />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">

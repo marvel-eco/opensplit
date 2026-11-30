@@ -7,6 +7,7 @@ import { useRequireAuth } from "@/lib/use-async";
 import { useSession } from "@/lib/session";
 import { useApiQuery, qk } from "@/lib/query";
 import { wrap } from "@/lib/api";
+import { LaunchScreen } from "@/components/splits/launch-screen";
 
 /**
  * App shell. The frame (sidebar + topbar rails) paints immediately so there's
@@ -24,7 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const ready = useRequireAuth();
   return (
     <div className="min-h-screen bg-background">
-      {ready ? children : null}
+      {ready ? children : <LaunchScreen />}
       {ready && <LastOrgRecorder />}
       {ready && <OnboardingGate />}
     </div>

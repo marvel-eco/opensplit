@@ -5,8 +5,8 @@
 | PG-1 | Double taps | done | #36 |
 | PG-2 | Notifications | done | #37 |
 | PG-3 | Snappier | done | #38, #40, #41, #43 |
-| PG-4 | Group creation | in review | this PR |
-| PG-5 | Launch and install | planned | |
+| PG-4 | Group creation | done | #44 |
+| PG-5 | Launch and install | in review | this PR |
 | PG-6 | Production pass | planned | |
 
 ## PG-1 as built
@@ -46,3 +46,16 @@ setting, awaiting the owner).
   already split with; "Someone new" rows stay for names and emails.
 - After creating, everyone added by name gets a Share invite button with
   their personal link (PR #35's person invites); Done closes.
+
+## PG-5 as built
+- The old org page on launch was /onboarding: after sign-in without a
+  remembered org it rendered the old workspace screen while redirecting, then
+  the splits page showed a teal header skeleton before the splash. `/`,
+  `/orgs`, the app layout, `/join`, `/onboarding` (while loading, redirecting
+  or making the personal workspace) and the splits page now all render one
+  LaunchScreen that matches the splash.
+- Install: the service worker only registered on `load`, so arriving by
+  in-app navigation (after sign-in) left no worker and Chrome never offered
+  one-tap install. It registers immediately when the page already loaded.
+- Not done: a store/APK install (TWA) — needs the owner's call on Play Store
+  vs direct APK and a signing key.
