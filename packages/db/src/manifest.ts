@@ -282,5 +282,14 @@ export const manifest: MigrationManifest = {
       description:
         "OpenSplit events — split_events tags a group's expenses (split_expenses.event_id) to track a party or trip together",
     },
+    {
+      id: "310_opensplit_push",
+      context: "projects",
+      path: "310_opensplit_push/up.sql",
+      checksum:
+        "027469bdb0a7fdf34f5928297687a807bdc14d6c26ea68901c6d96e73f584e93",
+      description:
+        "SplitEco Web Push — split_push_subscriptions (per user, one row per browser endpoint)",
+    },
   ],
 };

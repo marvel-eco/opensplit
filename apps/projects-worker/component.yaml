@@ -53,6 +53,8 @@ spec:
   # 503 ai_unavailable.
   optionalSecretEnv:
     ANTHROPIC_API_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/ANTHROPIC_API_KEY"
+    # Web Push VAPID key pair (P-256 JWK). Unset → no phone notifications, inbox only.
+    VAPID_PRIVATE_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/VAPID_PRIVATE_KEY"
 
   subscribe:
     environments:

@@ -2,7 +2,7 @@
  * App pages and API calls always go to the network (balances must be fresh);
  * the shell's static files are cached so a reopened app paints straight away,
  * and a page load with no network falls back to the last cached copy. */
-const CACHE = "spliteco-v3";
+const CACHE = "spliteco-v4";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/icons/icon-192.png", "/icons/icon-512.png"])));
@@ -77,4 +77,40 @@ self.addEventListener("fetch", (e) => {
         .catch(() => caches.match(req).then((hit) => hit || caches.match("/orgs") || Response.error())),
     );
   }
+});
+
+// Push: someone added an expense, paid you, commented. The payload is
+// { title, body, url, tag } from the API (encrypted in transit).
+self.addEventListener("push", (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { title: "SplitEco", body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(
+    self.registration.showNotification(data.title || "SplitEco", {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag || undefined,
+      data: { url: data.url || "/orgs" },
+    }),
+  );
+});
+
+// Tap: focus an open SplitEco window and take it there, or open one.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/orgs", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin && "focus" in w) {
+          return w.navigate(url).then((nw) => (nw || w).focus());
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

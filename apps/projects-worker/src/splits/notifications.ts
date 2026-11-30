@@ -16,6 +16,49 @@ import {
   type SplitNotificationType,
 } from "@saas/contracts/splits";
 import { errorResponse, successResponse, validationError } from "../http.js";
+import { parseVapidKey, sendPush, vapidPublicKey, type PushSubscriptionRow } from "./web-push.js";
+
+// ── Push (Web Push to every device a recipient turned notifications on in) ──
+let pushKey: ReturnType<typeof parseVapidKey> = null;
+let pushSubject = "mailto:support@spliteco.app";
+/** Called per request with the worker's env; no key means no push, inbox only. */
+export function configurePush(vapidPrivateKey: string | undefined, subject: string | undefined): void {
+  pushKey = parseVapidKey(vapidPrivateKey);
+  if (subject) pushSubject = subject;
+}
+
+async function pushTo(db: D1Database, items: NewNotification[]): Promise<void> {
+  if (!pushKey || items.length === 0) return;
+  const users = [...new Set(items.map((n) => n.recipientUserId))];
+  const res = await db
+    .prepare(
+      `SELECT id, user_id, endpoint, p256dh, auth FROM split_push_subscriptions WHERE user_id IN (${users.map(() => "?").join(",")})`,
+    )
+    .bind(...users)
+    .all<PushSubscriptionRow & { user_id: string }>();
+  const subs = res.results ?? [];
+  if (subs.length === 0) return;
+  const gone = (
+    await Promise.all(
+      items.map((n) =>
+        sendPush(
+          pushKey!,
+          pushSubject,
+          subs.filter((s) => s.user_id === n.recipientUserId),
+          {
+            title: n.title,
+            body: n.body,
+            url: n.groupId ? `/orgs?group=${encodeURIComponent(n.groupId)}` : "/orgs",
+            tag: n.expenseId ?? n.settlementId ?? n.groupId ?? n.type,
+          },
+        ),
+      ),
+    )
+  ).flat();
+  if (gone.length) {
+    await db.prepare(`DELETE FROM split_push_subscriptions WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone).run();
+  }
+}
 
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const REMINDER_WINDOW_MS = 60 * 60 * 1000;
@@ -183,6 +226,11 @@ export async function createNotifications(db: D1Database, orgUuid: string, items
       .bind(new Date(now.getTime() - RETENTION_MS).toISOString()),
   );
   await db.batch(statements);
+  try {
+    await pushTo(db, keep);
+  } catch (err) {
+    console.warn("splits: push step failed", err);
+  }
   return keep.length;
 }
 
@@ -651,4 +699,87 @@ export async function sendReminder(
     },
   ]);
   return successResponse({ sent: true }, requestId);
+}
+
+// ── Push subscriptions (the caller's own devices) ──────────────────────────
+
+/** The VAPID public key browsers subscribe with; null when push isn't set up. */
+export function getPushKey(requestId: string): Response {
+  return successResponse({ publicKey: pushKey ? vapidPublicKey(pushKey) : null }, requestId);
+}
+
+function newSubId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `psh_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export async function savePushSubscription(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let body: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
+  const p256dh = typeof body?.keys?.p256dh === "string" ? body.keys.p256dh : "";
+  const auth = typeof body?.keys?.auth === "string" ? body.keys.auth : "";
+  if (!/^https:\/\/[^\s]{8,}$/.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
+    return validationError(requestId, { endpoint: ["A browser push subscription is required"] });
+  }
+  // An endpoint is one browser: it moves to whoever signed in there last.
+  await db
+    .prepare(
+      `INSERT INTO split_push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+         user_agent = excluded.user_agent`,
+    )
+    .bind(newSubId(), actor.subjectId, endpoint, p256dh, auth, (request.headers.get("user-agent") ?? "").slice(0, 200), new Date().toISOString())
+    .run();
+  return successResponse({ subscribed: true }, requestId, 201);
+}
+
+export async function deletePushSubscription(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let endpoint = "";
+  try {
+    endpoint = String(((await request.json()) as { endpoint?: unknown }).endpoint ?? "");
+  } catch {
+    /* no body: nothing to remove */
+  }
+  if (endpoint) {
+    await db.prepare(`DELETE FROM split_push_subscriptions WHERE endpoint = ? AND user_id = ?`).bind(endpoint, actor.subjectId).run();
+  }
+  return successResponse({ subscribed: false }, requestId);
+}
+
+/** Send yourself a test notification on every device you turned push on in. */
+export async function sendTestPush(db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {
+  if (!pushKey) return errorResponse("push_unavailable", "Push notifications aren't set up on this server yet", 503, requestId);
+  const subs = (
+    await db
+      .prepare(`SELECT id, endpoint, p256dh, auth FROM split_push_subscriptions WHERE user_id = ?`)
+      .bind(actor.subjectId)
+      .all<PushSubscriptionRow>()
+  ).results ?? [];
+  if (subs.length === 0) return errorResponse("not_found", "Turn on notifications on this device first", 404, requestId);
+  const gone = await sendPush(pushKey, pushSubject, subs, {
+    title: "SplitEco notifications are on",
+    body: "You'll hear here when someone adds an expense or pays you.",
+    url: "/orgs",
+    tag: "test",
+  });
+  if (gone.length) {
+    await db.prepare(`DELETE FROM split_push_subscriptions WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone).run();
+  }
+  return successResponse({ sent: subs.length - gone.length }, requestId);
 }
