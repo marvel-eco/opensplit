@@ -470,36 +470,41 @@ function assembleExpenses(
 const SHARED_GROUPS_SQL = `SELECT sm.group_id FROM split_group_members sm JOIN split_groups sg ON sg.id = sm.group_id
   WHERE sm.user_id = ?2 AND sg.org_id != ?1 AND sg.archived_at IS NULL`;
 
+/** Ids per `IN (...)` lookup; D1 caps a query at 100 bound parameters. */
+const MAX_IN_PARAMS = 90;
+
 async function hydrateExpenses(
   db: D1Database,
   rows: ExpenseRow[],
 ): Promise<SplitExpense[]> {
   if (rows.length === 0) return [];
-  const ids = rows.map((r) => r.id);
-  const placeholders = ids.map(() => "?").join(", ");
+  // D1 allows at most 100 bound parameters per query, so look ids up in chunks.
+  const payers: PayerRow[] = [];
+  const shares: ShareRow[] = [];
+  const comments: Array<{ expense_id: string; cnt: number }> = [];
+  for (let i = 0; i < rows.length; i += MAX_IN_PARAMS) {
+    const ids = rows.slice(i, i + MAX_IN_PARAMS).map((r) => r.id);
+    const placeholders = ids.map(() => "?").join(", ");
+    const [payersRes, sharesRes, commentsRes] = await Promise.all([
+      db
+        .prepare(`SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${placeholders})`)
+        .bind(...ids)
+        .all<PayerRow>(),
+      db
+        .prepare(`SELECT expense_id, user_id, owed_cents, share_input FROM split_expense_shares WHERE expense_id IN (${placeholders})`)
+        .bind(...ids)
+        .all<ShareRow>(),
+      db
+        .prepare(`SELECT expense_id, COUNT(*) as cnt FROM split_comments WHERE expense_id IN (${placeholders}) GROUP BY expense_id`)
+        .bind(...ids)
+        .all<{ expense_id: string; cnt: number }>(),
+    ]);
+    payers.push(...(payersRes.results ?? []));
+    shares.push(...(sharesRes.results ?? []));
+    comments.push(...(commentsRes.results ?? []));
+  }
 
-  const [payersRes, sharesRes, commentsRes] = await Promise.all([
-    db
-      .prepare(
-        `SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${placeholders})`,
-      )
-      .bind(...ids)
-      .all<PayerRow>(),
-    db
-      .prepare(
-        `SELECT expense_id, user_id, owed_cents, share_input FROM split_expense_shares WHERE expense_id IN (${placeholders})`,
-      )
-      .bind(...ids)
-      .all<ShareRow>(),
-    db
-      .prepare(
-        `SELECT expense_id, COUNT(*) as cnt FROM split_comments WHERE expense_id IN (${placeholders}) GROUP BY expense_id`,
-      )
-      .bind(...ids)
-      .all<{ expense_id: string; cnt: number }>(),
-  ]);
-
-  return assembleExpenses(rows, payersRes.results ?? [], sharesRes.results ?? [], commentsRes.results ?? []);
+  return assembleExpenses(rows, payers, shares, comments);
 }
 
 // A member of an org stays one for the next minute: skip the membership call.
@@ -3398,7 +3403,7 @@ async function importSplitwise(
     expensesImported++;
   }
 
-  // ── Group + members, then rows in batches; delete the group if a batch fails. ──
+  // ── Group + members, then rows; delete the group if anything after fails. ──
   const mainCurrency = preview.currencies[0] ?? "USD";
   const groupRes = await createGroup(
     new Request("https://internal/import", {
@@ -3426,10 +3431,32 @@ async function importSplitwise(
   );
   if (groupRes.status >= 300) return groupRes;
 
+  // ── Check: imported balances equal the file's. ──
+  const importedBalancesMatch = async (): Promise<boolean> => {
+    const [expRes, stlRes] = await Promise.all([
+      db.prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<ExpenseRow>(),
+      db.prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<SettlementRow>(),
+    ]);
+    const net = computeNetBalancesByCurrency(
+      await hydrateExpenses(db, expRes.results ?? []),
+      (stlRes.results ?? []).map(mapSettlement),
+    );
+    return parsed.members.every((name) =>
+      preview.currencies.every(
+        (cur) => (net.get(cur)?.get(idOf(name)) ?? 0) === (preview.balances[name]![cur] ?? 0),
+      ),
+    );
+  };
+
+  // Rows in batches, then the balance check. If anything fails, delete the
+  // whole group so a retry (same Idempotency-Key or not) starts clean and
+  // never leaves a half-imported or duplicate group behind.
+  let balancesMatch: boolean;
   try {
     for (let i = 0; i < statements.length; i += 200) {
       await db.batch(statements.slice(i, i + 200));
     }
+    balancesMatch = await importedBalancesMatch();
   } catch (err) {
     await db.batch([
       db.prepare(`DELETE FROM split_expense_payers WHERE expense_id IN (SELECT id FROM split_expenses WHERE group_id = ?)`).bind(groupId),
@@ -3441,21 +3468,6 @@ async function importSplitwise(
     ]);
     throw err;
   }
-
-  // ── Check: imported balances equal the file's. ──
-  const [expRes, stlRes] = await Promise.all([
-    db.prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<ExpenseRow>(),
-    db.prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`).bind(orgUuid, groupId).all<SettlementRow>(),
-  ]);
-  const net = computeNetBalancesByCurrency(
-    await hydrateExpenses(db, expRes.results ?? []),
-    (stlRes.results ?? []).map(mapSettlement),
-  );
-  const balancesMatch = parsed.members.every((name) =>
-    preview.currencies.every(
-      (cur) => (net.get(cur)?.get(idOf(name)) ?? 0) === (preview.balances[name]![cur] ?? 0),
-    ),
-  );
 
   const groupJson = (await groupRes.json()) as { data: { group: unknown } };
   return successResponse(

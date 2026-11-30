@@ -3951,7 +3951,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         actorName={actorName}
         people={allParticipants.filter((p) => p.userId !== actorUserId)}
         onPreview={async (csv) => (await client.splits.previewSplitwiseImport(orgId, csv)).preview}
-        onImport={(args) => client.splits.importSplitwise(orgId, args)}
+        onImport={(args) =>
+          // One key per import: a retry after a dropped response replays it instead of importing twice.
+          once("importSplitwise", args, (idempotencyKey) => client.splits.importSplitwise(orgId, args, { idempotencyKey }))
+        }
         onInvitePerson={handleInvitePerson}
         onDone={async (r) => {
           await invalidateAll();
