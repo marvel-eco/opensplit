@@ -101,7 +101,7 @@ export { ConfigClient, type ConfigScope } from "./config.js";
 export { NotificationsClient } from "./notifications.js";
 export { AuthClient } from "./auth.js";
 export { IntegrationsClient } from "./integrations.js";
-export { SplitsClient } from "./splits.js";
+export { SplitsClient, type SplitAdminAnalytics } from "./splits.js";
 
 // Transport surface.
 export {

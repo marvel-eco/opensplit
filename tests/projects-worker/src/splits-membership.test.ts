@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "300_opensplit_events"]) {
+  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -611,5 +611,36 @@ describe("OpenSplit: joining a group from another account", () => {
     expect((await asSam(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toEqual([]);
     expect((await asSam(db, "GET", "/groups")).data.groups).toEqual([]);
     expect((await asSam(db, "GET", "/invites/nope")).status).toBe(404);
+  });
+});
+
+describe("SplitEco: admin analytics", () => {
+  async function get(db: D1Database, email: string, path: string, adminEmails?: string) {
+    const res = await handleSplitsRoute(
+      new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, { headers: { "x-actor-email": email } }),
+      { ...(env(db) as object), ...(adminEmails ? { ADMIN_EMAILS: adminEmails } : {}) } as never,
+      "req_test",
+      { subjectId: ME, subjectType: "user" },
+    );
+    return { status: res.status, data: ((await res.json()) as { data?: any }).data }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
+
+  it("is a 404 for everyone not listed, and counts usage for an admin", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Flat" })).data.group;
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Rent", amountCents: 5000, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }],
+    });
+    expect((await get(db, "me@example.com", "/admin/me")).status).toBe(404);
+    expect((await get(db, "me@example.com", "/admin/analytics", "boss@example.com")).status).toBe(404);
+    expect((await get(db, "Me@Example.com", "/admin/me", "boss@example.com, me@example.com")).status).toBe(200);
+    const a = await get(db, "me@example.com", "/admin/analytics?days=14", "me@example.com");
+    expect(a.status).toBe(200);
+    expect(a.data.totals.groups).toBe(1);
+    expect(a.data.totals.expenses).toBe(1);
+    expect(a.data.daily.days).toHaveLength(14);
+    expect(a.data.daily.expenses.at(-1)).toBe(1);
+    expect(a.data.volume).toEqual([{ currency: "INR", cents: 5000 }]);
   });
 });

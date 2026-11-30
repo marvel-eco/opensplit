@@ -17,13 +17,15 @@
   "env": {
     "dev": {
       "vars": {
-        "ENVIRONMENT": "dev"
+        "ENVIRONMENT": "dev",
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
       }
     },
     "stage": {
       "workers_dev": false,
       "vars": {
-        "ENVIRONMENT": "stage"
+        "ENVIRONMENT": "stage",
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
       },
       "d1_databases": [
         {
@@ -50,7 +52,8 @@
     "prod": {
       "workers_dev": false,
       "vars": {
-        "ENVIRONMENT": "prod"
+        "ENVIRONMENT": "prod",
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com"
       },
       "d1_databases": [
         {

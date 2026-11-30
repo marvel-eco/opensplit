@@ -518,6 +518,19 @@ export class SplitsClient {
     );
   }
 
+  /** Whether you are a product admin (ADMIN_EMAILS); rejects with 404 if not. */
+  adminMe(orgId: string, opts: RequestOptions = {}): Promise<{ admin: boolean }> {
+    return this.transport.request<{ admin: boolean }>({ method: "GET", path: `${this.base(orgId)}/admin/me` }, opts);
+  }
+
+  /** Product usage across every account. Admins only. */
+  adminAnalytics(orgId: string, days = 30, opts: RequestOptions = {}): Promise<SplitAdminAnalytics> {
+    return this.transport.request<SplitAdminAnalytics>(
+      { method: "GET", path: `${this.base(orgId)}/admin/analytics?days=${days}` },
+      opts,
+    );
+  }
+
   /** New invite code for a group; the old link and code stop working. */
   resetInviteCode(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
     return this.transport.request<SplitGroupResponse>(
@@ -643,4 +656,38 @@ export class SplitsClient {
       opts,
     );
   }
+}
+
+export interface SplitAdminAnalytics {
+  generatedAt: string;
+  days: number;
+  totals: {
+    users: number;
+    groups: number;
+    sharedGroups: number;
+    expenses: number;
+    settlements: number;
+    scans: number;
+    dau: number;
+    wau: number;
+    mau: number;
+    newUsers: number;
+    newExpenses: number;
+  };
+  volume: Array<{ currency: string; cents: number }>;
+  daily: {
+    days: string[];
+    signups: number[];
+    activeUsers: number[];
+    expenses: number[];
+    settlements: number[];
+    scans: number[];
+  };
+  breakdowns: {
+    currencies: Array<{ label: string; n: number }>;
+    categories: Array<{ label: string; n: number }>;
+    groupSizes: Array<{ label: string; n: number }>;
+  };
+  recentSignups: Array<{ email: string; createdAt: string; lastSeenAt: string | null }>;
+  topUsers: Array<{ email: string; expenses: number }>;
 }
