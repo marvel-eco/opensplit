@@ -32,7 +32,7 @@
         "ENVIRONMENT": "stage",
         "NOTIFICATIONS_PROVIDER": "cloudflare-email",
         "DEBUG_DELIVERY": "true",
-        "EMAIL_FROM_ADDRESS": "no-reply@mail.spliteco.live",
+        "EMAIL_FROM_ADDRESS": "no-reply@mail.spliteco.app",
         "EMAIL_FROM_NAME": "SplitEco"
       },
       "send_email": [
@@ -60,7 +60,7 @@
         "ENVIRONMENT": "prod",
         "NOTIFICATIONS_PROVIDER": "cloudflare-email",
         "DEBUG_DELIVERY": "false",
-        "EMAIL_FROM_ADDRESS": "no-reply@mail.spliteco.live",
+        "EMAIL_FROM_ADDRESS": "no-reply@mail.spliteco.app",
         "EMAIL_FROM_NAME": "SplitEco"
       },
       "send_email": [
