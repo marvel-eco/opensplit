@@ -1,0 +1,16 @@
+{
+  "appId": "eco.marvel.spliteco",
+  "appName": "SplitEco",
+  "webDir": "www",
+  "server": {
+    "url": "https://opensplit-web-console-next-prod.cookpool.workers.dev",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
