@@ -685,3 +685,40 @@ describe("SplitEco: UPI IDs across accounts", () => {
     expect((await call(db, "GET", "/payment-handles")).data.handles).toEqual([]);
   });
 });
+
+describe("SplitEco: names come from people's profiles", () => {
+  it("shows a member's profile name instead of their email, in the group and in balances", async () => {
+    const db = d1();
+    await db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name) VALUES ('usr_rahul', 'r@x.com', 'r@x.com', 'Rahul Varghese')`).run();
+    const g = (await call(db, "POST", "/groups", { name: "Flat" })).data.group;
+    const joined = await callAs(db, { id: "usr_rahul", email: "rahul.v@example.com" }, "POST", `/invites/${g.inviteCode}/join`);
+    expect(joined.status).toBe(200);
+    // Stored at join, and read back, as the profile name — never "rahul.v".
+    const group = (await call(db, "GET", `/groups/${g.id}`)).data.group;
+    expect(group.members.find((m: { userId: string }) => m.userId === "usr_rahul").displayName).toBe("Rahul Varghese");
+    // Renamed later: everyone sees the new name.
+    await db.prepare(`UPDATE identity_users SET display_name = 'Rahul V' WHERE id = 'usr_rahul'`).run();
+    const groups = (await call(db, "GET", "/groups")).data.groups;
+    expect(groups[0].members.find((m: { userId: string }) => m.userId === "usr_rahul").displayName).toBe("Rahul V");
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Rent", amountCents: 1000, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: "usr_rahul" }],
+    });
+    const friends = (await call(db, "GET", "/balances")).data.friends;
+    expect(friends.find((f: { userId: string }) => f.userId === "usr_rahul").displayName).toBe("Rahul V");
+  });
+
+  it("names someone from another account's group instead of showing their id", async () => {
+    const db = d1();
+    const g = (await call(db, "POST", "/groups", { name: "Trip", members: [{ displayName: "Asha" }] })).data.group;
+    const asha = g.members.find((m: { displayName: string }) => m.displayName === "Asha").userId;
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Fuel", amountCents: 2000, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: asha }],
+    });
+    // Her member row now lives under another org; the balance still names her.
+    await db.prepare(`UPDATE split_group_members SET org_id = 'other-org' WHERE user_id = ?`).bind(asha).run();
+    const friends = (await call(db, "GET", "/balances")).data.friends;
+    expect(friends.find((f: { userId: string }) => f.userId === asha).displayName).toBe("Asha");
+  });
+});
