@@ -609,10 +609,25 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     return [...map.values()];
   }, [groups, actorUserId, actorName, balancesQuery.data]);
 
+  /** Put a just-saved expense into the lists on screen before the refetch lands. */
+  const showExpenseNow = (expense: SplitExpense) => {
+    for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
+      const scope = key[2];
+      if (!Array.isArray(list) || key.length !== 3) continue;
+      if (scope !== "all" && scope !== expense.groupId) continue;
+      if (list.some((e) => e.id === expense.id)) continue;
+      queryClient.setQueryData<SplitExpense[]>(key, [expense, ...list]);
+    }
+  };
+
   const handleCreateGroup = async (payload: CreateSplitGroupRequest) => {
     await once("createGroup", payload, async (idempotencyKey) => {
       const res = await client.splits.createGroup(orgId, payload, { idempotencyKey });
-      await invalidateAll();
+      // On screen now; the lists catch up in the background.
+      queryClient.setQueryData<SplitGroup[]>(qk.splitGroups(orgId), (prev) =>
+        prev && !prev.some((g) => g.id === res.group.id) ? [res.group, ...prev] : prev,
+      );
+      void invalidateAll();
       setSelectedGroupId(res.group.id);
       setActiveTab("group");
       showToast(`Created "${res.group.name}"`);
@@ -630,13 +645,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       await once(`updateExpense:${editingExpense.id}`, rest, (idempotencyKey) =>
         client.splits.updateExpense(orgId, editingExpense.id, rest, { idempotencyKey }),
       );
-      await invalidateAll();
+      void invalidateAll();
       setDetailExpense(null);
       showToast(`Updated "${payload.description}"`);
       return;
     }
     await once("addExpense", { payload, recurring, billId }, async (idempotencyKey) => {
       const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
+      showExpenseNow(created.expense);
       if (billId) {
         try {
           await client.splits.linkBill(orgId, billId, created.expense.id);
@@ -658,7 +674,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           { idempotencyKey: `${idempotencyKey}-recurring` },
         );
       }
-      await invalidateAll();
+      void invalidateAll();
       try {
         navigator.vibrate?.(10);
       } catch {
@@ -677,7 +693,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       return;
     }
     setOpenPaymentId(null);
-    await invalidateAll();
+    void invalidateAll();
     showUndoPayment("Payment deleted", settlementId);
   };
 
@@ -688,13 +704,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showError(errText(err, "Could not restore the payment."));
       return;
     }
-    await invalidateAll();
+    void invalidateAll();
     showToast("Payment restored");
   };
 
   const handleRecurring = async (ruleId: string, body: RecurringChange) => {
     await client.splits.updateRecurring(orgId, ruleId, body);
-    await invalidateAll();
+    void invalidateAll();
     showToast(
       body.active === false ? "Recurring expense paused" : body.active ? "Recurring expense resumed" : "Recurring expense updated",
     );
@@ -702,7 +718,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const handleDeleteRecurring = async (ruleId: string) => {
     await client.splits.deleteRecurring(orgId, ruleId);
-    await invalidateAll();
+    void invalidateAll();
     showToast("Recurring expense deleted");
   };
 
@@ -724,7 +740,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showError(errText(err, leaving ? "Could not leave the group" : `Could not remove ${name}`));
       return;
     }
-    await invalidateAll();
+    void invalidateAll();
     if (leaving) goTab(isPhone ? "groups" : "dashboard");
     showToast(leaving ? "You left the group" : `Removed ${name}`);
   };
@@ -737,14 +753,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showError(errText(err, `Could not remove ${name}`));
       return;
     }
-    await invalidateAll();
+    void invalidateAll();
     goTab(isPhone ? "friends" : "dashboard");
     showToast(`Removed ${name}`);
   };
 
   const handleSaveGroup = async (groupId: string, body: UpdateSplitGroupRequest) => {
     await client.splits.updateGroup(orgId, groupId, body);
-    await invalidateAll();
+    void invalidateAll();
     showToast("Group settings saved");
   };
 
@@ -758,20 +774,25 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const handleSettleUp = async (payload: CreateSplitSettlementRequest) => {
     await once("createSettlement", payload, async (idempotencyKey) => {
       await client.splits.createSettlement(orgId, payload, { idempotencyKey });
-      await invalidateAll();
+      void invalidateAll();
       showToast("Payment recorded");
     });
   };
 
   const handleDeleteExpense = async (expenseId: string) => {
+    for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
+      if (Array.isArray(list) && list.some((e) => e.id === expenseId)) {
+        queryClient.setQueryData<SplitExpense[]>(key, list.filter((e) => e.id !== expenseId));
+      }
+    }
     await client.splits.deleteExpense(orgId, expenseId, false);
-    await invalidateAll();
+    void invalidateAll();
     showToast("Expense deleted", expenseId);
   };
 
   const handleRestoreExpense = async (expenseId: string) => {
     await client.splits.deleteExpense(orgId, expenseId, true);
-    await invalidateAll();
+    void invalidateAll();
     showToast("Expense restored");
   };
 
@@ -791,7 +812,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     });
     setAddMemberName("");
     setShowAddMember(false);
-    await invalidateAll();
+    void invalidateAll();
     showToast("Added member to group");
   };
 

@@ -89,14 +89,22 @@ import {
  * Run a notification side effect after a successful write, reading the
  * handler's own response. Notifications never fail (or change) the write.
  */
-async function afterOk(
+// Set per request: notifications (and their pushes) run after the response
+// is sent when the runtime gives us waitUntil; inline otherwise (tests).
+type Background = ((work: Promise<unknown>) => void) | null;
+
+async function afterOkWith(
+  background: Background,
   res: Response,
   fn: (data: Record<string, any>) => Promise<void>, // eslint-disable-line @typescript-eslint/no-explicit-any
 ): Promise<Response> {
   if (res.status >= 300) return res;
   try {
     const json = (await res.clone().json()) as { data?: Record<string, unknown> };
-    if (json.data) await fn(json.data);
+    if (!json.data) return res;
+    const work = fn(json.data).catch((err: unknown) => console.warn("splits: notification failed", err));
+    if (background) background(work);
+    else await work;
   } catch (err) {
     console.warn("splits: notification failed", err);
   }
@@ -695,12 +703,14 @@ export async function handleSplitsRoute(
   env: Env,
   requestId: string,
   actor: ActorContext,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
+  const background: Background = ctx ? (work) => ctx.waitUntil(work) : null;
   // Writes with an Idempotency-Key run once per person and key.
   if (env.PLATFORM_DB && request.headers.has("idempotency-key") && SPLITS_PREFIX_RE.test(new URL(request.url).pathname)) {
-    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor));
+    return withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () => routeSplits(request, env, requestId, actor, background));
   }
-  return routeSplits(request, env, requestId, actor);
+  return routeSplits(request, env, requestId, actor, background);
 }
 
 async function routeSplits(
@@ -708,7 +718,9 @@ async function routeSplits(
   env: Env,
   requestId: string,
   actor: ActorContext,
+  background: Background,
 ): Promise<Response> {
+  const afterOk = (res: Response, fn: (data: Record<string, any>) => Promise<void>) => afterOkWith(background, res, fn); // eslint-disable-line @typescript-eslint/no-explicit-any
   const url = new URL(request.url);
   const match = url.pathname.match(SPLITS_PREFIX_RE);
   if (!match) {

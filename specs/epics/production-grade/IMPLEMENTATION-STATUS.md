@@ -3,8 +3,8 @@
 | # | Milestone | State | PR |
 |---|-----------|-------|----|
 | PG-1 | Double taps | done | #36 |
-| PG-2 | Notifications | in review | this PR |
-| PG-3 | Snappier | planned | |
+| PG-2 | Notifications | done | #37 |
+| PG-3 | Snappier | in review | #38 |
 | PG-4 | Group creation | planned | |
 | PG-5 | Launch and install | planned | |
 | PG-6 | Production pass | planned | |
@@ -25,3 +25,11 @@
 - Inbox: swipe a row sideways past ~96px (or flick) to clear it; the header
   shows "Mark all read" while anything is unread, then "Clear all". Reads and
   clears update the list on screen first, then sync.
+
+## PG-3 as built
+- Measured on stage before: ~3s for groups, balances and expenses; ~0.6s for
+  routes with almost no queries. Each D1 query was a far round trip, run in
+  sequence. Smart Placement on projects, identity and membership workers.
+- Notifications and Web Push run after the response (`ctx.waitUntil`).
+- Console: a created group or expense shows from the save response; deletes
+  leave the list immediately; the other lists refresh in the background.
