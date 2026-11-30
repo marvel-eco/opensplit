@@ -620,8 +620,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     }
   };
 
-  const handleCreateGroup = async (payload: CreateSplitGroupRequest) => {
-    await once("createGroup", payload, async (idempotencyKey) => {
+  const handleCreateGroup = async (payload: CreateSplitGroupRequest) =>
+    once("createGroup", payload, async (idempotencyKey) => {
       const res = await client.splits.createGroup(orgId, payload, { idempotencyKey });
       // On screen now; the lists catch up in the background.
       queryClient.setQueryData<SplitGroup[]>(qk.splitGroups(orgId), (prev) =>
@@ -631,8 +631,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       setSelectedGroupId(res.group.id);
       setActiveTab("group");
       showToast(`Created "${res.group.name}"`);
+      return res.group;
     });
-  };
+
 
   const handleCreateExpense = async (
     payload: CreateSplitExpenseRequest,
@@ -3996,6 +3997,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         open={createGroupOpen}
         onClose={() => setCreateGroupOpen(false)}
         onSubmit={handleCreateGroup}
+        friends={(balancesQuery.data?.friends ?? []).map((f) => ({ userId: f.userId, displayName: f.displayName, avatarColor: f.avatarColor }))}
+        onInvitePerson={handleInvitePerson}
       />
       </MotionConfig>
     </div>

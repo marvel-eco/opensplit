@@ -2,16 +2,29 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
-import type { CreateSplitGroupRequest, SplitGroupType } from "@saas/contracts/splits";
+import { Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
+import { SwAvatar } from "./sw-ui";
+import { NotJoinedPill } from "./not-joined-pill";
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN } from "./kit";
 
+export interface FriendOption {
+  userId: string;
+  displayName: string;
+  avatarColor: string;
+}
+
 interface CreateGroupSheetProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (payload: CreateSplitGroupRequest) => Promise<void>;
+  /** Resolves with the new group, for the invite step. */
+  onSubmit: (payload: CreateSplitGroupRequest) => Promise<SplitGroup | void>;
+  /** People you already split with: tap to add. */
+  friends?: FriendOption[];
+  /** Share the personal invite for someone who hasn't joined. */
+  onInvitePerson?: (groupId: string, userId: string, name: string) => Promise<void>;
 }
 
 const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
@@ -25,7 +38,11 @@ const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
 
 /** New group: a full page in the app's grouped-list style. */
-export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetProps) {
+export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvitePerson }: CreateGroupSheetProps) {
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  const [friendQuery, setFriendQuery] = React.useState("");
+  const [created, setCreated] = React.useState<SplitGroup | null>(null);
+  const [shared, setShared] = React.useState<Set<string>>(new Set());
   const [name, setName] = React.useState("");
   const [type, setType] = React.useState<SplitGroupType>("trip");
   const [defaultCurrency, setDefaultCurrency] = React.useState("USD");
@@ -41,6 +58,10 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
     setType("trip");
     setMembers([]);
     setError(null);
+    setPicked(new Set());
+    setFriendQuery("");
+    setCreated(null);
+    setShared(new Set());
     try {
       const preferred = window.localStorage.getItem("opensplit.defaultCurrency");
       if (preferred) setDefaultCurrency(preferred);
@@ -63,20 +84,27 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({
+      const group = await onSubmit({
         name: name.trim(),
         type,
         icon: type,
         defaultCurrency,
         simplifyDebts,
-        members: members
-          .filter((m) => m.displayName.trim().length > 0)
-          .map((m) => ({
-            displayName: m.displayName.trim(),
-            ...(m.email.trim() ? { email: m.email.trim() } : {}),
-          })),
+        members: [
+          ...friends
+            .filter((f) => picked.has(f.userId))
+            .map((f) => ({ userId: f.userId, displayName: f.displayName, avatarColor: f.avatarColor })),
+          ...members
+            .filter((m) => m.displayName.trim().length > 0)
+            .map((m) => ({
+              displayName: m.displayName.trim(),
+              ...(m.email.trim() ? { email: m.email.trim() } : {}),
+            })),
+        ],
       });
-      onClose();
+      // People added by name get their own invite link next.
+      if (group && onInvitePerson && group.members.some((m) => m.userId.startsWith("frn_"))) setCreated(group);
+      else onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the group");
     } finally {
@@ -157,7 +185,66 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
             </div>
 
             {/* Members */}
-            <p className={cn(LABEL, "pt-6")}>Members</p>
+            {friends.length > 0 && (
+              <>
+                <p className={cn(LABEL, "pt-6")}>
+                  Add friends{picked.size > 0 ? ` · ${picked.size} selected` : ""}
+                </p>
+                <div className={CARD}>
+                  {friends.length > 6 && (
+                    <label className="flex items-center gap-2 border-b border-[var(--sw-line)] px-4 py-2.5">
+                      <Search className="h-4 w-4 text-[var(--sw-muted)]" />
+                      <input
+                        value={friendQuery}
+                        onChange={(e) => setFriendQuery(e.target.value)}
+                        placeholder="Search friends"
+                        className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--sw-muted)]"
+                      />
+                    </label>
+                  )}
+                  <div className="max-h-[264px] overflow-y-auto">
+                    {friends
+                      .filter((f) => !friendQuery.trim() || f.displayName.toLowerCase().includes(friendQuery.trim().toLowerCase()))
+                      .map((f) => {
+                        const on = picked.has(f.userId);
+                        return (
+                          <button
+                            key={f.userId}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={on}
+                            onClick={() =>
+                              setPicked((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(f.userId)) next.delete(f.userId);
+                                else next.add(f.userId);
+                                return next;
+                              })
+                            }
+                            className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left last:border-b-0 active:bg-[var(--sw-bg-3)]"
+                          >
+                            <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
+                            <span className="min-w-0 flex-1 truncate text-[17px]">
+                              {f.displayName}
+                              {f.userId.startsWith("frn_") && <NotJoinedPill />}
+                            </span>
+                            <span
+                              className={cn(
+                                "flex h-6 w-6 items-center justify-center rounded-full border-2",
+                                on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)]",
+                              )}
+                            >
+                              {on && <Check className="h-4 w-4" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <p className={cn(LABEL, "pt-6")}>{friends.length > 0 ? "Someone new" : "Members"}</p>
             <div className={CARD}>
               <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[13px] font-bold text-white">You</span>
@@ -270,6 +357,68 @@ export function CreateGroupSheet({ open, onClose, onSubmit }: CreateGroupSheetPr
               {saving ? "Creating…" : "Create group"}
             </button>
           </div>
+          {/* After creating: send each person added by name their invite. */}
+          <AnimatePresence>
+            {created && (
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                className="absolute inset-0 z-10 flex flex-col bg-[var(--sw-bg)]"
+              >
+                <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+                  <h2 className="flex-1 text-[20px] font-bold">Invite people</h2>
+                </header>
+                <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6">
+                  <div className="flex flex-col items-center text-center">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+                      <Check className="h-10 w-10" />
+                    </span>
+                    <h3 className="mt-4 text-[26px] font-bold leading-tight">&ldquo;{created.name}&rdquo; is ready</h3>
+                    <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
+                      Send each person their own link. Opening it makes them that person in the group.
+                    </p>
+                  </div>
+                  <p className={cn(LABEL, "pt-6")}>Not joined yet</p>
+                  <div className={CARD}>
+                    {created.members
+                      .filter((m) => m.userId.startsWith("frn_"))
+                      .map((m) => (
+                        <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
+                          <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
+                          <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onInvitePerson?.(created.id, m.userId, m.displayName);
+                              setShared((prev) => new Set(prev).add(m.userId));
+                            }}
+                            className={cn(
+                              "flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold",
+                              shared.has(m.userId) ? "bg-[var(--sw-bg-2)] text-[var(--sw-muted)]" : "bg-[var(--sw-teal)] text-white",
+                            )}
+                          >
+                            <Share2 className="h-4 w-4" />
+                            {shared.has(m.userId) ? "Share again" : "Share invite"}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                  <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">You can also do this later from the group&rsquo;s members.</p>
+                </div>
+                <footer className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                  >
+                    Done
+                  </button>
+                </footer>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.form>
       )}
     </AnimatePresence>
