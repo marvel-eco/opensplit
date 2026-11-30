@@ -6,8 +6,8 @@
 | PG-2 | Notifications | done | #37 |
 | PG-3 | Snappier | done | #38, #40, #41, #43 |
 | PG-4 | Group creation | done | #44 |
-| PG-5 | Launch and install | in review | this PR |
-| PG-6 | Production pass | planned | |
+| PG-5 | Launch and install | done | #45 |
+| PG-6 | Production pass | in review | this PR |
 
 ## PG-1 as built
 - Server: `Idempotency-Key` on any splits write runs once per person and key
@@ -59,3 +59,25 @@ setting, awaiting the owner).
   one-tap install. It registers immediately when the page already loaded.
 - Not done: a store/APK install (TWA) — needs the owner's call on Play Store
   vs direct APK and a signing key.
+
+## PG-6 as built (production pass)
+Audit found no security headers, no Workers logs, no legal pages and no way
+to delete an account. This PR adds:
+- Security headers on every page (HSTS, nosniff, Referrer-Policy,
+  X-Frame-Options and CSP frame-ancestors/base-uri/object-src,
+  Permissions-Policy) and on every API response (nosniff, HSTS,
+  no-referrer, no-store unless set).
+- Workers Logs (`observability`) on all 13 workers and the console.
+- /privacy and /terms, linked from sign-in and Account → About. Plain-language
+  drafts: the owner should have them reviewed.
+- Account deletion: Account → Delete account (confirm, then type DELETE).
+  Splits forgets you first (POST /splits/account/forget: devices,
+  notifications, preferences, UPI ID, bills, idempotency rows removed; name
+  and email become "Deleted user" in groups and friend lists, expenses stay
+  so others' balances add up), then identity anonymises the profile, revokes
+  sessions and assistant connections, and removes sign-in links
+  (DELETE /v1/auth/profile with { confirm: "DELETE" }).
+- An offline banner.
+Already in place: input length limits, pagination caps, rate limiting at the
+edge, error boundaries, CSV export, idempotent writes (PG-1).
+Open: a full CSP; D1 read replication (owner's call); store install (TWA).

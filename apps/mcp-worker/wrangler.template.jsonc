@@ -12,6 +12,8 @@
 {
   "name": "opensplit-mcp-worker",
   "compatibility_date": "2025-05-01",
+  // Workers Logs: keep request logs and console output to debug production.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   // global_fetch_strictly_public: the OAuth provider fetches Client ID
   // Metadata Documents from the internet only with it (SSRF protection).
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],

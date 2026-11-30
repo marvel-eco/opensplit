@@ -694,6 +694,29 @@ async function createPersonInvite(
   return successResponse({ invite }, requestId);
 }
 
+/**
+ * Before an account is deleted: remove what is only yours (devices,
+ * notifications, preferences, UPI ID, saved bills, idempotency records) and
+ * take your name and email off groups and friend lists. Expenses and payments
+ * stay, so the people you split with still see balances that add up — under
+ * "Deleted user".
+ */
+async function forgetAccount(db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {
+  const me = actor.subjectId;
+  if (!me.startsWith("usr_")) return errorResponse("forbidden", "Only a person can do this", 403, requestId);
+  await db.batch([
+    db.prepare(`UPDATE split_group_members SET display_name = 'Deleted user', email = NULL WHERE user_id = ?`).bind(me),
+    db.prepare(`UPDATE split_friends SET display_name = 'Deleted user', email = NULL WHERE user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_push_subscriptions WHERE user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_notifications WHERE recipient_user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_notification_preferences WHERE user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_payment_handles WHERE user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_bills WHERE owner_user_id = ?`).bind(me),
+    db.prepare(`DELETE FROM split_idempotency WHERE user_id = ?`).bind(me),
+  ]);
+  return successResponse({ forgotten: true }, requestId);
+}
+
 /** Codes are typed by people: ignore case, spaces and dashes. */
 function normalizeInviteCode(code: string): string {
   return code.trim().toLowerCase().replace(/[\s-]+/g, "");
@@ -813,6 +836,12 @@ async function routeSplits(
   const fallbackName = actorEmail ? actorEmail.split("@")[0]! : "You";
   const actorDisplayName =
     request.method === "GET" ? fallbackName : ((await accountNames(db, [actor.subjectId])).get(actor.subjectId) ?? fallbackName);
+
+  // ── Account: forget you before your account closes ──────────────────────
+  if (subPath === "/account/forget") {
+    if (request.method !== "POST") return methodNotAllowed(requestId);
+    return forgetAccount(db, actor, requestId);
+  }
 
   // ── Admin (product analytics; ADMIN_EMAILS only, a 404 for anyone else) ──
   if (subPath === "/admin/me" || subPath === "/admin/analytics") {

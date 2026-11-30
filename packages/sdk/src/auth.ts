@@ -136,6 +136,14 @@ export class AuthClient {
   }
 
   /** PATCH /v1/auth/profile */
+  /** Close your account for good (send after the app has cleared its own data). */
+  deleteAccount(opts: RequestOptions = {}): Promise<{ deleted: boolean }> {
+    return this.transport.request<{ deleted: boolean }>(
+      { method: "DELETE", path: "/v1/auth/profile", body: { confirm: "DELETE" } },
+      opts,
+    );
+  }
+
   updateProfile(
     input: UpdateProfileRequest,
     opts: RequestOptions = {},

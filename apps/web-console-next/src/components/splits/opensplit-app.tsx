@@ -101,6 +101,7 @@ import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
 import { LaunchScreen } from "./launch-screen";
+import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
 import { resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
@@ -1207,6 +1208,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       <MotionConfig reducedMotion="user">
       <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
       <StatusBarFill color={barColor} />
+      <OfflineBanner />
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
       <header className="shrink-0 border-b border-[var(--sw-teal)] bg-[var(--sw-teal)] pt-safe max-md:hidden text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
@@ -2238,6 +2240,33 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sw-bg-2)] py-3 text-[17px] font-bold text-[var(--sw-err-fg)] active:opacity-80"
                 >
                   <LogOut className="h-5 w-5" /> Log out
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      !(await askConfirm(
+                        "Delete your account?",
+                        "Your profile, devices, notifications, UPI ID and saved bills are removed and you're signed out everywhere. Expenses you share stay in those groups under \"Deleted user\" so balances still add up. This can't be undone.",
+                        "Continue",
+                      ))
+                    )
+                      return;
+                    const typed = window.prompt('Type DELETE to delete your SplitEco account');
+                    if (typed?.trim().toUpperCase() !== "DELETE") return;
+                    try {
+                      await client.splits.forgetAccount(orgId);
+                      await client.auth.deleteAccount();
+                    } catch (err) {
+                      showError(errText(err, "Could not delete your account. Nothing was removed from sign-in; try again."));
+                      return;
+                    }
+                    setToken(null);
+                    window.location.href = "/login";
+                  }}
+                  className="mx-auto mt-4 block text-[14px] text-[var(--sw-muted)] underline-offset-2 active:underline"
+                >
+                  Delete account
                 </button>
               </div>
             )}
@@ -3392,6 +3421,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <p className="text-[24px] font-bold text-[var(--sw-fg)]">SplitEco</p>
                   <p>Split expenses with friends and groups. Free and open source.</p>
                   <p>Balances are worked out to the cent, debts can be simplified, and you can export everything as CSV at any time.</p>
+                  <p className="flex gap-4 pt-2 text-[15px]">
+                    <a href="/privacy" className="font-bold text-[var(--sw-pos)]">Privacy policy</a>
+                    <a href="/terms" className="font-bold text-[var(--sw-pos)]">Terms of use</a>
+                  </p>
                 </div>
               )}
             </div>

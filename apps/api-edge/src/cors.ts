@@ -89,11 +89,27 @@ export function handlePreflight(request: Request, env: Env): Response | null {
   });
 }
 
+/** Baseline security headers on every API response: JSON is never sniffed, framed or cached. */
+function withSecurityHeaders(headers: Headers): Headers {
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  headers.set("referrer-policy", "no-referrer");
+  if (!headers.has("cache-control")) headers.set("cache-control", "no-store");
+  return headers;
+}
+
 export function applyCorsHeaders(response: Response, request: Request, env: Env): Response {
   const origin = request.headers.get("origin");
-  if (!isAllowedOrigin(origin, env)) return response;
+  if (!isAllowedOrigin(origin, env)) {
+    try {
+      withSecurityHeaders(response.headers);
+      return response;
+    } catch {
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: withSecurityHeaders(new Headers(response.headers)) });
+    }
+  }
 
-  const headers = new Headers(response.headers);
+  const headers = withSecurityHeaders(new Headers(response.headers));
   headers.set("access-control-allow-origin", origin!);
   headers.set("access-control-allow-credentials", "true");
   headers.set("access-control-expose-headers", EXPOSED_HEADERS);

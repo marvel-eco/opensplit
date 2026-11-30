@@ -1,3 +1,4 @@
+import { handleDeleteAccount } from "./handlers/delete-account.js";
 import type { Env } from "./env.js";
 import { handleHealth } from "./handlers/health.js";
 import { handleLoginStart } from "./handlers/login-start.js";
@@ -75,6 +76,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
     }
 
     if (url.pathname === "/v1/auth/profile") {
+      if (request.method === "DELETE") return handleDeleteAccount(request, env, requestId);
       if (request.method !== "GET" && request.method !== "PATCH") return methodNotAllowed(requestId);
       return handleProfile(request, env, requestId);
     }

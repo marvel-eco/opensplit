@@ -239,7 +239,9 @@ export default function LoginPage() {
                   </button>
                   {error && <p className="text-center text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
                   <p className="pt-2 text-center text-[13px] text-[var(--sw-muted)]">
-                    By continuing you agree to the Acceptable Use Policy.
+                    By continuing you agree to the{" "}
+                    <a href="/terms" className="underline">Terms</a> and{" "}
+                    <a href="/privacy" className="underline">Privacy policy</a>.
                   </p>
                 </div>
               </>

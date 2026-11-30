@@ -15,7 +15,7 @@ const AUTH_ROUTES: Record<string, string> = {
 };
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {
-  "/v1/auth/profile": new Set(["GET", "PATCH"]),
+  "/v1/auth/profile": new Set(["GET", "PATCH", "DELETE"]),
   // Delegated tokens for assistants: a signed-in session only. The edge
   // refuses a delegated token on every /v1/auth/ route (index.ts).
   "/v1/auth/delegations": new Set(["GET", "POST"]),
@@ -120,7 +120,7 @@ export async function handleAuthRoute(
       redirect: "manual",
     };
 
-    if (request.method === "POST" || request.method === "PATCH") {
+    if (request.method === "POST" || request.method === "PATCH" || request.method === "DELETE") {
       init.body = request.body;
     }
 
