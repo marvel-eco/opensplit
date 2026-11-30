@@ -110,7 +110,7 @@ export async function adminAnalytics(db: D1Database, url: URL, requestId: string
         .then((r) => r.results ?? []),
       db
         .prepare(
-          `SELECT u.email, COUNT(e.id) AS expenses FROM split_expenses e JOIN identity_users u ON u.id = e.created_by
+          `SELECT u.email, COUNT(e.id) AS expenses FROM split_expenses e JOIN identity_users u ON 'usr_' || lower(replace(u.id, '-', '')) = e.created_by
            WHERE e.deleted_at IS NULL AND e.created_at >= ? GROUP BY u.id ORDER BY expenses DESC LIMIT 10`,
         )
         .bind(since)
