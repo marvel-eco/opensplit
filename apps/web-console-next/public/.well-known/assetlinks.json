@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.spliteco.twa",
+      "sha256_cert_fingerprints": ["EA:54:8A:EA:C9:B5:BC:EF:44:4A:18:83:61:0E:6E:67:21:A9:FC:47:F4:F6:CD:34:3E:1C:56:72:6D:28:FA:18"]
+    }
+  }
+]
