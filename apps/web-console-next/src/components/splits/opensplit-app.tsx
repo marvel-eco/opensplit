@@ -99,6 +99,7 @@ import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
+import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
@@ -125,6 +126,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [showJoinInvite, setShowJoinInvite] = React.useState(false);
   const [inviteGroupId, setInviteGroupId] = React.useState<string | null>(null);
   const [joinOpen, setJoinOpen] = React.useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = React.useState(false);
   const [joinCode, setJoinCode] = React.useState<string | null>(null);
   const openJoin = (code: string | null = null) => {
     setJoinCode(code);
@@ -373,6 +375,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     }
   };
 
+  // Product admins (ADMIN_EMAILS on the server) get Account → Product analytics.
+  const adminQuery = useApiQuery(
+    ["splitAdminMe", orgId] as const,
+    () => wrap(async () => (await client.splits.adminMe(orgId)).admin),
+    { enabled: !!orgId },
+  );
+  const loadAnalytics = React.useCallback((days: number) => client.splits.adminAnalytics(orgId, days), [client, orgId]);
   const groupsQuery = useApiQuery(
     qk.splitGroups(orgId),
     () => wrap(async () => (await client.splits.listGroups(orgId)).groups),
@@ -2114,6 +2123,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <AccountSection title="Groups">
                   <AccountRow icon={<IconTile color="#1cc29f"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
                   <AccountRow icon={<IconTile color="#a855f7"><KeyRound className="h-5 w-5" /></IconTile>} label="Join a group" onClick={() => openJoin()} />
+                  {adminQuery.data === true && (
+                    <AccountRow icon={<IconTile color="#0ea5e9"><BarChart3 className="h-5 w-5" /></IconTile>} label="Product analytics" onClick={() => setAnalyticsOpen(true)} />
+                  )}
                 </AccountSection>
                 <AccountSection title="Preferences">
                   <AccountRow
@@ -3651,6 +3663,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         <p className="px-5 py-4 text-[15px]">{confirmState?.body}</p>
       </SwModal>
 
+      <AdminAnalyticsSheet
+        open={analyticsOpen}
+        onClose={() => setAnalyticsOpen(false)}
+        load={loadAnalytics}
+      />
       <InviteSheet
         group={(groupsQuery.data ?? []).find((x) => x.id === inviteGroupId) ?? null}
         onClose={() => setInviteGroupId(null)}

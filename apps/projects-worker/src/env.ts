@@ -6,4 +6,6 @@ export interface Env {
   ENVIRONMENT: string;
   /** Runtime secret (splits scan); unset → 503 ai_unavailable. */
   ANTHROPIC_API_KEY?: string;
+  /** Comma-separated emails that may see product analytics. */
+  ADMIN_EMAILS?: string;
 }

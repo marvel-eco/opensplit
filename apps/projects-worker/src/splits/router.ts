@@ -53,6 +53,7 @@ import {
   type ParsedSplitwiseCsv,
 } from "./splitwise-csv.js";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
+import { adminAnalytics, isAdmin } from "./admin-analytics.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
 import {
@@ -597,6 +598,16 @@ export async function handleSplitsRoute(
   const shared = (): Promise<string[]> => sharedGroupIds(db, homeOrg, actor.subjectId);
   const actorEmail = request.headers.get("x-actor-email") ?? null;
   const actorDisplayName = actorEmail ? actorEmail.split("@")[0]! : "You";
+
+  // ── Admin (product analytics; ADMIN_EMAILS only, a 404 for anyone else) ──
+  if (subPath === "/admin/me" || subPath === "/admin/analytics") {
+    if (!isAdmin(env, actorEmail, request.headers.has("x-actor-delegation-id"))) {
+      return errorResponse("not_found", "Not found", 404, requestId);
+    }
+    if (request.method !== "GET") return methodNotAllowed(requestId);
+    if (subPath === "/admin/me") return successResponse({ admin: true }, requestId);
+    return adminAnalytics(db, url, requestId);
+  }
 
   // ── Notifications (the caller's inbox, across every org) ───────────────
   if (subPath === "/notifications") {
