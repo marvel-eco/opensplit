@@ -109,6 +109,7 @@ import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { once } from "@/lib/once";
+import { useRealtime } from "@/lib/realtime";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
@@ -554,6 +555,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] }),
     ]);
   }, [queryClient, orgId]);
+
+  // Live channel (realtime-sync): someone in your groups changed something.
+  // RT-1 refreshes everything; RT-3 narrows it to what the event touched.
+  const liveStatus = useRealtime(target.url, token, (m) => {
+    if (m.type === "hello") return;
+    void invalidateAll();
+    void queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
+  });
 
   const groups = groupsQuery.data ?? [];
   const selectedGroup: SplitGroup | null = React.useMemo(
@@ -2326,6 +2335,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
                   )}
                   <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About SplitEco" onClick={() => setAccountPage("about")} />
+                  <div className="flex items-center gap-3 px-4 py-3 text-[15px] text-[var(--sw-muted)]" aria-live="polite">
+                    <span
+                      className={cn(
+                        "h-2.5 w-2.5 rounded-full",
+                        liveStatus === "live" ? "bg-[var(--sw-teal)]" : liveStatus === "connecting" ? "bg-amber-400" : "bg-[var(--sw-line-strong)]",
+                      )}
+                    />
+                    Live updates: {liveStatus === "live" ? "connected" : liveStatus === "connecting" ? "connecting…" : "offline"}
+                  </div>
                 </AccountSection>
                 <button
                   type="button"
