@@ -48,6 +48,16 @@ only verifies.
   `infra/db-migrate` applies them on merge. D1 has no interactive
   transactions: see the README.
 
+## UI rules
+
+- **No pinch zoom.** The web app never pinch-zooms or double-tap-zooms,
+  on any page. Three things enforce it together; keep all three: the viewport
+  in `app/layout.tsx` (`maximumScale: 1`, `userScalable: false`),
+  `useNoPinchZoom` in `src/lib/no-pinch-zoom.ts`, and the
+  `touch-action: pan-x pan-y` rule in `src/styles/globals.css`. Don't set
+  `touch-action: auto` or `manipulation` anywhere. Zoom is allowed only where
+  the owner explicitly asks for it, using the `.allow-pinch-zoom` class.
+
 ## Do not hand-edit
 
 - `ai/context/deployment.md`, and the README section between

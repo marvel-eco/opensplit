@@ -2477,6 +2477,12 @@ async function getOrgBalances(
     if (info) info.displayName = name;
   }
 
+  // "Shared" means a live group you are both in — not one you left, or one that was deleted.
+  const liveGroupIds = new Set((groupsRes.results ?? []).map((g) => g.id));
+  const actorGroupIds = new Set(
+    (membersRes.results ?? []).filter((m) => m.user_id === actorUserId && liveGroupIds.has(m.group_id)).map((m) => m.group_id),
+  );
+
   const owedTotals = new Map<string, number>();
   const oweTotals = new Map<string, number>();
 
@@ -2500,7 +2506,7 @@ async function getOrgBalances(
       email: info?.email ?? null,
       avatarColor: info?.avatarColor ?? pickColor(friendId),
       netBalances,
-      sharedGroupIds: info ? [...info.sharedGroupIds] : [],
+      sharedGroupIds: info ? [...info.sharedGroupIds].filter((g) => actorGroupIds.has(g)) : [],
     });
   }
 
