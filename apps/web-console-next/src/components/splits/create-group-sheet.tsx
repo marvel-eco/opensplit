@@ -9,6 +9,7 @@ import { NotJoinedPill } from "./not-joined-pill";
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN } from "./kit";
+import { focusAtTop } from "@/lib/focus-at-top";
 
 export interface FriendOption {
   userId: string;
@@ -56,6 +57,8 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const keyRef = React.useRef(0);
+  const nameRef = React.useRef<HTMLInputElement>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (!open) return;
@@ -146,6 +149,11 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
           animate={{ y: 0 }}
           exit={{ y: "100%" }}
           transition={{ duration: 0.32, ease: [0.2, 0.8, 0.2, 1] }}
+          // Focus the name once the sheet has landed: autofocus mid-slide made
+          // phones scroll the page and hide the name under the keyboard.
+          onAnimationComplete={(def) => {
+            if (def && typeof def === "object" && "y" in def && def.y === 0) focusAtTop(nameRef.current, scrollRef.current);
+          }}
           className="fixed inset-0 z-[70] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
           role="dialog"
           aria-label="New group"
@@ -164,7 +172,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
             </button>
           </header>
 
-          <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5">
+          <div ref={scrollRef} className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5">
             {/* Name, with the group's icon */}
             <div className="flex items-center gap-3">
               <motion.span
@@ -178,7 +186,8 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 {emoji}
               </motion.span>
               <input
-                autoFocus
+                ref={nameRef}
+                enterKeyHint="next"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Group name"
