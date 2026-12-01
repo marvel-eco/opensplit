@@ -28,7 +28,7 @@ interface ExpenseDetailInlineProps {
 }
 
 /** "Move to…": a plain select, so it reads as one more action, not a new screen. */
-function MoveTo({ targets, onMove }: { targets?: Array<{ id: string; name: string }>; onMove?: (groupId: string) => Promise<void> }) {
+function MoveTo({ targets, onMove }: { targets?: Array<{ id: string; name: string }> | undefined; onMove?: ((groupId: string) => Promise<void>) | undefined }) {
   const [busy, setBusy] = React.useState(false);
   if (!targets?.length || !onMove) return null;
   return (
