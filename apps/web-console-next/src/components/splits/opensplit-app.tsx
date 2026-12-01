@@ -2833,7 +2833,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const actorOwed = exp.shares.find((s) => s.userId === actorUserId)?.owedCents ?? 0;
                       const actorNet = actorPaid - actorOwed;
                       const isOpenSplit = exp.status === "open";
-                      const isUnclaimedOpen = isOpenSplit && actorOwed === 0;
+                      const isOpenParticipant =
+                        exp.shares.length === 0 ||
+                        exp.shares.some((s) => s.userId === actorUserId) ||
+                        actorPaid > 0;
+                      const isUnclaimedOpen = isOpenSplit && isOpenParticipant && actorOwed === 0;
                       const groupName =
                         activeTab !== "group" && exp.groupId
                           ? groups.find((g) => g.id === exp.groupId)?.name
@@ -2942,7 +2946,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           </div>
                           <div className="shrink-0 text-right md:w-[110px]">
                             {isOpenSplit ? (
-                              isUnclaimedOpen ? (
+                              !isOpenParticipant ? (
+                                <p className="text-[15px] text-[var(--sw-muted)]">not involved</p>
+                              ) : isUnclaimedOpen ? (
                                 <p className="text-[14px] text-[var(--sw-muted)]">tap to claim</p>
                               ) : (
                                 <>
