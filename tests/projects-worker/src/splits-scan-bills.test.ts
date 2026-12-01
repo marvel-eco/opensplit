@@ -2,7 +2,7 @@
  * SplitEco scan (AI photo read, provider stubbed) and bills (saved scans),
  * against in-memory SQLite with the real migrations.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildScanParams } from "../../../apps/projects-worker/src/splits/scan.js";
 import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
@@ -37,7 +37,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "290_opensplit_bills", "300_opensplit_events"]) {
+  for (const m of readdirSync(migrations).filter((n) => n.includes("_opensplit_")).sort()) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -67,9 +67,30 @@ const ORG_UUID = "6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const ORG = orgPublicId(ORG_UUID);
 const ME = "usr_me";
 
+/** Just enough of R2 for bills: put/get/delete, in memory. */
+class FakeR2 {
+  objects = new Map<string, { data: Uint8Array; type: string }>();
+  async put(key: string, data: Uint8Array, opts?: { httpMetadata?: { contentType?: string } }) {
+    this.objects.set(key, { data: new Uint8Array(data), type: opts?.httpMetadata?.contentType ?? "application/octet-stream" });
+    return {};
+  }
+  async get(key: string) {
+    const o = this.objects.get(key);
+    if (!o) return null;
+    return { httpMetadata: { contentType: o.type }, arrayBuffer: async () => o.data.slice().buffer };
+  }
+  async delete(keys: string | string[]) {
+    for (const k of Array.isArray(keys) ? keys : [keys]) this.objects.delete(k);
+  }
+}
+
+let bucket: FakeR2 | undefined;
+
 function env(db: D1Database, key: string | undefined) {
   return {
     PLATFORM_DB: db,
+    RECEIPTS: bucket,
+    ADMIN_EMAILS: "admin@example.com",
     ANTHROPIC_API_KEY: key,
     MEMBERSHIP_WORKER: {
       fetch: async () => Response.json({ data: { memberships: [{ orgId: ORG_UUID, role: "owner" }] } }),
@@ -82,20 +103,21 @@ async function call(
   method: string,
   path: string,
   body?: unknown,
-  opts: { as?: string; key?: string | undefined } = {},
+  opts: { as?: string; key?: string | undefined; email?: string; headers?: Record<string, string> } = {},
 ) {
   const res = await handleSplitsRoute(
     new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, {
       method,
-      headers: { "content-type": "application/json", "x-actor-email": "me@example.com" },
+      headers: { "content-type": "application/json", "x-actor-email": opts.email ?? "me@example.com", ...opts.headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
     env(db, "key" in opts ? opts.key : "sk-test"),
     "req_test",
     { subjectId: opts.as ?? ME, subjectType: "user" },
   );
-  const json = (await res.json()) as { data?: Record<string, unknown>; error?: { code: string; details?: Record<string, unknown> } };
-  return { status: res.status, data: json.data as any, error: json.error }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const text = await res.text();
+  const json = (text ? JSON.parse(text) : {}) as { data?: Record<string, unknown>; error?: { code: string; message?: string; details?: Record<string, unknown> } };
+  return { status: res.status, headers: res.headers, data: json.data as any, error: json.error }; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 // A tiny valid-looking base64 JPEG head.
@@ -143,6 +165,7 @@ const RECEIPT = {
 };
 
 beforeEach(() => {
+  bucket = undefined;
   resetScanRateLimit();
   setScanProvider(null);
 });
@@ -317,12 +340,17 @@ describe("bills", () => {
     expect((await call(db, "GET", "/bills")).data.bills).toEqual([]);
   });
 
-  it("validates the image and caps it at 2 MB", async () => {
+  it("validates the image and caps it at 1.5 MB", async () => {
     const db = d1();
     expect((await call(db, "POST", "/bills", { scan: RECEIPT, image: IMG })).status).toBe(422);
     expect((await call(db, "POST", "/bills", { scan: "x", image: DATA_URL })).status).toBe(422);
-    const big = `data:image/jpeg;base64,${"A".repeat(Math.ceil((2 * 1024 * 1024 + 3) / 3) * 4)}`;
-    expect((await call(db, "POST", "/bills", { scan: RECEIPT, image: big })).status).toBe(413);
+    const cap = 1.5 * 1024 * 1024;
+    const atCap = `data:image/jpeg;base64,${"A".repeat((cap / 3) * 4)}`;
+    expect((await call(db, "POST", "/bills", { scan: RECEIPT, image: atCap })).status).toBe(201);
+    const over = `data:image/jpeg;base64,${"A".repeat((cap / 3 + 1) * 4)}`;
+    const r = await call(db, "POST", "/bills", { scan: RECEIPT, image: over });
+    expect(r.status).toBe(413);
+    expect(r.error?.code).toBe("payload_too_large");
   });
 
   it("links to an expense (used), filters by status, unlinks back to pending", async () => {
@@ -422,5 +450,95 @@ describe("SplitEco scan: the output schema stays within Claude's limits", () => 
     expect(scan.odometer).toBeNull();
     expect(scan.receipt).toEqual(expect.objectContaining({ merchant: null, date: null, subtotalCents: null, taxCents: null, category: null, totalCents: 2000 }));
     expect(scan.receipt.items[0].unitCents).toBeNull();
+  });
+});
+
+describe("receipt storage (R2 and the 250 MB allowance)", () => {
+  const MB = 1024 * 1024;
+  const IMG_BYTES = (IMG.length / 4) * 3;
+
+  it("stores new photos in R2, keeps D1 small, and serves them with cache headers", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    const bill = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill;
+    const row = await db.prepare(`SELECT image, image_key, image_bytes FROM split_bills WHERE id = ?`).bind(bill.id).first<Row>();
+    expect(row).toEqual({ image: "", image_key: `bills/${ME}/${bill.id}`, image_bytes: IMG_BYTES });
+    expect(bucket.objects.get(`bills/${ME}/${bill.id}`)?.type).toBe("image/jpeg");
+
+    const img = await call(db, "GET", `/bills/${bill.id}/image`);
+    expect(img.data.image).toBe(DATA_URL);
+    expect(img.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const etag = img.headers.get("etag")!;
+    expect((await call(db, "GET", `/bills/${bill.id}/image`, undefined, { headers: { "if-none-match": etag } })).status).toBe(304);
+    expect((await call(db, "GET", `/bills/${bill.id}/image`, undefined, { as: "usr_bob" })).status).toBe(404);
+
+    await call(db, "DELETE", `/bills/${bill.id}`);
+    expect(bucket.objects.size).toBe(0);
+  });
+
+  it("reports usage and refuses a photo past 250 MB with 413 quota_exceeded", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    const empty = await call(db, "GET", "/bills/usage");
+    expect(empty.data).toEqual({ usedBytes: 0, limitBytes: 250 * MB, count: 0 });
+
+    await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL });
+    expect((await call(db, "GET", "/bills/usage")).data).toEqual({ usedBytes: IMG_BYTES, limitBytes: 250 * MB, count: 1 });
+    expect((await call(db, "GET", "/bills/usage", undefined, { as: "usr_bob" })).data.usedBytes).toBe(0);
+
+    // Fill the allowance to just under the limit.
+    await db.prepare(`UPDATE split_bills SET image_bytes = ? WHERE owner_user_id = ?`).bind(250 * MB - 10, ME).run();
+    const full = await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL });
+    expect(full.status).toBe(413);
+    expect(full.error?.code).toBe("quota_exceeded");
+    expect(full.error?.message).toContain("250 MB");
+    expect(bucket.objects.size).toBe(1);
+    // Someone else still has room.
+    expect((await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL }, { as: "usr_bob" })).status).toBe(201);
+  });
+
+  it("deletes the photo with its expense when asked, and keeps it when not", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    const expenseId = await makeExpense(db);
+    const bill = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill;
+    await call(db, "PATCH", `/bills/${bill.id}`, { expenseId });
+    expect((await call(db, "GET", `/expenses/${expenseId}/receipt`)).data.image).toBe(DATA_URL);
+    expect((await call(db, "DELETE", `/expenses/${expenseId}?receipt=delete`)).status).toBeLessThan(300);
+    expect(bucket.objects.size).toBe(0);
+    expect((await call(db, "GET", "/bills/usage")).data.usedBytes).toBe(0);
+  });
+
+  it("moves photos saved in D1 to R2 (admin only, idempotent)", async () => {
+    const db = d1();
+    // Saved before R2: no bucket bound.
+    const a = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill;
+    const b = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL }, { as: "usr_bob" })).data.bill;
+    expect((await db.prepare(`SELECT image FROM split_bills WHERE id = ?`).bind(a.id).first<Row>())!.image).toBe(DATA_URL);
+
+    bucket = new FakeR2();
+    expect((await call(db, "POST", "/admin/bills/move-to-r2")).status).toBe(404);
+    const admin = { email: "admin@example.com" };
+    const first = await call(db, "POST", "/admin/bills/move-to-r2?limit=1", undefined, admin);
+    expect(first.data).toEqual({ moved: 1, skipped: 0, remaining: 1 });
+    expect((await call(db, "POST", "/admin/bills/move-to-r2", undefined, admin)).data).toEqual({ moved: 1, skipped: 0, remaining: 0 });
+    expect((await call(db, "POST", "/admin/bills/move-to-r2", undefined, admin)).data).toEqual({ moved: 0, skipped: 0, remaining: 0 });
+
+    expect(bucket.objects.has(`bills/${ME}/${a.id}`)).toBe(true);
+    expect(bucket.objects.has(`bills/usr_bob/${b.id}`)).toBe(true);
+    const rows = await db.prepare(`SELECT image, image_bytes FROM split_bills`).all<Row>();
+    expect(rows.results).toEqual([{ image: "", image_bytes: IMG_BYTES }, { image: "", image_bytes: IMG_BYTES }]);
+    expect((await call(db, "GET", `/bills/${a.id}/image`)).data.image).toBe(DATA_URL);
+  });
+
+  it("removes every photo when the account is forgotten", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL });
+    await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL });
+    await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL }, { as: "usr_bob" });
+    await call(db, "POST", "/account/forget");
+    expect([...bucket.objects.keys()].every((k) => k.startsWith("bills/usr_bob/"))).toBe(true);
+    expect(bucket.objects.size).toBe(1);
   });
 });

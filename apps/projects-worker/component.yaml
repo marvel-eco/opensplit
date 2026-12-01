@@ -40,6 +40,13 @@ spec:
         - mode: advisory
           when:
             triggerRef: github-pull-request
+    # The receipts R2 bucket (RS epic) must exist before a deploy binds it.
+    - component: cloudflare-kv
+      mode: enforced
+      modeRules:
+        - mode: advisory
+          when:
+            triggerRef: github-pull-request
   # BF6 wiring documents from orun secrets (SEC-JOB): lease-published by
   # the infra components; wire-live renders the wrangler template from
   # these instead of Secrets Manager documents.

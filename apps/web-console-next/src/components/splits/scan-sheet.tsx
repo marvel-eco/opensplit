@@ -53,18 +53,24 @@ type Stage = "pick" | "photo" | "scanning" | "receipt" | "odometer" | "other" | 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 export const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 
-/** Shrink a photo before upload: longest side 1600px, JPEG. */
+/**
+ * Shrink a photo before upload: longest side 1600px, JPEG 0.7 (most receipts
+ * land at 150–300 KB). Still over 1 MB (a long, busy receipt)? Once more at
+ * 1280px, 0.6. The server takes at most 1.5 MB and 250 MB per person.
+ */
 async function prepare(file: File): Promise<{ base64: string; dataUrl: string }> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+  const encode = (edge: number, quality: number) => {
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
+  };
+  let dataUrl = encode(1600, 0.7);
+  if (((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4 > 1024 * 1024) dataUrl = encode(1280, 0.6);
   bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
   return { dataUrl, base64: dataUrl.slice(dataUrl.indexOf(",") + 1) };
 }
 

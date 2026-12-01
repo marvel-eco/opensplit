@@ -3,6 +3,7 @@ import type {
   SplitBillResponse,
   ListSplitBillsResponse,
   SplitBillImageResponse,
+  SplitBillUsageResponse,
   DeleteSplitBillResponse,
   SplitExpenseReceiptResponse,
   SplitBillStatus,
@@ -278,6 +279,11 @@ export class SplitsClient {
   ): Promise<ListSplitBillsResponse> {
     const qs = params.status ? `?status=${encodeURIComponent(params.status)}` : "";
     return this.transport.request<ListSplitBillsResponse>({ method: "GET", path: `${this.base(orgId)}/bills${qs}` }, opts);
+  }
+
+  /** Receipt storage the caller uses, of their allowance (250 MB). */
+  getBillUsage(orgId: string, opts: RequestOptions = {}): Promise<SplitBillUsageResponse> {
+    return this.transport.request<SplitBillUsageResponse>({ method: "GET", path: `${this.base(orgId)}/bills/usage` }, opts);
   }
 
   getBillImage(orgId: string, billId: string, opts: RequestOptions = {}): Promise<SplitBillImageResponse> {

@@ -662,8 +662,10 @@ export interface SplitScanResponse {
 // A bill belongs to the person who saved it, across orgs. Pending until
 // linked to an expense, then used. List/detail responses never carry the image.
 
-/** Largest bill image accepted, decoded. */
-export const SPLIT_BILL_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+/** Largest bill image accepted, decoded (RS: the phone shrinks to ~150–300 KB first). */
+export const SPLIT_BILL_IMAGE_MAX_BYTES = 1.5 * 1024 * 1024;
+/** Receipt storage each person gets, summed over their bills' photos (RS, owner call 2026-12-01). */
+export const SPLIT_BILL_STORAGE_LIMIT_BYTES = 250 * 1024 * 1024;
 export type SplitBillStatus = "pending" | "used";
 
 export interface SplitBill {
@@ -683,7 +685,7 @@ export interface SplitBill {
 
 export interface SaveSplitBillRequest {
   scan: SplitScanResult;
-  /** data:image/jpeg;base64,… (png/webp also accepted), ≤ 2 MB decoded */
+  /** data:image/jpeg;base64,… (png/webp also accepted), ≤ 1.5 MB decoded */
   image: string;
 }
 export interface SplitBillResponse {
@@ -694,6 +696,13 @@ export interface ListSplitBillsResponse {
 }
 export interface SplitBillImageResponse {
   image: string;
+}
+/** GET /bills/usage: how much receipt storage the caller uses, of their allowance. */
+export interface SplitBillUsageResponse {
+  usedBytes: number;
+  limitBytes: number;
+  /** Bills that hold a photo. */
+  count: number;
 }
 export interface LinkSplitBillRequest {
   expenseId: string | null;

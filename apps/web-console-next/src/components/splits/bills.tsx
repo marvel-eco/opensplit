@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { ChevronRight, Gauge, ReceiptText, Trash2 } from "lucide-react";
-import type { SplitBill } from "@saas/contracts/splits";
+import type { SplitBill, SplitBillUsageResponse } from "@saas/contracts/splits";
 import { formatCents } from "@/lib/splits-format";
 
 // Thumbnails: bill images are full data URLs (up to 2 MB) behind an authed
@@ -68,6 +68,51 @@ function BillThumb({ bill, loadImage }: { bill: SplitBill; loadImage: (id: strin
   );
 }
 
+function formatMb(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (bytes > 0 && mb < 1) return "under 1 MB";
+  return `${mb < 10 ? mb.toFixed(1).replace(/\.0$/, "") : Math.round(mb)} MB`;
+}
+
+/**
+ * Receipt storage: one calm line and a thin bar. Near the limit (90%) it says
+ * how to free space; at the limit, that new photos won't save.
+ */
+export function StorageUsage({ usage }: { usage: SplitBillUsageResponse }) {
+  const share = usage.limitBytes > 0 ? Math.min(1, usage.usedBytes / usage.limitBytes) : 0;
+  const full = usage.usedBytes >= usage.limitBytes;
+  const near = !full && share >= 0.9;
+  return (
+    <div className="border-b border-[var(--sw-line)] px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3 text-[15px]">
+        <span className="min-w-0">
+          {formatMb(usage.usedBytes)} of {formatMb(usage.limitBytes)} receipt storage used
+        </span>
+        <span className="shrink-0 text-[13px] text-[var(--sw-muted)]">{Math.max(0, Math.round((usage.limitBytes - usage.usedBytes) / (1024 * 1024)))} MB left</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Receipt storage used"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        className="mt-2 h-1 overflow-hidden rounded-full bg-[var(--sw-bg-3)]"
+      >
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(share * 100, usage.usedBytes > 0 ? 1 : 0)}%`, background: full || near ? "var(--sw-neg)" : "var(--sw-teal)" }}
+        />
+      </div>
+      {(near || full) && (
+        <p className="mt-2 text-[13px] text-[var(--sw-neg)]">
+          {full ? "Storage is full, so new receipt photos won't be saved." : "Almost full."} Delete old bills below to free space. When you delete an
+          expense, you can remove its receipt too.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Account → Bills, in the group expense list's shape: date column, a 40px
  * tile (here the receipt photo), title and line, amount on the right.
@@ -76,6 +121,7 @@ function BillThumb({ bill, loadImage }: { bill: SplitBill; loadImage: (id: strin
 export function BillsList({
   bills,
   loading,
+  usage,
   loadImage,
   expenseLabel,
   onOpen,
@@ -84,6 +130,8 @@ export function BillsList({
 }: {
   bills: SplitBill[];
   loading: boolean;
+  /** Receipt storage used, when known. */
+  usage?: SplitBillUsageResponse | null;
   loadImage: (billId: string) => Promise<string>;
   /** Where a split bill went (the expense's group, say), or null. */
   expenseLabel: (bill: SplitBill) => string | null;
@@ -150,6 +198,7 @@ export function BillsList({
       >
         <ReceiptText className="h-5 w-5" /> Scan a receipt
       </button>
+      {usage && <StorageUsage usage={usage} />}
       {loading && bills.length === 0 ? (
         <p className="px-4 pt-4 text-[15px] text-[var(--sw-muted)]">Loading…</p>
       ) : bills.length === 0 ? (

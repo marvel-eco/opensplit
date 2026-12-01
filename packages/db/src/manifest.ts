@@ -318,5 +318,14 @@ export const manifest: MigrationManifest = {
       description:
         "Native app sign-in — native_auth_codes holds single-use, PKCE-bound, 60-second codes that hand an OAuth sign-in back to the phone app",
     },
+    {
+      id: "340_opensplit_bills_r2",
+      context: "projects",
+      path: "340_opensplit_bills_r2/up.sql",
+      checksum:
+        "58b924dd68e72406044d10707eda4f6a660a4fc7912d0dc5f83913c776ddd9f8",
+      description:
+        "SplitEco receipt storage — split_bills.image_key (R2) and image_bytes (per-person 250 MB allowance)",
+    },
   ],
 };

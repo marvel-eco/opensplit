@@ -15,4 +15,6 @@ export interface Env {
   VAPID_PRIVATE_KEY?: string;
   /** VAPID contact, e.g. mailto:support@spliteco.app. */
   PUSH_SUBJECT?: string;
+  /** Receipt photos (RS epic), bills/{owner}/{billId}. Unbound → photos stay in D1. */
+  RECEIPTS?: R2Bucket;
 }

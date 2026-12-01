@@ -54,6 +54,8 @@
           "database_id": "@@wiring(cloudflare-d1/stage:d1_database_id)@@"
         }
       ],
+      // Receipt photos (RS epic). The bucket is made by infra/terraform/cloudflare-kv.
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts-stage" }],
       "services": [
         {
           "binding": "MEMBERSHIP_WORKER",
@@ -87,6 +89,8 @@
           "database_id": "@@wiring(cloudflare-d1/prod:d1_database_id)@@"
         }
       ],
+      // Receipt photos (RS epic). The bucket is made by infra/terraform/cloudflare-kv.
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts-prod" }],
       "services": [
         {
           "binding": "MEMBERSHIP_WORKER",
