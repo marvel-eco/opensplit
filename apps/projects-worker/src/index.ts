@@ -1,5 +1,6 @@
 import type { Env } from "./env.js";
 import { route } from "./router.js";
+export { RealtimeHub } from "./realtime/hub.js";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

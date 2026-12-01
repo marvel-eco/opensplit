@@ -4,6 +4,8 @@ export interface Env {
   POLICY_WORKER?: Fetcher;
   BILLING_WORKER?: Fetcher;
   ENVIRONMENT: string;
+  /** One live channel per person (realtime-sync). */
+  REALTIME_HUB?: DurableObjectNamespace;
   /** Runtime secret (splits scan); unset → 503 ai_unavailable. */
   ANTHROPIC_API_KEY?: string;
   /** Comma-separated emails that may see product analytics. */

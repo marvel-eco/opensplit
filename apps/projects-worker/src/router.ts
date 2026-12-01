@@ -53,6 +53,18 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
       return handleInternalListEnvironments(request, env, requestId);
     }
 
+    // Realtime: a person's live channel (WebSocket), forwarded by api-edge
+    // after it authenticated the socket.
+    if (url.pathname === "/v1/realtime") {
+      const actor = resolveActor(request);
+      if (!actor || actor.subjectType !== "user") {
+        return errorResponse("unauthenticated", "Authentication required", 401, requestId);
+      }
+      if (!env.REALTIME_HUB) return errorResponse("internal_error", "Realtime unavailable", 503, requestId);
+      const hub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(actor.subjectId));
+      return hub.fetch(request);
+    }
+
     // OpenSplit ledger routes (/v1/organizations/{org}/splits/...)
     if (isSplitsPath(url.pathname)) {
       const actor = resolveActor(request);

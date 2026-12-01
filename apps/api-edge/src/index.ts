@@ -3,6 +3,7 @@ import type { HealthStatus } from "@saas/contracts/health";
 import type { Env } from "./env";
 import { resolveRequestId, notFound } from "./http";
 import { handlePreflight, applyCorsHeaders } from "./cors";
+import { REALTIME_PATH, handleRealtime } from "./realtime";
 import { isAuthRoute, handleAuthRoute } from "./auth-facade";
 import { isOrgRoute, handleOrgRoute } from "./org-facade";
 import { isProjectRoute, handleProjectRoute } from "./project-facade";
@@ -35,6 +36,9 @@ export default {
 
     const url = new URL(request.url);
     const requestId = resolveRequestId(request);
+
+    // Live channel: answered before CORS/security wrapping, which would drop the socket.
+    if (url.pathname === REALTIME_PATH) return handleRealtime(request, env, requestId);
 
     let response: Response;
 

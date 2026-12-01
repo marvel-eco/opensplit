@@ -19,6 +19,11 @@
   "vars": {
     "ENVIRONMENT": "local"
   },
+  // Realtime sync: one RealtimeHub per person (WebSocket Hibernation).
+  "durable_objects": {
+    "bindings": [{ "name": "REALTIME_HUB", "class_name": "RealtimeHub" }]
+  },
+  "migrations": [{ "tag": "rt1", "new_sqlite_classes": ["RealtimeHub"] }],
   "env": {
     "dev": {
       "vars": {
@@ -34,6 +39,14 @@
         "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
         "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app"
       },
+      "durable_objects": {
+        "bindings": [{ "name": "REALTIME_HUB", "class_name": "RealtimeHub" }]
+      },
+      "migrations": [{ "tag": "rt1", "new_sqlite_classes": ["RealtimeHub"] }],
+      "durable_objects": {
+        "bindings": [{ "name": "REALTIME_HUB", "class_name": "RealtimeHub" }]
+      },
+      "migrations": [{ "tag": "rt1", "new_sqlite_classes": ["RealtimeHub"] }],
       "d1_databases": [
         {
           "binding": "PLATFORM_DB",
@@ -63,6 +76,10 @@
         "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
         "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app"
       },
+      "durable_objects": {
+        "bindings": [{ "name": "REALTIME_HUB", "class_name": "RealtimeHub" }]
+      },
+      "migrations": [{ "tag": "rt1", "new_sqlite_classes": ["RealtimeHub"] }],
       "d1_databases": [
         {
           "binding": "PLATFORM_DB",
