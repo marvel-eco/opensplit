@@ -1156,6 +1156,33 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => expenses.filter((e) => e.status === "open").length,
     [expenses],
   );
+  // Keep an open detail drawer in sync when RealtimeHub delivers live Open split edits or finalization.
+  React.useEffect(() => {
+    setDetailExpense((cur) => {
+      if (!cur) return cur;
+      const fresh = expenses.find((e) => e.id === cur.id);
+      return fresh && fresh !== cur ? fresh : cur;
+    });
+  }, [expenses]);
+
+  const handleNudgeOpenSplit = async (expenseId: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(
+        `${target.url}/v1/orgs/${encodeURIComponent(orgId)}/splits/expenses/${encodeURIComponent(expenseId)}/nudge`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}` },
+        },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { data?: { nudged?: number } };
+      const count = json.data?.nudged ?? 0;
+      showToast(count > 0 ? `Nudged ${count} group member${count === 1 ? "" : "s"}` : "No unclaimed members to nudge");
+    } catch (err) {
+      showError(errText(err, "Could not send nudge"));
+    }
+  };
   const monthBuckets = (() => {
     type FeedItem =
       | { kind: "expense"; date: string; exp: SplitExpense }
@@ -2958,6 +2985,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               loadingComments={commentsQuery.loading}
                               receiptImage={receiptQuery.data ?? null}
                               onAddComment={handleAddComment}
+                              onNudge={exp.status === "open" ? () => handleNudgeOpenSplit(exp.id) : undefined}
                               moveTargets={moveTargetsFor(exp)}
                               onMove={(gid) => moveExpense(exp, gid)}
                               onEdit={() => {

@@ -21,6 +21,8 @@ interface ExpenseDetailInlineProps {
   onDeleteExpense: (expenseId: string, opts?: { deleteReceipt: boolean }) => Promise<void>;
   onEdit: () => void;
   onCopy: () => void;
+  /** Nudge unclaimed group members on an unfinished Open split. */
+  onNudge?: (() => Promise<void>) | undefined;
   /** The scanned receipt photo attached to this expense, if any. */
   receiptImage?: string | null;
   /** Groups this expense can move to (Personal ↔ a group); empty hides the control. */
@@ -123,6 +125,7 @@ export function ExpenseDetailInline({
   onDeleteExpense,
   onEdit,
   onCopy,
+  onNudge,
   receiptImage = null,
   moveTargets,
   onMove,
@@ -159,6 +162,7 @@ export function ExpenseDetailInline({
   };
 
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [nudging, setNudging] = React.useState(false);
 
   const created = new Date(expense.createdAt).toLocaleDateString(undefined, {
     month: "long",
@@ -199,7 +203,7 @@ export function ExpenseDetailInline({
           <p className="text-[13px] text-[var(--sw-muted)]">
             Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
           </p>
-          <div className="mt-2 flex gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={onEdit}
@@ -207,6 +211,23 @@ export function ExpenseDetailInline({
             >
               Edit expense
             </button>
+            {expense.status === "open" && onNudge && (
+              <button
+                type="button"
+                disabled={nudging}
+                onClick={async () => {
+                  setNudging(true);
+                  try {
+                    await onNudge();
+                  } finally {
+                    setNudging(false);
+                  }
+                }}
+                className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}
+              >
+                {nudging ? "Nudging…" : "Nudge unclaimed"}
+              </button>
+            )}
             <button
               type="button"
               onClick={onCopy}
@@ -336,6 +357,7 @@ export function ExpenseDetailPage({
   onDeleteExpense,
   onEdit,
   onCopy,
+  onNudge,
   receiptImage = null,
   moveTargets,
   onMove,
@@ -344,6 +366,7 @@ export function ExpenseDetailPage({
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [nudging, setNudging] = React.useState(false);
   const nameOf = (uid: string) => memberNames.get(uid) ?? uid.slice(0, 8);
   const cat = CATEGORY_META[expense.category] ?? CATEGORY_META.general;
   const people = [...new Set([...expense.payers.map((p) => p.userId), ...expense.shares.map((s) => s.userId)])].map(
