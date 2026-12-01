@@ -20,6 +20,24 @@ export interface RealtimeMessage {
 }
 
 const HEARTBEAT_MS = 25_000;
+const SEQ_KEY = "spliteco.rtSeq";
+
+/** The last event this app has seen, so a reconnect asks only for what it missed (RT-4). */
+function readSeq(): number | null {
+  try {
+    const v = window.sessionStorage.getItem(SEQ_KEY);
+    return v === null ? null : Number(v);
+  } catch {
+    return null;
+  }
+}
+function writeSeq(seq: number): void {
+  try {
+    window.sessionStorage.setItem(SEQ_KEY, String(seq));
+  } catch {
+    /* memory only */
+  }
+}
 
 function socketUrl(apiBase: string): string {
   const u = new URL("/v1/realtime", apiBase);
@@ -43,6 +61,13 @@ export function useRealtime(
     let retry: number | undefined;
     let beat: number | undefined;
     let stopped = false;
+    let lastSeq = readSeq();
+    const seen = (seq: number) => {
+      if (lastSeq === null || seq > lastSeq) {
+        lastSeq = seq;
+        writeSeq(seq);
+      }
+    };
 
     const schedule = () => {
       if (stopped) return;
@@ -74,11 +99,29 @@ export function useRealtime(
       };
       ws.onmessage = (e) => {
         if (typeof e.data !== "string" || e.data === "pong") return;
+        let m: RealtimeMessage;
         try {
-          handler.current(JSON.parse(e.data) as RealtimeMessage);
+          m = JSON.parse(e.data) as RealtimeMessage;
         } catch {
-          /* not ours */
+          return;
         }
+        if (m.type === "hello") {
+          // Missed something while away? Ask for it; first connect just starts here.
+          if (lastSeq !== null && typeof m.seq === "number" && m.seq > lastSeq) ws?.send(JSON.stringify({ resume: lastSeq }));
+          else if (typeof m.seq === "number" && (lastSeq === null || m.seq < lastSeq)) {
+            lastSeq = m.seq;
+            writeSeq(m.seq);
+          }
+          return;
+        }
+        if (m.type === "reset" && typeof m.seq === "number") {
+          lastSeq = m.seq;
+          writeSeq(m.seq);
+        } else if (typeof m.seq === "number") {
+          if (lastSeq !== null && m.seq <= lastSeq) return; // already handled
+          seen(m.seq);
+        }
+        handler.current(m);
       };
       ws.onclose = () => {
         window.clearInterval(beat);
