@@ -16,14 +16,17 @@
  */
 
 import type { ConnectRequestInfo } from "@saas/contracts/mcp-connect";
-import type { DelegationScope } from "@saas/contracts/delegations";
+import type { ASSISTANT_DELEGATION_SCOPES } from "@saas/contracts/delegations";
+
+/** The scopes an AI assistant can be given (never `splits.apps`, which is for partner apps). */
+export type AssistantScope = (typeof ASSISTANT_DELEGATION_SCOPES)[number];
 
 export type { ConnectRequestInfo };
 
 // ── Scopes and the consent switches ────────────────────────────────
 
 export interface ScopeRow {
-  scope: DelegationScope;
+  scope: AssistantScope;
   label: string;
   sub: string;
   /** Its switch's state when the page opens. */
@@ -43,20 +46,20 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
   },
 ];
 
-export type ScopeSwitches = Readonly<Record<DelegationScope, boolean>>;
+export type ScopeSwitches = Readonly<Record<AssistantScope, boolean>>;
 
 export function defaultSwitches(): ScopeSwitches {
-  return Object.fromEntries(SCOPE_ROWS.map((r) => [r.scope, r.on])) as Record<DelegationScope, boolean>;
+  return Object.fromEntries(SCOPE_ROWS.map((r) => [r.scope, r.on])) as Record<AssistantScope, boolean>;
 }
 
 /** Flip one switch; a required one stays on. */
-export function flipScope(switches: ScopeSwitches, scope: DelegationScope): ScopeSwitches {
+export function flipScope(switches: ScopeSwitches, scope: AssistantScope): ScopeSwitches {
   if (SCOPE_ROWS.find((r) => r.scope === scope)?.required) return switches;
   return { ...switches, [scope]: !switches[scope] };
 }
 
 /** The scopes switched on, in their stored order (required ones always). */
-export function chosenScopes(switches: ScopeSwitches): DelegationScope[] {
+export function chosenScopes(switches: ScopeSwitches): AssistantScope[] {
   return SCOPE_ROWS.filter((r) => r.required || switches[r.scope]).map((r) => r.scope);
 }
 

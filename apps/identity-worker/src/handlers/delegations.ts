@@ -32,6 +32,17 @@ import { createTimings } from "@saas/contracts/timing";
 import { errorResponse, extractBearerToken, notFound, successResponse, validationError, withTimings } from "../http.js";
 import { extractRequestContext } from "../request-context.js";
 import { createDelegationService, isFailure, type DelegationFailure } from "../services/delegations.js";
+import { parsePartnerClients } from "../oidc/clients.js";
+import type { Delegation } from "@saas/contracts/delegations";
+
+/** HB-3: mark partner apps (OAUTH_PARTNER_CLIENTS) and carry their icon. */
+export function withPartnerInfo(env: Pick<Env, "OAUTH_PARTNER_CLIENTS">, list: Delegation[]): Delegation[] {
+  const partners = parsePartnerClients(env.OAUTH_PARTNER_CLIENTS);
+  return list.map((d) => {
+    const p = partners.find((c) => c.clientId === d.clientId);
+    return p ? { ...d, kind: "partner", iconUrl: p.iconUrl } : { ...d, kind: "assistant", iconUrl: null };
+  });
+}
 
 export interface DelegationHandlerDeps {
   repo: IdentityRepository;
@@ -112,7 +123,7 @@ export async function handleListDelegations(
   return withService(request, env, requestId, "identity.delegations.get", deps, async (service) => {
     const result = await service.list(token);
     if (isFailure(result)) return failure(result, requestId);
-    return successResponse<DelegationsListResponse>(result, requestId);
+    return successResponse<DelegationsListResponse>({ delegations: withPartnerInfo(env, result.delegations) }, requestId);
   });
 }
 
@@ -143,7 +154,7 @@ export async function handleUpdateDelegation(
     const parsed = await readJson(request);
     const result = await service.update(token, decodeURIComponent(id), parsed.ok ? parsed.body : undefined);
     if (isFailure(result)) return failure(result, requestId);
-    return successResponse<UpdateDelegationResponse>(result, requestId);
+    return successResponse<UpdateDelegationResponse>({ delegation: withPartnerInfo(env, [result.delegation])[0]! }, requestId);
   });
 }
 
