@@ -31,13 +31,64 @@ interface CreateGroupSheetProps {
   onInvitePerson?: (groupId: string, userId: string, name: string) => Promise<void>;
 }
 
-// Tinted square + line icon, like the expense category tiles.
-const TYPES: Array<{ id: SplitGroupType; icon: LucideIcon; label: string; bg: string; fg: string }> = [
-  { id: "trip", icon: Plane, label: "Trip", bg: "#dbe8f4", fg: "#2c4a66" },
-  { id: "home", icon: House, label: "Home", bg: "#dcefe6", fg: "#2b5a48" },
-  { id: "couple", icon: Heart, label: "Couple", bg: "#f6e0e6", fg: "#6e2c40" },
-  { id: "other", icon: LayoutGrid, label: "Other", bg: "#e7e9ee", fg: "#3a3f4a" },
+// Bright tile + white line icon; the picked type's icon plays a short move.
+const TYPES: Array<{
+  id: SplitGroupType;
+  icon: LucideIcon;
+  label: string;
+  bg: string;
+  play: { animate: Record<string, number[]>; transition: Record<string, unknown> };
+}> = [
+  {
+    id: "trip",
+    icon: Plane,
+    label: "Trip",
+    bg: "linear-gradient(135deg,#38bdf8,#6366f1)",
+    play: { animate: { x: [0, 10, -10, 0], y: [0, -8, 8, 0], opacity: [1, 0, 0, 1] }, transition: { duration: 0.7, times: [0, 0.45, 0.55, 1] } },
+  },
+  {
+    id: "home",
+    icon: House,
+    label: "Home",
+    bg: "linear-gradient(135deg,#34d399,#0d9488)",
+    play: { animate: { y: [0, -6, 0, -2, 0], scaleY: [1, 1.08, 0.92, 1.02, 1] }, transition: { duration: 0.6 } },
+  },
+  {
+    id: "couple",
+    icon: Heart,
+    label: "Couple",
+    bg: "linear-gradient(135deg,#fb7185,#e11d48)",
+    play: { animate: { scale: [1, 1.3, 1, 1.18, 1] }, transition: { duration: 0.7 } },
+  },
+  {
+    id: "other",
+    icon: LayoutGrid,
+    label: "Other",
+    bg: "linear-gradient(135deg,#fbbf24,#f97316)",
+    play: { animate: { rotate: [0, 90], scale: [1, 0.85, 1] }, transition: { duration: 0.5 } },
+  },
 ];
+
+/** A type's tile; the icon replays its move whenever `playKey` changes. */
+function TypeTile({ t, size, playKey }: { t: (typeof TYPES)[number]; size: number; playKey?: string | number | undefined }) {
+  const Icon = t.icon;
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center overflow-hidden text-white"
+      style={{ width: size, height: size, background: t.bg, borderRadius: Math.round(size * 0.3) }}
+      aria-hidden
+    >
+      <motion.span
+        key={playKey}
+        {...(playKey === undefined ? {} : { animate: t.play.animate })}
+        transition={t.play.transition}
+        className="flex"
+      >
+        <Icon style={{ width: size * 0.52, height: size * 0.52 }} strokeWidth={2} />
+      </motion.span>
+    </span>
+  );
+}
 
 const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
@@ -104,7 +155,6 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
 
   const ready = name.trim().length > 0 && !saving;
   const typeMeta = TYPES.find((t) => t.id === type)!;
-  const TypeIcon = typeMeta.icon;
 
   const addNewPerson = (displayName: string) => {
     keyRef.current += 1;
@@ -191,11 +241,9 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 initial={{ scale: 0.7, rotate: -10 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", stiffness: 420, damping: 18 }}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
-                style={{ background: typeMeta.bg, color: typeMeta.fg }}
-                aria-hidden
+                className="flex shrink-0"
               >
-                <TypeIcon className="h-7 w-7" strokeWidth={1.6} />
+                <TypeTile t={typeMeta} size={56} playKey={type} />
               </motion.span>
               <input
                 ref={nameRef}
@@ -223,13 +271,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                       on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
-                    <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl"
-                      style={{ background: t.bg, color: t.fg }}
-                      aria-hidden
-                    >
-                      <t.icon className="h-5 w-5" strokeWidth={1.8} />
-                    </span>
+                    <TypeTile t={t} size={36} playKey={on ? `on-${t.id}` : undefined} />
                     {t.label}
                   </button>
                 );
