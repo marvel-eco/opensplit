@@ -327,5 +327,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco receipt storage — split_bills.image_key (R2) and image_bytes (per-person 250 MB allowance)",
     },
+    {
+      id: "350_opensplit_open_splits",
+      context: "projects",
+      path: "350_opensplit_open_splits/up.sql",
+      checksum:
+        "1de0951edb762b2d4dc4d21d76bd61fbe07c51792455fb9a5e1e5b6e1a2da19b",
+      description:
+        "SplitEco open splits — split_expenses.status ('open' | 'finalized'), draft_state_json, finalized_at and finalized_by",
+    },
   ],
 };
