@@ -87,9 +87,14 @@ export function listEnabledProviderInfos(env: Env): OAuthProviderInfo[] {
   if (!oauthRuntimeReady(env)) return [];
   const infos: OAuthProviderInfo[] = [];
   for (const id of Object.keys(PROVIDERS)) {
-    if (getConfiguredProvider(env, id)) {
+    const cfg = getConfiguredProvider(env, id);
+    if (cfg) {
       const provider = PROVIDERS[id]!;
-      infos.push({ id: provider.id, displayName: provider.displayName });
+      infos.push(
+        id === "google"
+          ? { id: provider.id, displayName: provider.displayName, clientId: cfg.clientId }
+          : { id: provider.id, displayName: provider.displayName },
+      );
     }
   }
   return infos;

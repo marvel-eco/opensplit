@@ -12,6 +12,7 @@ import { handleOAuthProviders } from "./handlers/oauth-providers.js";
 import { handleOAuthStart } from "./handlers/oauth-start.js";
 import { handleOAuthCallback } from "./handlers/oauth-callback.js";
 import { handleNativeExchange } from "./handlers/native-exchange.js";
+import { handleGoogleIdToken } from "./handlers/google-id-token.js";
 import { handleCreateApiKey, handleListApiKeys, handleRevokeApiKey } from "./handlers/api-key-admin.js";
 import {
   handleCreateDelegation,
@@ -96,6 +97,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (OAUTH_CALLBACK_RE.test(url.pathname)) {
       if (request.method !== "GET") return methodNotAllowed(requestId);
       return handleOAuthCallback(request, env, requestId);
+    }
+
+    // In-page Google sign-in (bottom sheet / popup): verify the ID token.
+    if (url.pathname === "/v1/auth/oauth/google/id-token") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleGoogleIdToken(request, env, requestId);
     }
 
     // MB-3: the phone app trades its single-use sign-in code for a session.

@@ -14,6 +14,7 @@ import { isNative, nativeSignIn } from "@/lib/native";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
 import { BrandMark } from "@/components/splits/brand-mark";
+import { GoogleSheetButton } from "@/components/splits/google-sheet-button";
 import type { OAuthProviderInfo } from "@saas/contracts/auth";
 
 /**
@@ -94,6 +95,23 @@ export default function LoginPage() {
     window.addEventListener("pageshow", reset);
     return () => window.removeEventListener("pageshow", reset);
   }, []);
+  // Google's in-page sign-in (bottom sheet / popup) wherever it can work: not
+  // in the phone apps (they use the system sheet) and not in in-app browsers
+  // (WhatsApp etc.), which fall back to the redirect button.
+  const [gisFailed, setGisFailed] = React.useState(false);
+  const [checkedUa, setCheckedUa] = React.useState(false);
+  React.useEffect(() => setCheckedUa(true), []);
+  const useSheet = checkedUa && !!google?.clientId && !isNative() && !inApp && !gisFailed;
+  const signInWithIdToken = async (credential: string) => {
+    setError(null);
+    setGoogleBusy(true);
+    const r = await wrap(() => client.auth.googleIdTokenSignIn(credential));
+    setGoogleBusy(false);
+    if (!r.ok) return setError(r.error.message || "Google sign-in didn't finish. Please try again.");
+    setToken(r.data.token);
+    void finish(r.data.token);
+  };
+
   const startGoogle = () => {
     if (googleBusy) return;
     if (!google) {
@@ -249,9 +267,17 @@ export default function LoginPage() {
                       your email below.
                     </p>
                   )}
-                  <button type="button" onClick={startGoogle} disabled={googleBusy} className={SECONDARY}>
-                    {GOOGLE} Continue with Google
-                  </button>
+                  {useSheet ? (
+                    <GoogleSheetButton
+                      clientId={google!.clientId!}
+                      onCredential={(c) => void signInWithIdToken(c)}
+                      onUnavailable={() => setGisFailed(true)}
+                    />
+                  ) : (
+                    <button type="button" onClick={startGoogle} disabled={googleBusy} className={SECONDARY}>
+                      {GOOGLE} Continue with Google
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

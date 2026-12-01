@@ -53,6 +53,10 @@ describe("api-edge auth facade", () => {
       expect(isAuthRoute("/v1/auth/login/complete")).toBe(true);
     });
 
+    it("matches the in-page Google sign-in route", () => {
+      expect(isAuthRoute("/v1/auth/oauth/google/id-token")).toBe(true);
+    });
+
     it("matches /v1/auth/native/exchange (MB-3)", () => {
       expect(isAuthRoute("/v1/auth/native/exchange")).toBe(true);
     });
