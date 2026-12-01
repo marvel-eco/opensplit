@@ -13,12 +13,15 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "deploy": "turbo run deploy"
+    "deploy": "turbo run deploy",
+    "typecheck:scripts": "tsc -p scripts",
+    "smoke:partner": "tsx scripts/partner-smoke.ts"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.32.0",
     "@typescript-eslint/parser": "^8.32.0",
     "eslint": "^9.27.0",
+    "tsx": "^4.23.15",
     "turbo": "^2.5.4",
     "typescript": "^5.8.3"
   }

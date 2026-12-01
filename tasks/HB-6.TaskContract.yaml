@@ -4,7 +4,9 @@ spec:
   goal: A partner guide and Cookpool's stage client, proven by a smoke script.
   affects:
     - docs/partner-apps.md
-    - scripts/partner-smoke.ts
+    - scripts/**
+    - package.json
+    - pnpm-lock.yaml
     - specs/epics/spliteco-hub/**
     - tasks/HB-6.TaskContract.yaml
   doneWhen:
