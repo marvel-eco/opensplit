@@ -175,7 +175,52 @@ describe("POST /splits/scan", () => {
   it("maps an odometer", async () => {
     stub({ kind: "odometer", confidence: 2, receipt: null, odometer: { reading: 48213.4, unit: "mi" }, summary: "48,213 mi" });
     const r = await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/png" });
-    expect(r.data.scan).toEqual({ kind: "odometer", confidence: 1, receipt: null, odometer: { reading: 48213.4, unit: "mi" }, summary: "48,213 mi" });
+    expect(r.data.scan).toEqual({
+      kind: "odometer",
+      confidence: 1,
+      receipt: null,
+      odometer: { reading: 48213.4, unit: "mi", trips: [], vehicle: null, fuelLevelPercent: null, rangeRemaining: null, economy: null },
+      summary: "48,213 mi",
+    });
+  });
+
+  it("reads trip meters, the vehicle, fuel and economy — and drops what isn't valid", async () => {
+    stub({
+      kind: "odometer",
+      confidence: 0.9,
+      receipt: null,
+      odometer: {
+        reading: 24380,
+        unit: "km",
+        trips: [{ label: "TRIP A", value: 182.4 }, { label: "TRIP B", value: -5 }, { label: null, value: 1203.1 }],
+        vehicle: { type: "car", make: "Maruti Suzuki", model: "Swift", fuel: "petrol" },
+        fuelLevelPercent: 140,
+        rangeRemaining: 310,
+        economy: { value: 18.2, unit: "km/l" },
+      },
+      summary: "Swift at 24,380 km, trip A 182.4 km",
+    });
+    const o = (await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/jpeg" })).data.scan.odometer;
+    expect(o.trips).toEqual([{ label: "TRIP A", value: 182.4 }, { label: null, value: 1203.1 }]);
+    expect(o.vehicle).toEqual({ type: "car", make: "Maruti Suzuki", model: "Swift", fuel: "petrol" });
+    expect(o.fuelLevelPercent).toBeNull(); // 140% isn't a reading
+    expect(o.rangeRemaining).toBe(310);
+    expect(o.economy).toEqual({ value: 18.2, unit: "km/l" });
+  });
+
+  it("accepts a photo with only a trip meter, and an empty vehicle becomes null", async () => {
+    stub({
+      kind: "odometer",
+      confidence: 0.7,
+      receipt: null,
+      odometer: { reading: null, unit: "km", trips: [{ label: "TRIP", value: 42 }], vehicle: { type: null, make: null, model: null, fuel: null }, fuelLevelPercent: null, rangeRemaining: null, economy: { value: 9, unit: "furlongs" } },
+      summary: "Trip 42 km",
+    });
+    const scan = (await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/jpeg" })).data.scan;
+    expect(scan.kind).toBe("odometer");
+    expect(scan.odometer).toEqual(expect.objectContaining({ reading: null, trips: [{ label: "TRIP", value: 42 }], vehicle: null, economy: null }));
+    stub({ kind: "odometer", confidence: 0.5, receipt: null, odometer: { reading: null, unit: "km", trips: [], vehicle: null, fuelLevelPercent: null, rangeRemaining: null, economy: null }, summary: "" });
+    expect((await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/jpeg" })).data.scan.kind).toBe("other");
   });
 
   it("maps other, and a receipt without payload to other", async () => {

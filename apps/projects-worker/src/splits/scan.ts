@@ -1,5 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  SPLIT_ODOMETER_ECONOMY_UNITS,
+  SPLIT_ODOMETER_FUELS,
+  SPLIT_ODOMETER_VEHICLE_TYPES,
   SPLIT_SCAN_CATEGORIES,
   SPLIT_SCAN_HOURLY_LIMIT,
   SPLIT_SCAN_MAX_BYTES,
@@ -12,6 +15,7 @@ import {
   type SplitScanReceiptItem,
   type SplitScanResponse,
   type SplitScanResult,
+  type SplitScanOdometer,
 } from "@saas/contracts/splits";
 import type { Env } from "../env.js";
 import type { ActorContext } from "../router.js";
@@ -115,7 +119,15 @@ const SYSTEM = `You are the receipt and odometer reader inside SplitEco, a bill-
 </receipt>
 
 <odometer>
-reading: the total distance as a number (drop separators; keep a tenths digit if shown). unit: "km" or "mi" (km when the dashboard does not say).
+Read everything the instrument cluster shows that helps split a drive:
+- reading: the total distance (ODO) as a number (drop separators; keep a tenths digit if shown), or null if only a trip meter is visible.
+- unit: "km" or "mi" (km when the dashboard does not say).
+- trips: every trip meter shown ("TRIP A", "TRIP B", "TRIP", "Since start", "Since reset"), the one displayed most prominently first, with its label exactly as printed (or null) and its value. [] when none.
+- vehicle: what the cluster's design, logo, typeface and layout tell you. type: car, motorbike, scooter, auto (auto-rickshaw), truck or other. make and model only when a logo, name or a distinctive cluster makes it clear (e.g. "Maruti Suzuki", "Swift"); otherwise null. fuel: petrol, diesel, cng, electric or hybrid only when the gauge, icons or units show it (a battery gauge or kWh means electric). null for anything you can't tell.
+- fuelLevelPercent: 0-100 from the fuel or battery gauge (bars counted as a fraction), else null.
+- rangeRemaining: distance to empty / range, in the same unit, else null.
+- economy: the average fuel or energy economy shown, with its unit as printed (km/l, l/100km, mpg, km/kWh, kWh/100km, mi/kWh), else null.
+Never guess a number that isn't on the display. A blurry digit makes that value null, not a guess.
 </odometer>
 
 <rules>
@@ -183,8 +195,49 @@ const INPUT_SCHEMA = {
         {
           type: "object",
           additionalProperties: false,
-          required: ["reading", "unit"],
-          properties: { reading: { type: "number" }, unit: { type: "string", enum: ["km", "mi"] } },
+          required: ["reading", "unit", "trips", "vehicle", "fuelLevelPercent", "rangeRemaining", "economy"],
+          properties: {
+            reading: { type: ["number", "null"] },
+            unit: { type: "string", enum: ["km", "mi"] },
+            trips: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["label", "value"],
+                properties: { label: { type: ["string", "null"] }, value: { type: "number" } },
+              },
+            },
+            vehicle: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["type", "make", "model", "fuel"],
+                  properties: {
+                    type: { anyOf: [{ type: "null" }, { type: "string", enum: [...SPLIT_ODOMETER_VEHICLE_TYPES] }] },
+                    make: { type: ["string", "null"] },
+                    model: { type: ["string", "null"] },
+                    fuel: { anyOf: [{ type: "null" }, { type: "string", enum: [...SPLIT_ODOMETER_FUELS] }] },
+                  },
+                },
+              ],
+            },
+            fuelLevelPercent: { type: ["number", "null"] },
+            rangeRemaining: { type: ["number", "null"] },
+            economy: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["value", "unit"],
+                  properties: { value: { type: "number" }, unit: { type: "string", enum: [...SPLIT_ODOMETER_ECONOMY_UNITS] } },
+                },
+              ],
+            },
+          },
         },
       ],
     },
@@ -257,6 +310,43 @@ function currency(v: unknown): string | null {
   return s && /^[A-Z]{3}$/.test(s) ? s : null;
 }
 
+const num = (v: unknown, max = 10_000_000): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? v : null;
+
+/** The odometer payload, cleaned: null unless it has an ODO reading or a trip meter. */
+function sanitizeOdometer(o: Record<string, unknown>): SplitScanOdometer | null {
+  const reading = num(o.reading);
+  const trips = (Array.isArray(o.trips) ? o.trips : [])
+    .filter(isObj)
+    .map((t) => ({ label: str(t.label, 20), value: num(t.value, 1_000_000) }))
+    .filter((t): t is { label: string | null; value: number } => t.value !== null)
+    .slice(0, 3);
+  if (reading === null && trips.length === 0) return null;
+  const v = isObj(o.vehicle) ? o.vehicle : null;
+  const pick = <T extends string>(x: unknown, list: readonly T[]): T | null => (list.includes(x as T) ? (x as T) : null);
+  const vehicle = v
+    ? {
+        type: pick(v.type, SPLIT_ODOMETER_VEHICLE_TYPES),
+        make: str(v.make, 40),
+        model: str(v.model, 40),
+        fuel: pick(v.fuel, SPLIT_ODOMETER_FUELS),
+      }
+    : null;
+  const e = isObj(o.economy) ? o.economy : null;
+  const economyValue = e ? num(e.value, 1000) : null;
+  const economyUnit = e ? pick(e.unit, SPLIT_ODOMETER_ECONOMY_UNITS) : null;
+  const level = num(o.fuelLevelPercent, 100);
+  return {
+    reading,
+    unit: o.unit === "mi" ? "mi" : "km",
+    trips,
+    vehicle: vehicle && (vehicle.type || vehicle.make || vehicle.model || vehicle.fuel) ? vehicle : null,
+    fuelLevelPercent: level,
+    rangeRemaining: num(o.rangeRemaining, 5000),
+    economy: economyValue !== null && economyUnit ? { value: economyValue, unit: economyUnit } : null,
+  };
+}
+
 export function sanitizeScan(raw: unknown): { result: SplitScanResult; notes: string[] } | null {
   if (!isObj(raw)) return null;
   const notes: string[] = [];
@@ -302,10 +392,7 @@ export function sanitizeScan(raw: unknown): { result: SplitScanResult; notes: st
 
   let odometer: SplitScanResult["odometer"] = null;
   if (kind === "odometer" && isObj(raw.odometer)) {
-    const o = raw.odometer;
-    if (typeof o.reading === "number" && Number.isFinite(o.reading) && o.reading >= 0) {
-      odometer = { reading: o.reading, unit: o.unit === "mi" ? "mi" : "km" };
-    }
+    odometer = sanitizeOdometer(raw.odometer);
   }
 
   // A kind without its payload reads as nothing.
