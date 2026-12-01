@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, CopyPlus, Pencil, Send, Trash2 } from "lucide-react";
+import { ChevronLeft, CopyPlus, ImageIcon, Pencil, Send, Trash2 } from "lucide-react";
+import { ReceiptViewer } from "./receipt-viewer";
 import type { SplitComment, SplitExpense, SplitExpenseHistoryEntry } from "@saas/contracts/splits";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { ROUND_BTN } from "./kit";
@@ -74,9 +75,11 @@ export function ExpenseDetailInline({
   onDeleteExpense,
   onEdit,
   onCopy,
+  receiptImage = null,
   moveTargets,
   onMove,
 }: ExpenseDetailInlineProps) {
+  const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -206,6 +209,14 @@ export function ExpenseDetailInline({
               {expense.notes}
             </p>
           )}
+          {receiptImage && (
+            <button type="button" onClick={() => setReceiptOpen(true)} className="mt-2 flex items-center gap-2 text-left text-[15px] text-[var(--sw-link)] hover:underline">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={receiptImage} alt="" className="h-12 w-10 rounded-[3px] object-cover" />
+              <ImageIcon className="h-4 w-4" /> View receipt
+            </button>
+          )}
+          {receiptOpen && receiptImage && <ReceiptViewer src={receiptImage} alt="Scanned receipt" onClose={() => setReceiptOpen(false)} />}
           {expense.receiptUrl && (
             <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[15px] text-[var(--sw-link)] hover:underline">
               🧾 View receipt
@@ -317,6 +328,11 @@ export function ExpenseDetailPage({
           <ChevronLeft className="h-6 w-6" />
         </button>
         <div className="flex items-center gap-2">
+          {receiptImage && (
+            <button type="button" onClick={() => setReceiptOpen(true)} aria-label="View receipt" className={ROUND_BTN}>
+              <ImageIcon className="h-5 w-5" />
+            </button>
+          )}
           <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete expense" className={ROUND_BTN}>
             <Trash2 className="h-5 w-5" />
           </button>
@@ -399,17 +415,7 @@ export function ExpenseDetailPage({
             </button>
           </div>
         )}
-        {receiptOpen && receiptImage && (
-          <button
-            type="button"
-            aria-label="Close receipt"
-            onClick={() => setReceiptOpen(false)}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 p-4"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={receiptImage} alt="Scanned receipt" className="max-h-full max-w-full rounded-xl object-contain" />
-          </button>
-        )}
+        {receiptOpen && receiptImage && <ReceiptViewer src={receiptImage} alt="Scanned receipt" onClose={() => setReceiptOpen(false)} />}
         {expense.receiptUrl && (
           <a href={expense.receiptUrl} target="_blank" rel="noopener noreferrer" className="block border-t border-[var(--sw-line)] px-4 py-3 text-[17px] text-[var(--sw-link)]">
             🧾 View receipt
