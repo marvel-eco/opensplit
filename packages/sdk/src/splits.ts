@@ -214,14 +214,16 @@ export class SplitsClient {
     orgId: string,
     expenseId: string,
     restore = false,
-    opts: RequestOptions = {},
+    opts: RequestOptions & { deleteReceipt?: boolean } = {},
   ): Promise<SplitExpenseResponse> {
+    const { deleteReceipt, ...rest } = opts;
+    const q = restore ? "?restore=1" : deleteReceipt ? "?receipt=delete" : "";
     return this.transport.request<SplitExpenseResponse>(
       {
         method: "DELETE",
-        path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}${restore ? "?restore=1" : ""}`,
+        path: `${this.base(orgId)}/expenses/${encodeURIComponent(expenseId)}${q}`,
       },
-      opts,
+      rest,
     );
   }
 

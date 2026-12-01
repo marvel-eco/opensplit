@@ -345,6 +345,26 @@ describe("bills", () => {
     expect((await call(db, "GET", "/bills?status=pending")).data.bills).toHaveLength(1);
   });
 
+  it("deleting an expense puts its receipt back in Bills as unsplit by default", async () => {
+    const db = d1();
+    const expenseId = await makeExpense(db);
+    const bill = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill;
+    await call(db, "PATCH", `/bills/${bill.id}`, { expenseId });
+    expect((await call(db, "DELETE", `/expenses/${expenseId}`)).status).toBe(200);
+    const bills = (await call(db, "GET", "/bills")).data.bills;
+    expect(bills).toHaveLength(1);
+    expect(bills[0]).toMatchObject({ id: bill.id, status: "pending", expenseId: null, usedAt: null });
+  });
+
+  it("deleting an expense with ?receipt=delete deletes its receipt too", async () => {
+    const db = d1();
+    const expenseId = await makeExpense(db);
+    const bill = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill;
+    await call(db, "PATCH", `/bills/${bill.id}`, { expenseId });
+    expect((await call(db, "DELETE", `/expenses/${expenseId}?receipt=delete`)).status).toBe(200);
+    expect((await call(db, "GET", "/bills")).data.bills).toHaveLength(0);
+  });
+
   it("refuses linking to an expense the caller isn't in", async () => {
     const db = d1();
     const expenseId = await makeExpense(db);

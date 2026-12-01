@@ -977,13 +977,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     });
   };
 
-  const handleDeleteExpense = async (expenseId: string) => {
+  const handleDeleteExpense = async (expenseId: string, opts?: { deleteReceipt: boolean }) => {
     for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
       if (Array.isArray(list) && list.some((e) => e.id === expenseId)) {
         queryClient.setQueryData<SplitExpense[]>(key, list.filter((e) => e.id !== expenseId));
       }
     }
-    await client.splits.deleteExpense(orgId, expenseId, false);
+    await client.splits.deleteExpense(orgId, expenseId, false, { deleteReceipt: !!opts?.deleteReceipt });
+    void queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
     void invalidateAll();
     showToast("Expense deleted", expenseId);
   };
@@ -2856,8 +2857,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                 setCopyingExpense(exp);
                                 setAddExpenseOpen(true);
                               }}
-                              onDeleteExpense={async (id) => {
-                                await handleDeleteExpense(id);
+                              onDeleteExpense={async (id, o) => {
+                                await handleDeleteExpense(id, o);
                                 setDetailExpense(null);
                               }}
                             />
@@ -3380,8 +3381,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               setCopyingExpense(detailExpense);
               setAddExpenseOpen(true);
             }}
-            onDeleteExpense={async (id) => {
-              await handleDeleteExpense(id);
+            onDeleteExpense={async (id, o) => {
+              await handleDeleteExpense(id, o);
               setDetailExpense(null);
             }}
           />

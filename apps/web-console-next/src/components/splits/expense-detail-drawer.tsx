@@ -18,7 +18,7 @@ interface ExpenseDetailInlineProps {
   history?: SplitExpenseHistoryEntry[];
   loadingComments: boolean;
   onAddComment: (expenseId: string, body: string) => Promise<void>;
-  onDeleteExpense: (expenseId: string) => Promise<void>;
+  onDeleteExpense: (expenseId: string, opts?: { deleteReceipt: boolean }) => Promise<void>;
   onEdit: () => void;
   onCopy: () => void;
   /** The scanned receipt photo attached to this expense, if any. */
@@ -59,6 +59,54 @@ function MoveTo({ targets, onMove }: { targets?: Array<{ id: string; name: strin
   );
 }
 
+/** Delete confirmation. With a receipt attached, a box (ticked by default) also deletes it; unticked, it goes back to Bills as unsplit. */
+function DeleteConfirm({
+  hasReceipt,
+  onDelete,
+  onCancel,
+}: {
+  hasReceipt: boolean;
+  onDelete: (opts: { deleteReceipt: boolean }) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [withReceipt, setWithReceipt] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <div className="space-y-2 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[15px] text-[var(--sw-err-fg)]">
+      <p>Are you sure you want to delete this expense?</p>
+      {hasReceipt && (
+        <label className="flex items-start gap-2 text-[var(--sw-fg)]">
+          <input type="checkbox" checked={withReceipt} onChange={(e) => setWithReceipt(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--sw-neg)]" />
+          <span>
+            Also delete the receipt
+            {!withReceipt && <span className="block text-[13px] text-[var(--sw-muted)]">It goes back to Bills as unsplit.</span>}
+          </span>
+        </label>
+      )}
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onDelete({ deleteReceipt: hasReceipt && withReceipt });
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}
+        >
+          {busy ? "Deleting…" : "Delete"}
+        </button>
+        <button type="button" onClick={onCancel} className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Splitwise expands an expense in place: the row grows (height + fade, ~200ms)
  * into a summary header, the per-person "paid / owes" list on the left and
@@ -82,7 +130,6 @@ export function ExpenseDetailInline({
   const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
-  const [deleting, setDeleting] = React.useState(false);
 
   const nameOf = (uid: string) => memberNames.get(uid) ?? uid.slice(0, 8);
   const cat = CATEGORY_META[expense.category] ?? CATEGORY_META.general;
@@ -111,14 +158,7 @@ export function ExpenseDetailInline({
     }
   };
 
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await onDeleteExpense(expense.id);
-    } finally {
-      setDeleting(false);
-    }
-  };
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   const created = new Date(expense.createdAt).toLocaleDateString(undefined, {
     month: "long",
@@ -164,13 +204,17 @@ export function ExpenseDetailInline({
             <MoveTo targets={moveTargets} onMove={onMove} />
             <button
               type="button"
-              onClick={handleDelete}
-              disabled={deleting}
+              onClick={() => setConfirmDelete(true)}
               className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}
             >
-              {deleting ? "Deleting…" : "Delete expense"}
+              Delete expense
             </button>
           </div>
+          {confirmDelete && (
+            <div className="mt-2">
+              <DeleteConfirm hasReceipt={!!receiptImage} onDelete={(o) => onDeleteExpense(expense.id, o)} onCancel={() => setConfirmDelete(false)} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -366,20 +410,8 @@ export function ExpenseDetailPage({
         </div>
 
         {confirmDelete && (
-          <div className="mx-4 mb-3 space-y-2 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[15px] text-[var(--sw-err-fg)]">
-            <p>Are you sure you want to delete this expense?</p>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => onDeleteExpense(expense.id)}
-                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}
-              >
-                Delete
-              </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}>
-                Cancel
-              </button>
-            </div>
+          <div className="mx-4 mb-3">
+            <DeleteConfirm hasReceipt={!!receiptImage} onDelete={(o) => onDeleteExpense(expense.id, o)} onCancel={() => setConfirmDelete(false)} />
           </div>
         )}
 
