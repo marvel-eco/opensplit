@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
@@ -54,6 +55,8 @@ interface AddExpenseSheetProps {
   };
   /** Open pre-filled from a bill saved earlier (Account → Bills). */
   startBill?: { id: string; scan: ScanResult; imageDataUrl: string | null } | null;
+  /** The receipt photo already on the expense being edited, if any. */
+  editReceiptImage?: string | null;
   /** Open straight into the scanner. */
   startWithScan?: boolean;
   /** A photo shared from another app, scanned as soon as the sheet opens. */
@@ -80,6 +83,7 @@ export function AddExpenseSheet({
   onSubmit,
   scanApi,
   startBill = null,
+  editReceiptImage = null,
   startWithScan = false,
   sharedFile = null,
   events = [],
@@ -705,6 +709,10 @@ export function AddExpenseSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, startWithScan]);
   React.useEffect(() => {
+    if (open && editExpense && editReceiptImage) setAttachedImage(editReceiptImage);
+  }, [open, editExpense, editReceiptImage]);
+  const [receiptViewOpen, setReceiptViewOpen] = React.useState(false);
+  React.useEffect(() => {
     if (!open || !startBill) return;
     setBillId(startBill.id);
     setAttachedImage(startBill.imageDataUrl);
@@ -805,6 +813,21 @@ export function AddExpenseSheet({
 
   return (
     <>
+    {receiptViewOpen && attachedImage && (
+      <ReceiptViewer
+        src={attachedImage}
+        alt="Receipt attached"
+        onClose={() => setReceiptViewOpen(false)}
+        onReplace={
+          scanApi
+            ? () => {
+                setReceiptViewOpen(false);
+                setScanOpen(true);
+              }
+            : undefined
+        }
+      />
+    )}
     {scanApi && (
       <ScanSheet
         open={scanOpen}
@@ -1208,8 +1231,8 @@ export function AddExpenseSheet({
                       )}
                       <button
                         type="button"
-                        onClick={() => (scanApi ? setScanOpen(true) : setView("more"))}
-                        aria-label="Scan a receipt"
+                        onClick={() => (attachedImage ? setReceiptViewOpen(true) : scanApi ? setScanOpen(true) : setView("more"))}
+                        aria-label={attachedImage ? "View receipt" : "Scan a receipt"}
                         className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (receiptUrl || billId) && "bg-[var(--sw-tint)]")}
                       >
                         {attachedImage ? (

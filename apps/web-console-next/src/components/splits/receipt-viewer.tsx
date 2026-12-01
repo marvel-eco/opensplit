@@ -13,7 +13,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * the viewer zooms itself: pinch, double-tap, wheel or +/−; drag pans when
  * zoomed. Swipe down (at 1×), ✕ or Escape closes.
  */
-export function ReceiptViewer({ src, onClose, alt = "Receipt" }: { src: string; onClose: () => void; alt?: string }) {
+export function ReceiptViewer({ src, onClose, onReplace, alt = "Receipt" }: { src: string; onClose: () => void; onReplace?: (() => void) | undefined; alt?: string }) {
   const [scale, setScale] = React.useState(1);
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [dragY, setDragY] = React.useState(0);
@@ -121,6 +121,11 @@ export function ReceiptViewer({ src, onClose, alt = "Receipt" }: { src: string; 
         }}
       />
       <div className="absolute right-3 top-[max(12px,env(safe-area-inset-top))] z-10 flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
+        {onReplace && (
+          <button type="button" onClick={onReplace} className="flex h-10 items-center rounded-full bg-black/60 px-4 text-[15px] font-bold text-white ring-1 ring-white/30">
+            Retake
+          </button>
+        )}
         <button type="button" aria-label="Zoom out" onClick={() => zoomTo(scale / 1.5)} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/30">
           <Minus className="h-5 w-5" />
         </button>
