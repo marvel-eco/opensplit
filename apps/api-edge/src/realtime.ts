@@ -20,6 +20,26 @@ export async function handleRealtime(request: Request, env: Env, requestId: stri
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return errorResponse("upgrade_required", "Connect with a WebSocket", 426, requestId);
   }
+  const res = await connect(request, env, requestId);
+  if (res.status === 101 || typeof WebSocketPair === "undefined") return res;
+  // Browsers hide a refused upgrade's status and body. Accept and close with
+  // 4000 + status and the message instead, so the app knows why (4401 = sign
+  // in again, 4403 = not allowed, 45xx = try later).
+  let message = `HTTP ${res.status}`;
+  try {
+    const body = (await res.clone().json()) as { error?: { message?: string } };
+    if (body?.error?.message) message = body.error.message;
+  } catch {
+    /* not JSON */
+  }
+  const pair = new WebSocketPair();
+  const server = pair[1];
+  server.accept();
+  server.close(4000 + Math.min(999, res.status), message.slice(0, 120));
+  return new Response(null, { status: 101, webSocket: pair[0], headers: { "sec-websocket-protocol": SUBPROTOCOL } });
+}
+
+async function connect(request: Request, env: Env, requestId: string): Promise<Response> {
   const origin = request.headers.get("origin");
   if (origin && !isAllowedOrigin(origin, env)) {
     return errorResponse("forbidden", "Origin not allowed", 403, requestId);
