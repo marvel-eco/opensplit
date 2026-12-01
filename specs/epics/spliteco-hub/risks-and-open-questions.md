@@ -23,6 +23,6 @@ limit, land a few rungs per day at most.
 
 - **Q1** Token lifetimes? **Access 1 hour, refresh 90 days.**
 - **Q2** Consent screen for first-party apps? **Yes, once per app.**
-- **Q3** Who finalizes a Cookpool open split? **Anyone in the group, in either
-  app; Cookpool offers it when a cook or grocery run is used up.**
+- **Q3** What do people see in SplitEco while a cook is in progress? **Nothing;
+  it appears once Cookpool finalizes it, and in-progress reminders are Cookpool's.**
 - **Q4** Can a partner delete a group? **No: archive and delete stay in SplitEco.**

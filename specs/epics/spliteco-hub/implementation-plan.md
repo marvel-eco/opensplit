@@ -25,17 +25,18 @@ client's allowed scopes at token time.
 - an app token creates and renames a group, adds and removes a member, and scans a bill;
 - a `splits.write`-only token gets 403 `scope` on group and member changes; settlements stay refused.
 
-## HB3 — Open splits from apps (HB-5)
+## HB3 — Finalized splits from apps (HB-5)
 Migration 360: `source`, `source_ref` on `split_expenses`, index on
 `(group_id, source)`. The server sets `source` from the token; `?source=` on
-the list endpoints; `source`/`sourceRef` in the contract types.
+the list endpoints; `source`/`sourceRef` in the contract types; an app token
+posting `status: "open"` is refused.
 
 **Done when**
-- an app-posted open itemized split returns `source: "cookpool"` and its `sourceRef`;
-- updating its draft claims works while open; `?source=cookpool` returns only its rows;
-- the web app shows, edits and finalizes it unchanged and sends the usual notifications.
+- an app-posted itemized expense is finalized and returns `source: "cookpool"` and its `sourceRef`;
+- an app token posting an open split gets 400; `?source=cookpool` returns only its rows;
+- the web app shows and edits it unchanged, it counts in balances, and the usual notifications go out.
 
 ## HB4 — Partner guide and Cookpool stage client (HB-6)
 **Done when**
-- docs/partner-apps.md covers config, sign-in, scopes, scanning and open splits;
+- docs/partner-apps.md covers config, sign-in, scopes, scanning and tagged expenses;
 - Cookpool's stage client is configured and `scripts/partner-smoke.ts` passes against stage.

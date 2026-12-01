@@ -5,7 +5,7 @@ metadata:
   key: HB
 spec:
   title: "SplitEco as the hub: one sign-in, one set of groups, one AI for partner apps"
-  summary: "SplitEco becomes the sign-in, the group store and the AI for its sister apps, Cookpool first. A partner signs people in with SplitEco, manages their real groups through a scoped API, scans bills with SplitEco's AI, and keeps its costs as open itemized splits that stay editable as people use things. Notifications all come from SplitEco. SplitEco shows nothing app-specific."
+  summary: "SplitEco becomes the sign-in, the group store and the AI for its sister apps, Cookpool first. A partner signs people in with SplitEco, manages their real groups through a scoped API, scans bills with SplitEco's AI, and posts its costs as finalized itemized expenses once they are settled in the partner app. Notifications all come from SplitEco. SplitEco shows nothing app-specific."
   state: backlog
   milestones:
     - name: "HB0 — the spec"
@@ -23,13 +23,13 @@ spec:
         - "the test client scans a bill photo through SplitEco's AI and gets its items back"
         - "a splits.write assistant token still gets 403 scope on group and member changes"
       tasks: [HB-4]
-    - name: "HB3 — open splits from apps"
+    - name: "HB3 — finalized splits from apps"
       exitCriteria:
-        - "the test client posts an open itemized split tagged cookpool and lists only its own with ?source=cookpool"
-        - "it adds and changes item claims while the split is open; SplitEco shows it and sends the usual open-split notifications"
+        - "the test client posts a finalized itemized expense tagged cookpool and lists only its own with ?source=cookpool"
+        - "an app token cannot create an open split; SplitEco shows the expense in balances and sends the usual expense notifications"
       tasks: [HB-5]
     - name: "HB4 — partner guide and stage client"
       exitCriteria:
-        - "docs/partner-apps.md walks a new app from registration to its first open split"
+        - "docs/partner-apps.md walks a new app from registration to its first expense"
         - "the Cookpool stage client is registered and its smoke script passes against stage"
       tasks: [HB-6]

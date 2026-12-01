@@ -10,8 +10,8 @@
  server ──/oauth/token (PKCE + client secret)──▶ id token + app token (sps_dlg_…)
  kitchen → splitEcoGroupId                       groups, members (source of truth)
  bill photo ──POST /splits/scan────────────────▶ SplitEco's AI → items
- cook / grocery ──open itemized split {source}─▶ split_expenses (status open, draft_state_json)
- someone used it ──PATCH draft (claims)────────▶ same open split; SplitEco notifies people
+ who used what (Cookpool only, while in progress)
+ cook / grocery done ──finalized itemized {source}─▶ split_expenses (finalized); SplitEco notifies
 ```
 
 ## Decisions
@@ -50,19 +50,20 @@ should not manage people.
 person like any scan in the app. Cookpool holds no `ANTHROPIC_API_KEY`.
 *Why:* one AI bill, one set of limits, one prompt to improve.
 
-**§6 Partner costs are open itemized splits.** A Cookpool cook or grocery run
-is posted as `status: "open"` with `split_method: "itemized"` and its items in
-`draftState`. As people use things, Cookpool updates the draft (item claims);
-the split stays out of balances until someone finalizes it, in either app.
-Expenses gain `source` (set by the server from the token's client, never from
-the body) and `source_ref` (the partner's id); `?source=cookpool` filters on
-them. SplitEco's UI is unchanged: these splits are edited, finalized and
-deleted like any other.
-*Why:* open splits already do exactly this (LS1), with collaborative edits and
-claim rows.
+**§6 Partners post only finalized itemized expenses.** While a cook or grocery
+run is in progress, Cookpool tracks who used what on its own side. When it is
+done, Cookpool posts one `split_method: "itemized"` expense, finalized, with
+its items. App tokens cannot create open splits (400). Later fixes in Cookpool
+update that expense; it stays freely editable in SplitEco. Expenses gain
+`source` (set by the server from the token's client, never from the body) and
+`source_ref` (the partner's id); `?source=cookpool` filters on them. SplitEco's
+UI is unchanged.
+*Why (owner, 2026-12-02):* SplitEco only ever sees real, settled costs; no
+half-finished drafts in people's groups, and partners don't depend on
+SplitEco's draft-state format.
 
-**§7 Notifications are SplitEco's alone.** Open-split, claim, nudge and
-settle-up notifications (push, web push, email) already go to the split's
+**§7 Notifications are SplitEco's alone.** Expense, nudge and settle-up
+notifications (push, web push, email) already go to the split's
 participants (LS3.1). A partner sends none and receives no webhooks; it reads
 fresh state through the API whenever it shows a screen.
 *Why:* one place that notifies people, and nothing to sync.
@@ -87,5 +88,7 @@ to it at once, because every call is checked against membership.
   stays standalone and partner splits are freely editable.
 - **Cookpool keeps its own AI key.** Two bills, two sets of limits; the owner
   wants Cookpool on SplitEco's AI.
+- **Partner costs as open splits in SplitEco, updated as people use things.**
+  Tried first; the owner chose finalized-only so groups never show drafts.
 - **A client registry table with an admin UI.** Overkill for first-party apps;
   config is enough until there are outside partners.
