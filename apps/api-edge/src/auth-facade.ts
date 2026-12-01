@@ -14,6 +14,8 @@ const AUTH_ROUTES: Record<string, string> = {
   "/v1/auth/security-events": "GET",
   // MB-3: the phone app trades its single-use sign-in code for a session.
   "/v1/auth/native/exchange": "POST",
+  // In-page Google sign-in: the page posts Google's ID token.
+  "/v1/auth/oauth/google/id-token": "POST",
 };
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {

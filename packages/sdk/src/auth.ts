@@ -102,6 +102,20 @@ export class AuthClient {
     return url.toString();
   }
 
+  /**
+   * POST /v1/auth/oauth/google/id-token — trade the ID token from Google's
+   * in-page sign-in (bottom sheet / popup) for a session.
+   */
+  googleIdTokenSignIn(
+    credential: string,
+    opts: RequestOptions = {},
+  ): Promise<{ token: string; token_type: "bearer"; expires_at: string }> {
+    return this.transport.request(
+      { method: "POST", path: "/v1/auth/oauth/google/id-token", body: { credential } },
+      opts,
+    );
+  }
+
   /** GET /v1/auth/session */
   getSession(opts: RequestOptions = {}): Promise<SessionResponse> {
     return this.transport.request<SessionResponse>(

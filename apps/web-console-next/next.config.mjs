@@ -52,8 +52,9 @@ const nextConfig = {
             value: [
               "default-src 'self'",
               // Next and next-themes inline their bootstrap scripts.
-              process.env.NODE_ENV === "development" ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline'",
-              "style-src 'self' 'unsafe-inline'",
+              process.env.NODE_ENV === "development" ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com/gsi/client" : "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client",
+              // Google's in-page sign-in (button, One Tap sheet) styles itself from here.
+              "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
               // Receipts, QR codes and photos are data:/blob: URLs; profile photos may be https.
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
@@ -62,7 +63,8 @@ const nextConfig = {
               "media-src 'self' blob:",
               "worker-src 'self'",
               "manifest-src 'self'",
-              "frame-src 'none'",
+              // Google's sign-in button and One Tap sheet render in its own iframe.
+              "frame-src https://accounts.google.com/gsi/",
               "frame-ancestors 'none'",
               "form-action 'self'",
               "base-uri 'self'",

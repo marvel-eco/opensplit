@@ -92,6 +92,11 @@ export interface OAuthProviderInfo {
   id: string;
   /** Human-readable label for the sign-in button, e.g. "GitHub". */
   displayName: string;
+  /**
+   * Public OAuth client id, present for Google so the console can show
+   * Google's in-page sign-in (bottom sheet / popup). Not a secret.
+   */
+  clientId?: string;
 }
 
 export interface OAuthProvidersResponse {
