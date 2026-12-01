@@ -12,6 +12,43 @@ export type SplitExpenseCategory =
 
 export type SplitMethod = "equal" | "exact" | "percentage" | "shares" | "itemized";
 
+/** An `open` expense is editable collaboratively and excluded from balances until `finalized`. */
+export type SplitExpenseStatus = "open" | "finalized";
+
+export interface SplitDraftItemShare {
+  mode: "portion" | "pct" | "exact";
+  value: number;
+}
+
+export interface SplitDraftBillItem {
+  key: string;
+  name: string;
+  qtyText: string;
+  unitText: string;
+  totalText: string;
+  shares: Record<string, SplitDraftItemShare>;
+}
+
+export interface SplitDraftBillAdjustment {
+  key: string;
+  kind: "tax" | "service" | "discount";
+  label: string;
+  mode: "pct" | "amount";
+  valueText: string;
+}
+
+/** Full split-options state preserved on an unfinished Open split across saves and group members. */
+export interface SplitDraftState {
+  uiMethod: "equal" | "exact" | "percentage" | "shares" | "adjust" | "items";
+  selectedIds: string[];
+  exactMap: Record<string, string>;
+  pctMap: Record<string, string>;
+  sharesMap: Record<string, string>;
+  adjMap: Record<string, string>;
+  billItems: SplitDraftBillItem[];
+  billAdjs: SplitDraftBillAdjustment[];
+}
+
 export type SettlementPaymentMethod = "cash" | "upi" | "venmo" | "bank" | "other";
 
 export type RecurringCadence = "weekly" | "biweekly" | "monthly" | "yearly";
@@ -70,6 +107,12 @@ export interface SplitExpense {
   recurringRuleId: string | null;
   /** The group event this expense is tagged with, if any. */
   eventId?: string | null;
+  /** `open` splits are editable live and excluded from balances until `finalized`. */
+  status?: SplitExpenseStatus;
+  /** Full split-options draft preserved while `status === 'open'`; null once finalized. */
+  draftState?: SplitDraftState | null;
+  finalizedAt?: string | null;
+  finalizedBy?: string | null;
   createdBy: string;
   deletedAt: string | null;
   createdAt: string;
@@ -244,6 +287,10 @@ export interface CreateSplitExpenseRequest {
   receiptUrl?: string | null;
   /** Tag with an event in the same group; null clears it. */
   eventId?: string | null;
+  /** Save as an unfinished Open split (`'open'`) or finalized (`'finalized'`, default). */
+  status?: SplitExpenseStatus;
+  /** Preserved split-options state when `status === 'open'`. */
+  draftState?: SplitDraftState | null;
 }
 
 export interface UpdateSplitExpenseRequest {
@@ -262,6 +309,10 @@ export interface UpdateSplitExpenseRequest {
   eventId?: string | null;
   /** Move the expense to another group the caller is in; its event tag is cleared. */
   groupId?: string;
+  /** Transition between `'open'` (unfinished) and `'finalized'`. */
+  status?: SplitExpenseStatus;
+  /** Preserved split-options state when `status === 'open'`; cleared on `'finalized'`. */
+  draftState?: SplitDraftState | null;
 }
 
 export interface CreateSplitSettlementRequest {
@@ -376,7 +427,7 @@ export interface ListSplitSettlementCommentsResponse {
 
 /** One field change in an expense edit. Money fields are integer cents. */
 export interface SplitExpenseChange {
-  field: "description" | "amount" | "currency" | "category" | "date" | "notes" | "payer" | "split" | "receipt";
+  field: "description" | "amount" | "currency" | "category" | "date" | "notes" | "payer" | "split" | "receipt" | "status";
   from: string | number | null;
   to: string | number | null;
 }

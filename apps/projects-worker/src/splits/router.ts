@@ -16,10 +16,12 @@ import type {
   SettlementPaymentMethod,
   SplitActivityItem,
   SplitComment,
+  SplitDraftState,
   SplitExpense,
   SplitExpenseCategory,
   SplitExpensePayer,
   SplitExpenseShare,
+  SplitExpenseStatus,
   SplitGroup,
   SplitGroupMember,
   SplitGroupType,
@@ -260,6 +262,10 @@ interface ExpenseRow {
   receipt_url: string | null;
   recurring_rule_id: string | null;
   event_id?: string | null;
+  status?: SplitExpenseStatus;
+  draft_state_json?: string | null;
+  finalized_at?: string | null;
+  finalized_by?: string | null;
   created_by: string;
   deleted_at: string | null;
   created_at: string;
@@ -386,12 +392,39 @@ function mapGroup(row: GroupRow, members: SplitGroupMember[]): SplitGroup {
   };
 }
 
+const MAX_DRAFT_STATE_BYTES = 65_536;
+
+function parseDraftStateJson(raw: string | null | undefined): SplitDraftState | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as SplitDraftState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function serializeDraftState(
+  draft: SplitDraftState | null | undefined,
+): { ok: true; json: string | null } | { ok: false; message: string } {
+  if (draft === undefined || draft === null) return { ok: true, json: null };
+  if (typeof draft !== "object" || Array.isArray(draft)) {
+    return { ok: false, message: "draftState must be an object" };
+  }
+  const json = JSON.stringify(draft);
+  if (json.length > MAX_DRAFT_STATE_BYTES) {
+    return { ok: false, message: `draftState exceeds ${MAX_DRAFT_STATE_BYTES} bytes` };
+  }
+  return { ok: true, json };
+}
+
 function mapExpense(
   row: ExpenseRow,
   payers: SplitExpensePayer[],
   shares: SplitExpenseShare[],
   commentCount?: number,
 ): SplitExpense {
+  const status: SplitExpenseStatus = row.status === "open" ? "open" : "finalized";
   return {
     id: row.id,
     orgId: orgPublicId(row.org_id),
@@ -407,6 +440,10 @@ function mapExpense(
     receiptUrl: row.receipt_url,
     recurringRuleId: row.recurring_rule_id,
     eventId: row.event_id ?? null,
+    status,
+    draftState: status === "open" ? parseDraftStateJson(row.draft_state_json) : null,
+    finalizedAt: row.finalized_at ?? null,
+    finalizedBy: row.finalized_by ?? null,
     createdBy: row.created_by,
     deletedAt: row.deleted_at,
     createdAt: row.created_at,
@@ -1835,6 +1872,11 @@ async function createExpense(
   const splitMethod: SplitMethod = VALID_METHODS.has(body.splitMethod)
     ? body.splitMethod
     : "equal";
+  const status: SplitExpenseStatus = body.status === "open" ? "open" : "finalized";
+  const draftCheck = status === "open" ? serializeDraftState(body.draftState) : { ok: true as const, json: null };
+  if (!draftCheck.ok) {
+    return validationError(requestId, { draftState: [draftCheck.message] });
+  }
 
   const split = computeExpenseSplit(
     body.amountCents,
@@ -1842,6 +1884,7 @@ async function createExpense(
     body.participants,
     body.payers,
     body.paidByUserId ?? actor.subjectId,
+    { allowPartial: status === "open" },
   );
   if (!split.ok) {
     return validationError(requestId, { [split.field]: [split.message] });
@@ -1862,6 +1905,8 @@ async function createExpense(
   const expenseId = prefixedId("exp");
   const now = new Date().toISOString();
   const creatorId = actor.subjectId;
+  const finalizedAt = status === "finalized" ? now : null;
+  const finalizedBy = status === "finalized" ? creatorId : null;
 
   const statements: D1PreparedStatement[] = [
     db
@@ -1869,8 +1914,9 @@ async function createExpense(
         `INSERT INTO split_expenses (
            id, org_id, group_id, description, category, currency, amount_cents,
            split_method, paid_by_user_id, expense_date, notes, receipt_url,
-           created_by, created_at, updated_at, event_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           created_by, created_at, updated_at, event_id,
+           status, draft_state_json, finalized_at, finalized_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         expenseId,
@@ -1889,6 +1935,10 @@ async function createExpense(
         now,
         now,
         eventId,
+        status,
+        draftCheck.json,
+        finalizedAt,
+        finalizedBy,
       ),
   ];
 
@@ -1931,6 +1981,10 @@ async function createExpense(
     receiptUrl: body.receiptUrl ?? null,
     recurringRuleId: null,
     eventId,
+    status,
+    draftState: status === "open" ? (body.draftState ?? null) : null,
+    finalizedAt,
+    finalizedBy,
     createdBy: creatorId,
     deletedAt: null,
     createdAt: now,
@@ -2007,11 +2061,38 @@ async function updateExpense(
     eventId = eventCheck.eventId ?? null;
   }
   const now = new Date().toISOString();
+  const prevStatus: SplitExpenseStatus = existing.status === "open" ? "open" : "finalized";
+  const nextStatus: SplitExpenseStatus =
+    body.status === "open" || body.status === "finalized" ? body.status : prevStatus;
+
+  let nextDraftStateJson: string | null = null;
+  if (nextStatus === "open") {
+    if (body.draftState !== undefined) {
+      const draftCheck = serializeDraftState(body.draftState);
+      if (!draftCheck.ok) return validationError(requestId, { draftState: [draftCheck.message] });
+      nextDraftStateJson = draftCheck.json;
+    } else {
+      nextDraftStateJson = existing.draft_state_json ?? null;
+    }
+  }
+  const finalizedAt =
+    nextStatus === "finalized"
+      ? prevStatus === "open"
+        ? now
+        : (existing.finalized_at ?? now)
+      : null;
+  const finalizedBy =
+    nextStatus === "finalized"
+      ? prevStatus === "open"
+        ? actor.subjectId
+        : (existing.finalized_by ?? actor.subjectId)
+      : null;
 
   const statements: D1PreparedStatement[] = [];
   let primaryPayerUserId = existing.paid_by_user_id;
 
-  if (body.participants || body.amountCents !== undefined || body.payers || body.paidByUserId) {
+  const finalizingFromOpen = prevStatus === "open" && nextStatus === "finalized";
+  if (body.participants || body.amountCents !== undefined || body.payers || body.paidByUserId || finalizingFromOpen) {
     const [existingHydrated] = await hydrateExpenses(db, [existing]);
     // Without new participants, keep the same people. An equal split is
     // re-divided over the (possibly new) amount; other methods keep their
@@ -2033,6 +2114,7 @@ async function updateExpense(
       body.payers ??
         (body.paidByUserId || existingHydrated!.payers.length <= 1 ? undefined : existingHydrated!.payers),
       body.paidByUserId ?? existing.paid_by_user_id,
+      { allowPartial: nextStatus === "open" },
     );
     if (!split.ok) {
       return validationError(requestId, { [split.field]: [split.message] });
@@ -2068,7 +2150,8 @@ async function updateExpense(
       .prepare(
         `UPDATE split_expenses
          SET description = ?, category = ?, currency = ?, amount_cents = ?, split_method = ?,
-             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, group_id = ?, updated_at = ?
+             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, group_id = ?,
+             status = ?, draft_state_json = ?, finalized_at = ?, finalized_by = ?, updated_at = ?
          WHERE id = ? AND org_id = ?`,
       )
       .bind(
@@ -2083,6 +2166,10 @@ async function updateExpense(
         receiptUrl,
         eventId,
         groupId,
+        nextStatus,
+        nextDraftStateJson,
+        finalizedAt,
+        finalizedBy,
         now,
         expenseId,
         orgUuid,
@@ -2131,6 +2218,7 @@ export function diffExpense(a: SplitExpense, b: SplitExpense): SplitExpenseChang
   add("notes", a.notes ?? null, b.notes ?? null);
   add("receipt", a.receiptUrl ?? null, b.receiptUrl ?? null);
   add("payer", a.paidByUserId, b.paidByUserId);
+  add("status", a.status ?? "finalized", b.status ?? "finalized");
   const splitKey = (e: SplitExpense) =>
     JSON.stringify([
       [...e.payers].sort((x, y) => x.userId.localeCompare(y.userId)).map((p) => [p.userId, p.paidCents]),
@@ -2304,7 +2392,7 @@ async function getGroupBalances(
       .all<MemberRow>(),
     db
       .prepare(
-        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL`,
+        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`,
       )
       .bind(orgUuid, groupId)
       .all<ExpenseRow>(),
@@ -2378,7 +2466,7 @@ async function getOrgBalances(
 ): Promise<Response> {
   // Everything in one D1 round trip: your org plus groups you joined elsewhere.
   const inScope = `(org_id = ?1 OR group_id IN (${SHARED_GROUPS_SQL}))`;
-  const expenseIds = `SELECT id FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL`;
+  const expenseIds = `SELECT id FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`;
   const membersSql = `SELECT * FROM split_group_members WHERE ${inScope}`;
   const stmts = (withNames: boolean) => [
     db
@@ -2392,7 +2480,7 @@ async function getOrgBalances(
           : membersSql,
       )
       .bind(orgUuid, actorUserId),
-    db.prepare(`SELECT * FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`).bind(orgUuid, actorUserId),
     db.prepare(`SELECT * FROM split_settlements WHERE ${inScope} AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
     db
       .prepare(`SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${expenseIds})`)

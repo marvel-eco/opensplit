@@ -1,6 +1,7 @@
 import type {
   SplitExpensePayer,
   SplitExpenseShare,
+  SplitExpenseStatus,
   SplitMethod,
   SplitParticipantInput,
   SimplifiedTransfer,
@@ -27,13 +28,20 @@ export interface SplitComputationError {
  * Remainder cents from division are deterministically assigned +1 cent to the
  * first R participants sorted lexicographically by userId.
  */
+export interface ComputeSplitOptions {
+  /** When true (Open splits), allows empty participants and partial/unassigned totals. */
+  allowPartial?: boolean;
+}
+
 export function computeExpenseSplit(
   amountCents: number,
   splitMethod: SplitMethod,
   participants: SplitParticipantInput[],
   payersInput?: SplitExpensePayer[],
   paidByUserId?: string,
+  options?: ComputeSplitOptions,
 ): SplitComputationResult | SplitComputationError {
+  const allowPartial = options?.allowPartial === true;
   if (!Number.isInteger(amountCents) || amountCents <= 0) {
     return {
       ok: false,
@@ -42,7 +50,7 @@ export function computeExpenseSplit(
     };
   }
 
-  if (!Array.isArray(participants) || participants.length === 0) {
+  if (!Array.isArray(participants) || (!allowPartial && participants.length === 0)) {
     return {
       ok: false,
       field: "participants",
@@ -105,6 +113,10 @@ export function computeExpenseSplit(
 
   let shares: SplitExpenseShare[] = [];
 
+  if (sorted.length === 0 && allowPartial) {
+    return { ok: true, payers, shares, primaryPayerUserId };
+  }
+
   if (splitMethod === "equal") {
     const n = sorted.length;
     const base = Math.floor(amountCents / n);
@@ -126,7 +138,7 @@ export function computeExpenseSplit(
       }
       sum += p.exactCents!;
     }
-    if (sum !== amountCents) {
+    if (!allowPartial && sum !== amountCents) {
       return {
         ok: false,
         field: "participants",
@@ -155,22 +167,30 @@ export function computeExpenseSplit(
       totalBps += bps;
       bpsList.push({ userId: p.userId, bps, raw: pct });
     }
-    if (totalBps !== 10000) {
+    if (!allowPartial && totalBps !== 10000) {
       return {
         ok: false,
         field: "participants",
         message: `Percentages must sum to 100% (got ${(totalBps / 100).toFixed(2)}%)`,
       };
     }
-    const allocated = allocateByWeights(
-      amountCents,
-      bpsList.map((b) => ({ userId: b.userId, weight: b.bps })),
-    );
-    shares = bpsList.map((b, idx) => ({
-      userId: b.userId,
-      owedCents: allocated[idx]!,
-      shareInput: String(b.raw),
-    }));
+    if (allowPartial && totalBps !== 10000) {
+      shares = bpsList.map((b) => ({
+        userId: b.userId,
+        owedCents: Math.round((amountCents * b.bps) / 10000),
+        shareInput: String(b.raw),
+      }));
+    } else {
+      const allocated = allocateByWeights(
+        amountCents,
+        bpsList.map((b) => ({ userId: b.userId, weight: b.bps })),
+      );
+      shares = bpsList.map((b, idx) => ({
+        userId: b.userId,
+        owedCents: allocated[idx]!,
+        shareInput: String(b.raw),
+      }));
+    }
   } else if (splitMethod === "shares") {
     const weights: Array<{ userId: string; weight: number; raw: number }> = [];
     let totalWeight = 0;
@@ -223,7 +243,7 @@ export function computeExpenseSplit(
       sum += userSum;
       perUser.push({ userId: p.userId, owedCents: userSum, items });
     }
-    if (sum !== amountCents) {
+    if (!allowPartial && sum !== amountCents) {
       return {
         ok: false,
         field: "participants",
@@ -282,6 +302,7 @@ function allocateByWeights(
 
 export interface LedgerEntryForBalance {
   currency: string;
+  status?: SplitExpenseStatus;
   payers: SplitExpensePayer[];
   shares: Array<{ userId: string; owedCents: number }>;
 }
@@ -315,6 +336,7 @@ export function computeNetBalancesByCurrency(
   };
 
   for (const exp of expenses) {
+    if (exp.status === "open") continue;
     for (const p of exp.payers) {
       addDelta(exp.currency, p.userId, p.paidCents);
     }
@@ -406,6 +428,7 @@ export function pairwiseDebts(
   };
 
   for (const exp of expenses) {
+    if (exp.status === "open") continue;
     const payers = exp.payers.filter((p) => p.paidCents > 0);
     const paidTotal = payers.reduce((s, p) => s + p.paidCents, 0);
     if (paidTotal <= 0) continue;
