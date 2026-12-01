@@ -99,6 +99,7 @@ import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
+import { isPartnerDelegation, partnerAppOf, scopeSummary } from "@/lib/oidc-consent";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
@@ -194,7 +195,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -2584,6 +2585,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   {!installApp.installed && (
                     <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
                   )}
+                  <AccountRow icon={<IconTile color="#0ea5e9"><LayoutGrid className="h-5 w-5" /></IconTile>} label="Connected apps" onClick={() => setAccountPage("apps")} />
                   <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About SplitEco" onClick={() => setAccountPage("about")} />
                   <div className="flex items-center gap-3 px-4 py-3 text-[15px] text-[var(--sw-muted)]" aria-live="polite">
                     <span
@@ -3562,6 +3564,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   currency: "Default currency",
                   about: "About SplitEco",
                   ai: "AI connectors",
+                  apps: "Connected apps",
                   install: "Install SplitEco",
                   notifications: "Notifications",
                   bills: "Bills",
@@ -3792,6 +3795,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "ai" && <AiConnectorsPage />}
+
+              {accountPage === "apps" && <ConnectedAppsPage askConfirm={askConfirm} />}
 
               {accountPage === "bills" && (
                 <BillsList
@@ -4857,6 +4862,91 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
   );
 }
 
+/**
+ * Connected apps (HB-3): partner apps signed in with SplitEco — each one is
+ * a delegation whose clientId is the partner client. Disconnect revokes it,
+ * and with it the app's access and refresh tokens.
+ */
+function ConnectedAppsPage({ askConfirm }: { askConfirm: (title: string, body: string, confirmLabel: string) => Promise<boolean> }) {
+  const { client } = useSession();
+  const [list, setList] = React.useState<Delegation[] | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [rowError, setRowError] = React.useState<{ id: string; text: string } | null>(null);
+
+  const load = React.useCallback(async () => {
+    const r = await wrap(() => client.auth.delegations());
+    if (r.ok) {
+      setList(r.data.delegations.filter((d) => isPartnerDelegation(d)));
+      setLoadError(null);
+    } else setLoadError(r.error.message);
+  }, [client]);
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const disconnect = async (d: Delegation, name: string) => {
+    if (!(await askConfirm(`Disconnect ${name}?`, `${name} will be signed out of your SplitEco account and lose access to it. You can sign in again from ${name} any time.`, "Disconnect"))) return;
+    setBusyId(d.id);
+    setRowError(null);
+    const r = await wrap(() => client.auth.revokeDelegation(d.id));
+    setBusyId(null);
+    if (r.ok) setList((l) => (l ?? []).filter((x) => x.id !== d.id));
+    else setRowError({ id: d.id, text: r.error.message });
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="px-1 text-[15px] text-[var(--sw-muted)]">Apps you signed in to with SplitEco.</p>
+      {loadError ? (
+        <p className="px-1 py-3 text-[15px] text-[var(--sw-err-fg)]">
+          {loadError}{" "}
+          <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-pos)]">Retry</button>
+        </p>
+      ) : list === null ? (
+        <SkeletonRows count={2} />
+      ) : list.length === 0 ? (
+        <p className="px-1 py-3 text-[15px] text-[var(--sw-muted)]">No apps connected yet.</p>
+      ) : (
+        <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
+          {list.map((d) => {
+            const app = partnerAppOf(d);
+            const name = app?.name || d.clientName || "An app";
+            return (
+              <li key={d.id} className="px-1 py-3">
+                <div className="flex items-center gap-3">
+                  {app?.iconUrl ? (
+                    <img src={app.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl bg-[var(--sw-bg-2)] object-cover" />
+                  ) : (
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-teal)] text-[17px] font-bold text-white">
+                      {name.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px]">{name}</p>
+                    <p className="text-[13px] text-[var(--sw-muted)]">
+                      {scopeSummary(d.scopes)} · connected {inSentence(activityTime(d.createdAt))}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === d.id}
+                    onClick={() => void disconnect(d, name)}
+                    className="shrink-0 text-[15px] font-bold text-[var(--sw-err-fg)] disabled:opacity-40"
+                  >
+                    Disconnect
+                  </button>
+                </div>
+                {rowError?.id === d.id && <p className="mt-2 text-[13px] text-[var(--sw-err-fg)]">{rowError.text}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** The newest signed APK, published by the Android app workflow as a GitHub Release. */
 const ANDROID_APK_URL = "https://github.com/marvel-eco/opensplit/releases/latest/download/spliteco.apk";
 
@@ -4877,7 +4967,8 @@ function AiConnectorsPage() {
   const load = React.useCallback(async () => {
     const r = await wrap(() => client.auth.delegations());
     if (r.ok) {
-      setList(r.data.delegations);
+      // Partner apps ("Sign in with SplitEco") live in Connected apps.
+      setList(r.data.delegations.filter((d) => !isPartnerDelegation(d)));
       setLoadError(null);
     } else setLoadError(r.error.message);
   }, [client]);
