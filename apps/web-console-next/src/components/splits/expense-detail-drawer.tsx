@@ -165,7 +165,7 @@ export function ExpenseDetailInline({
             Notes and comments
           </p>
           {expense.notes && (
-            <p className="mt-2 rounded-[3px] bg-[var(--sw-note-bg)] px-2.5 py-1.5 text-[15px] text-[var(--sw-note-fg)]">
+            <p className="mt-2 whitespace-pre-line rounded-[3px] bg-[var(--sw-note-bg)] px-2.5 py-1.5 text-[15px] text-[var(--sw-note-fg)]">
               {expense.notes}
             </p>
           )}
@@ -376,7 +376,7 @@ export function ExpenseDetailPage({
         {expense.notes && (
           <div className="border-t border-[var(--sw-line)] px-4 py-3">
             <p className="text-[13px] font-bold uppercase text-[var(--sw-muted)]">Notes</p>
-            <p className="mt-1 text-[15px]">{expense.notes}</p>
+            <p className="mt-1 whitespace-pre-line text-[15px]">{expense.notes}</p>
           </div>
         )}
 

@@ -99,20 +99,32 @@ export function OdometerTrip({
       /* storage blocked */
     }
     const route = from && to ? `${from} → ${to}` : from || to;
-    const how =
+    const trip = trips[tripIndex];
+    const economyNote = odometer.economy ? `${odometer.economy.value} ${odometer.economy.unit}` : null;
+    // The expense note: everything read from the dashboard and how the amount
+    // was worked out, one line each, so the group can check it.
+    const lines = [
+      "Drive split from an odometer photo",
+      vehicle && `Vehicle: ${vehicle}${vehicleType ? ` (${vehicleType})` : ""}${odometer.vehicle?.fuel ? `, ${odometer.vehicle.fuel}` : ""}`,
+      odo && `ODO: ${odo} ${unit}`,
       method === "trip"
-        ? `Trip meter${trips[tripIndex]?.label ? ` ${trips[tripIndex]!.label}` : ""} ${distance} ${unit}${odo ? ` (ODO ${odo})` : ""}`
-        : `Odometer ${start} → ${end} ${unit} (${distance} ${unit})`;
-    const cost =
+        ? `Distance: ${distance} ${unit} from trip meter${trip?.label ? ` ${trip.label}` : ""}`
+        : `Distance: ${distance} ${unit} (ODO ${start} → ${end})`,
+      method === "readings" && trips.length > 0 && `Trip meters shown: ${trips.map((t) => `${t.label ?? "Trip"} ${t.value}`).join(", ")}`,
       costBy === "rate"
-        ? `at ${symbol}${(perUnitCents / 100).toFixed(2)}/${unit}`
-        : `at ${symbol}${fuelPrice}/${fuelWord} ÷ ${economy} ${unit}/${fuelWord}`;
+        ? `Cost: ${symbol}${(perUnitCents / 100).toFixed(2)} per ${unit} × ${distance} ${unit} = ${formatCents(tripCents, currency)}`
+        : `Cost: ${symbol}${fuelPrice}/${fuelWord} ÷ ${economy} ${unit}/${fuelWord} × ${distance} ${unit} = ${formatCents(tripCents, currency)}`,
+      odometer.fuelLevelPercent != null && `${isEv ? "Charge" : "Fuel"} at the photo: ${Math.round(odometer.fuelLevelPercent)}%`,
+      odometer.rangeRemaining != null && `Range left: ${odometer.rangeRemaining} ${unit}`,
+      economyNote && `Economy on the dashboard: ${economyNote}`,
+      route && `Route: ${route}`,
+    ].filter(Boolean) as string[];
     onTrip({
       description: route ? `Drive · ${route}` : `Drive${vehicle ? ` · ${vehicle}` : ""} · ${distance} ${unit}`,
       amountCents: tripCents,
       distance,
       unit,
-      notes: [vehicle && `${vehicle}${vehicleType ? ` (${vehicleType})` : ""}`, how, cost].filter(Boolean).join(" · "),
+      notes: lines.join("\n"),
     });
   };
 
