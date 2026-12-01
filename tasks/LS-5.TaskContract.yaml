@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-5
+  title: "LS3.1: Scope Open split notifications, nudges & claim rows to participants"
+spec:
+  goal: "Scope Open split notifications, nudges, and 'tap to claim' states strictly to selected split participants."
+  affects:
+    - "apps/projects-worker/**"
+    - "apps/web-console-next/**"
+    - "tests/**"
+    - "tasks/LS-5.TaskContract.yaml"
+    - "specs/epics/live-split/IMPLEMENTATION-STATUS.md"
+  doneWhen:
+    - "notifyExpense for open splits notifies only selected participants when expense.shares is non-empty"
+    - "notifyOpenSplitNudge nudges only selected participants with owedCents===0 (falling back to group only if no shares)"
+    - "Group feed shows 'not involved' (unhighlighted) for non-participants on open splits and 'tap to claim' for selected participants with 0 share"
+  gates: []

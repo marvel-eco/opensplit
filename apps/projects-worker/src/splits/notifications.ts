@@ -308,7 +308,8 @@ export async function notifyExpense(
   ]);
   const isOpen = expense.status === "open";
   let recipients = involved(expense);
-  if (isOpen && kind === "expense_added" && expense.groupId) {
+  // Only fall back to all group members when no participants were selected on the Open split yet.
+  if (isOpen && kind === "expense_added" && expense.groupId && expense.shares.length === 0) {
     const members = await db
       .prepare(`SELECT user_id FROM split_group_members WHERE group_id = ?`)
       .bind(expense.groupId)
@@ -365,9 +366,14 @@ export async function notifyOpenSplitNudge(
       .all<{ user_id: string }>(),
   ]);
   const claimed = new Set(expense.shares.filter((s) => s.owedCents > 0).map((s) => s.userId));
-  const allMembers = (membersRes.results ?? []).map((m) => m.user_id);
-  const unclaimed = allMembers.filter((uid) => !claimed.has(uid) && uid !== actor.subjectId);
-  const targets = unclaimed.length > 0 ? unclaimed : allMembers.filter((uid) => uid !== actor.subjectId);
+  // Scope nudges to selected participants on the split; fall back to all group members only if no shares exist yet.
+  const selectedIds = expense.shares.map((s) => s.userId);
+  const pool =
+    selectedIds.length > 0
+      ? [...new Set(selectedIds)]
+      : (membersRes.results ?? []).map((m) => m.user_id);
+  const unclaimed = pool.filter((uid) => !claimed.has(uid) && uid !== actor.subjectId);
+  const targets = unclaimed.length > 0 ? unclaimed : pool.filter((uid) => uid !== actor.subjectId);
   return createNotifications(
     db,
     orgUuid,
