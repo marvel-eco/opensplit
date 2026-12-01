@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Cap receipt photos so a bill row never passes D1's 2,000,000-byte limit, with a clear 413 instead of a 500.
+  affects:
+    - packages/contracts/src/splits.ts
+    - apps/projects-worker/src/splits/bills.ts
+    - apps/web-console-next/src/components/splits/scan-sheet.tsx
+  doneWhen:
+    - photos over 1.5 MB decoded get 413 payload_too_large, and a test covers the boundary
+    - the phone retries at 1280px q0.7 when a shrunk photo is still over 1 MB
+  gates: []

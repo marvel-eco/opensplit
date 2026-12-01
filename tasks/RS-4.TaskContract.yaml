@@ -1,0 +1,10 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Move existing D1 receipt images to R2 and empty the D1 image column.
+  affects:
+    - apps/projects-worker/src/splits/**
+  doneWhen:
+    - an idempotent, batched admin route copies every D1 image to R2 and sets image_key and thumb
+    - after it runs, no split_bills row has a non-empty image
+  gates: []
