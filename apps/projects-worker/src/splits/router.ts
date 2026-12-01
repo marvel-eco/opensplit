@@ -1008,7 +1008,7 @@ async function routeSplits(
   const friendIdMatch = subPath.match(/^\/friends\/([^/]+)$/);
   if (friendIdMatch) {
     if (request.method === "DELETE") {
-      return removeFriend(db, orgUuid, decodeURIComponent(friendIdMatch[1]!), requestId);
+      return removeFriend(db, orgUuid, actor.subjectId, decodeURIComponent(friendIdMatch[1]!), requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -3112,13 +3112,36 @@ async function createFriend(
   return successResponse({ friend: mapFriend(saved ?? row) }, requestId, 201);
 }
 
-/** Remove a standalone friend. Refused while you still owe each other money. */
+/**
+ * Remove someone from your friends list, as Splitwise does: only once you share
+ * no groups and are settled up. Past expenses stay; only the friend row goes.
+ */
 async function removeFriend(
   db: D1Database,
   orgUuid: string,
+  actorUserId: string,
   userId: string,
   requestId: string,
 ): Promise<Response> {
+  const shared = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT sg.id) AS n FROM split_groups sg
+         JOIN split_group_members me ON me.group_id = sg.id AND me.user_id = ?2
+         JOIN split_group_members them ON them.group_id = sg.id AND them.user_id = ?3
+       WHERE sg.archived_at IS NULL AND (sg.org_id = ?1 OR sg.id IN (${SHARED_GROUPS_SQL}))`,
+    )
+    .bind(orgUuid, actorUserId, userId)
+    .first<{ n: number }>();
+  const sharedGroups = Number(shared?.n ?? 0);
+  if (sharedGroups > 0) {
+    return errorResponse(
+      "precondition_failed",
+      `You share ${sharedGroups} group${sharedGroups === 1 ? "" : "s"} with this friend. Remove them from those groups first.`,
+      409,
+      requestId,
+      { reason: "shared_groups", sharedGroups },
+    );
+  }
   const friend = await db
     .prepare(`SELECT id FROM split_friends WHERE org_id = ? AND user_id = ?`)
     .bind(orgUuid, userId)
@@ -3145,7 +3168,7 @@ async function removeFriend(
       "You still have a balance with this friend. Settle up before removing them.",
       409,
       requestId,
-      { balances: open },
+      { reason: "balance", balances: open },
     );
   }
   await db.prepare(`DELETE FROM split_friends WHERE id = ? AND org_id = ?`).bind(friend.id, orgUuid).run();
