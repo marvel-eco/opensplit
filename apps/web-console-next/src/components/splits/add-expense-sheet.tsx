@@ -5,7 +5,7 @@ import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Users, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
@@ -13,6 +13,7 @@ import type {
   SplitEvent,
   CreateSplitExpenseRequest,
   RecurringCadence,
+  SplitDraftState,
   SplitExpenseCategory,
   SplitExpense,
   SplitGroup,
@@ -91,8 +92,22 @@ export function AddExpenseSheet({
   onCreateEvent,
 }: AddExpenseSheetProps) {
   const prefillRef = React.useRef<SplitExpense | null>(null);
-  // Re-create an edited expense's split: equal when every share matches, exact otherwise.
+  // Re-create an edited expense's split: if an Open split draft exists, restore all split options
+  // (including itemized cards even when another method like Equal is currently active).
   const applyPrefillSplit = (e: SplitExpense) => {
+    const draft = e.draftState ?? null;
+    if (draft) {
+      setSelectedIds(draft.selectedIds.length ? draft.selectedIds : e.shares.map((sh) => sh.userId));
+      setUiMethod(draft.uiMethod);
+      setSplitMethod(draft.uiMethod === "items" || draft.uiMethod === "adjust" ? "exact" : draft.uiMethod);
+      setExactMap(draft.exactMap ?? {});
+      setPctMap(draft.pctMap ?? {});
+      setSharesMap(draft.sharesMap ?? {});
+      setAdjMap(draft.adjMap ?? {});
+      setBillItems(draft.billItems ?? []);
+      setBillAdjs(draft.billAdjs ?? []);
+      return;
+    }
     setSelectedIds(e.shares.map((sh) => sh.userId));
     const owed = e.shares.map((sh) => sh.owedCents);
     const isEqual = owed.length > 0 && Math.max(...owed) - Math.min(...owed) <= 1;
@@ -340,8 +355,7 @@ export function AddExpenseSheet({
         };
   }, [amountCents, selectedIds, splitMethod, exactMap, pctMap, sharesMap, itemMap, currency]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitExpense = async (saveAsOpen: boolean) => {
     if (!description.trim()) {
       setError("Add a short description (e.g. Dinner, Groceries, Cab)");
       return;
@@ -369,35 +383,42 @@ export function AddExpenseSheet({
       setError("A receipt link must start with http:// or https://");
       return;
     }
-    if (uiMethod === "items" && itemized.problems > 0) {
+    if (!saveAsOpen && uiMethod === "items" && itemized.problems > 0) {
       setError(`${itemized.problems} item${itemized.problems === 1 ? " isn't" : "s aren't"} fully assigned yet — open Split options to finish.`);
       return;
     }
-    if (!splitSummary.valid) {
+    if (!saveAsOpen && !splitSummary.valid) {
       setError(splitSummary.label);
       return;
     }
 
+    const effectiveMethod: SplitMethod = saveAsOpen && uiMethod === "items" ? "exact" : splitMethod;
     const participants: SplitParticipantInput[] = selectedIds.map((uid) => {
-      if (splitMethod === "exact") {
+      if (saveAsOpen && uiMethod === "items") {
+        return {
+          userId: uid,
+          exactCents: itemized.owed.get(uid) ?? 0,
+        };
+      }
+      if (effectiveMethod === "exact") {
         return {
           userId: uid,
           exactCents: Math.round((Number.parseFloat(exactMap[uid] ?? "0") || 0) * 100),
         };
       }
-      if (splitMethod === "percentage") {
+      if (effectiveMethod === "percentage") {
         return {
           userId: uid,
           percentage: Number.parseFloat(pctMap[uid] ?? "0") || 0,
         };
       }
-      if (splitMethod === "shares") {
+      if (effectiveMethod === "shares") {
         return {
           userId: uid,
           shares: Number.parseFloat(sharesMap[uid] ?? "1") || 1,
         };
       }
-      if (splitMethod === "itemized") {
+      if (effectiveMethod === "itemized") {
         return {
           userId: uid,
           items: (itemMap[uid] ?? []).map((it) => ({
@@ -409,13 +430,26 @@ export function AddExpenseSheet({
       return { userId: uid };
     });
 
+    const draftState: SplitDraftState | null = saveAsOpen
+      ? {
+          uiMethod,
+          selectedIds,
+          exactMap,
+          pctMap,
+          sharesMap,
+          adjMap,
+          billItems,
+          billAdjs,
+        }
+      : null;
+
     const payload: CreateSplitExpenseRequest = {
       groupId: groupId || null,
       description: description.trim(),
       category,
       currency,
       amountCents,
-      splitMethod,
+      splitMethod: effectiveMethod,
       paidByUserId: payersPayload
         ? [...payersPayload].sort((a, b) => b.paidCents - a.paidCents)[0]!.userId
         : paidByUserId,
@@ -425,6 +459,8 @@ export function AddExpenseSheet({
       expenseDate,
       notes: notes.trim() || null,
       eventId: groupId && groupEvents.some((ev) => ev.id === eventId) ? eventId : null,
+      status: saveAsOpen ? "open" : "finalized",
+      draftState,
     };
 
     setSubmitting(true);
@@ -443,6 +479,11 @@ export function AddExpenseSheet({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitExpense(false);
   };
 
 
@@ -907,27 +948,42 @@ export function AddExpenseSheet({
                     transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
                     className="flex min-h-0 flex-1 flex-col"
                   >
-                    {/* Header: round ✕ · title · round ✓ */}
-                    <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+                    {/* Header: round ✕ · title · static Save (Open split) + teal ✓ (Finish) */}
+                    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
                       <button type="button" onClick={onClose} aria-label="Cancel" className={ROUND_BTN}>
                         <X className="h-6 w-6" />
                       </button>
-                      <h2 className="text-[20px] font-bold">
+                      <h2 className="min-w-0 flex-1 truncate text-center text-[20px] font-bold">
                         {editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
                       </h2>
-                      <button
-                        type="submit"
-                        aria-label={submitting ? "Saving" : "Save"}
-                        aria-busy={submitting}
-                        disabled={submitting}
-                        className={cn(ROUND_BTN, submitting && "text-[var(--sw-pos)]")}
-                      >
-                        {submitting ? (
-                          <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
-                        ) : (
-                          <Check className="h-6 w-6" />
+                      <div className="flex shrink-0 items-center gap-2">
+                        {!personal && (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => void submitExpense(true)}
+                            aria-label="Save as Open split (unfinished)"
+                            title="Save as Open split — stays editable and excluded from overall balance"
+                            className={cn(ROUND_BTN, editExpense?.status === "open" && "text-[var(--sw-pos)]")}
+                          >
+                            <Save className="h-5 w-5" />
+                          </button>
                         )}
-                      </button>
+                        <button
+                          type="submit"
+                          aria-label={submitting ? "Saving" : editExpense?.status === "open" ? "Finalize split" : "Save"}
+                          title={editExpense?.status === "open" ? "Finish and finalize split" : "Save"}
+                          aria-busy={submitting}
+                          disabled={submitting}
+                          className={cn(ROUND_BTN, "bg-[var(--sw-teal)] text-white")}
+                        >
+                          {submitting ? (
+                            <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
+                          ) : (
+                            <Check className="h-6 w-6" />
+                          )}
+                        </button>
+                      </div>
                     </div>
 
         {/* With you and: — chips + type-ahead over groups and people */}

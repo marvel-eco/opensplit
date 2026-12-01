@@ -279,6 +279,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [eventsOpen, setEventsOpen] = React.useState(false);
   const [openEventId, setOpenEventId] = React.useState<string | null>(null);
   const [addEventId, setAddEventId] = React.useState<string | null>(null);
+  const [openSplitsOnly, setOpenSplitsOnly] = React.useState(false);
   React.useEffect(() => {
     // Phones open on Home (the "friends" tab), like Splitwise. Deep links
     // (?group / ?friend / ?settle, notification taps) run after data loads and still win.
@@ -869,6 +870,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       receiptUrl: payload.receiptUrl ?? null,
       recurringRuleId: null,
       eventId: payload.eventId ?? null,
+      status: payload.status ?? "finalized",
+      draftState: payload.status === "open" ? (payload.draftState ?? null) : null,
       createdBy: actorUserId,
       deletedAt: null,
       createdAt: now,
@@ -1149,13 +1152,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       : true,
   );
   // Splitwise lists payments in the same month-grouped feed as expenses.
+  const openSplitCount = React.useMemo(
+    () => expenses.filter((e) => e.status === "open").length,
+    [expenses],
+  );
   const monthBuckets = (() => {
     type FeedItem =
       | { kind: "expense"; date: string; exp: SplitExpense }
       | { kind: "payment"; date: string; pay: SplitSettlement };
+    const visibleExpenses =
+      activeTab === "group" && openSplitsOnly
+        ? expenses.filter((e) => e.status === "open")
+        : expenses;
+    const visiblePayments = activeTab === "group" && openSplitsOnly ? [] : payments;
     const items: FeedItem[] = [
-      ...expenses.map((exp) => ({ kind: "expense" as const, date: exp.expenseDate, exp })),
-      ...payments.map((pay) => ({ kind: "payment" as const, date: pay.settledAt, pay })),
+      ...visibleExpenses.map((exp) => ({ kind: "expense" as const, date: exp.expenseDate, exp })),
+      ...visiblePayments.map((pay) => ({ kind: "payment" as const, date: pay.settledAt, pay })),
     ].sort((a, b) => b.date.localeCompare(a.date));
     const labels = new Map(groupExpensesByMonth(expenses).map((b) => [b.monthKey, b.label]));
     const buckets = new Map<string, { monthKey: string; label: string; items: FeedItem[] }>();
@@ -1223,6 +1235,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setGroupPanel(null);
     setEventsOpen(false);
     setOpenEventId(null);
+    setOpenSplitsOnly(false);
     setActiveTab("group");
     setSelectedFriendId(null);
     setSelectedGroupId(id);
@@ -1949,6 +1962,26 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Settle up
                     </button>
                     )}
+                    {!isPersonalView && (
+                      <button
+                        type="button"
+                        onClick={() => setOpenSplitsOnly((v) => !v)}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-[15px] font-bold transition",
+                          openSplitsOnly
+                            ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+                            : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-fg)]",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "inline-flex h-2 w-2 rounded-full bg-[var(--sw-pos)]",
+                            openSplitCount > 0 && "sw-calm-dot",
+                          )}
+                        />
+                        Open split{openSplitCount > 0 ? ` (${openSplitCount})` : ""}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEventsOpen(true)}
@@ -2177,6 +2210,25 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 >
                   Add an expense
                 </button>
+                {activeTab === "group" && selectedGroup && !isPersonalView && (
+                  <button
+                    type="button"
+                    onClick={() => setOpenSplitsOnly((v) => !v)}
+                    className={cn(
+                      SW_BTN,
+                      openSplitsOnly ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : SW_BTN_GREY,
+                      "max-md:hidden inline-flex items-center gap-1.5",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "inline-flex h-2 w-2 rounded-full bg-[var(--sw-pos)]",
+                        openSplitCount > 0 && "sw-calm-dot",
+                      )}
+                    />
+                    Open split{openSplitCount > 0 ? ` (${openSplitCount})` : ""}
+                  </button>
+                )}
                 {activeTab === "group" && selectedGroup && (
                   <button type="button" onClick={() => setEventsOpen(true)} className={cn(SW_BTN, SW_BTN_GREY, "max-md:hidden")}>
                     Events
@@ -2753,6 +2805,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const actorPaid = exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0;
                       const actorOwed = exp.shares.find((s) => s.userId === actorUserId)?.owedCents ?? 0;
                       const actorNet = actorPaid - actorOwed;
+                      const isOpenSplit = exp.status === "open";
+                      const isUnclaimedOpen = isOpenSplit && actorOwed === 0;
                       const groupName =
                         activeTab !== "group" && exp.groupId
                           ? groups.find((g) => g.id === exp.groupId)?.name
@@ -2761,9 +2815,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         <React.Fragment key={exp.id}>
                         <button
                           type="button"
-                          onClick={() => !exp.id.startsWith("pending-") && setDetailExpense((cur) => (cur?.id === exp.id ? null : exp))}
+                          onClick={() => {
+                            if (exp.id.startsWith("pending-")) return;
+                            if (isOpenSplit && isPhone) {
+                              setEditingExpense(exp);
+                              setAddExpenseOpen(true);
+                              return;
+                            }
+                            setDetailExpense((cur) => (cur?.id === exp.id ? null : exp));
+                          }}
                           aria-busy={exp.id.startsWith("pending-") || undefined}
-                          className={cn(exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && "opacity-60", "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2")}
+                          className={cn(
+                            exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && "opacity-60",
+                            isUnclaimedOpen && "bg-[var(--sw-bg-2)]",
+                            "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2",
+                          )}
                         >
                           <div className="w-9 shrink-0 text-center leading-tight text-[var(--sw-muted)]">
                             <div className="text-[13px] capitalize">{month.toLowerCase()}</div>
@@ -2771,11 +2837,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           </div>
                           <CategoryTile category={exp.category} size={40} />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[17px] md:font-bold">{exp.description}</p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-[17px] md:font-bold">{exp.description}</p>
+                              {isOpenSplit && (
+                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
+                                  <span className="sw-calm-dot h-1.5 w-1.5 rounded-full bg-[var(--sw-pos)]" />
+                                  Open
+                                </span>
+                              )}
+                            </div>
                             <p className="truncate text-[15px] text-[var(--sw-muted)] md:hidden">
-                              {actorPaid === 0 && actorOwed === 0
-                                ? "You were not involved"
-                                : `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)}`}
+                              {isOpenSplit
+                                ? `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)} • unfinished`
+                                : actorPaid === 0 && actorOwed === 0
+                                  ? "You were not involved"
+                                  : `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)}`}
                               {exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && " · Saving…"}
                             </p>
                             {failedAdds.has(exp.id) && (
@@ -2838,7 +2914,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             </p>
                           </div>
                           <div className="shrink-0 text-right md:w-[110px]">
-                            {actorNet > 0 ? (
+                            {isOpenSplit ? (
+                              isUnclaimedOpen ? (
+                                <p className="text-[14px] text-[var(--sw-muted)]">tap to claim</p>
+                              ) : (
+                                <>
+                                  <p className="text-[13px] text-[var(--sw-muted)]">your share</p>
+                                  <p className="text-[17px] font-bold text-[var(--sw-neg)]">
+                                    {formatCents(actorOwed, exp.currency)}
+                                  </p>
+                                </>
+                              )
+                            ) : actorNet > 0 ? (
                               <>
                                 <p className="text-[15px] text-[var(--sw-pos)] md:text-[13px] md:text-[var(--sw-muted)]">you lent</p>
                                 <p className="text-[17px] font-bold text-[var(--sw-pos)]">
