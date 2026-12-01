@@ -1,0 +1,39 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: spliteco-hub
+  key: HB
+spec:
+  title: "SplitEco as the hub: one sign-in and one set of groups for partner apps"
+  summary: "SplitEco becomes the sign-in and the group store for its sister apps, Cookpool first. A partner app signs people in with SplitEco, manages their real SplitEco groups through a scoped API, posts expenses tagged with its name, and hears about changes through webhooks. SplitEco shows nothing app-specific: a group is a group, an expense is an expense."
+  state: backlog
+  milestones:
+    - name: "HB0 — the spec"
+      exitCriteria:
+        - "this doc set and the HB task contracts are on main"
+      tasks: [HB-1]
+    - name: "HB1 — Sign in with SplitEco"
+      exitCriteria:
+        - "a registered test client completes authorization code + PKCE on stage and gets an id token and an access token"
+        - "the consent screen names the app and what it may do; Deny returns access_denied"
+        - "Connected apps in settings lists the app and Disconnect revokes its tokens"
+      tasks: [HB-2, HB-3]
+    - name: "HB2 — groups API for apps"
+      exitCriteria:
+        - "with an app token, the test client lists, creates and renames a group and adds and removes a member"
+        - "the same calls with a splits.write assistant token still get 403 scope"
+      tasks: [HB-4]
+    - name: "HB3 — tagged expenses"
+      exitCriteria:
+        - "an expense posted by the test client carries source cookpool and its sourceRef"
+        - "?source=cookpool lists only those; the SplitEco app shows and edits them like any other expense"
+      tasks: [HB-5]
+    - name: "HB4 — change events"
+      exitCriteria:
+        - "renaming a group, removing a member or editing a tagged expense in SplitEco reaches the client's webhook, signed, within a minute"
+      tasks: [HB-6]
+    - name: "HB5 — partner guide and stage client"
+      exitCriteria:
+        - "docs/partner-apps.md walks a new app from registration to its first tagged expense"
+        - "the Cookpool stage client is registered and its smoke script passes against stage"
+      tasks: [HB-7]

@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A splits.groups scope lets partner apps create and rename groups and add and remove members.
+  affects:
+    - packages/contracts/src/delegations.ts
+    - apps/api-edge/src/delegation-scopes.ts
+    - apps/api-edge/test/**
+    - apps/identity-worker/**
+    - tasks/HB-4.TaskContract.yaml
+  doneWhen:
+    - an app token with splits.groups creates and renames a group and adds and removes a member
+    - a splits.write-only token gets 403 scope on those calls; settlements stay refused for both
+    - a client not allowed splits.groups in the registry cannot obtain it
+  gates: []

@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A partner guide and Cookpool's stage client, proven by a smoke script.
+  affects:
+    - docs/partner-apps.md
+    - scripts/partner-smoke.ts
+    - specs/epics/spliteco-hub/**
+    - tasks/HB-7.TaskContract.yaml
+  doneWhen:
+    - docs/partner-apps.md covers registration, sign-in, scopes, tagged expenses and webhook checks
+    - Cookpool's stage client is registered and scripts/partner-smoke.ts passes against stage
+    - IMPLEMENTATION-STATUS.md is filled in as built
+  gates: []

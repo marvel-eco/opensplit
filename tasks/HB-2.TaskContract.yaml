@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: SplitEco is an OpenID Connect provider (authorization code + PKCE) for registered partner apps.
+  affects:
+    - packages/db/src/migrations/360_identity_oauth_clients/**
+    - packages/db/src/identity/**
+    - packages/contracts/src/**
+    - apps/identity-worker/**
+    - apps/api-edge/**
+    - scripts/oauth-client.ts
+    - tasks/HB-2.TaskContract.yaml
+  doneWhen:
+    - discovery, authorize, token, userinfo and jwks answer on stage
+    - a registered test client gets an id token and a sps_dlg_ access token through code + PKCE
+    - wrong redirect URI, reused code and bad verifier are refused; unit tests cover each
+    - identity-worker and api-edge typecheck, lint and tests pass
+  gates: []

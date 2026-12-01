@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Expenses carry source and sourceRef, set from the app token, with a source filter.
+  affects:
+    - packages/db/src/migrations/370_opensplit_expense_source/**
+    - packages/db/src/**
+    - packages/contracts/src/**
+    - apps/projects-worker/**
+    - tasks/HB-5.TaskContract.yaml
+  doneWhen:
+    - an app-posted expense returns source and sourceRef; a body-supplied source is ignored
+    - GET expenses with ?source=cookpool returns only that app's expenses
+    - the web app shows and edits tagged expenses unchanged; projects-worker tests pass
+  gates: []

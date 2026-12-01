@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Partner apps get signed change events for groups they have touched.
+  affects:
+    - packages/db/src/migrations/380_identity_oauth_client_groups/**
+    - packages/db/src/**
+    - packages/contracts/src/**
+    - apps/projects-worker/**
+    - apps/webhooks-worker/**
+    - tasks/HB-6.TaskContract.yaml
+  doneWhen:
+    - group.updated, group.archived, member.added, member.removed reach the client endpoint, signed
+    - expense.updated and expense.deleted are sent only for the client's own source
+    - a client receives nothing for groups it never touched; tests cover both
+  gates: []
