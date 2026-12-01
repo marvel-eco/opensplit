@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, FileSpreadsheet, RefreshCw, Share2, Upload, UserPlus, UserRound, Users } from "lucide-react";
@@ -28,11 +29,11 @@ export function apiMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
-  { id: "trip", emoji: "✈️", label: "Trip" },
-  { id: "home", emoji: "🏠", label: "Home" },
-  { id: "couple", emoji: "💛", label: "Couple" },
-  { id: "other", emoji: "📋", label: "Other" },
+const TYPES: Array<{ id: SplitGroupType; label: string }> = [
+  { id: "trip", label: "Trip" },
+  { id: "home", label: "Home" },
+  { id: "couple", label: "Couple" },
+  { id: "other", label: "Other" },
 ];
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -168,7 +169,6 @@ export function ImportSplitwiseSheet({
   };
 
   const total = preview ? preview.expenseCount + preview.paymentCount : 0;
-  const emoji = TYPES.find((t) => t.id === groupType)?.emoji ?? "📋";
   const fmtDate = (d: string | null) =>
     d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
 
@@ -375,8 +375,8 @@ export function ImportSplitwiseSheet({
                 {/* The new group */}
                 <p className={LABEL}>New group</p>
                 <div className={cn(CARD, "flex items-center gap-3 px-4 py-3")}>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--sw-teal)] text-[22px]" aria-hidden>
-                    {emoji}
+                  <span className="flex shrink-0" aria-hidden>
+                    <GroupTypeArt type={groupType} size={44} playing />
                   </span>
                   <input
                     value={groupName}
@@ -400,7 +400,7 @@ export function ImportSplitwiseSheet({
                           on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                         )}
                       >
-                        <span className="text-[22px]">{t.emoji}</span>
+                        <GroupTypeArt type={t.id} size={36} playing={on} />
                         {t.label}
                       </button>
                     );
