@@ -113,3 +113,9 @@
     padding-right: env(safe-area-inset-right);
   }
 }
+
+/* No pinch zoom anywhere (AGENTS.md: "No pinch zoom"). Every element only
+   pans, so nested scroll areas can't re-enable zoom either. A view that must
+   zoom opts in with .allow-pinch-zoom, and only when the owner asks for it. */
+*, *::before, *::after { touch-action: pan-x pan-y; }
+.allow-pinch-zoom, .allow-pinch-zoom * { touch-action: auto; }

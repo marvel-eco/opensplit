@@ -888,4 +888,18 @@ describe("SplitEco: live events after writes (realtime RT-2)", () => {
     expect(sent.map((s) => s.to).sort()).toEqual([ME, "usr_sam"].sort());
     expect(sent[0]!.event.groupId).toBeNull();
   });
+
+  it("doesn't count a deleted group, or one you left, as shared with a friend", async () => {
+    const db = d1();
+    const gijo = (await call(db, "POST", "/friends", { displayName: "Gijo" })).data.friend;
+    const deleted = (await call(db, "POST", "/groups", { name: "Old flat", members: [{ userId: gijo.userId, displayName: "Gijo" }] })).data.group;
+    const left = (await call(db, "POST", "/groups", { name: "Trip", members: [{ userId: gijo.userId, displayName: "Gijo" }, { displayName: "Anu" }] })).data.group;
+    expect((await call(db, "DELETE", `/groups/${deleted.id}`)).status).toBeLessThan(300);
+    expect((await call(db, "DELETE", `/groups/${left.id}/members/${ME}`)).status).toBe(200);
+
+    const balances = await call(db, "GET", "/balances");
+    const g = balances.data.friends.find((f: { userId: string }) => f.userId === gijo.userId);
+    expect(g.sharedGroupIds).toEqual([]);
+    expect((await call(db, "DELETE", `/friends/${gijo.userId}`)).status).toBe(200);
+  });
 });

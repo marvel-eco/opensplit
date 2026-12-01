@@ -8,7 +8,8 @@ export function isPinch(e: { touches: { length: number } }): boolean {
 }
 
 /**
- * Blocks pinch-zoom for an app feel. The viewport meta covers Android; iOS
+ * Blocks pinch-zoom everywhere (AGENTS.md: "No pinch zoom"), with the
+ * touch-action rule in globals.css. The viewport meta covers Android; iOS
  * Safari ignores user-scalable, so cancel its gesture and multi-touch events.
  */
 export function useNoPinchZoom(): void {
@@ -17,14 +18,14 @@ export function useNoPinchZoom(): void {
     const onTouchMove = (e: TouchEvent) => {
       if (isPinch(e)) e.preventDefault();
     };
-    const opts: AddEventListenerOptions = { passive: false };
-    document.addEventListener("gesturestart", stop, opts);
-    document.addEventListener("gesturechange", stop, opts);
-    document.addEventListener("touchmove", onTouchMove, opts);
+    // Capture on window, so a component that stops propagation can't let a pinch through.
+    const opts: AddEventListenerOptions = { passive: false, capture: true };
+    const gestures = ["gesturestart", "gesturechange", "gestureend"] as const;
+    for (const g of gestures) window.addEventListener(g, stop, opts);
+    window.addEventListener("touchmove", onTouchMove, opts);
     return () => {
-      document.removeEventListener("gesturestart", stop);
-      document.removeEventListener("gesturechange", stop);
-      document.removeEventListener("touchmove", onTouchMove);
+      for (const g of gestures) window.removeEventListener(g, stop, opts);
+      window.removeEventListener("touchmove", onTouchMove, opts);
     };
   }, []);
 }
