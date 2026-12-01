@@ -144,7 +144,7 @@ export function ExpenseDetailInline({
             {formatCents(expense.amountCents, expense.currency)}
           </p>
           <p className="text-[13px] text-[var(--sw-muted)]">
-            Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
+            Added by {nameOf(expense.createdBy)} on {created}
           </p>
           <div className="mt-2 flex gap-1.5">
             <button
@@ -229,7 +229,7 @@ export function ExpenseDetailInline({
               comments.map((c) => (
                 <div key={c.id} className="rounded-[3px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[15px]">
                   <p className="text-[13px]">
-                    <TapName userId={c.authorUserId}><strong>{c.authorName}</strong></TapName>{" "}
+                    <strong>{c.authorName}</strong>{" "}
                     <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
                   </p>
                   <p>{c.body}</p>
@@ -354,7 +354,7 @@ export function ExpenseDetailPage({
             <p className="text-[17px] leading-tight">{expense.description}</p>
             <p className="text-[28px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
             <p className="text-[13px] text-[var(--sw-muted)]">
-              Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
+              Added by {nameOf(expense.createdBy)} on {created}
             </p>
             {groupName && (
               <TapGroup groupId={expense.groupId} className="mt-1 !mx-0 inline-block rounded-[3px] bg-[var(--sw-bg-3)] !px-1.5 text-[13px] text-[var(--sw-fg-2)]">{groupName}</TapGroup>
@@ -443,7 +443,7 @@ export function ExpenseDetailPage({
             comments.map((c) => (
               <div key={c.id} className="mt-2 rounded-[8px] bg-[var(--sw-bg-2)] px-3 py-2 text-[15px]">
                 <p className="text-[13px]">
-                  <TapName userId={c.authorUserId}><strong>{c.authorName}</strong></TapName>{" "}
+                  <strong>{c.authorName}</strong>{" "}
                   <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
                 </p>
                 <p>{c.body}</p>

@@ -96,7 +96,7 @@ import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapGroup, TapName, type OpenTargets } from "./kit";
+import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
@@ -2935,14 +2935,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           </div>
                         )}
                         <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
-                          <TapName userId={item.actorUserId} className="!mx-0 !px-0 block rounded-full"><Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={24} /></TapName>
+                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={24} />
                         </span>
                       </div>
                       <div className="min-w-0 flex-1 text-[15px] leading-snug">
                         <p>
                           {item.title.startsWith(item.actorName) ? (
                             <>
-                              <TapName userId={item.actorUserId}><strong>{me ? "You" : shortName(item.actorName)}</strong></TapName>
+                              <strong>{me ? "You" : shortName(item.actorName)}</strong>
                               {item.title.slice(item.actorName.length)}
                             </>
                           ) : (
@@ -2950,7 +2950,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           )}
                           {item.groupName && (
                             <>
-                              {" "}in <TapGroup groupId={item.groupId}><strong>&ldquo;{item.groupName}&rdquo;</strong></TapGroup>
+                              {" "}in <strong>&ldquo;{item.groupName}&rdquo;</strong>
                             </>
                           )}
                           .
@@ -3901,7 +3901,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               const involvesMe = t.fromUserId === actorUserId || t.toUserId === actorUserId;
                               return (
                                 <li key={i} className="text-[17px] text-[var(--sw-fg-2)]">
-                                  <TapName userId={t.fromUserId}>{from}</TapName> {from === "You" ? "owe" : "owes"} {formatCents(t.amountCents, t.currency)} to <TapName userId={t.toUserId}>{to}</TapName>
+                                  {from} {from === "You" ? "owe" : "owes"} {formatCents(t.amountCents, t.currency)} to {to}
                                   {involvesMe && (
                                     <span className="mt-1 flex gap-2">
                                       <button
