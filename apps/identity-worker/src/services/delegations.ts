@@ -230,6 +230,9 @@ export function createDelegationService(deps: DelegationServiceDeps) {
      * HB-2: mint a delegation for a partner app the person approved on the
      * consent screen (oidc/). The caller has already checked the session and
      * the client; scopes are the request's ∩ the client's allowed ones.
+     * One live connection per person per partner app: the person's earlier
+     * live delegations for this clientId are revoked first. Assistant
+     * delegations (no clientId) are untouched.
      */
     async createForPartner(
       userId: string,
@@ -237,6 +240,19 @@ export function createDelegationService(deps: DelegationServiceDeps) {
     ): Promise<MintedDelegation | DelegationFailure> {
       const scopes = canonicalScopes(input.scopes);
       if (scopes.length === 0) return { status: 422, code: "validation_failed", message: "No delegation scope granted" };
+      const revokedAt = now();
+      const live = await delegations.listLiveForUser(userId, revokedAt, LIST_LIMIT);
+      if (!live.ok) return { status: 500, code: "internal_error", message: "Failed to list delegations" };
+      for (const old of live.value) {
+        if (old.clientId !== input.clientId) continue;
+        const revoked = await delegations.revoke(old.id, userId, revokedAt);
+        if (!revoked.ok) return { status: 500, code: "internal_error", message: "Failed to revoke delegation" };
+        await event("delegation.revoked", userId, null, {
+          delegationId: delegationPublicId(old.id),
+          clientName: old.clientName,
+          via: "oidc",
+        });
+      }
       const id = generateDelegationId();
       const { tokenHash, token: raw } = await mint(id);
       const createdAt = now();

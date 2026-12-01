@@ -198,8 +198,10 @@ public client sends `client_id` only. Cookpool uses Basic (`basicAuth()`).
   `400 {"error":"invalid_grant"}`.
 - Bad client authentication is `401 invalid_client`.
 - Responses carry `cache-control: no-store` and are never idempotency-cached.
-- Every sign-in mints a **new** delegation (a new row in Connected apps).
-  Keep the newest tokens and drop the old ones.
+- Every sign-in mints a new delegation and revokes the person's earlier live
+  delegations for the same app, so there is one live connection per person
+  per app (one row in Connected apps). The previous access and refresh tokens
+  stop working: keep the newest tokens and drop the old ones.
 
 Keep the tokens server-side and encrypted. Cookpool stores them sealed in its
 SplitEco links table (`storeSplitecoTokens`) and never hands them to the
@@ -494,7 +496,7 @@ Cookpool's own notifications are about cooking only (for example
 ## 8. Connected apps and Disconnect
 
 SplitEco → Settings → **Connected apps** lists each partner delegation (one
-per sign-in) with the app's name, icon and scopes, and a **Disconnect**
+per app) with the app's name, icon and scopes, and a **Disconnect**
 button. Under the hood:
 - `GET /v1/auth/delegations` returns the delegations, each with
   `kind: "partner"` when its `clientId` is in `OAUTH_PARTNER_CLIENTS`;

@@ -404,6 +404,21 @@ describe("token: refresh_token, and userinfo", () => {
     expect(res.status).toBe(400);
   });
 
+  it("a second sign-in replaces the first connection; assistant delegations survive", async () => {
+    const c = await setup();
+    const assistant = await created(c.w, c.session);
+    const first = await tokens(c);
+    const second = await tokens(c);
+    expect((await userinfo(c, first.access_token)).status).toBe(401);
+    expect((await token(c, { grant_type: "refresh_token", refresh_token: first.refresh_token })).status).toBe(400);
+    expect((await userinfo(c, second.access_token)).status).toBe(200);
+    const userId = [...c.w.delegations._rows.values()][0]!.userId;
+    const live = await c.w.delegations.listLiveForUser(userId, c.w.clock.now, 50);
+    if (!live.ok) throw new Error("list failed");
+    expect(live.value.filter((d) => d.clientId === "cookpool")).toHaveLength(1);
+    expect(live.value.filter((d) => d.clientId === "cli_abc123")).toHaveLength(1);
+  });
+
   it("userinfo answers the claims for a partner token, not an assistant's", async () => {
     const c = await setup();
     const t = await tokens(c);
