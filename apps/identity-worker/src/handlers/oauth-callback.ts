@@ -5,9 +5,10 @@ import { createIdentityRepository } from "@saas/db/identity";
 import { createAuthService } from "../services/auth.js";
 import { errorResponse } from "../http.js";
 import { extractRequestContext } from "../request-context.js";
-import { clearStateCookie, readStateCookie } from "../oauth/cookies.js";
+import { clearStateCookie, hasStateCookie } from "../oauth/cookies.js";
 import {
   buildProviderRedirectUri,
+  getFallbackConsoleCallback,
   getStateSecret,
   isAllowedReturnTo,
   isLocalEnv,
@@ -47,36 +48,49 @@ export async function handleOAuthCallback(
   const providerId = CALLBACK_RE.exec(url.pathname)?.[1];
   const secure = !isLocalEnv(env);
 
+  // The flow's nonce, once known, so we clear exactly its cookie.
+  let flowNonce: string | undefined;
+
   // Redirect to the (already-validated) console target with a result fragment,
   // always clearing the one-time state cookie.
   let redirectToConsole = function (returnTo: string, fragment: string): Response {
     const headers = new Headers();
     headers.set("location", `${returnTo}#${fragment}`);
     headers.set("cache-control", "no-store");
-    headers.append("set-cookie", clearStateCookie(secure));
+    headers.append("set-cookie", clearStateCookie(secure, flowNonce));
     return new Response(null, { status: 302, headers });
+  };
+
+  // A failure we can't tie to a trusted return target still lands the person
+  // on the console's sign-in error screen (with "Try again"), not raw JSON.
+  const fail = (reason: string, returnTo?: string): Response => {
+    const target = returnTo ?? getFallbackConsoleCallback(env);
+    if (!target) return errorResponse("bad_request", "OAuth state verification failed", 400, requestId);
+    return redirectToConsole(target, `error=${reason}`);
   };
 
   const stateSecret = getStateSecret(env);
   const stateParam = url.searchParams.get("state");
   if (!providerId || !stateSecret || !stateParam) {
-    return errorResponse("bad_request", "Invalid OAuth callback", 400, requestId);
+    return fail("state_invalid");
   }
 
-  const state = await verifyState(stateParam, stateSecret, Date.now());
-  if (!state || state.p !== providerId) {
-    return errorResponse("bad_request", "Invalid or expired OAuth state", 400, requestId);
+  // Check the signature first, expiry second, so an expired-but-genuine state
+  // can still send the person back to the console they came from.
+  const state = await verifyState(stateParam, stateSecret, Date.now(), { allowExpired: true });
+  if (!state || state.p !== providerId || !isAllowedReturnTo(state.r, env)) {
+    return fail("state_invalid");
+  }
+  flowNonce = state.n;
+  if (state.exp <= Date.now()) {
+    return fail("state_expired", state.r);
   }
 
-  // Double-submit: the cookie nonce must match the signed state nonce.
-  const cookieNonce = readStateCookie(request);
-  if (!cookieNonce || cookieNonce !== state.n) {
-    return errorResponse("bad_request", "OAuth state verification failed", 400, requestId);
-  }
-
-  // Defense in depth: re-validate the return target before trusting it.
-  if (!isAllowedReturnTo(state.r, env)) {
-    return errorResponse("bad_request", "Invalid OAuth return target", 400, requestId);
+  // Double-submit: this browser must hold the cookie for this flow's nonce.
+  // Missing when the sign-in started in another browser — typically an in-app
+  // browser (WhatsApp, Instagram) whose cookie jar Safari never sees.
+  if (!hasStateCookie(request, state.n)) {
+    return fail("state_mismatch", state.r);
   }
 
   // MB-3: a native sign-in returns to the phone app, never with a token.
@@ -89,7 +103,7 @@ export async function handleOAuthCallback(
       const headers = new Headers();
       headers.set("location", nativeRedirect(env.NATIVE_AUTH_REDIRECT, { error: err }));
       headers.set("cache-control", "no-store");
-      headers.append("set-cookie", clearStateCookie(secure));
+      headers.append("set-cookie", clearStateCookie(secure, flowNonce));
       return new Response(null, { status: 302, headers });
     };
   }
@@ -170,7 +184,7 @@ export async function handleOAuthCallback(
       const headers = new Headers();
       headers.set("location", nativeRedirect(env.NATIVE_AUTH_REDIRECT, { code }));
       headers.set("cache-control", "no-store");
-      headers.append("set-cookie", clearStateCookie(secure));
+      headers.append("set-cookie", clearStateCookie(secure, flowNonce));
       return new Response(null, { status: 302, headers });
     }
 

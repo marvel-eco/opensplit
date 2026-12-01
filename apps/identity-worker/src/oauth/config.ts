@@ -63,3 +63,18 @@ export function isAllowedReturnTo(rawUrl: string, env: Env): boolean {
   if (LOCALHOST_ORIGIN_RE.test(origin)) return true;
   return parseAllowedConsoleOrigins(env).includes(origin);
 }
+
+/**
+ * Where to send a callback that failed before its state could be trusted: the
+ * first configured console origin's `/auth/callback` (which renders the error
+ * with a "Try again" button). Null when no console origin is configured.
+ */
+export function getFallbackConsoleCallback(env: Env): string | null {
+  const first = parseAllowedConsoleOrigins(env)[0];
+  if (!first) return null;
+  try {
+    return `${new URL(first).origin}/auth/callback`;
+  } catch {
+    return null;
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { detectInAppBrowser } from "@/lib/in-app-browser";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -83,13 +84,25 @@ export default function LoginPage() {
   };
 
   const google = providers.find((p) => p.id === "google");
+  // A second tap used to start a second flow; now it's ignored until the page
+  // unloads (or comes back from the bfcache).
+  const [googleBusy, setGoogleBusy] = React.useState(false);
+  const [inApp, setInApp] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!isNative()) setInApp(detectInAppBrowser(navigator.userAgent));
+    const reset = (e: PageTransitionEvent) => e.persisted && setGoogleBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   const startGoogle = () => {
+    if (googleBusy) return;
     if (!google) {
       setError("Google sign-in isn't switched on for this server yet. Use your email for now.");
       return;
     }
     const startUrl = client.auth.oauthStartUrl("google", `${window.location.origin}/auth/callback`);
     if (!isNative()) {
+      setGoogleBusy(true);
       window.location.href = startUrl;
       return;
     }
@@ -229,7 +242,14 @@ export default function LoginPage() {
                   </p>
                 </div>
                 <div className="space-y-3">
-                  <button type="button" onClick={startGoogle} className={SECONDARY}>
+                  {inApp && (
+                    <p className="rounded-xl bg-[var(--sw-note-bg)] px-4 py-3 text-center text-[15px] text-[var(--sw-note-fg)]">
+                      You&apos;re in {inApp}&apos;s built-in browser, where Google sign-in can fail. Tap
+                      the ⋯ menu and choose <b>Open in Safari</b> or <b>Open in Chrome</b>, or sign in with
+                      your email below.
+                    </p>
+                  )}
+                  <button type="button" onClick={startGoogle} disabled={googleBusy} className={SECONDARY}>
                     {GOOGLE} Continue with Google
                   </button>
                   <button

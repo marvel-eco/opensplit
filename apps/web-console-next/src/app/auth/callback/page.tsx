@@ -23,6 +23,10 @@ const ERROR_COPY: Record<string, string> = {
   provider_unavailable: "This sign-in method is temporarily unavailable.",
   oauth_failed: "Something went wrong during sign-in. Please try again.",
   server_error: "Something went wrong on our side. Please try again.",
+  state_mismatch:
+    "Sign-in started in a different browser or tab than it finished in. Open SplitEco in Safari or Chrome and try again.",
+  state_expired: "Sign-in took too long and timed out. Please try again.",
+  state_invalid: "That sign-in link wasn't valid. Please try again.",
 };
 
 export default function OAuthCallbackPage() {
@@ -68,7 +72,7 @@ export default function OAuthCallbackPage() {
           <p className="text-sm text-muted-foreground">
             {ERROR_COPY[error] ?? ERROR_COPY.oauth_failed}
           </p>
-          <Button onClick={() => router.replace("/login")}>Back to sign in</Button>
+          <Button onClick={() => router.replace("/login")}>Try again</Button>
         </div>
       </div>
     );

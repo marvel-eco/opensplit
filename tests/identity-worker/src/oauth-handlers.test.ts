@@ -76,7 +76,7 @@ describe("oauth start handler", () => {
     expect(authorize.searchParams.get("state")).toBeTruthy();
 
     const setCookie = res.headers.get("set-cookie")!;
-    expect(setCookie).toMatch(/sp_oauth_state=[0-9a-f]+/);
+    expect(setCookie).toMatch(/sp_oauth_state_([0-9a-f]{32})=\1;/);
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
   });
@@ -101,16 +101,19 @@ describe("oauth callback handler", () => {
   async function startAndExtract(): Promise<{ state: string; nonce: string }> {
     const res = await handleOAuthStart(startRequest(RETURN_TO), ENV, "req_start");
     const setCookie = res.headers.get("set-cookie")!;
-    const nonce = /sp_oauth_state=([0-9a-f]+)/.exec(setCookie)![1]!;
+    const nonce = /sp_oauth_state_[0-9a-f]+=([0-9a-f]+)/.exec(setCookie)![1]!;
     const state = new URL(res.headers.get("location")!).searchParams.get("state")!;
     return { state, nonce };
   }
 
-  function callbackRequest(params: Record<string, string>, cookieNonce: string | null): Request {
+  function callbackRequest(params: Record<string, string>, cookieNonce: string | string[] | null): Request {
     const url = new URL("http://localhost:8787/v1/auth/oauth/github/callback");
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     const headers: Record<string, string> = {};
-    if (cookieNonce !== null) headers.cookie = `sp_oauth_state=${cookieNonce}`;
+    if (cookieNonce !== null) {
+      const list = Array.isArray(cookieNonce) ? cookieNonce : [cookieNonce];
+      headers.cookie = list.map((n) => `sp_oauth_state_${n}=${n}`).join("; ");
+    }
     return new Request(url.toString(), { method: "GET", headers });
   }
 
@@ -137,7 +140,7 @@ describe("oauth callback handler", () => {
     expect(repo._sessions.size).toBe(1);
   });
 
-  it("400s on a missing/invalid state", async () => {
+  it("sends a missing/invalid state back to the console with #error=state_invalid", async () => {
     const repo = createFakeRepository();
     const res = await handleOAuthCallback(
       callbackRequest({ code: "abc", state: "garbage" }, "anything"),
@@ -145,10 +148,12 @@ describe("oauth callback handler", () => {
       "req_cb",
       { repo, provider: fakeProvider({ subject: "1", email: "u@e.com", emailVerified: true, displayName: null }) },
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/auth/callback#error=state_invalid");
+    expect(repo._sessions.size).toBe(0);
   });
 
-  it("400s when the state cookie is missing (CSRF defense)", async () => {
+  it("refuses when the state cookie is missing (CSRF defense)", async () => {
     const repo = createFakeRepository();
     const { state } = await startAndExtract();
     const res = await handleOAuthCallback(
@@ -157,10 +162,12 @@ describe("oauth callback handler", () => {
       "req_cb",
       { repo, provider: fakeProvider({ subject: "1", email: "u@e.com", emailVerified: true, displayName: null }) },
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`${RETURN_TO}#error=state_mismatch`);
+    expect(repo._sessions.size).toBe(0);
   });
 
-  it("400s when the cookie nonce does not match the state nonce", async () => {
+  it("refuses when the cookie nonce does not match the state nonce", async () => {
     const repo = createFakeRepository();
     const { state } = await startAndExtract();
     const res = await handleOAuthCallback(
@@ -168,6 +175,66 @@ describe("oauth callback handler", () => {
       ENV,
       "req_cb",
       { repo, provider: fakeProvider({ subject: "1", email: "u@e.com", emailVerified: true, displayName: null }) },
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`${RETURN_TO}#error=state_mismatch`);
+    expect(repo._sessions.size).toBe(0);
+  });
+
+  it("a second start (double tap / second tab) does not break the first flow", async () => {
+    const repo = createFakeRepository();
+    const first = await startAndExtract();
+    const second = await startAndExtract();
+    // The browser now holds both per-flow cookies; the FIRST Google tab returns.
+    const res = await handleOAuthCallback(
+      callbackRequest({ code: "abc", state: first.state }, [first.nonce, second.nonce]),
+      ENV,
+      "req_cb",
+      { repo, provider: fakeProvider({ subject: "7", email: "u@e.com", emailVerified: true, displayName: null }) },
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("token=");
+    expect(res.headers.get("set-cookie")).toContain(`sp_oauth_state_${first.nonce}=;`);
+  });
+
+  it("still accepts the legacy shared cookie for flows started before deploy", async () => {
+    const repo = createFakeRepository();
+    const { state, nonce } = await startAndExtract();
+    const url = new URL("http://localhost:8787/v1/auth/oauth/github/callback");
+    url.searchParams.set("code", "abc");
+    url.searchParams.set("state", state);
+    const res = await handleOAuthCallback(
+      new Request(url.toString(), { headers: { cookie: `sp_oauth_state=${nonce}` } }),
+      ENV,
+      "req_cb",
+      { repo, provider: fakeProvider({ subject: "8", email: "u@e.com", emailVerified: true, displayName: null }) },
+    );
+    expect(res.headers.get("location")).toContain("token=");
+  });
+
+  it("sends an expired state back to the console with #error=state_expired", async () => {
+    const repo = createFakeRepository();
+    const { state, nonce } = await startAndExtract();
+    const realNow = Date.now;
+    Date.now = () => realNow() + 11 * 60 * 1000;
+    try {
+      const res = await handleOAuthCallback(
+        callbackRequest({ code: "abc", state }, nonce),
+        ENV,
+        "req_cb",
+        { repo, provider: fakeProvider({ subject: "1", email: "u@e.com", emailVerified: true, displayName: null }) },
+      );
+      expect(res.headers.get("location")).toBe(`${RETURN_TO}#error=state_expired`);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it("falls back to JSON only when no console origin is configured", async () => {
+    const res = await handleOAuthCallback(
+      callbackRequest({ code: "abc", state: "garbage" }, null),
+      { ...ENV, OAUTH_ALLOWED_CONSOLE_ORIGINS: "" },
+      "req_cb",
     );
     expect(res.status).toBe(400);
   });
