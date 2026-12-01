@@ -11,11 +11,12 @@
 
 At a 250 MB quota, 1,000 heavy users would store 250 GB in R2, which costs about $3.75 a month. Storage is cheap. What actually costs money is the AI scan (Anthropic), so the limit that matters for spend is **scans per day**, not bytes.
 
-## Rules (proposed defaults; owner to confirm)
+## Rules (owner-confirmed 2026-12-01)
 - **Per photo:** the phone shrinks it to a 1600px long edge at JPEG q0.8 (about 150–400 KB). If the result is still over 1 MB, it retries at 1280px and q0.7. The server refuses anything over **1.5 MB** decoded with a 413 "Photo too large".
 - **Per person:** **250 MB** of receipts (about 700 photos). When it's full, the app says so and points to deleting old bills. Expenses never break when a photo can't be saved; the photo just isn't attached.
 - **Scans per day:** **100 AI reads** a day per person. Plain "attach photo" doesn't count toward it.
-- **Pending bills** (scanned with "Split later" and never split) expire after **90 days**, with a notification 7 days before. Receipts on expenses stay for as long as the expense exists.
+- **Pending bills** (scanned with "Split later" and never split) expire after **90 days** by default, with a notification 7 days before. This is a setting each person can turn off in Account → Bills. Receipts on expenses stay for as long as the expense exists.
+- **Storage left is always visible:** Account → Bills shows "X MB of 250 MB used · Y MB left" with a bar, and the scan sheet warns when less than 10% is left.
 - **No count limit** beyond the existing list page of 500. Size and scan limits cover abuse; a count limit would only annoy people.
 
 ## Storage shape
