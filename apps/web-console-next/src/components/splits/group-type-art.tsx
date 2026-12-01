@@ -105,11 +105,22 @@ function Other() {
   );
 }
 
+function Personal() {
+  return (
+    <>
+      <rect width="48" height="48" fill="#e6f7ef" />
+      <circle className="gta-dot" cx="24" cy="19" r="7" fill="#3ecf8e" />
+      <path d="M11 44c1-8 6-12 13-12s12 4 13 12z" fill="#1aa86b" />
+    </>
+  );
+}
+
 const SCENES: Record<SplitGroupType, () => React.ReactElement> = {
   home: Home,
   trip: Trip,
   couple: Couple,
   other: Other,
+  personal: Personal,
 };
 
 export function GroupTypeArt({

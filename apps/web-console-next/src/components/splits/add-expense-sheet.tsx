@@ -788,7 +788,7 @@ export function AddExpenseSheet({
     ...(!description.trim() ? ["a description"] : []),
     ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
   ];
-  const personal = !selectedGroup && pickedPeople.length === 0;
+  const personal = selectedGroup ? selectedGroup.type === "personal" : pickedPeople.length === 0;
   const openSplit = () => {
     if (splitMissing.length === 0) setView("split");
   };
@@ -915,7 +915,7 @@ export function AddExpenseSheet({
             </span>
             {selectedGroup && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-2 pr-1 text-[15px]">
-                All of {selectedGroup.name}
+                {selectedGroup.type === "personal" ? "Personal" : `All of ${selectedGroup.name}`}
                 <button type="button" onClick={() => setGroupId("")} aria-label="Remove group" className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
                   ×
                 </button>
@@ -960,7 +960,10 @@ export function AddExpenseSheet({
               >
                 {(() => {
                   const q = withQuery.trim().toLowerCase();
-                  const gs = groups.filter((g) => !q || g.name.toLowerCase().includes(q));
+                  // Personal first: the one-tap answer to "nobody else".
+                  const gs = groups
+                    .filter((g) => !q || g.name.toLowerCase().includes(q) || (g.type === "personal" && "just me".includes(q)))
+                    .sort((a, b) => Number(b.type === "personal") - Number(a.type === "personal"));
                   const ps = allParticipants.filter(
                     (p) =>
                       p.userId !== actorUserId &&
@@ -985,7 +988,15 @@ export function AddExpenseSheet({
                             }}
                             className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white"
                           >
-                            <span className="text-[17px]">👥</span> All of {g.name}
+                            {g.type === "personal" ? (
+                              <>
+                                <span className="text-[17px]">👤</span> Personal · just you
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-[17px]">👥</span> All of {g.name}
+                              </>
+                            )}
                           </button>
                         </li>
                       ))}

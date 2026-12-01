@@ -57,6 +57,7 @@ export const GROUP_TYPE_META: Record<
   home: { label: "Home", emoji: "🏠", gradient: "from-emerald-500 to-cyan-600" },
   couple: { label: "Couple", emoji: "💛", gradient: "from-rose-500 to-orange-500" },
   other: { label: "Other", emoji: "✨", gradient: "from-slate-700 to-slate-900" },
+  personal: { label: "Personal", emoji: "👤", gradient: "from-emerald-500 to-teal-600" },
 };
 
 export function groupExpensesByMonth(

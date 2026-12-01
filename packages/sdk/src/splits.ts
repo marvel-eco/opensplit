@@ -72,6 +72,14 @@ export class SplitsClient {
     );
   }
 
+  /** Your Personal space (a one-member group), made on first use. */
+  ensurePersonal(orgId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
+    return this.transport.request<SplitGroupResponse>(
+      { method: "POST", path: `${this.base(orgId)}/personal` },
+      opts,
+    );
+  }
+
   getGroup(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<SplitGroupResponse> {
     return this.transport.request<SplitGroupResponse>(
       { method: "GET", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}` },

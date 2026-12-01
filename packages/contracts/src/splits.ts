@@ -1,4 +1,5 @@
-export type SplitGroupType = "home" | "trip" | "couple" | "other";
+/** "personal" is the one-member space for spending shared with nobody. */
+export type SplitGroupType = "home" | "trip" | "couple" | "other" | "personal";
 
 export type SplitExpenseCategory =
   | "food"
@@ -259,6 +260,8 @@ export interface UpdateSplitExpenseRequest {
   receiptUrl?: string | null;
   /** Tag with an event in the same group; null clears it. */
   eventId?: string | null;
+  /** Move the expense to another group the caller is in; its event tag is cleared. */
+  groupId?: string;
 }
 
 export interface CreateSplitSettlementRequest {

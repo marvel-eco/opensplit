@@ -23,6 +23,40 @@ interface ExpenseDetailInlineProps {
   onCopy: () => void;
   /** The scanned receipt photo attached to this expense, if any. */
   receiptImage?: string | null;
+  /** Groups this expense can move to (Personal ↔ a group); empty hides the control. */
+  moveTargets?: Array<{ id: string; name: string }>;
+  onMove?: (groupId: string) => Promise<void>;
+}
+
+/** "Move to…": a plain select, so it reads as one more action, not a new screen. */
+function MoveTo({ targets, onMove }: { targets?: Array<{ id: string; name: string }> | undefined; onMove?: ((groupId: string) => Promise<void>) | undefined }) {
+  const [busy, setBusy] = React.useState(false);
+  if (!targets?.length || !onMove) return null;
+  return (
+    <select
+      aria-label="Move to"
+      value=""
+      disabled={busy}
+      onChange={async (e) => {
+        const id = e.target.value;
+        if (!id) return;
+        setBusy(true);
+        try {
+          await onMove(id);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className={cn(SW_BTN, SW_BTN_GREY, "px-2 py-1 text-[15px]")}
+    >
+      <option value="">{busy ? "Moving…" : "Move to…"}</option>
+      {targets.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.name}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 /**
@@ -42,6 +76,8 @@ export function ExpenseDetailInline({
   onEdit,
   onCopy,
   receiptImage = null,
+  moveTargets,
+  onMove,
 }: ExpenseDetailInlineProps) {
   const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
@@ -125,6 +161,7 @@ export function ExpenseDetailInline({
             >
               Add again
             </button>
+            <MoveTo targets={moveTargets} onMove={onMove} />
             <button
               type="button"
               onClick={handleDelete}
@@ -243,6 +280,8 @@ export function ExpenseDetailPage({
   onEdit,
   onCopy,
   receiptImage = null,
+  moveTargets,
+  onMove,
 }: ExpenseDetailInlineProps & { groupName: string | null; onBack: () => void }) {
   const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
@@ -320,6 +359,9 @@ export function ExpenseDetailPage({
             {groupName && (
               <span className="mt-1 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[13px] text-[var(--sw-fg-2)]">{groupName}</span>
             )}
+            <div className="mt-2">
+              <MoveTo targets={moveTargets} onMove={onMove} />
+            </div>
           </div>
         </div>
 
