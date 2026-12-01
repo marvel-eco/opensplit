@@ -358,6 +358,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.getExpenseReceipt(orgId, detailExpense!.id)).image),
     { enabled: !!orgId && !!detailExpense },
   );
+  const loadBillImage = React.useCallback(
+    (billId: string) =>
+      queryClient.fetchQuery({
+        queryKey: ["splitBillImage", billId],
+        queryFn: async () => (await client.splits.getBillImage(orgId, billId)).image,
+        staleTime: Infinity,
+      }),
+    [client, orgId, queryClient],
+  );
   const pendingBills = (billsQuery.data ?? []).filter((b) => b.status === "pending").length;
   const notificationsQuery = useApiQuery(
     ["splitNotifications", orgId] as const,
@@ -2756,6 +2765,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               comments={commentsQuery.data ?? []}
                               history={historyQuery.data ?? []}
                               loadingComments={commentsQuery.loading}
+                              receiptImage={receiptQuery.data ?? null}
                               onAddComment={handleAddComment}
                               onEdit={() => {
                                 setEditingExpense(exp);
@@ -3560,10 +3570,30 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     setScanOnOpen(true);
                     setAddExpenseOpen(true);
                   }}
-                  onSplit={async (b) => {
+                  loadImage={loadBillImage}
+                  expenseLabel={(b) => {
+                    const exp = b.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId) : undefined;
+                    if (!exp) return null;
+                    return (exp.groupId ? groups.find((g) => g.id === exp.groupId)?.name : null) ?? exp.description;
+                  }}
+                  onOpen={async (b) => {
+                    if (b.status === "used") {
+                      const exp = b.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId) : undefined;
+                      if (!exp) {
+                        showError("That expense was deleted or is in another workspace.");
+                        return;
+                      }
+                      setAccountPage(null);
+                      if (!isPhone) {
+                        if (exp.groupId) goGroup(exp.groupId);
+                        else goTab("all");
+                      }
+                      setDetailExpense(exp);
+                      return;
+                    }
                     let imageDataUrl: string | null = null;
                     try {
-                      imageDataUrl = (await client.splits.getBillImage(orgId, b.id)).image;
+                      imageDataUrl = await loadBillImage(b.id);
                     } catch {
                       // the split works without the picture
                     }
