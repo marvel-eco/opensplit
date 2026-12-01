@@ -216,3 +216,71 @@ export function SwitchKnob({ on, disabled }: { on: boolean; disabled?: boolean }
     </span>
   );
 }
+
+// ── Tappable names and tags ────────────────────────────────────────────────
+
+/**
+ * How a name or tag opens its page. The app provides it once; anything that
+ * shows a person or a group wraps the text in <TapName>/<TapGroup> and gets the
+ * same hit area, press state and focus ring everywhere.
+ */
+export interface OpenTargets {
+  /** True when this user has a page to open (a friend, or you → Account). */
+  canOpenPerson: (userId: string) => boolean;
+  openPerson: (userId: string) => void;
+  canOpenGroup: (groupId: string) => boolean;
+  openGroup: (groupId: string) => void;
+}
+
+export const OpenTargetsContext = React.createContext<OpenTargets | null>(null);
+
+/** Flat Splitwise look: no underline, a soft tint while pressed, a focus ring for keys. */
+const TAP_CLS =
+  "-mx-0.5 inline rounded-[3px] px-0.5 text-inherit [font:inherit] cursor-pointer hover:bg-[var(--sw-bg-3)] active:bg-[var(--sw-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--sw-pos)]";
+
+function Tap({ can, open, label, className, children }: { can: boolean; open: () => void; label: string; className?: string | undefined; children: React.ReactNode }) {
+  if (!can) return <span className={className}>{children}</span>;
+  return (
+    <span
+      role="link"
+      tabIndex={0}
+      aria-label={label}
+      className={cn(TAP_CLS, className)}
+      onClick={(e) => {
+        // Names sit inside rows that open other things; the name wins.
+        e.stopPropagation();
+        open();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        e.stopPropagation();
+        open();
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A person's name or avatar that opens their friend page (or Account if it's you). */
+export function TapName({ userId, className, children }: { userId: string | null | undefined; className?: string; children: React.ReactNode }) {
+  const t = React.useContext(OpenTargetsContext);
+  const can = !!t && !!userId && t.canOpenPerson(userId);
+  return (
+    <Tap can={can} open={() => t!.openPerson(userId!)} label={`Open ${typeof children === "string" ? children : "person"}`} className={className}>
+      {children}
+    </Tap>
+  );
+}
+
+/** A group's name or tag that opens the group. */
+export function TapGroup({ groupId, className, children }: { groupId: string | null | undefined; className?: string; children: React.ReactNode }) {
+  const t = React.useContext(OpenTargetsContext);
+  const can = !!t && !!groupId && t.canOpenGroup(groupId);
+  return (
+    <Tap can={can} open={() => t!.openGroup(groupId!)} label={`Open ${typeof children === "string" ? children : "group"}`} className={className}>
+      {children}
+    </Tap>
+  );
+}
