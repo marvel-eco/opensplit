@@ -38,6 +38,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // App feel: no zoom on field focus, double tap or pinch. iOS Safari ignores
+  // userScalable, so useNoPinchZoom blocks its gesture events too.
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },

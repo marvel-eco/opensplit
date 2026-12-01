@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { CommandPaletteProvider } from "@/components/shell/command-palette";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setAppConfig, type AppConfig } from "@/lib/app-config";
+import { useNoPinchZoom } from "@/lib/no-pinch-zoom";
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -45,6 +46,7 @@ function CacheResetOnAuthChange() {
 const QueryClientCtx = React.createContext<QueryClient | null>(null);
 
 export function Providers({ config, children }: { config: AppConfig; children: React.ReactNode }) {
+  useNoPinchZoom();
   // Install the runtime config the root layout resolved on the server
   // (saas-console-artifact CA1) before anything below reads it: the session's
   // state initializers pick the API target and storage keys from it on this

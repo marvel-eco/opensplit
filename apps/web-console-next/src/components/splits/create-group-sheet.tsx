@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Heart, House, LayoutGrid, Plane, Plus, Search, Share2, X, type LucideIcon } from "lucide-react";
 import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
 import { SwAvatar } from "./sw-ui";
 import { NotJoinedPill } from "./not-joined-pill";
@@ -19,7 +19,6 @@ export interface FriendOption {
   rank?: number;
 }
 
-const TOP_FRIENDS = 6;
 
 interface CreateGroupSheetProps {
   open: boolean;
@@ -32,11 +31,12 @@ interface CreateGroupSheetProps {
   onInvitePerson?: (groupId: string, userId: string, name: string) => Promise<void>;
 }
 
-const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
-  { id: "trip", emoji: "✈️", label: "Trip" },
-  { id: "home", emoji: "🏠", label: "Home" },
-  { id: "couple", emoji: "💛", label: "Couple" },
-  { id: "other", emoji: "📋", label: "Other" },
+// Tinted square + line icon, like the expense category tiles.
+const TYPES: Array<{ id: SplitGroupType; icon: LucideIcon; label: string; bg: string; fg: string }> = [
+  { id: "trip", icon: Plane, label: "Trip", bg: "#dbe8f4", fg: "#2c4a66" },
+  { id: "home", icon: House, label: "Home", bg: "#dcefe6", fg: "#2b5a48" },
+  { id: "couple", icon: Heart, label: "Couple", bg: "#f6e0e6", fg: "#6e2c40" },
+  { id: "other", icon: LayoutGrid, label: "Other", bg: "#e7e9ee", fg: "#3a3f4a" },
 ];
 
 const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
@@ -46,7 +46,8 @@ const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
 export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvitePerson }: CreateGroupSheetProps) {
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [friendQuery, setFriendQuery] = React.useState("");
-  const [showAllFriends, setShowAllFriends] = React.useState(false);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const searchRef = React.useRef<HTMLInputElement>(null);
   const [created, setCreated] = React.useState<SplitGroup | null>(null);
   const [shared, setShared] = React.useState<Set<string>>(new Set());
   const [name, setName] = React.useState("");
@@ -68,7 +69,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
     setError(null);
     setPicked(new Set());
     setFriendQuery("");
-    setShowAllFriends(false);
+    setPickerOpen(false);
     setCreated(null);
     setShared(new Set());
     let preferred: string | null = null;
@@ -86,11 +87,12 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
     [friends],
   );
   const q = friendQuery.trim().toLowerCase();
-  const visibleFriends = q
-    ? rankedFriends.filter((f) => f.displayName.toLowerCase().includes(q))
-    : showAllFriends
-      ? rankedFriends
-      : rankedFriends.slice(0, TOP_FRIENDS);
+  const visibleFriends = q ? rankedFriends.filter((f) => f.displayName.toLowerCase().includes(q)) : rankedFriends;
+  // Typed a name that isn't a friend (or someone already added): offer it as someone new.
+  const canAddNew =
+    q.length > 0 &&
+    !rankedFriends.some((f) => f.displayName.toLowerCase() === q) &&
+    !members.some((m) => m.displayName.trim().toLowerCase() === q);
   const pickedFriends = rankedFriends.filter((f) => picked.has(f.userId));
   const togglePick = (id: string) =>
     setPicked((prev) => {
@@ -101,11 +103,18 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
     });
 
   const ready = name.trim().length > 0 && !saving;
-  const emoji = TYPES.find((t) => t.id === type)!.emoji;
+  const typeMeta = TYPES.find((t) => t.id === type)!;
+  const TypeIcon = typeMeta.icon;
 
-  const addPerson = () => {
+  const addNewPerson = (displayName: string) => {
     keyRef.current += 1;
-    setMembers((prev) => [...prev, { key: keyRef.current, displayName: "", email: "" }]);
+    setMembers((prev) => [...prev, { key: keyRef.current, displayName, email: "" }]);
+    setFriendQuery("");
+    searchRef.current?.focus({ preventScroll: true });
+  };
+  const openPicker = () => {
+    setFriendQuery("");
+    setPickerOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -182,10 +191,11 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 initial={{ scale: 0.7, rotate: -10 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", stiffness: 420, damping: 18 }}
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--sw-teal)] text-[28px]"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
+                style={{ background: typeMeta.bg, color: typeMeta.fg }}
                 aria-hidden
               >
-                {emoji}
+                <TypeIcon className="h-7 w-7" strokeWidth={1.6} />
               </motion.span>
               <input
                 ref={nameRef}
@@ -213,106 +223,55 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                       on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
-                    <span className="text-[24px]">{t.emoji}</span>
+                    <span
+                      className="flex h-9 w-9 items-center justify-center rounded-xl"
+                      style={{ background: t.bg, color: t.fg }}
+                      aria-hidden
+                    >
+                      <t.icon className="h-5 w-5" strokeWidth={1.8} />
+                    </span>
                     {t.label}
                   </button>
                 );
               })}
             </div>
 
-            {/* Members */}
-            {friends.length > 0 && (
-              <>
-                <p className={cn(LABEL, "pt-6")}>
-                  Add friends{picked.size > 0 ? ` · ${picked.size} selected` : ""}
-                </p>
-                <div className={CARD}>
-                  <label className="flex items-center gap-2 border-b border-[var(--sw-line)] px-4 py-2.5">
-                    <Search className="h-4 w-4 text-[var(--sw-muted)]" />
-                    <input
-                      type="search"
-                      value={friendQuery}
-                      onChange={(e) => setFriendQuery(e.target.value)}
-                      placeholder={`Search ${friends.length} friend${friends.length === 1 ? "" : "s"}`}
-                      aria-label="Search friends"
-                      className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--sw-muted)]"
-                    />
-                    {friendQuery && (
-                      <button type="button" aria-label="Clear search" onClick={() => setFriendQuery("")} className="text-[var(--sw-muted)]">
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </label>
-                  {pickedFriends.length > 0 && (
-                    <div className="flex gap-2 overflow-x-auto border-b border-[var(--sw-line)] px-4 py-2" aria-label="Selected friends">
-                      {pickedFriends.map((f) => (
-                        <button
-                          key={f.userId}
-                          type="button"
-                          onClick={() => togglePick(f.userId)}
-                          aria-label={`Remove ${f.displayName}`}
-                          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-tint)] pl-1 pr-2 text-[14px] font-bold text-[var(--sw-pos)]"
-                        >
-                          <SwAvatar name={f.displayName} color={f.avatarColor} size={24} />
-                          <span className="max-w-[120px] truncate">{f.displayName.split(" ")[0]}</span>
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="max-h-[318px] overflow-y-auto overscroll-contain">
-                    {visibleFriends.map((f) => {
-                      const on = picked.has(f.userId);
-                      return (
-                        <button
-                          key={f.userId}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={on}
-                          onClick={() => togglePick(f.userId)}
-                          className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left last:border-b-0 active:bg-[var(--sw-bg-3)]"
-                        >
-                          <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
-                          <span className="min-w-0 flex-1 truncate text-[17px]">
-                            {f.displayName}
-                            {f.userId.startsWith("frn_") && <NotJoinedPill />}
-                          </span>
-                          <span
-                            className={cn(
-                              "flex h-6 w-6 items-center justify-center rounded-full border-2",
-                              on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)]",
-                            )}
-                          >
-                            {on && <Check className="h-4 w-4" />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                    {q && visibleFriends.length === 0 && (
-                      <p className="px-4 py-3 text-[15px] text-[var(--sw-muted)]">No friends match &ldquo;{friendQuery.trim()}&rdquo;</p>
-                    )}
-                  </div>
-                  {!q && rankedFriends.length > TOP_FRIENDS && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllFriends((v) => !v)}
-                      className="flex w-full items-center justify-between border-t border-[var(--sw-line)] px-4 py-3 text-left text-[15px] font-bold text-[var(--sw-pos)]"
-                    >
-                      {showAllFriends ? "Show fewer" : `Show all ${rankedFriends.length} friends`}
-                      <ChevronRight className={cn("h-5 w-5 transition-transform", showAllFriends ? "-rotate-90" : "rotate-90")} />
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-
-            <p className={cn(LABEL, "pt-6")}>{friends.length > 0 ? "Someone new" : "Members"}</p>
+            {/* Members: everyone in one list, added from the Add people screen */}
+            <p className={cn(LABEL, "pt-6")}>
+              Members · {1 + pickedFriends.length + members.length}
+            </p>
             <div className={CARD}>
               <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[13px] font-bold text-white">You</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[12px] font-bold text-white">You</span>
                 <span className="text-[17px]">You</span>
               </div>
               <AnimatePresence initial={false}>
+                {pickedFriends.map((f) => (
+                  <motion.div
+                    key={f.userId}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden border-b border-[var(--sw-line)]"
+                  >
+                    <div className="flex items-center gap-3 px-4 py-2.5">
+                      <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
+                      <span className="min-w-0 flex-1 truncate text-[17px]">
+                        {f.displayName}
+                        {f.userId.startsWith("frn_") && <NotJoinedPill />}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${f.displayName}`}
+                        onClick={() => togglePick(f.userId)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--sw-muted)]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </motion.div>
+                ))}
                 {members.map((m) => (
                   <motion.div
                     key={m.key}
@@ -327,24 +286,19 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                         {m.displayName.trim().charAt(0).toUpperCase() || "?"}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <input
-                          autoFocus
-                          value={m.displayName}
-                          onChange={(e) => setMembers((prev) => prev.map((x) => (x.key === m.key ? { ...x, displayName: e.target.value } : x)))}
-                          placeholder="Name"
-                          className="w-full bg-transparent text-[17px] outline-none placeholder:text-[var(--sw-muted)]"
-                        />
+                        <p className="truncate text-[17px]">{m.displayName}</p>
                         <input
                           type="email"
                           value={m.email}
                           onChange={(e) => setMembers((prev) => prev.map((x) => (x.key === m.key ? { ...x, email: e.target.value } : x)))}
-                          placeholder="Email (optional)"
-                          className="w-full bg-transparent text-[13px] text-[var(--sw-muted)] outline-none placeholder:text-[var(--sw-muted)]"
+                          placeholder="Add email (optional)"
+                          aria-label={`Email for ${m.displayName}`}
+                          className="w-full bg-transparent text-[16px] text-[var(--sw-muted)] outline-none placeholder:text-[var(--sw-muted)]"
                         />
                       </div>
                       <button
                         type="button"
-                        aria-label="Remove"
+                        aria-label={`Remove ${m.displayName}`}
                         onClick={() => setMembers((prev) => prev.filter((x) => x.key !== m.key))}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--sw-muted)]"
                       >
@@ -354,14 +308,14 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <button type="button" onClick={addPerson} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-pos)]">
+              <button type="button" onClick={openPicker} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-pos)]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)]">
                   <Plus className="h-4 w-4" />
                 </span>
-                Add a person
+                Add people
               </button>
             </div>
-            <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">With an email they can join and see the group. You can also invite people later.</p>
+            <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">Pick friends or add anyone by name. You can also invite people later.</p>
 
             {/* Settings */}
             <p className={cn(LABEL, "pt-6")}>Settings</p>
@@ -419,6 +373,120 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
               {saving ? "Creating…" : "Create group"}
             </button>
           </div>
+          {/* Add people: search friends, or add a new name */}
+          <AnimatePresence>
+            {pickerOpen && (
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                onAnimationComplete={(def) => {
+                  if (def && typeof def === "object" && "x" in def && def.x === 0) searchRef.current?.focus({ preventScroll: true });
+                }}
+                className="absolute inset-0 z-10 flex flex-col bg-[var(--sw-bg)]"
+                role="dialog"
+                aria-label="Add people"
+              >
+                <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+                  <button type="button" aria-label="Back" onClick={() => setPickerOpen(false)} className={ROUND_BTN}>
+                    <ChevronLeft className="h-6 w-6" />
+                  </button>
+                  <h2 className="flex-1 text-[20px] font-bold">Add people</h2>
+                  <button type="button" onClick={() => setPickerOpen(false)} className="h-9 rounded-full px-3 text-[16px] font-bold text-[var(--sw-pos)]">
+                    Done
+                  </button>
+                </header>
+                <label className="mx-4 flex shrink-0 items-center gap-2 rounded-xl bg-[var(--sw-bg-2)] px-3 py-2">
+                  <Search className="h-4 w-4 text-[var(--sw-muted)]" />
+                  <input
+                    ref={searchRef}
+                    type="text"
+                    inputMode="search"
+                    enterKeyHint="done"
+                    autoComplete="off"
+                    value={friendQuery}
+                    onChange={(e) => setFriendQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      // One friend matches: pick them. Otherwise add the typed name.
+                      if (q && visibleFriends.length === 1) {
+                        if (!picked.has(visibleFriends[0]!.userId)) togglePick(visibleFriends[0]!.userId);
+                        setFriendQuery("");
+                      } else if (canAddNew) addNewPerson(friendQuery.trim());
+                    }}
+                    placeholder={friends.length > 0 ? "Search friends or type a name" : "Type a name"}
+                    aria-label="Search friends or type a name"
+                    className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--sw-muted)]"
+                  />
+                  {friendQuery && (
+                    <button type="button" aria-label="Clear search" onClick={() => setFriendQuery("")} className="text-[var(--sw-muted)]">
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </label>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+16px)] pt-2">
+                  {canAddNew && (
+                    <button
+                      type="button"
+                      onClick={() => addNewPerson(friendQuery.trim())}
+                      className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left active:bg-[var(--sw-bg-3)]"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                        <Plus className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[17px]">
+                        Add <b>&ldquo;{friendQuery.trim()}&rdquo;</b> as someone new
+                      </span>
+                    </button>
+                  )}
+                  {visibleFriends.length > 0 && (
+                    <p className="px-4 pb-1 pt-3 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">
+                      {q ? "Friends" : "Your friends"}
+                    </p>
+                  )}
+                  {visibleFriends.map((f) => {
+                    const on = picked.has(f.userId);
+                    return (
+                      <button
+                        key={f.userId}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        onClick={() => {
+                          togglePick(f.userId);
+                          // Picked from a search: clear it for the next person.
+                          if (q && !on) {
+                            setFriendQuery("");
+                            searchRef.current?.focus({ preventScroll: true });
+                          }
+                        }}
+                        className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left active:bg-[var(--sw-bg-3)]"
+                      >
+                        <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
+                        <span className="min-w-0 flex-1 truncate text-[17px]">
+                          {f.displayName}
+                          {f.userId.startsWith("frn_") && <NotJoinedPill />}
+                        </span>
+                        <span
+                          className={cn(
+                            "flex h-6 w-6 items-center justify-center rounded-full border-2",
+                            on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)]",
+                          )}
+                        >
+                          {on && <Check className="h-4 w-4" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!q && friends.length === 0 && (
+                    <p className="px-4 py-6 text-center text-[15px] text-[var(--sw-muted)]">Type a name to add someone. They can join later from an invite link.</p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {/* After creating: send each person added by name their invite. */}
           <AnimatePresence>
             {created && (
