@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-4
+  title: "LS3: RealtimeHub sync & push nudges for Open splits"
+spec:
+  goal: "Sync Open split edits in real time across devices and notify unclaimed group members."
+  affects:
+    - "apps/projects-worker/**"
+    - "apps/api-edge/**"
+    - "apps/web-console-next/**"
+    - "tests/**"
+    - "specs/epics/live-split/IMPLEMENTATION-STATUS.md"
+  doneWhen:
+    - "RealtimeHub broadcasts open-split edits and finalization so open group feeds update within 1s without reload"
+    - "Creating an open split or nudging sends push/in-app notifications to group members deep-linking to the open split"
+  gates: []

@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-1
+  title: "LS0: the Open Split epic doc set and task contracts"
+spec:
+  goal: "Adopt the Open Split epic so its design of record and task contracts are on main."
+  affects:
+    - "specs/epics/live-split/**"
+    - "tasks/LS-*.TaskContract.yaml"
+  doneWhen:
+    - "specs/epics/live-split/ has README.md, design.md, implementation-plan.md, risks-and-open-questions.md, and IMPLEMENTATION-STATUS.md"
+    - "tasks/LS-1.TaskContract.yaml through LS-4.TaskContract.yaml exist and match the milestone ladder"
+  gates: []

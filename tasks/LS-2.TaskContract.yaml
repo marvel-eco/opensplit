@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-2
+  title: "LS1: Open split schema, contracts, balance exclusion & API"
+spec:
+  goal: "Persist Open splits and their full draft split-options state in D1 while excluding them from overall balances until finalized."
+  affects:
+    - "packages/db/**"
+    - "packages/contracts/**"
+    - "packages/sdk/**"
+    - "apps/projects-worker/**"
+    - "apps/api-edge/**"
+    - "tests/**"
+    - "specs/epics/live-split/IMPLEMENTATION-STATUS.md"
+  doneWhen:
+    - "D1 migration 350_opensplit_open_splits adds status, draft_state_json, finalized_at, finalized_by to split_expenses and passes db tests"
+    - "Expenses can be saved with status='open' and draftState (allowing unassigned cents) and finalized to status='finalized'"
+    - "All group, friend, simplified-debt, and settle-up balance queries exclude status='open' expenses"
+  gates: []

@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-3
+  title: "LS2: Group feed Open split UI & draft-preserving AddExpenseSheet"
+spec:
+  goal: "Deliver the Open Split group feed and collaborative edit UI on top of AddExpenseSheet and ItemizedEditor."
+  affects:
+    - "apps/web-console-next/**"
+    - "tests/web-console-next/**"
+    - "specs/epics/live-split/IMPLEMENTATION-STATUS.md"
+  doneWhen:
+    - "Group header shows 'Open split (N)' pill next to Settle up that filters active open splits"
+    - "Group feed renders open splits with Soft-slate Open tag, '<Payer> paid ₹X • unfinished', and 'your share' or highlighted 'tap to claim'"
+    - "AddExpenseSheet header has static Save draft button beside teal Finish tick and preserves all split options (including itemized cards) while open"
+  gates: []
