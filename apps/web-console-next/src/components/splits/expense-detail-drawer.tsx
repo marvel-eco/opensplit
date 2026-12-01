@@ -144,7 +144,7 @@ export function ExpenseDetailInline({
             {formatCents(expense.amountCents, expense.currency)}
           </p>
           <p className="text-[13px] text-[var(--sw-muted)]">
-            Added by {nameOf(expense.createdBy)} on {created}
+            Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
           </p>
           <div className="mt-2 flex gap-1.5">
             <button
@@ -354,7 +354,7 @@ export function ExpenseDetailPage({
             <p className="text-[17px] leading-tight">{expense.description}</p>
             <p className="text-[28px] font-bold leading-tight">{formatCents(expense.amountCents, expense.currency)}</p>
             <p className="text-[13px] text-[var(--sw-muted)]">
-              Added by {nameOf(expense.createdBy)} on {created}
+              Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
             </p>
             {groupName && (
               <TapGroup groupId={expense.groupId} className="mt-1 !mx-0 inline-block rounded-[3px] bg-[var(--sw-bg-3)] !px-1.5 text-[13px] text-[var(--sw-fg-2)]">{groupName}</TapGroup>
