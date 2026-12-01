@@ -336,5 +336,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco open splits — split_expenses.status ('open' | 'finalized'), draft_state_json, finalized_at and finalized_by",
     },
+    {
+      id: "360_opensplit_expense_source",
+      context: "projects",
+      path: "360_opensplit_expense_source/up.sql",
+      checksum:
+        "0937a300a5dc3c91cf26f45f68ecf41d749adb4dcdfd887ccb761ebfcad88da3",
+      description:
+        "SplitEco expense source — split_expenses.source (partner client id), source_ref and updated_by, indexed on (group_id, source)",
+    },
   ],
 };

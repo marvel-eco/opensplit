@@ -146,7 +146,17 @@ export async function resolveDelegatedToken(
 
   return {
     user,
-    delegation: { id: delegationPublicId(delegation.id), scopes, clientName: delegation.clientName },
+    delegation: {
+      id: delegationPublicId(delegation.id),
+      scopes,
+      clientName: delegation.clientName,
+      // Only a partner client can ever be granted a partner-only scope (the
+      // assistant flow refuses them), so the grant marks a partner app — even
+      // after the person narrows `scopes`.
+      ...((delegation.grantedScopes ?? delegation.scopes).some(isPartnerOnlyScope) && {
+        partnerClientId: delegation.clientId,
+      }),
+    },
   };
 }
 

@@ -79,6 +79,12 @@ export const ACTOR_SCOPES_HEADER = "x-actor-scopes";
  * "via Claude".
  */
 export const ACTOR_DELEGATION_CLIENT_HEADER = "x-actor-delegation-client";
+/**
+ * HB-5: a partner app's client id ("cookpool"), forwarded only when the
+ * delegated actor is a partner app (see DelegationActor.partnerClientId).
+ * projects-worker stamps it as an expense's `source`.
+ */
+export const ACTOR_PARTNER_CLIENT_HEADER = "x-actor-partner-client";
 
 /** `details.reason` values that ride on the pinned error codes. */
 export const DELEGATION_ERROR_REASONS = {
@@ -98,6 +104,12 @@ export interface DelegationActor {
   id: string;
   scopes: DelegationScope[];
   clientName: string;
+  /**
+   * HB-5: the client id, present only for a partner app's delegation (one
+   * granted a partner-only scope, which only OAUTH_PARTNER_CLIENTS can be).
+   * Absent for an assistant.
+   */
+  partnerClientId?: string;
 }
 
 export interface CreateDelegationRequest {

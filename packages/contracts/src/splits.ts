@@ -113,10 +113,20 @@ export interface SplitExpense {
   draftState?: SplitDraftState | null;
   finalizedAt?: string | null;
   finalizedBy?: string | null;
+  /**
+   * HB-5: the partner app that posted it (its client id, e.g. `cookpool`), set
+   * by the server from the token's partner client; null when made in SplitEco.
+   * Kept through any later edit. Filter lists with `?source=<id>`.
+   */
+  source?: string | null;
+  /** HB-5: the partner's own id for this expense (at most 200 characters); null otherwise. */
+  sourceRef?: string | null;
   createdBy: string;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Who last changed it (user id); null until first edited after HB-5. */
+  updatedBy?: string | null;
   payers: SplitExpensePayer[];
   shares: SplitExpenseShare[];
   commentCount?: number;
@@ -289,8 +299,13 @@ export interface CreateSplitExpenseRequest {
   eventId?: string | null;
   /** Save as an unfinished Open split (`'open'`) or finalized (`'finalized'`, default). */
   status?: SplitExpenseStatus;
-  /** Preserved split-options state when `status === 'open'`. */
+  /** Preserved split-options state when `status === 'open'`. A partner app may not send `'open'` (400). */
   draftState?: SplitDraftState | null;
+  /**
+   * HB-5: the partner's own id for this expense, at most 200 characters; kept
+   * only when the caller is a partner app. Any `source` in the body is ignored.
+   */
+  sourceRef?: string | null;
 }
 
 export interface UpdateSplitExpenseRequest {
@@ -311,8 +326,10 @@ export interface UpdateSplitExpenseRequest {
   groupId?: string;
   /** Transition between `'open'` (unfinished) and `'finalized'`. */
   status?: SplitExpenseStatus;
-  /** Preserved split-options state when `status === 'open'`; cleared on `'finalized'`. */
+  /** Preserved split-options state when `status === 'open'`; cleared on `'finalized'`. A partner app may not send `'open'` (400). */
   draftState?: SplitDraftState | null;
+  /** HB-5: a partner app may change its own sourceRef (at most 200 characters); ignored from anyone else. */
+  sourceRef?: string | null;
 }
 
 export interface CreateSplitSettlementRequest {

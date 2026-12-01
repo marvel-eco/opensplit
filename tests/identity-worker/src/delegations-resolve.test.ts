@@ -7,6 +7,7 @@ import type { RefreshDelegationResponse } from "@saas/contracts/delegations";
 import { createAuthService } from "../../../apps/identity-worker/src/services/auth";
 import { handleInternalRefreshDelegation } from "../../../apps/identity-worker/src/handlers/delegations";
 import { route } from "../../../apps/identity-worker/src/router";
+import { createDelegationService } from "../../../apps/identity-worker/src/services/delegations";
 import { DAY, T0, created, env, errorOf, req, signIn, world } from "./helpers/delegation-world";
 
 describe("resolveBearer for a delegated token", () => {
@@ -24,6 +25,30 @@ describe("resolveBearer for a delegated token", () => {
       delegation: { id: out.delegation.id, scopes: ["splits.read", "splits.write"], clientName: "Claude" },
     });
     expect(r).not.toHaveProperty("session");
+  });
+
+  it("names the partner client (HB-5) only for a delegation granted a partner-only scope, even once narrowed", async () => {
+    const w = world();
+    const { token } = await signIn(w);
+    // An assistant (no partner-only scope) is never named a partner.
+    const assistant = await created(w, token);
+    const a = (await w.auth.resolveBearer(assistant.token)) as { delegation?: object };
+    expect(a.delegation).not.toHaveProperty("partnerClientId");
+
+    const internalUserId = [...w.delegations._rows.values()][0]!.userId;
+    const svc = createDelegationService(w.deps);
+    const partner = await svc.createForPartner(internalUserId, {
+      clientId: "cookpool",
+      clientName: "Cookpool",
+      scopes: ["splits.read", "splits.write", "splits.apps"],
+    });
+    if (!("token" in partner)) throw new Error("createForPartner failed");
+    const r = await w.auth.resolveBearer(partner.token);
+    expect(r).toMatchObject({ delegation: { clientName: "Cookpool", partnerClientId: "cookpool" } });
+
+    const narrowed = await svc.update(token, partner.delegation.id, { scopes: ["splits.read"] });
+    expect(narrowed).toHaveProperty("delegation");
+    expect(await w.auth.resolveBearer(partner.token)).toMatchObject({ delegation: { partnerClientId: "cookpool" } });
   });
 
   it("leaves a session's resolution as it was: no delegation", async () => {
