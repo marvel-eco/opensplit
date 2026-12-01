@@ -25,7 +25,7 @@ At a 250 MB quota, 1,000 heavy users would store 250 GB in R2, which costs about
 - `GET /bills/{id}/image` and `/expenses/{id}/receipt/image` stream the binary with `Cache-Control: private, max-age=31536000, immutable` and an ETag. The web app turns them into a `blob:` URL, which the CSP already allows.
 - `listBills` returns `thumb`, so the Bills list makes one call and no longer fetches each image.
 - `split_user_storage(user_id, bytes, scans_today, scans_day)` holds the quota counters, updated in the same batch as the bill insert or delete.
-- A daily cron deletes R2 objects with no bill row, and bills whose expense was deleted more than 30 days ago.
+- A daily cron deletes R2 objects with no bill row. A deleted expense's receipt is either deleted with it (the default checkbox) or returned to Bills as unsplit, so nothing is left linked to a deleted expense.
 
 ## Alternative rejected
 **Keep images in D1 and shard across databases.** That's more moving parts than R2, it still runs into the 2 MB row limit, and it uses up D1 capacity that expenses need.

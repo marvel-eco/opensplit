@@ -66,7 +66,7 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
-import { deleteBill, getBillImage, getExpenseReceipt, linkBill, listBills, saveBill } from "./bills.js";
+import { deleteBill, releaseExpenseReceipt, getBillImage, getExpenseReceipt, linkBill, listBills, saveBill } from "./bills.js";
 import {
   getNotificationPreferences,
   listNotifications,
@@ -1219,6 +1219,7 @@ async function routeSplits(
       const restore = url.searchParams.get("restore") === "1";
       const res = await deleteOrRestoreExpense(db, orgUuid, expenseId, restore, requestId);
       if (restore) return res;
+      if (res.ok) await releaseExpenseReceipt(db, orgUuid, expenseId, url.searchParams.get("receipt") === "delete");
       return afterOk(res, (d) => notifyExpense(db, orgUuid, "expense_deleted", d.expense, actor, actorDisplayName));
     }
     return methodNotAllowed(requestId);

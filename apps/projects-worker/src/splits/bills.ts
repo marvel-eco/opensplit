@@ -240,3 +240,21 @@ export async function getExpenseReceipt(
     requestId,
   );
 }
+
+/**
+ * After an expense is deleted, its receipt either goes back to the saver's
+ * Bills as unsplit (the default) or is deleted with it (?receipt=delete).
+ */
+export async function releaseExpenseReceipt(db: D1Database, orgUuid: string, expenseId: string, remove: boolean): Promise<void> {
+  if (remove) {
+    await db.prepare(`DELETE FROM split_bills WHERE expense_org_id = ? AND expense_id = ?`).bind(orgUuid, expenseId).run();
+    return;
+  }
+  await db
+    .prepare(
+      `UPDATE split_bills SET status = 'pending', expense_id = NULL, expense_org_id = NULL, used_at = NULL
+       WHERE expense_org_id = ? AND expense_id = ?`,
+    )
+    .bind(orgUuid, expenseId)
+    .run();
+}
