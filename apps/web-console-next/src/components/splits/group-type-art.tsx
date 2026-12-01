@@ -112,7 +112,19 @@ const SCENES: Record<SplitGroupType, () => React.ReactElement> = {
   other: Other,
 };
 
-export function GroupTypeArt({ type, size, playing }: { type: SplitGroupType; size: number; playing: boolean }) {
+export function GroupTypeArt({
+  type,
+  size,
+  playing = false,
+  radius,
+}: {
+  type: SplitGroupType;
+  size: number;
+  playing?: boolean;
+  /** Corner radius in px; defaults to the app's rounded-square tile. */
+  radius?: number;
+}) {
+  const rx = radius === undefined ? 14 : (radius * 48) / size;
   const Scene = SCENES[type] ?? Other;
   const clip = React.useId().replace(/:/g, "");
   return (
@@ -125,7 +137,7 @@ export function GroupTypeArt({ type, size, playing }: { type: SplitGroupType; si
     >
       <style>{CSS}</style>
       <clipPath id={clip}>
-        <rect width="48" height="48" rx="14" />
+        <rect width="48" height="48" rx={rx} />
       </clipPath>
       <g clipPath={`url(#${clip})`}>
         <Scene />

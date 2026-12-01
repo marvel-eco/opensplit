@@ -77,6 +77,7 @@ import {
 import { AddExpenseSheet, type ParticipantOption } from "./add-expense-sheet";
 import { SettleUpSheet, type SettleUpPrefill } from "./settle-up-sheet";
 import { CreateGroupSheet } from "./create-group-sheet";
+import { GroupTypeArt } from "./group-type-art";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
@@ -1969,7 +1970,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-4 py-3 max-md:hidden">
               <div className="flex min-w-0 items-center gap-3">
                 {activeTab === "group" && selectedGroup && (
-                  <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={48} />
+                  <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={48} rounded={12} playing />
                 )}
                 {activeTab === "friend" && selectedFriend && (
                   <Avatar name={selectedFriend.displayName} color={selectedFriend.avatarColor} size={48} />
@@ -4240,26 +4241,15 @@ function GroupAvatar({
   type,
   size,
   rounded = 4,
-  seed,
+  playing = false,
 }: {
   type: SplitGroup["type"];
   size: number;
   rounded?: number;
   seed?: string;
+  playing?: boolean;
 }) {
-  const meta = GROUP_TYPE_META[type] ?? GROUP_TYPE_META.other;
-  const color = groupColor(seed ?? type);
-  return (
-    <span
-      className="relative flex shrink-0 items-center justify-center overflow-hidden text-white shadow-sm"
-      style={{ width: size, height: size, borderRadius: rounded }}
-    >
-      <PatternCover seed={seed ?? type} color={color} className="absolute inset-0" />
-      <span className="relative" style={{ fontSize: size * 0.42 }} aria-hidden>
-        {meta.emoji}
-      </span>
-    </span>
-  );
+  return <GroupTypeArt type={type} size={size} radius={rounded} playing={playing} />;
 }
 
 function DashPerson({

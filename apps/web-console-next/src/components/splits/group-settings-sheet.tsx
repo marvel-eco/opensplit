@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarClock, Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
@@ -10,11 +11,11 @@ import { SwAvatar } from "./sw-ui";
 import { NotJoinedPill } from "./not-joined-pill";
 import { ROUND_BTN, SwitchKnob } from "./kit";
 
-const TYPES: Array<{ id: SplitGroupType; emoji: string; label: string }> = [
-  { id: "trip", emoji: "✈️", label: "Trip" },
-  { id: "home", emoji: "🏠", label: "Home" },
-  { id: "couple", emoji: "💛", label: "Couple" },
-  { id: "other", emoji: "📋", label: "Other" },
+const TYPES: Array<{ id: SplitGroupType; label: string }> = [
+  { id: "trip", label: "Trip" },
+  { id: "home", label: "Home" },
+  { id: "couple", label: "Couple" },
+  { id: "other", label: "Other" },
 ];
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -96,7 +97,6 @@ export function GroupSettingsSheet({
     }
   };
 
-  const emoji = TYPES.find((t) => t.id === type)?.emoji ?? "📋";
   const members = group?.members ?? [];
   const placeholders = members.filter((m) => m.userId.startsWith("frn_"));
 
@@ -138,10 +138,10 @@ export function GroupSettingsSheet({
                 initial={{ scale: 0.7, rotate: -10 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", stiffness: 420, damping: 18 }}
-                className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-[40px]"
+                className="flex"
                 aria-hidden
               >
-                {emoji}
+                <GroupTypeArt type={type} size={80} playing />
               </motion.span>
               <input
                 value={name}
@@ -169,7 +169,7 @@ export function GroupSettingsSheet({
                       on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
-                    <span className="text-[24px]">{t.emoji}</span>
+                    <GroupTypeArt type={t.id} size={40} playing={on} />
                     {t.label}
                   </button>
                 );
