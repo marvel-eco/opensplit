@@ -54,6 +54,9 @@ spec:
     GITHUB_OAUTH_CLIENT_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/GITHUB_OAUTH_CLIENT_SECRET"
     GOOGLE_OAUTH_CLIENT_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/GOOGLE_OAUTH_CLIENT_SECRET"
     OAUTH_STATE_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/OAUTH_STATE_SECRET"
+    # HB-2: Sign in with SplitEco (OIDC provider) — partner client list and id-token signing key.
+    OAUTH_PARTNER_CLIENTS: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/OAUTH_PARTNER_CLIENTS"
+    OAUTH_ID_TOKEN_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/OAUTH_ID_TOKEN_KEY"
 
   subscribe:
     environments:
@@ -95,7 +98,7 @@ spec:
 
     # Runtime worker secrets, pushed by the secrets-live step from the
     # values orun resolves for the optionalSecretEnv references below.
-    runtimeSecrets: "GITHUB_OAUTH_CLIENT_SECRET,GOOGLE_OAUTH_CLIENT_SECRET,OAUTH_STATE_SECRET"
+    runtimeSecrets: "GITHUB_OAUTH_CLIENT_SECRET,GOOGLE_OAUTH_CLIENT_SECRET,OAUTH_STATE_SECRET,OAUTH_PARTNER_CLIENTS,OAUTH_ID_TOKEN_KEY"
     turboFilter: "@saas/identity-worker"
     wranglerConfig: wrangler.jsonc
     wranglerTemplate: wrangler.template.jsonc

@@ -5,6 +5,7 @@ import { resolveRequestId, notFound } from "./http";
 import { handlePreflight, applyCorsHeaders } from "./cors";
 import { REALTIME_PATH, handleRealtime } from "./realtime";
 import { isAuthRoute, handleAuthRoute } from "./auth-facade";
+import { isOidcRoute, handleOidcRoute } from "./oidc-facade";
 import { isOrgRoute, handleOrgRoute } from "./org-facade";
 import { isProjectRoute, handleProjectRoute } from "./project-facade";
 import { isAuditRoute, handleAuditRoute } from "./audit-facade";
@@ -48,7 +49,10 @@ export default {
     // resolved and held to its own scopes before the facade's idempotency
     // replay can answer from a stored response.
     let delegatedRefusal: Response | null = null;
-    if (url.pathname !== "/health" && hasDelegatedBearer(request)) {
+    // HB-2: a partner app's access token IS a delegated token, and it reads
+    // /oauth/userinfo with it; identity-worker checks it there. The OIDC
+    // routes carry no other bearer and reach no other worker.
+    if (url.pathname !== "/health" && !isOidcRoute(url.pathname) && hasDelegatedBearer(request)) {
       if (!isDelegationRoute(request.method, url.pathname)) {
         delegatedRefusal = scopeRefused(requestId);
       } else {
@@ -67,6 +71,8 @@ export default {
       // reads as "not found" to the single-user surface. Flip SOLO_MODE off and
       // this branch is dead, restoring the full baseline. (See ./solo-mode.ts.)
       response = notFound(requestId, url.pathname);
+    } else if (isOidcRoute(url.pathname)) {
+      response = await handleOidcRoute(request, env, requestId, url.pathname);
     } else if (isAuthRoute(url.pathname)) {
       response = await handleAuthRoute(request, env, requestId, url.pathname);
     } else if (isAuditRoute(url.pathname)) {

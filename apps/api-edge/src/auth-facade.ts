@@ -23,6 +23,9 @@ const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {
   // Delegated tokens for assistants: a signed-in session only. The edge
   // refuses a delegated token on every /v1/auth/ route (index.ts).
   "/v1/auth/delegations": new Set(["GET", "POST"]),
+  // HB-2: the console's consent screen for "Sign in with SplitEco" — read the
+  // signed request (GET ?request=…), then approve or deny it (POST).
+  "/v1/auth/oauth/consent": new Set(["GET", "POST"]),
 };
 
 // DELETE /v1/auth/delegations/{dlg}: revoke one. PATCH: change what it may
