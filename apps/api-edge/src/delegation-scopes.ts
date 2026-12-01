@@ -20,10 +20,15 @@ import { errorResponse } from "./http";
 // included), organization create/edit/delete, members, invitations, API keys,
 // billing, config, webhooks, integrations, notifications, metering, audit,
 // projects, and in the splits API: settlements (recording, deleting or
-// restoring a payment), payment-handle writes, group create/edit/delete,
-// group and friend membership changes, invite preview/join/claim, recurring
+// restoring a payment), payment-handle writes, group delete (archive), friend
+// changes, invite preview/join/claim, personal invites, invite codes, recurring
 // expense writes, the Splitwise import and the export, and the inbox
 // (notifications, notification preferences, reminders).
+//
+// Group create/edit and group membership changes, scanning and saving a
+// bill are `splits.apps` only (HB-4): a partner app's scope, which the
+// assistant flow cannot grant. PATCH /groups/{id} edits name, type, icon,
+// currency and simplify-debts; it cannot archive (that is DELETE, refused).
 //
 // Paths are matched whole (anchored). An id segment is one path segment.
 
@@ -87,6 +92,21 @@ export const DELEGATION_ALLOWLIST: readonly AllowEntry[] = [
     methods: ["POST"],
     pattern: splits(`/settlements/${ID}/comments`),
   },
+
+  // splits.apps — partner apps (HB-4, spliteco-hub design §4–§5).
+  { name: "splits.groups.create", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/groups") },
+  { name: "splits.group.edit", scopes: ["splits.apps"], methods: ["PATCH"], pattern: splits(`/groups/${ID}`) },
+  { name: "splits.group.members.add", scopes: ["splits.apps"], methods: ["POST"], pattern: splits(`/groups/${ID}/members`) },
+  {
+    name: "splits.group.member.remove",
+    scopes: ["splits.apps"],
+    methods: ["DELETE"],
+    pattern: splits(`/groups/${ID}/members/${ID}`),
+  },
+  // Scans count against the person (actor.subjectId) exactly as in the app.
+  { name: "splits.scan", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/scan") },
+  // Saving a scanned bill with its photo; counts against the person's receipt storage.
+  { name: "splits.bills.save", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/bills") },
 ];
 
 function entryFor(method: string, pathname: string): AllowEntry | null {

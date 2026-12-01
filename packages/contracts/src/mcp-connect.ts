@@ -20,11 +20,11 @@
 // `{ data, meta }` and `{ error: { code, message, details } }`, codes from
 // errors.ts. A delegated token can never complete a connection or disconnect.
 
-import { DELEGATION_SCOPES, type DelegationScope } from "./delegations.js";
+import { ASSISTANT_DELEGATION_SCOPES } from "./delegations.js";
 
-/** What a person can let an assistant do: the delegation scopes. api-edge enforces each one. */
-export const ASSISTANT_SCOPES = DELEGATION_SCOPES;
-export type AssistantScope = DelegationScope;
+/** What a person can let an assistant do: the delegation scopes, less the partner-only ones. api-edge enforces each one. */
+export const ASSISTANT_SCOPES = ASSISTANT_DELEGATION_SCOPES;
+export type AssistantScope = (typeof ASSISTANT_SCOPES)[number];
 
 /** The consent page's switches start on for reading only; adding and editing is the person's choice. */
 export const ASSISTANT_DEFAULT_SCOPES: readonly AssistantScope[] = ["splits.read"];

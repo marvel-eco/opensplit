@@ -16,6 +16,8 @@ import {
   DELEGATION_SCOPES,
   DELEGATION_TTL_DAYS,
   isDelegationScope,
+  isPartnerOnlyScope,
+  PARTNER_ONLY_SCOPES,
   type Delegation,
   type DelegationActor,
   type DelegationScope,
@@ -91,6 +93,10 @@ export function parseCreateDelegation(
     fields.scopes = ["Must be a non-empty array of scopes"];
   } else if (!b.scopes.every(isDelegationScope)) {
     fields.scopes = [`Every scope must be one of ${DELEGATION_SCOPES.join(", ")}`];
+  } else if (b.scopes.some(isPartnerOnlyScope)) {
+    // HB-4: splits.apps is granted only through Sign in with SplitEco to a
+    // partner client whose config allows it, never to an assistant.
+    fields.scopes = [`${PARTNER_ONLY_SCOPES.join(", ")} is for partner apps only`];
   } else {
     scopes = canonicalScopes(b.scopes);
   }

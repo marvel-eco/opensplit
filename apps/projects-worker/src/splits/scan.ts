@@ -443,6 +443,8 @@ export async function handleScan(
     });
   }
 
+  // Keyed by the person: a partner app's splits.apps token (HB-4) resolves to
+  // the same subjectId, so its scans share this limit with the app's.
   if (!takeScan(actor.subjectId, Date.now())) {
     return errorResponse("rate_limited", `That's ${SPLIT_SCAN_HOURLY_LIMIT} scans this hour: try again later`, 429, requestId);
   }

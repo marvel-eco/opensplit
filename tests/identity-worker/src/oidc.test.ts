@@ -5,6 +5,7 @@
 import type { SqlExecutor } from "@saas/db/d1";
 import type { Env } from "../../../apps/identity-worker/src/env";
 import {
+  grantableScopes,
   handleOidcAuthorize,
   handleOidcConsentDecision,
   handleOidcConsentView,
@@ -220,6 +221,16 @@ describe("authorize", () => {
     expect(loc.origin + loc.pathname).toBe(REDIRECT);
     expect(loc.searchParams.get("error")).toBe(error);
     expect(loc.searchParams.get("state")).toBe("st-123");
+  });
+});
+
+describe("splits.apps (HB-4)", () => {
+  const base = { secretHash: null, name: "X", iconUrl: null, redirectUris: ["https://x.test/cb"] };
+  it("is granted only to a partner client whose config allows it", () => {
+    const allowed = { ...base, clientId: "cookpool", allowedScopes: ["splits.read", "splits.write", "splits.apps"] };
+    const notAllowed = { ...base, clientId: "tripeco", allowedScopes: ["splits.read", "splits.write"] };
+    expect(grantableScopes("openid splits.read splits.apps", allowed)).toEqual(["openid", "splits.read", "splits.apps"]);
+    expect(grantableScopes("openid splits.read splits.apps", notAllowed)).toEqual(["openid", "splits.read"]);
   });
 });
 
