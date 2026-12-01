@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import type { SplitExpense } from "@saas/contracts/splits";
+import { ChevronRight, User } from "lucide-react";
+import type { SplitExpense, SplitGroup } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { AreaChart, Segmented, type AreaPoint } from "./charts/area-chart";
@@ -69,8 +70,11 @@ export function HomeInsights({
   onFriend,
   onExpense,
   primaryCurrency = "INR",
+  personalGroupId = null,
 }: {
   primaryCurrency?: string;
+  /** Your Personal space; its spending can be left out of the curve. */
+  personalGroupId?: string | null;
   me: string;
   balances: Money[];
   expenses: SplitExpense[];
@@ -78,7 +82,11 @@ export function HomeInsights({
   onFriend: (userId: string) => void;
   onExpense: (e: SplitExpense) => void;
 }) {
-  const live = expenses.filter((e) => !e.deletedAt);
+  const [withPersonal, setWithPersonal] = useStoredFlag("opensplit.curveIncludesPersonal", true);
+  const isPersonal = (e: SplitExpense) =>
+    (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((x) => x.userId === me));
+  const hasPersonal = expenses.some((e) => !e.deletedAt && isPersonal(e));
+  const live = expenses.filter((e) => !e.deletedAt && (withPersonal || !isPersonal(e)));
   const mine = live.filter((e) => e.shares.some((x) => x.userId === me && x.owedCents > 0));
   const shareOf = (e: SplitExpense) => e.shares.find((x) => x.userId === me)?.owedCents ?? 0;
 
@@ -187,7 +195,7 @@ export function HomeInsights({
       </motion.div>
 
       {/* Spending curve */}
-      {mine.length > 0 && (
+      {(mine.length > 0 || hasPersonal) && (
         <div className="px-5 pt-6">
           <div className="flex items-baseline justify-between">
             <p className="text-[13px] text-[var(--sw-muted)]">{series.unit === "day" ? (picked === null ? "Your share, last 30 days" : `Your share, ${series.points[0]?.title} – ${monthName}`) : `Your share in ${monthName}`}</p>
@@ -208,8 +216,22 @@ export function HomeInsights({
             format={(v) => formatCents(v, currency)}
             animate={!still}
           />
-          <div className="mt-3 flex items-center justify-between">
+          <div className="mt-3">
             <Segmented options={RANGES} value={range} onChange={setRange} />
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            {hasPersonal ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={withPersonal}
+                onClick={() => setWithPersonal(!withPersonal)}
+                className="flex items-center gap-1.5 text-[13px] text-[var(--sw-muted)]"
+              >
+                <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-teal)] bg-[var(--sw-teal)]" : "border-[var(--sw-line-strong)]")} />
+                Include Personal
+              </button>
+            ) : <span />}
             {series.compare.length > 0 && <span className="flex items-center gap-1.5 text-[13px] text-[var(--sw-muted)]">
               <svg width="16" height="2" aria-hidden><line x1="0" x2="16" y1="1" y2="1" stroke="currentColor" strokeDasharray="3 3" /></svg>
               previous
@@ -300,4 +322,62 @@ export function buildSeries(
     compare: range === "All" ? [] : vals.slice(0, n),
     buckets: cur.map((d) => { const k = ym(d); return { has: (iso) => iso.slice(0, 7) === k }; }),
   };
+}
+
+/** A per-device on/off preference; storage may be blocked, so it falls back to the default. */
+function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boolean) => void] {
+  const [v, setV] = React.useState(fallback);
+  React.useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw !== null) setV(raw === "1");
+    } catch {
+      // storage blocked
+    }
+  }, [key]);
+  const set = (next: boolean) => {
+    setV(next);
+    try {
+      window.localStorage.setItem(key, next ? "1" : "0");
+    } catch {
+      // storage blocked
+    }
+  };
+  return [v, set];
+}
+
+/** Home's flat entry to Personal: what you spent alone this month. */
+export function PersonalRow({
+  group,
+  me,
+  currency,
+  expenses,
+  onOpen,
+}: {
+  group: SplitGroup | null;
+  me: string;
+  currency: string;
+  expenses: SplitExpense[];
+  onOpen: () => void;
+}) {
+  const month = new Date().toISOString().slice(0, 7);
+  const cents = group
+    ? expenses
+        .filter((e) => e.groupId === group.id && e.currency === currency && e.expenseDate.startsWith(month))
+        .reduce((n, e) => n + (e.shares.find((x) => x.userId === me)?.owedCents ?? 0), 0)
+    : 0;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left"
+    >
+      <User className="h-5 w-5 text-[var(--sw-muted)]" />
+      <span className="flex-1 text-[15px] font-bold">Personal</span>
+      <span className="text-[15px] text-[var(--sw-muted)]">
+        {group ? `${formatCents(cents, currency)} this month` : "Track spending that's just yours"}
+      </span>
+      <ChevronRight className="h-4 w-4 text-[var(--sw-muted)]" />
+    </button>
+  );
 }

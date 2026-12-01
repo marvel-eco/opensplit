@@ -86,7 +86,7 @@ import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settin
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { HomeInsights } from "./home-insights";
+import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
@@ -619,10 +619,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   });
 
   const groups = groupsQuery.data ?? [];
+  const personalGroup = groups.find((g) => g.type === "personal") ?? null;
+  const sharedGroups = groups.filter((g) => g.type !== "personal");
   const selectedGroup: SplitGroup | null = React.useMemo(
     () => groups.find((g) => g.id === selectedGroupId) ?? null,
     [groups, selectedGroupId],
   );
+  // Inside Personal there is nobody to settle with or invite.
+  const isPersonalView = activeTab === "group" && selectedGroup?.type === "personal";
 
   const actorUserId = balancesQuery.data?.actorUserId ?? profileQuery.data?.id ?? "me";
   const myEmail = profileQuery.data?.email?.trim().toLowerCase() ?? null;
@@ -736,7 +740,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     pendingId: string,
     onceArgs: { payload: CreateSplitExpenseRequest; recurring?: { cadence: RecurringCadence; nextRunDate: string } | null | undefined; billId?: string | null | undefined },
   ) => {
-    const { payload, recurring, billId } = onceArgs;
+    const { recurring, billId } = onceArgs;
+    let payload = onceArgs.payload;
     const sig = JSON.stringify(onceArgs);
     if (pendingAdds.current.has(sig)) return;
     pendingAdds.current.add(sig);
@@ -747,6 +752,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       return n;
     });
     void once("addExpense", onceArgs, async (idempotencyKey) => {
+      // Spending with nobody else goes to your Personal space, never a balance.
+      if (!payload.groupId && payload.participants.every((p) => p.userId === actorUserId)) {
+        const pg = await client.splits.ensurePersonal(orgId);
+        payload = { ...payload, groupId: pg.group.id };
+      }
       const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
       replaceExpense(pendingId, created.expense);
       showToast(`Added "${payload.description}"`);
@@ -1144,6 +1154,43 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setActiveTab(t);
     setSelectedGroupId(null);
     setSelectedFriendId(null);
+  };
+  // Personal ↔ group: into a group splits equally with everyone there; back to
+  // Personal only when nobody else is on the expense (it would change balances).
+  const moveTargetsFor = (e: SplitExpense) => {
+    if (!personalGroup) return [];
+    if (e.groupId === personalGroup.id) return sharedGroups.map((g) => ({ id: g.id, name: g.name }));
+    const solo = [...e.shares, ...e.payers].every((x) => x.userId === actorUserId);
+    return solo ? [{ id: personalGroup.id, name: "Personal" }] : [];
+  };
+  const moveExpense = async (e: SplitExpense, groupId: string) => {
+    const target = groups.find((g) => g.id === groupId);
+    if (!target) return;
+    try {
+      const { expense } = await client.splits.updateExpense(orgId, e.id, {
+        groupId,
+        splitMethod: "equal",
+        paidByUserId: actorUserId,
+        participants: target.members.map((m) => ({ userId: m.userId })),
+      });
+      setDetailExpense(expense);
+      showToast(`Moved to ${target.type === "personal" ? "Personal" : target.name}`);
+      void invalidateAll();
+    } catch (err) {
+      showError(errText(err, "Could not move the expense."));
+    }
+  };
+
+  // Personal is made on first open, so nobody has an empty one they never asked for.
+  const openPersonal = async () => {
+    if (personalGroup) return goGroup(personalGroup.id);
+    try {
+      const { group } = await client.splits.ensurePersonal(orgId);
+      await queryClient.invalidateQueries({ queryKey: qk.splitGroups(orgId) });
+      goGroup(group.id);
+    } catch (err) {
+      showError(errText(err, "Could not open Personal."));
+    }
   };
   const goGroup = (id: string) => {
     setGroupPanel(null);
@@ -1694,11 +1741,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               <Repeat className="h-4 w-4 text-[var(--sw-muted)]" /> Recurring
             </SideLink>
 
+            <SideLink active={activeTab === "group" && !!personalGroup && selectedGroupId === personalGroup.id} onClick={() => void openPersonal()}>
+              <UserIcon className="h-4 w-4 text-[var(--sw-muted)]" /> Personal
+            </SideLink>
+
             <SideHeader label="Groups" onAdd={() => setCreateGroupOpen(true)} />
-            {groups.length === 0 ? (
+            {sharedGroups.length === 0 ? (
               <p className="px-2 py-1 text-[13px] text-[var(--sw-muted)]">You do not have any groups yet.</p>
             ) : (
-              groups.map((g) => (
+              sharedGroups.map((g) => (
                 <SideLink
                   key={g.id}
                   small
@@ -1845,13 +1896,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     );
                   })()}
                   <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button
+                    {!isPersonalView && (
+                      <button
                       type="button"
                       onClick={handleSettleUpClick}
                       className="shrink-0 rounded-full bg-[var(--sw-orange)] px-4 py-1.5 text-[15px] font-bold text-white"
                     >
                       Settle up
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEventsOpen(true)}
@@ -1886,13 +1939,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         {label}
                       </button>
                     ))}
-                    <button
+                    {!isPersonalView && (
+                      <button
                       type="button"
                       onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                       className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
                     >
                       Invite
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}
@@ -1992,13 +2047,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     );
                   })()}
                   <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button
+                    {!isPersonalView && (
+                      <button
                       type="button"
                       onClick={handleSettleUpClick}
                       className="shrink-0 rounded-full bg-[var(--sw-orange)] px-4 py-1.5 text-[15px] font-bold text-white"
                     >
                       Settle up
                     </button>
+                    )}
                     {selectedFriend.netBalances
                       .filter((b) => b.amountCents > 0)
                       .slice(0, 1)
@@ -2047,13 +2104,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   {activeTab === "group" && selectedGroup && (
                     <p className="text-[13px] text-[var(--sw-muted)]">
                       {selectedGroup.members.length} people ·{" "}
-                      <button
+                      {!isPersonalView && (
+                        <button
                         type="button"
                         onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                         className="text-[var(--sw-link)] hover:underline"
                       >
                         invite people
-                      </button>{" "}
+                      </button>
+                      )}{" "}
                       ·{" "}
                       <button
                         type="button"
@@ -2079,9 +2138,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     Events
                   </button>
                 )}
-                <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
+                {!isPersonalView && (
+                  <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
                   Settle up
                 </button>
+                )}
               </div>
             </div>
 
@@ -2091,7 +2152,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="groups" />
                 {groupsQuery.loading ? (
                   <SkeletonRows square />
-                ) : groups.length === 0 ? (
+                ) : sharedGroups.length === 0 ? (
                   <EmptyTab
                     emoji="👥"
                     title="No groups yet"
@@ -2105,8 +2166,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       (balances?.groups.find((x) => x.groupId === g.id)?.actorBalances ?? []).filter((b) => b.amountCents !== 0);
                     // Splitwise hides only groups settled up for a while (30 days here).
                     const stale = (g: SplitGroup) => Date.now() - new Date(g.updatedAt).getTime() > 30 * 864e5;
-                    const open = groups.filter((g) => withBal(g).length > 0 || !stale(g));
-                    const settled = groups.filter((g) => withBal(g).length === 0 && stale(g));
+                    const open = sharedGroups.filter((g) => withBal(g).length > 0 || !stale(g));
+                    const settled = sharedGroups.filter((g) => withBal(g).length === 0 && stale(g));
                     const byFilter = (g: SplitGroup) => {
                       const b = withBal(g)[0];
                       return listFilter === "all"
@@ -2117,7 +2178,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             ? !!b && b.amountCents < 0
                             : !!b && b.amountCents > 0;
                     };
-                    const visible = (showSettled || listFilter !== "all" ? groups : open).filter(byFilter);
+                    const visible = (showSettled || listFilter !== "all" ? sharedGroups : open).filter(byFilter);
                     return (
                       <>
                         {visible.map((g) => {
@@ -2221,6 +2282,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   </div>
                 )}
                 <HomeInsights
+                  personalGroupId={personalGroup?.id ?? null}
                   primaryCurrency={defaultCurrency ?? "INR"}
                   me={actorUserId}
                   balances={balances?.overallBalances ?? []}
@@ -2232,6 +2294,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     else goTab("all");
                     setDetailExpense(e);
                   }}
+                />
+                <PersonalRow
+                  group={personalGroup}
+                  me={actorUserId}
+                  currency={defaultCurrency ?? "INR"}
+                  expenses={everyExpenseQuery.data ?? []}
+                  onOpen={() => void openPersonal()}
                 />
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
                   <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Friends</p>
@@ -2757,6 +2826,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               history={historyQuery.data ?? []}
                               loadingComments={commentsQuery.loading}
                               onAddComment={handleAddComment}
+                              moveTargets={moveTargetsFor(exp)}
+                              onMove={(gid) => moveExpense(exp, gid)}
                               onEdit={() => {
                                 setEditingExpense(exp);
                                 setAddExpenseOpen(true);
@@ -3004,13 +3075,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 >
                   Export for Splitwise (CSV)
                 </button>
-                <button
+                {!isPersonalView && (
+                  <button
                   type="button"
                   onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                   className="mt-3 inline-flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
                 >
                   <UserPlus className="h-3.5 w-3.5" /> Invite
                 </button>
+                )}
               </>
             ) : activeTab === "friend" && selectedFriend ? (
               <>
@@ -3276,6 +3349,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             receiptImage={receiptQuery.data ?? null}
             onBack={() => setDetailExpense(null)}
             onAddComment={handleAddComment}
+            moveTargets={moveTargetsFor(detailExpense)}
+            onMove={(gid) => moveExpense(detailExpense, gid)}
             onEdit={() => {
               setEditingExpense(detailExpense);
               setAddExpenseOpen(true);
@@ -3661,7 +3736,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Add
                     </button>
                   </form>
-                  <button
+                  {!isPersonalView && (
+                    <button
                     type="button"
                     onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                     className="flex w-full items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]"
@@ -3674,6 +3750,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <span className="block text-[15px] text-[var(--sw-muted)]">Share a link, or read out the code</span>
                     </span>
                   </button>
+                  )}
                   <ul>
                     {selectedGroup.members.map((m) => {
                       const me = m.userId === actorUserId;
@@ -4871,3 +4948,4 @@ function groupColor(seed: string): string {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return GROUP_PALETTE[h % GROUP_PALETTE.length]!;
 }
+

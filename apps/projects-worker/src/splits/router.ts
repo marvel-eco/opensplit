@@ -171,6 +171,12 @@ function todayIsoDate(): string {
 }
 
 const VALID_GROUP_TYPES = new Set<SplitGroupType>(["home", "trip", "couple", "other"]);
+
+/** Each person's Personal space has a fixed id, so get-or-create can't make two. */
+export function personalGroupId(userId: string): string {
+  return `grp_personal_${userId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+}
+const isPersonalGroup = (groupId: string) => groupId.startsWith("grp_personal_");
 const VALID_CATEGORIES = new Set<SplitExpenseCategory>([
   "food",
   "transport",
@@ -356,7 +362,7 @@ function mapGroup(row: GroupRow, members: SplitGroupMember[]): SplitGroup {
     id: row.id,
     orgId: orgPublicId(row.org_id),
     name: row.name,
-    type: row.type,
+    type: isPersonalGroup(row.id) ? "personal" : row.type,
     icon: row.icon,
     defaultCurrency: row.default_currency,
     simplifyDebts: row.simplify_debts === 1,
@@ -586,7 +592,7 @@ async function resolveSharedOrg(
     const code = normalizeInviteCode(decodeURIComponent(invite[1]!));
     const row =
       (await db
-        .prepare(`SELECT org_id FROM split_groups WHERE invite_code = ? AND archived_at IS NULL`)
+        .prepare(`SELECT org_id FROM split_groups WHERE invite_code = ? AND archived_at IS NULL AND substr(id, 1, 13) <> 'grp_personal_'`)
         .bind(code)
         .first<{ org_id: string }>()) ??
       (await db.prepare(`SELECT org_id FROM split_person_invites WHERE code = ?`).bind(code).first<{ org_id: string }>());
@@ -644,7 +650,7 @@ async function findInvite(
 ): Promise<{ group: GroupRow; person: PersonInviteRow | null } | null> {
   const code = normalizeInviteCode(decodeURIComponent(inviteCode));
   const group = await db
-    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL`)
+    .prepare(`SELECT * FROM split_groups WHERE invite_code = ? AND org_id = ? AND archived_at IS NULL AND substr(id, 1, 13) <> 'grp_personal_'`)
     .bind(code, orgUuid)
     .first<GroupRow>();
   if (group) return { group, person: null };
@@ -977,6 +983,17 @@ async function routeSplits(
   }
 
   // ── Groups ─────────────────────────────────────────────────────────────
+  if (subPath === "/personal") {
+    if (request.method !== "POST") return methodNotAllowed(requestId);
+    const id = personalGroupId(actor.subjectId);
+    const found = await db.prepare(`SELECT id FROM split_groups WHERE id = ? AND org_id = ?`).bind(id, orgUuid).first();
+    if (found) return getGroup(db, orgUuid, id, requestId);
+    return createGroup(
+      new Request("https://internal/personal", { method: "POST", body: JSON.stringify({ name: "Personal", simplifyDebts: false }) }),
+      db, orgUuid, actor, actorDisplayName, actorEmail, requestId, id,
+    );
+  }
+
   if (subPath === "/groups") {
     if (request.method === "GET") {
       return listGroups(db, orgUuid, actor.subjectId, requestId);
@@ -1037,6 +1054,7 @@ async function routeSplits(
   const groupMembersMatch = subPath.match(/^\/groups\/([^/]+)\/members$/);
   if (groupMembersMatch) {
     if (request.method === "POST") {
+      if (isPersonalGroup(groupMembersMatch[1]!)) return personalOnly(requestId);
       const groupId = groupMembersMatch[1]!;
       const before = await memberIds(db, orgUuid, groupId);
       return afterOk(await addGroupMember(request, db, orgUuid, groupId, requestId), (d) =>
@@ -1069,6 +1087,7 @@ async function routeSplits(
 
   const inviteCodeMatch = subPath.match(/^\/groups\/([^/]+)\/invite-code$/);
   if (inviteCodeMatch) {
+    if (isPersonalGroup(inviteCodeMatch[1]!)) return personalOnly(requestId);
     if (request.method === "POST") {
       // A new code turns the old link off.
       const res = await db
@@ -1395,8 +1414,10 @@ async function createGroup(
     return validationError(requestId, { name: ["Group name must be 1 to 100 characters"] });
   }
 
-  const type: SplitGroupType =
-    body.type && VALID_GROUP_TYPES.has(body.type) ? body.type : "other";
+  // Personal is stored as "other" (the column is CHECKed); its fixed id marks it.
+  const type: SplitGroupType = presetGroupId && isPersonalGroup(presetGroupId)
+    ? "other"
+    : body.type && VALID_GROUP_TYPES.has(body.type) ? body.type : "other";
   const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 32) : type;
   const defaultCurrency = normalizeCurrency(body.defaultCurrency, "USD");
   const simplifyDebts = body.simplifyDebts === false ? 0 : 1;
@@ -1498,7 +1519,7 @@ async function createGroup(
     id: groupId,
     orgId: orgPublicId(orgUuid),
     name: body.name.trim(),
-    type,
+    type: isPersonalGroup(groupId) ? "personal" : type,
     icon,
     defaultCurrency,
     simplifyDebts: simplifyDebts === 1,
@@ -1940,7 +1961,22 @@ async function updateExpense(
   const notes = body.notes !== undefined ? body.notes : existing.notes;
   const receiptUrl = body.receiptUrl !== undefined ? body.receiptUrl : existing.receipt_url;
   let eventId = existing.event_id ?? null;
-  if (body.eventId !== undefined) {
+  let groupId = existing.group_id;
+  if (typeof body.groupId === "string" && body.groupId !== existing.group_id) {
+    const target = await memberIds(db, orgUuid, body.groupId);
+    if (!target.has(actor.subjectId)) return errorResponse("not_found", "Group not found", 404, requestId);
+    const [cur] = await hydrateExpenses(db, [existing]);
+    const people = [
+      ...(body.participants ?? cur!.shares).map((p) => p.userId),
+      ...(body.payers ?? cur!.payers).map((p) => p.userId),
+      body.paidByUserId ?? existing.paid_by_user_id,
+    ];
+    if (people.some((u) => !target.has(u))) {
+      return validationError(requestId, { groupId: ["Everyone on the expense must be in that group"] });
+    }
+    groupId = body.groupId;
+    eventId = null;
+  } else if (body.eventId !== undefined) {
     const eventCheck = await resolveEventId(db, orgUuid, existing.group_id, body.eventId);
     if (!eventCheck.ok) return validationError(requestId, { eventId: [eventCheck.message] });
     eventId = eventCheck.eventId ?? null;
@@ -2007,7 +2043,7 @@ async function updateExpense(
       .prepare(
         `UPDATE split_expenses
          SET description = ?, category = ?, currency = ?, amount_cents = ?, split_method = ?,
-             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, updated_at = ?
+             paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, group_id = ?, updated_at = ?
          WHERE id = ? AND org_id = ?`,
       )
       .bind(
@@ -2021,6 +2057,7 @@ async function updateExpense(
         notes,
         receiptUrl,
         eventId,
+        groupId,
         now,
         expenseId,
         orgUuid,
@@ -2049,6 +2086,10 @@ async function updateExpense(
     }
   }
   return getExpense(db, orgUuid, expenseId, requestId);
+}
+
+function personalOnly(requestId: string): Response {
+  return errorResponse("personal_group", "Personal is just for you; it can't have other members", 409, requestId);
 }
 
 /** Field-level differences between two versions of an expense. */
@@ -2400,7 +2441,7 @@ async function getOrgBalances(
     return {
       groupId: g.id,
       name: g.name,
-      type: g.type,
+      type: isPersonalGroup(g.id) ? "personal" : g.type,
       icon: g.icon,
       defaultCurrency: g.default_currency,
       memberCount: memberCountByGroup.get(g.id) ?? 0,
