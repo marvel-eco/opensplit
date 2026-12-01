@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, Heart, House, LayoutGrid, Plane, Plus, Search, Share2, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import { GroupTypeArt } from "./group-type-art";
 import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
 import { SwAvatar } from "./sw-ui";
 import { NotJoinedPill } from "./not-joined-pill";
@@ -31,64 +32,13 @@ interface CreateGroupSheetProps {
   onInvitePerson?: (groupId: string, userId: string, name: string) => Promise<void>;
 }
 
-// Bright tile + white line icon; the picked type's icon plays a short move.
-const TYPES: Array<{
-  id: SplitGroupType;
-  icon: LucideIcon;
-  label: string;
-  bg: string;
-  play: { animate: Record<string, number[]>; transition: Record<string, unknown> };
-}> = [
-  {
-    id: "trip",
-    icon: Plane,
-    label: "Trip",
-    bg: "linear-gradient(135deg,#38bdf8,#6366f1)",
-    play: { animate: { x: [0, 10, -10, 0], y: [0, -8, 8, 0], opacity: [1, 0, 0, 1] }, transition: { duration: 0.7, times: [0, 0.45, 0.55, 1] } },
-  },
-  {
-    id: "home",
-    icon: House,
-    label: "Home",
-    bg: "linear-gradient(135deg,#34d399,#0d9488)",
-    play: { animate: { y: [0, -6, 0, -2, 0], scaleY: [1, 1.08, 0.92, 1.02, 1] }, transition: { duration: 0.6 } },
-  },
-  {
-    id: "couple",
-    icon: Heart,
-    label: "Couple",
-    bg: "linear-gradient(135deg,#fb7185,#e11d48)",
-    play: { animate: { scale: [1, 1.3, 1, 1.18, 1] }, transition: { duration: 0.7 } },
-  },
-  {
-    id: "other",
-    icon: LayoutGrid,
-    label: "Other",
-    bg: "linear-gradient(135deg,#fbbf24,#f97316)",
-    play: { animate: { rotate: [0, 90], scale: [1, 0.85, 1] }, transition: { duration: 0.5 } },
-  },
+const TYPES: Array<{ id: SplitGroupType; label: string }> = [
+  { id: "trip", label: "Trip" },
+  { id: "home", label: "Home" },
+  { id: "couple", label: "Couple" },
+  { id: "other", label: "Other" },
 ];
 
-/** A type's tile; the icon replays its move whenever `playKey` changes. */
-function TypeTile({ t, size, playKey }: { t: (typeof TYPES)[number]; size: number; playKey?: string | number | undefined }) {
-  const Icon = t.icon;
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center overflow-hidden text-white"
-      style={{ width: size, height: size, background: t.bg, borderRadius: Math.round(size * 0.3) }}
-      aria-hidden
-    >
-      <motion.span
-        key={playKey}
-        {...(playKey === undefined ? {} : { animate: t.play.animate })}
-        transition={t.play.transition}
-        className="flex"
-      >
-        <Icon style={{ width: size * 0.52, height: size * 0.52 }} strokeWidth={2} />
-      </motion.span>
-    </span>
-  );
-}
 
 const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
@@ -154,7 +104,6 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
     });
 
   const ready = name.trim().length > 0 && !saving;
-  const typeMeta = TYPES.find((t) => t.id === type)!;
 
   const addNewPerson = (displayName: string) => {
     keyRef.current += 1;
@@ -243,7 +192,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 transition={{ type: "spring", stiffness: 420, damping: 18 }}
                 className="flex shrink-0"
               >
-                <TypeTile t={typeMeta} size={56} playKey={type} />
+                <GroupTypeArt type={type} size={56} playing />
               </motion.span>
               <input
                 ref={nameRef}
@@ -271,7 +220,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                       on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
-                    <TypeTile t={t} size={36} playKey={on ? `on-${t.id}` : undefined} />
+                    <GroupTypeArt type={t.id} size={40} playing={on} />
                     {t.label}
                   </button>
                 );
