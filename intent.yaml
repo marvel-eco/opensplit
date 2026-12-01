@@ -132,7 +132,7 @@ environments:
     policies:
       requireApproval: "false"
     env:
-      BASE_DOMAIN: opensplit.app
+      BASE_DOMAIN: spliteco.app
 
   stage:
     description: The fleet, the API edge and the console, deployed on every merge to main before prod.
@@ -151,11 +151,11 @@ environments:
         namespacePrefix: stg-
         owner: sourceplane
         repo: opensplit
-        CONSOLE_CUSTOM_DOMAIN: stage.opensplit.app
+        CONSOLE_CUSTOM_DOMAIN: stage.spliteco.app
     policies:
       requireApproval: "false"
     env:
-      BASE_DOMAIN: opensplit.app
+      BASE_DOMAIN: spliteco.app
 
   prod:
     description: Where customers are. Deploys after stage converges on the same commit.
@@ -177,11 +177,11 @@ environments:
         namespacePrefix: prod-
         owner: sourceplane
         repo: opensplit
-        CONSOLE_CUSTOM_DOMAIN: prod.opensplit.app
+        CONSOLE_CUSTOM_DOMAIN: spliteco.app
     policies:
       requireApproval: "false"
     env:
-      BASE_DOMAIN: opensplit.app
+      BASE_DOMAIN: spliteco.app
 
 # Repo-level catalog entity: front page + role-tagged docs (rendered in
 # the workspace Docs library, pinned to the commit by `orun plan`).

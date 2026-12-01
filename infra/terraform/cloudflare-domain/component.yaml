@@ -28,14 +28,14 @@ spec:
     stackName: cloudflare-domain
     terraformDir: terraform
     terraformVersion: "1.15.3"
-    baseDomain: opensplit.app
+    baseDomain: spliteco.app
     zoneMode: existing
     workerNamePrefix: opensplit-web-console-next
     # NOTE: `CONSOLE_CUSTOM_DOMAIN` is intentionally NOT declared here.
     # It is supplied per-environment via
     # `environments.{dev,stage,prod}.parameterDefaults.terraform.CONSOLE_CUSTOM_DOMAIN`
-    # in `intent.yaml` (dev: "", stage: stage.opensplit.app,
-    # prod: prod.opensplit.app) and surfaced to Terraform as
+    # in `intent.yaml` (dev: "", stage: stage.spliteco.app,
+    # prod: spliteco.app) and surfaced to Terraform as
     # `TF_VAR_CONSOLE_CUSTOM_DOMAIN` by the generic `.parameters` →
     # `TF_VAR_<key>` loop in the cloudflare-domain-validate job template.
     # Declaring a default here would shadow the parameterDefault override

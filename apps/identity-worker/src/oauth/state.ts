@@ -82,6 +82,7 @@ export async function verifyState(
   state: string,
   secret: string,
   nowMs: number,
+  opts?: { allowExpired?: boolean },
 ): Promise<OAuthStatePayload | null> {
   const dot = state.indexOf(".");
   if (dot < 1) return null;
@@ -105,7 +106,7 @@ export async function verifyState(
     return null;
   }
   if (c !== undefined && typeof c !== "string") return null;
-  if (exp <= nowMs) return null;
+  if (exp <= nowMs && !opts?.allowExpired) return null;
 
   return typeof c === "string" ? { n, p, r, exp, c } : { n, p, r, exp };
 }

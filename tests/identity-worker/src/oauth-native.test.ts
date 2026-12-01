@@ -74,7 +74,7 @@ async function nativeSignIn(db: SqlExecutor): Promise<{ location: string; code: 
     ENV,
     "req_s",
   );
-  const nonce = /sp_oauth_state=([0-9a-f]+)/.exec(start.headers.get("set-cookie")!)![1]!;
+  const nonce = /sp_oauth_state_[0-9a-f]+=([0-9a-f]+)/.exec(start.headers.get("set-cookie")!)![1]!;
   const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
   const cb = new URL("http://localhost:8787/v1/auth/oauth/github/callback");
   cb.searchParams.set("code", "abc");
@@ -153,7 +153,7 @@ describe("native sign-in (MB-3)", () => {
       ENV,
       "req_s",
     );
-    const nonce = /sp_oauth_state=([0-9a-f]+)/.exec(start.headers.get("set-cookie")!)![1]!;
+    const nonce = /sp_oauth_state_[0-9a-f]+=([0-9a-f]+)/.exec(start.headers.get("set-cookie")!)![1]!;
     const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
     const cb = new URL("http://localhost:8787/v1/auth/oauth/github/callback");
     cb.searchParams.set("error", "access_denied");
