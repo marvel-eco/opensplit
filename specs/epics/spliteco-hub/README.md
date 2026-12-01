@@ -1,11 +1,12 @@
 # SplitEco as the hub
 
 **SplitEco is the main app; Cookpool and later sister apps plug into it.
-People sign in to a partner app with their SplitEco account. The partner reads
-and manages their real SplitEco groups through a scoped API, posts expenses
-tagged with its own name, and hears about changes through webhooks. SplitEco
-stays app-neutral: there is no "Cookpool group" and no locked expense. A group
-is a group, and an expense a partner posted is edited like any other.**
+People sign in to a partner app with their SplitEco account. The partner
+manages their real SplitEco groups through a scoped API, scans bills with
+SplitEco's AI, and keeps its costs as open itemized splits that stay editable
+while people use things. Every notification and reminder comes from SplitEco;
+the partner sends none. SplitEco stays app-neutral: no "Cookpool group", no
+locked expense.**
 
 ## Status
 
@@ -14,7 +15,7 @@ is a group, and an expense a partner posted is edited like any other.**
 | State | Backlog: spec under review |
 | Key | `HB` |
 | First partner | Cookpool (its own epic follows this one) |
-| Estimate | About 2–3 weeks, one task and one PR per milestone (HB1 has two) |
+| Estimate | About 2 weeks, one task and one PR per milestone (HB1 has two) |
 
 ## Read in this order
 1. [design.md](design.md): the model, the decisions and the rejected alternatives
@@ -27,16 +28,15 @@ is a group, and an expense a partner posted is edited like any other.**
 | # | Milestone | What is true when it lands | Task |
 |---|---|---|---|
 | HB0 | Spec | This doc set is on main | HB-1 |
-| HB1 | Sign in with SplitEco | OIDC authorization code + PKCE, a client registry, a consent screen, Connected apps | HB-2, HB-3 |
-| HB2 | Groups API for apps | A new `splits.groups` scope lets an app create and rename groups and add and remove members | HB-4 |
-| HB3 | Tagged expenses | `source` and `sourceRef` on expenses; `?source=` filter; no change to how SplitEco shows them | HB-5 |
-| HB4 | Change events | Signed webhooks to the client for groups it has touched | HB-6 |
-| HB5 | Partner guide | docs/partner-apps.md, Cookpool's stage client registered, smoke script green | HB-7 |
+| HB1 | Sign in with SplitEco | OIDC code + PKCE, clients in config, a consent screen, Connected apps | HB-2, HB-3 |
+| HB2 | Groups and AI for apps | A `splits.apps` scope: group and member management plus bill scanning | HB-4 |
+| HB3 | Open splits from apps | Apps post and update open itemized splits tagged with their name; `?source=` filter | HB-5 |
+| HB4 | Partner guide | docs/partner-apps.md, Cookpool's stage client registered, smoke script green | HB-6 |
 
 ## Decided (owner, 2026-12-02)
 - SplitEco is the main app and the only sign-in; Cookpool is a sub-app.
-- SplitEco owns groups, members, expenses, balances and settling up. Cookpool keeps only dish and item prices and links its kitchen to a SplitEco group id.
-- Groups carry no Cookpool marker. In Cookpool you import a SplitEco group or create a new one, and the new one is a plain SplitEco group.
-- Changes made in Cookpool write through to SplitEco. Expenses carry a source tag so Cookpool can list only its own.
-- Partner-posted expenses are freely editable in SplitEco.
-- No data migration: Cookpool is unreleased.
+- SplitEco owns groups, members, expenses, balances, settling up and notifications. Cookpool keeps dish and item prices and links a kitchen to a SplitEco group id.
+- Groups carry no Cookpool marker. Cookpool imports a SplitEco group or creates a plain new one.
+- Cookpool's costs are open splits in SplitEco, updated as people use things, and freely editable in SplitEco.
+- Cookpool uses SplitEco's AI through the API; it has no AI key of its own.
+- Nobody uses SplitEco yet, so there is no backfill or compatibility work; stage and prod data can be wiped.

@@ -3,85 +3,89 @@
 ## The model
 
 ```
- Cookpool (partner app)                       SplitEco
- ─────────────────────                        ────────
- "Continue with SplitEco" ──/oauth/authorize──▶ identity-worker: session, consent
-                          ◀──code──────────────
- server ──/oauth/token (PKCE + client secret)─▶ id token + app token (sps_dlg_…)
- kitchen → splitEcoGroupId                      split_groups / members (source of truth)
- cook costed ──POST /splits/expenses {source}─▶ split_expenses (source, source_ref)
- webhook endpoint ◀──signed events─────────────  webhooks-worker delivery
+ Cookpool (partner app)                        SplitEco
+ ─────────────────────                         ────────
+ "Continue with SplitEco" ──/oauth/authorize───▶ identity-worker: session, consent
+                          ◀──code───────────────
+ server ──/oauth/token (PKCE + client secret)──▶ id token + app token (sps_dlg_…)
+ kitchen → splitEcoGroupId                       groups, members (source of truth)
+ bill photo ──POST /splits/scan────────────────▶ SplitEco's AI → items
+ cook / grocery ──open itemized split {source}─▶ split_expenses (status open, draft_state_json)
+ someone used it ──PATCH draft (claims)────────▶ same open split; SplitEco notifies people
 ```
 
 ## Decisions
 
 **§1 SplitEco is an OpenID Connect provider (authorization code + PKCE).**
 identity-worker gains `/.well-known/openid-configuration`, `/oauth/authorize`,
-`/oauth/token`, `/oauth/userinfo` and `/oauth/jwks`. The authorize step reuses
-the existing SplitEco session (Google, GitHub, Apple), so a partner never sees
-a password. The id token's `sub` is the SplitEco user id; claims are `email`,
-`email_verified`, `name` and `picture`.
-*Why:* a standard flow every partner can use with an off-the-shelf library,
-and it works in the system browser sheet the mobile app already uses (MB-3).
+`/oauth/token`, `/oauth/userinfo` and `/oauth/jwks`. Authorize reuses the
+existing SplitEco session (Google, GitHub, Apple). The id token's `sub` is the
+SplitEco user id; claims are `email`, `email_verified`, `name`, `picture`.
+*Why:* a standard flow any partner can use with a stock library, and it works
+in the system browser sheet the mobile app already uses (MB-3).
 
 **§2 The app's access token is a delegation token.** `/oauth/token` mints a
-`sps_dlg_` delegation (the assistant machinery ported from Cookpool MC-2) whose
-`clientId` is the partner's. Refresh tokens rotate through the existing
-`/v1/internal/delegations/refresh` path, so revocation, expiry and api-edge's
-scope allowlist all apply unchanged.
-*Why:* one token type and one enforcement point (`delegation-scopes.ts`)
-instead of a second, parallel auth system.
+`sps_dlg_` delegation (the assistant machinery ported from Cookpool MC-2) with
+the partner's `clientId`. Refresh rotates through the existing delegation
+refresh, so revoke, expiry and api-edge's allowlist apply unchanged.
+*Why:* one token type and one enforcement point (`delegation-scopes.ts`).
 
-**§3 A client registry, not self-registration.** A new table
-`identity_oauth_clients` (migration 360) holds client id, hashed secret, name,
-icon URL, exact redirect URIs, allowed scopes, webhook URL and a signing
-secret. Clients are added by an admin script; there is no public
-registration.
-*Why:* only sister apps we run need this; open registration is attack surface
-with no user.
+**§3 Clients live in config, not a table.** The partner list (client id,
+secret hash, name, icon, exact redirect URIs, allowed scopes) is one JSON
+secret, `OAUTH_PARTNER_CLIENTS`, on identity-worker. Only sister apps we run
+are clients; adding one is a config change.
+*Why:* no registration UI or table for a handful of first-party apps.
 
-**§4 A new scope, `splits.groups`, for partner apps only.** `splits.write`
-(assistants) keeps its current limits: no group create/edit and no membership
-changes. `splits.groups` adds `POST /groups`, `PATCH /groups/{id}`,
-`POST /groups/{id}/members` and `DELETE /groups/{id}/members/{m}`, and only
-clients whose registry row allows it may request it. Settling up stays
-session-only, as it is for assistants.
-*Why:* Cookpool must create and import groups and manage people; an AI
-assistant should not.
+**§4 One partner scope, `splits.apps`.** On top of `splits.read` and
+`splits.write`, it allows `POST /groups`, `PATCH /groups/{id}`,
+`POST /groups/{id}/members`, `DELETE /groups/{id}/members/{m}`, `POST /scan`
+and the bill-image upload. Only clients allowed it in config can request it.
+Settling up, payment handles and group delete stay session-only. Assistants
+keep `splits.write` as it is today.
+*Why:* Cookpool must manage groups and people and scan bills; an AI assistant
+should not manage people.
 
-**§5 Expenses get `source` and `source_ref`, nothing else.** Migration 370
-adds two nullable columns. `source` is set by the server from the token's
-client, never from the body; `source_ref` is the partner's own id (a Cookpool
-cook id). `GET /expenses?source=cookpool` filters on it. The SplitEco UI is
-unchanged: these expenses are shown, edited and deleted like any other (owner
-decision). `source_ref` plus the existing idempotency keys make retries safe.
-*Why:* the partner needs to find its own rows; SplitEco must not care.
+**§5 Cookpool uses SplitEco's AI.** Bill and receipt scanning goes through
+`POST /splits/scan` with the app token, metered and limited against the
+person like any scan in the app. Cookpool holds no `ANTHROPIC_API_KEY`.
+*Why:* one AI bill, one set of limits, one prompt to improve.
 
-**§6 Change events go only to clients that touched a group.** When an app
-token creates, imports (reads) or posts into a group, a hidden row in
-`identity_oauth_client_groups` subscribes that client to the group. Events
-`group.updated`, `group.archived`, `member.added`, `member.removed`,
-`expense.updated` and `expense.deleted` (the last two only for that client's
-`source`) go through webhooks-worker's existing delivery, retries and signing.
-The row is never shown in SplitEco.
-*Why:* the partner stays fresh without polling, and SplitEco still shows no
-app marker (owner decision).
+**§6 Partner costs are open itemized splits.** A Cookpool cook or grocery run
+is posted as `status: "open"` with `split_method: "itemized"` and its items in
+`draftState`. As people use things, Cookpool updates the draft (item claims);
+the split stays out of balances until someone finalizes it, in either app.
+Expenses gain `source` (set by the server from the token's client, never from
+the body) and `source_ref` (the partner's id); `?source=cookpool` filters on
+them. SplitEco's UI is unchanged: these splits are edited, finalized and
+deleted like any other.
+*Why:* open splits already do exactly this (LS1), with collaborative edits and
+claim rows.
 
-**§7 Revoking is the user's.** Settings → Connected apps lists each client
-with its scopes and a Disconnect button that revokes its delegations. Leaving a
-group in SplitEco removes access to it at once, because every call is checked
-against membership.
+**§7 Notifications are SplitEco's alone.** Open-split, claim, nudge and
+settle-up notifications (push, web push, email) already go to the split's
+participants (LS3.1). A partner sends none and receives no webhooks; it reads
+fresh state through the API whenever it shows a screen.
+*Why:* one place that notifies people, and nothing to sync.
+
+**§8 No migration work beyond the schema itself.** Nobody uses SplitEco yet.
+The only schema change, `source`/`source_ref` on `split_expenses`, is one
+numbered file (D1 only changes through `infra/db-migrate`), with no backfill
+or compatibility code; stage and prod data may be wiped.
+
+**§9 Revoking is the user's.** Settings → Connected apps lists each app with
+its scopes and a Disconnect button. Leaving a group in SplitEco removes access
+to it at once, because every call is checked against membership.
 
 ## Alternatives rejected
 
-- **Cookpool as the identity provider, SplitEco as the client.** This was the
-  first plan; the owner made SplitEco the main app, so the hub must hold the
-  accounts.
-- **Mirror groups into Cookpool's database with two-way sync.** Two sources of
-  truth drift, and it needs conflict rules. Reading through the API with
-  webhooks for freshness keeps a single source.
-- **Mark groups and lock expenses as Cookpool's.** The owner rejected it:
-  SplitEco stays standalone, and partner expenses are freely editable.
-- **Reuse plain API keys for partners.** They are per-organization and
-  long-lived with no consent step; a person-scoped, revocable token is the
-  right shape.
+- **Cookpool as the identity provider.** The first plan; the owner made
+  SplitEco the main app, so the hub holds the accounts.
+- **Mirror groups into Cookpool with two-way sync, or webhooks.** Two copies
+  drift; reading through the API needs no sync, and notifications already
+  come from SplitEco.
+- **Mark groups and lock expenses as Cookpool's.** Owner rejected: SplitEco
+  stays standalone and partner splits are freely editable.
+- **Cookpool keeps its own AI key.** Two bills, two sets of limits; the owner
+  wants Cookpool on SplitEco's AI.
+- **A client registry table with an admin UI.** Overkill for first-party apps;
+  config is enough until there are outside partners.

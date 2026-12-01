@@ -7,5 +7,5 @@ spec:
     - tasks/HB-*.TaskContract.yaml
   doneWhen:
     - specs/epics/spliteco-hub has epic.yaml, README, design, plan, risks and status
-    - tasks/HB-1..HB-7 contracts exist
+    - tasks/HB-1..HB-6 contracts exist
   gates: []

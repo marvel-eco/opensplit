@@ -4,8 +4,8 @@ metadata:
   name: spliteco-hub
   key: HB
 spec:
-  title: "SplitEco as the hub: one sign-in and one set of groups for partner apps"
-  summary: "SplitEco becomes the sign-in and the group store for its sister apps, Cookpool first. A partner app signs people in with SplitEco, manages their real SplitEco groups through a scoped API, posts expenses tagged with its name, and hears about changes through webhooks. SplitEco shows nothing app-specific: a group is a group, an expense is an expense."
+  title: "SplitEco as the hub: one sign-in, one set of groups, one AI for partner apps"
+  summary: "SplitEco becomes the sign-in, the group store and the AI for its sister apps, Cookpool first. A partner signs people in with SplitEco, manages their real groups through a scoped API, scans bills with SplitEco's AI, and keeps its costs as open itemized splits that stay editable as people use things. Notifications all come from SplitEco. SplitEco shows nothing app-specific."
   state: backlog
   milestones:
     - name: "HB0 — the spec"
@@ -15,25 +15,21 @@ spec:
     - name: "HB1 — Sign in with SplitEco"
       exitCriteria:
         - "a registered test client completes authorization code + PKCE on stage and gets an id token and an access token"
-        - "the consent screen names the app and what it may do; Deny returns access_denied"
-        - "Connected apps in settings lists the app and Disconnect revokes its tokens"
+        - "the consent screen names the app; Deny returns access_denied; Connected apps lists it and Disconnect revokes it"
       tasks: [HB-2, HB-3]
-    - name: "HB2 — groups API for apps"
+    - name: "HB2 — groups and AI for apps"
       exitCriteria:
         - "with an app token, the test client lists, creates and renames a group and adds and removes a member"
-        - "the same calls with a splits.write assistant token still get 403 scope"
+        - "the test client scans a bill photo through SplitEco's AI and gets its items back"
+        - "a splits.write assistant token still gets 403 scope on group and member changes"
       tasks: [HB-4]
-    - name: "HB3 — tagged expenses"
+    - name: "HB3 — open splits from apps"
       exitCriteria:
-        - "an expense posted by the test client carries source cookpool and its sourceRef"
-        - "?source=cookpool lists only those; the SplitEco app shows and edits them like any other expense"
+        - "the test client posts an open itemized split tagged cookpool and lists only its own with ?source=cookpool"
+        - "it adds and changes item claims while the split is open; SplitEco shows it and sends the usual open-split notifications"
       tasks: [HB-5]
-    - name: "HB4 — change events"
+    - name: "HB4 — partner guide and stage client"
       exitCriteria:
-        - "renaming a group, removing a member or editing a tagged expense in SplitEco reaches the client's webhook, signed, within a minute"
-      tasks: [HB-6]
-    - name: "HB5 — partner guide and stage client"
-      exitCriteria:
-        - "docs/partner-apps.md walks a new app from registration to its first tagged expense"
+        - "docs/partner-apps.md walks a new app from registration to its first open split"
         - "the Cookpool stage client is registered and its smoke script passes against stage"
-      tasks: [HB-7]
+      tasks: [HB-6]

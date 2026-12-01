@@ -1,16 +1,14 @@
 apiVersion: orun.io/v1
 kind: TaskContract
 spec:
-  goal: Partner apps get signed change events for groups they have touched.
+  goal: A partner guide and Cookpool's stage client, proven by a smoke script.
   affects:
-    - packages/db/src/migrations/380_identity_oauth_client_groups/**
-    - packages/db/src/**
-    - packages/contracts/src/**
-    - apps/projects-worker/**
-    - apps/webhooks-worker/**
+    - docs/partner-apps.md
+    - scripts/partner-smoke.ts
+    - specs/epics/spliteco-hub/**
     - tasks/HB-6.TaskContract.yaml
   doneWhen:
-    - group.updated, group.archived, member.added, member.removed reach the client endpoint, signed
-    - expense.updated and expense.deleted are sent only for the client's own source
-    - a client receives nothing for groups it never touched; tests cover both
+    - docs/partner-apps.md covers config, sign-in, scopes, scanning and open splits
+    - Cookpool's stage client is configured and scripts/partner-smoke.ts passes against stage
+    - IMPLEMENTATION-STATUS.md is filled in as built
   gates: []

@@ -1,15 +1,15 @@
 apiVersion: orun.io/v1
 kind: TaskContract
 spec:
-  goal: Expenses carry source and sourceRef, set from the app token, with a source filter.
+  goal: Partner apps post and update open itemized splits tagged with their source, with a source filter.
   affects:
-    - packages/db/src/migrations/370_opensplit_expense_source/**
+    - packages/db/src/migrations/360_opensplit_expense_source/**
     - packages/db/src/**
     - packages/contracts/src/**
     - apps/projects-worker/**
     - tasks/HB-5.TaskContract.yaml
   doneWhen:
-    - an app-posted expense returns source and sourceRef; a body-supplied source is ignored
-    - GET expenses with ?source=cookpool returns only that app's expenses
-    - the web app shows and edits tagged expenses unchanged; projects-worker tests pass
+    - an app-posted open itemized split returns source and sourceRef; a body-supplied source is ignored
+    - the app updates its draft claims while open; ?source=cookpool returns only that app's rows
+    - the web app shows, edits and finalizes it unchanged; projects-worker tests pass
   gates: []

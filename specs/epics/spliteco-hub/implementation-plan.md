@@ -1,50 +1,41 @@
 # Implementation plan
 
-Order: HB1 → HB2 → HB3 → HB4 → HB5. Each rung needs the app token from HB1;
-HB4's subscriptions are written by the HB2/HB3 calls; HB5 exercises all of it.
-The Cookpool epic starts once HB3 is on stage (it can build against HB4 later).
+Order: HB1 → HB2 → HB3 → HB4. Every rung needs the app token from HB1; HB4
+exercises all of it. The Cookpool epic can start once HB3 is on stage.
 
 ## HB0 — Spec (HB-1)
 **Done when**
-- specs/epics/spliteco-hub and tasks/HB-1..HB-7 are on main.
+- specs/epics/spliteco-hub and tasks/HB-1..HB-6 are on main.
 
 ## HB1 — Sign in with SplitEco (HB-2 provider, HB-3 screens)
-HB-2: migration 360 `identity_oauth_clients`; discovery, authorize, token,
-userinfo and JWKS routes in identity-worker; api-edge routes `/oauth/*`;
-`scripts/oauth-client.ts` registers a client.
+HB-2: discovery, authorize, token, userinfo and JWKS in identity-worker;
+`OAUTH_PARTNER_CLIENTS` config; api-edge routes `/oauth/*`.
 HB-3: the consent screen and Settings → Connected apps in web-console-next.
 
 **Done when**
 - a test client finishes code + PKCE on stage and gets an id token and an access token;
 - a wrong redirect URI, a reused code or a bad verifier is refused;
-- Deny on the consent screen returns `access_denied`; Disconnect revokes the tokens.
+- Deny returns `access_denied`; Disconnect revokes the tokens.
 
-## HB2 — Groups API for apps (HB-4)
-Add `splits.groups` to the delegation scopes and the allowlist; check the
+## HB2 — Groups and AI for apps (HB-4)
+Add `splits.apps` to the delegation scopes and the allowlist; honour the
 client's allowed scopes at token time.
 
 **Done when**
-- an app token creates and renames a group and adds and removes a member;
-- a `splits.write`-only token gets 403 `scope` on the same calls; settlements stay refused.
+- an app token creates and renames a group, adds and removes a member, and scans a bill;
+- a `splits.write`-only token gets 403 `scope` on group and member changes; settlements stay refused.
 
-## HB3 — Tagged expenses (HB-5)
-Migration 370: `source`, `source_ref` on `split_expenses` with an index on
-`(group_id, source)`. The server sets `source` from the token; `?source=` filter
-on list endpoints; `source`/`sourceRef` in the contract types.
-
-**Done when**
-- an app-posted expense comes back with `source: "cookpool"` and its `sourceRef`;
-- `?source=cookpool` returns only those; the web app shows and edits them unchanged.
-
-## HB4 — Change events (HB-6)
-`identity_oauth_client_groups` subscriptions; emit the six events from
-projects-worker; deliver through webhooks-worker to the client's URL.
+## HB3 — Open splits from apps (HB-5)
+Migration 360: `source`, `source_ref` on `split_expenses`, index on
+`(group_id, source)`. The server sets `source` from the token; `?source=` on
+the list endpoints; `source`/`sourceRef` in the contract types.
 
 **Done when**
-- a rename, a member removal and an edit in SplitEco reach the test endpoint, signed, within a minute;
-- a client gets no events for groups it never touched.
+- an app-posted open itemized split returns `source: "cookpool"` and its `sourceRef`;
+- updating its draft claims works while open; `?source=cookpool` returns only its rows;
+- the web app shows, edits and finalizes it unchanged and sends the usual notifications.
 
-## HB5 — Partner guide and Cookpool stage client (HB-7)
+## HB4 — Partner guide and Cookpool stage client (HB-6)
 **Done when**
-- docs/partner-apps.md covers registration, sign-in, scopes, tagged expenses and webhook verification;
-- Cookpool's stage client is registered and `scripts/partner-smoke.ts` passes against stage.
+- docs/partner-apps.md covers config, sign-in, scopes, scanning and open splits;
+- Cookpool's stage client is configured and `scripts/partner-smoke.ts` passes against stage.
