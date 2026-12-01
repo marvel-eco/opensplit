@@ -125,6 +125,22 @@ resource "cloudflare_workers_kv_namespace" "mcp_oauth" {
   title      = local.mcp_oauth_namespace_title
 }
 
+# --- R2 bucket for SplitEco receipt photos (RS epic) ---
+#
+# Bound to projects-worker as RECEIPTS by name (opensplit-receipts-<env>), so
+# it needs no wiring entry. Keys: bills/{ownerUserId}/{billId}. The worker
+# deletes a photo with its bill; nothing here expires objects.
+
+resource "cloudflare_r2_bucket" "receipts" {
+  account_id = var.cloudflare_account_id
+  name       = "${var.repo}-receipts-${var.environment}"
+}
+
+output "receipts_bucket_name" {
+  description = "R2 bucket holding SplitEco receipt photos"
+  value       = cloudflare_r2_bucket.receipts.name
+}
+
 # --- Wiring manifest (BF5, via orun secrets) ---
 # The consumable outputs are published by the composition's wire-secrets step
 # as the WIRING_CLOUDFLARE_KV secret on the project/{{env}} rung; worker

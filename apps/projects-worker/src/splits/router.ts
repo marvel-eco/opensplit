@@ -66,7 +66,18 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
-import { deleteBill, releaseExpenseReceipt, getBillImage, getExpenseReceipt, linkBill, listBills, saveBill } from "./bills.js";
+import {
+  deleteAllBillImages,
+  deleteBill,
+  getBillImage,
+  getBillUsage,
+  getExpenseReceipt,
+  linkBill,
+  listBills,
+  moveBillImagesToR2,
+  releaseExpenseReceipt,
+  saveBill,
+} from "./bills.js";
 import {
   getNotificationPreferences,
   listNotifications,
@@ -897,6 +908,7 @@ async function routeSplits(
   // ── Account: forget you before your account closes ──────────────────────
   if (subPath === "/account/forget") {
     if (request.method !== "POST") return methodNotAllowed(requestId);
+    await deleteAllBillImages(db, env.RECEIPTS, actor.subjectId);
     const forgotten = await forgetAccount(db, actor, requestId);
     // Close the person's live sockets too.
     if (env.REALTIME_HUB && forgotten.status < 300) {
@@ -914,6 +926,14 @@ async function routeSplits(
     if (request.method !== "GET") return methodNotAllowed(requestId);
     if (subPath === "/admin/me") return successResponse({ admin: true }, requestId);
     return adminAnalytics(db, url, requestId);
+  }
+  // RS: copy receipt photos still held in D1 to R2, a batch per call.
+  if (subPath === "/admin/bills/move-to-r2") {
+    if (!isAdmin(env, actorEmail, request.headers.has("x-actor-delegation-id"))) {
+      return errorResponse("not_found", "Not found", 404, requestId);
+    }
+    if (request.method !== "POST") return methodNotAllowed(requestId);
+    return moveBillImagesToR2(url, db, env.RECEIPTS, requestId);
   }
 
   // ── Notifications (the caller's inbox, across every org) ───────────────
@@ -959,25 +979,29 @@ async function routeSplits(
   }
   if (subPath === "/bills") {
     if (request.method === "GET") return listBills(url, db, actor, requestId);
-    if (request.method === "POST") return saveBill(request, db, orgUuid, actor, requestId);
+    if (request.method === "POST") return saveBill(request, db, env.RECEIPTS, orgUuid, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/bills/usage") {
+    if (request.method === "GET") return getBillUsage(db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   const billImageMatch = subPath.match(/^\/bills\/([^/]+)\/image$/);
   if (billImageMatch) {
-    if (request.method === "GET") return getBillImage(db, actor, decodeURIComponent(billImageMatch[1]!), requestId);
+    if (request.method === "GET") return getBillImage(request, db, env.RECEIPTS, actor, decodeURIComponent(billImageMatch[1]!), requestId);
     return methodNotAllowed(requestId);
   }
   const billIdMatch = subPath.match(/^\/bills\/([^/]+)$/);
   if (billIdMatch) {
     const billId = decodeURIComponent(billIdMatch[1]!);
     if (request.method === "PATCH") return linkBill(request, db, orgUuid, actor, billId, requestId);
-    if (request.method === "DELETE") return deleteBill(db, actor, billId, requestId);
+    if (request.method === "DELETE") return deleteBill(db, env.RECEIPTS, actor, billId, requestId);
     return methodNotAllowed(requestId);
   }
   const expenseReceiptMatch = subPath.match(/^\/expenses\/([^/]+)\/receipt$/);
   if (expenseReceiptMatch) {
     if (request.method === "GET") {
-      return getExpenseReceipt(db, orgUuid, actor, decodeURIComponent(expenseReceiptMatch[1]!), requestId);
+      return getExpenseReceipt(db, env.RECEIPTS, orgUuid, actor, decodeURIComponent(expenseReceiptMatch[1]!), requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -1219,7 +1243,7 @@ async function routeSplits(
       const restore = url.searchParams.get("restore") === "1";
       const res = await deleteOrRestoreExpense(db, orgUuid, expenseId, restore, requestId);
       if (restore) return res;
-      if (res.ok) await releaseExpenseReceipt(db, orgUuid, expenseId, url.searchParams.get("receipt") === "delete");
+      if (res.ok) await releaseExpenseReceipt(db, env.RECEIPTS, orgUuid, expenseId, url.searchParams.get("receipt") === "delete");
       return afterOk(res, (d) => notifyExpense(db, orgUuid, "expense_deleted", d.expense, actor, actorDisplayName));
     }
     return methodNotAllowed(requestId);

@@ -360,6 +360,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.listBills(orgId, { status: "all" })).bills),
     { enabled: !!orgId },
   );
+  const billUsageQuery = useApiQuery(
+    ["splitBills", orgId, "usage"] as const,
+    () => wrap(async () => await client.splits.getBillUsage(orgId)),
+    { enabled: !!orgId && accountPage === "bills" },
+  );
   const receiptQuery = useApiQuery(
     ["splitExpenseReceipt", orgId, detailExpense?.id ?? "none"] as const,
     () => wrap(async () => (await client.splits.getExpenseReceipt(orgId, detailExpense!.id)).image),
@@ -3671,6 +3676,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <BillsList
                   bills={billsQuery.data ?? []}
                   loading={billsQuery.loading}
+                  usage={billUsageQuery.data ?? null}
                   onScan={() => {
                     setAccountPage(null);
                     setScanOnOpen(true);

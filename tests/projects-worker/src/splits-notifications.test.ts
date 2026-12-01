@@ -33,6 +33,8 @@ function d1(): { db: D1Database; sqlite: SqliteDb } {
     "240_opensplit_payment_handles",
     "300_opensplit_events",
     "280_opensplit_notifications",
+    "290_opensplit_bills",
+    "340_opensplit_bills_r2",
   ]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
