@@ -1,0 +1,13 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Store new receipt photos in R2 with a D1 thumbnail, and serve them as cached binary.
+  affects:
+    - apps/projects-worker/**
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+  doneWhen:
+    - new bills write the photo to R2 and image_key, image_bytes and thumb to D1
+    - listBills returns thumb, and the image routes stream binary with immutable cache headers
+  gates: []

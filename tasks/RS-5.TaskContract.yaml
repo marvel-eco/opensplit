@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Add per-person receipt quotas, a daily scan limit, pending-bill expiry and an orphan sweep.
+  affects:
+    - apps/projects-worker/**
+    - apps/web-console-next/src/components/splits/**
+  doneWhen:
+    - saving over the storage quota returns 413 quota_exceeded, and the 101st scan in a day returns 429
+    - Account > Bills shows MB used and MB left of 250 MB, and a daily cron removes orphaned R2 objects
+    - a per-person setting (on by default) expires unsplit bills after 90 days; turning it off keeps them
+  gates: []

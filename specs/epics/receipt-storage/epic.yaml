@@ -1,0 +1,34 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-receipt-storage
+  key: RS
+spec:
+  title: "Receipts that fit: size caps, R2 storage and per-user quotas"
+  summary: "Receipt photos live as base64 in D1 today, which breaks past D1's 2 MB row limit and would fill the 10 GB database. Cap sizes now, move photos to R2, keep tiny thumbnails in D1, and give each person a storage quota."
+  state: backlog
+  milestones:
+    - name: "RS0 — the spec"
+      exitCriteria:
+        - "this doc set and the RS task contracts are on main"
+      tasks: [RS-1]
+    - name: "RS1 — safe caps"
+      exitCriteria:
+        - "a receipt over the cap is shrunk on the phone or refused with a clear message, never a 500"
+        - "no saved bill row exceeds D1's 2,000,000-byte limit"
+      tasks: [RS-2]
+    - name: "RS2 — photos in R2"
+      exitCriteria:
+        - "new receipts are stored in R2, and D1 holds only a 96px thumbnail and the key"
+        - "the Bills list shows thumbnails from one list call"
+        - "the receipt viewer loads a cached binary image"
+      tasks: [RS-3]
+    - name: "RS3 — move old receipts"
+      exitCriteria:
+        - "every existing D1 image is copied to R2 and the D1 image column is emptied"
+      tasks: [RS-4]
+    - name: "RS4 — quotas and cleanup"
+      exitCriteria:
+        - "each person has a storage quota and a daily scan limit, shown in Account → Bills"
+        - "orphaned R2 objects are swept daily"
+      tasks: [RS-5]
