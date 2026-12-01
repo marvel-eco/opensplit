@@ -60,6 +60,9 @@ describe("POST /v1/auth/delegations", () => {
     [{ ...BODY, scopes: [] }, "scopes"],
     [{ ...BODY, scopes: ["splits.read", "splits.delete"] }, "scopes"],
     [{ ...BODY, scopes: "splits.read" }, "scopes"],
+    // HB-4: an assistant can never be granted the partner-only scope.
+    [{ ...BODY, scopes: ["splits.apps"] }, "scopes"],
+    [{ ...BODY, scopes: ["splits.read", "splits.write", "splits.apps"] }, "scopes"],
     [{ ...BODY, clientName: "   " }, "clientName"],
     [{ ...BODY, clientName: "x".repeat(81) }, "clientName"],
     [{ ...BODY, clientId: "" }, "clientId"],
@@ -221,7 +224,7 @@ describe("PATCH /v1/auth/delegations/{dlg}", () => {
     expect(await errorOf(res)).toMatchObject({ status: 422, code: "validation_failed", fields: { scopes: [expect.stringContaining("splits.write")] } });
   });
 
-  it.each([[{ scopes: [] }], [{ scopes: ["splits.pay"] }], [{ scopes: "splits.read" }], [{}], ["not json"]])("refuses the body %j", async (body) => {
+  it.each([[{ scopes: [] }], [{ scopes: ["splits.pay"] }], [{ scopes: ["splits.read", "splits.apps"] }], [{ scopes: "splits.read" }], [{}], ["not json"]])("refuses the body %j", async (body) => {
     const w = world();
     const { token } = await signIn(w);
     const out = await created(w, token, SPLITECO);

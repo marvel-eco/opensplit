@@ -59,17 +59,33 @@ const WRITES: Array<[string, string]> = [
   ["POST", `${S}/settlements/${STL}/comments`],
 ];
 
+/** splits.apps (HB-4): partner apps manage groups and members and scan bills. */
+const APPS: Array<[string, string]> = [
+  ["POST", `${S}/groups`],
+  ["PATCH", `${S}/groups/${GRP}`],
+  ["POST", `${S}/groups/${GRP}/members`],
+  ["DELETE", `${S}/groups/${GRP}/members/gmb_${HEX}`],
+  ["POST", `${S}/scan`],
+  ["POST", `${S}/bills`],
+];
+
+const SETTLEMENTS: Array<[string, string]> = [
+  ["POST", `${S}/settlements`],
+  ["DELETE", `${S}/settlements/${STL}`],
+  ["DELETE", `${S}/settlements/${STL}?restore=1`],
+];
+
 /** Every other splits route: no scope allows any of them. */
 const NEVER_SPLITS: Array<[string, string]> = [
   ["POST", `${S}/settlements`],
   ["DELETE", `${S}/settlements/${STL}`],
   ["DELETE", `${S}/settlements/${STL}?restore=1`],
   ["PUT", `${S}/payment-handles/upi`],
-  ["POST", `${S}/groups`],
-  ["PATCH", `${S}/groups/${GRP}`],
+  ["DELETE", `${S}/payment-handles/upi`],
   ["DELETE", `${S}/groups/${GRP}`],
-  ["POST", `${S}/groups/${GRP}/members`],
-  ["DELETE", `${S}/groups/${GRP}/members/gmb_${HEX}`],
+  ["POST", `${S}/groups/${GRP}/invite-code`],
+  ["POST", `${S}/groups/${GRP}/members/gmb_${HEX}/invite`],
+  ["GET", `${S}/bills`],
   ["POST", `${S}/groups/${GRP}/claim`],
   ["POST", `${S}/friends`],
   ["DELETE", `${S}/friends/frn_${HEX}`],
@@ -98,9 +114,31 @@ describe("each scope alone", () => {
     for (const [method, path] of READS) expect([method, path, await status(e, method, path)]).toEqual([method, path, "403 scope"]);
   });
 
+  it("splits.write: 403 scope on every group and member change, scan and bill save", async () => {
+    const e = edge({ [delegatedToken()]: delegatedActor(["splits.read", "splits.write"]) });
+    for (const [method, path] of APPS) expect([method, path, await status(e, method, path)]).toEqual([method, path, "403 scope"]);
+  });
+
+  it("splits.apps: creates and edits groups, adds and removes members, scans and saves a bill", async () => {
+    const e = edge({ [delegatedToken()]: delegatedActor(["splits.apps"]) });
+    for (const [method, path] of APPS) expect([method, path, await status(e, method, path)]).toEqual([method, path, "200"]);
+    for (const [method, path] of [...READS, ...WRITES]) expect([method, path, await status(e, method, path)]).toEqual([method, path, "403 scope"]);
+    expect(new Set(e.forwarded.map((f) => f.binding))).toEqual(new Set(["PROJECTS_WORKER"]));
+    // The person is the subject: scans and bills count against their limits.
+    expect(e.forwarded.every((f) => f.headers.get("x-actor-subject-id") === USER)).toBe(true);
+  });
+
+  it("settlements are refused for splits.write and for splits.apps", async () => {
+    for (const scopes of [["splits.read", "splits.write"], ["splits.apps"], ALL_SCOPES]) {
+      const e = edge({ [delegatedToken()]: delegatedActor(scopes) });
+      for (const [method, path] of SETTLEMENTS) expect([scopes, method, path, await status(e, method, path)]).toEqual([scopes, method, path, "403 scope"]);
+      expect(e.forwarded).toEqual([]);
+    }
+  });
+
   it("reaches projects-worker on each allowed splits route", async () => {
     const e = edge({ [delegatedToken()]: delegatedActor(ALL_SCOPES) });
-    for (const [method, path] of [...READS, ...WRITES].filter(([, p]) => p.includes("/splits"))) {
+    for (const [method, path] of [...READS, ...WRITES, ...APPS].filter(([, p]) => p.includes("/splits"))) {
       expect(await status(e, method, path)).toBe("200");
     }
     expect(new Set(e.forwarded.map((f) => f.binding))).toEqual(new Set(["PROJECTS_WORKER"]));
@@ -108,9 +146,9 @@ describe("each scope alone", () => {
 });
 
 describe("what no scope allows", () => {
-  it("refuses every payment, group, membership, import and export route in splits, before identity is asked", async () => {
+  it("refuses every payment, group delete, invite, import and export route in splits, before identity is asked", async () => {
     const e = edge({ [delegatedToken()]: delegatedActor(ALL_SCOPES) });
-    for (const [method, path] of NEVER_SPLITS) {
+    for (const [method, path] of [...SETTLEMENTS, ...NEVER_SPLITS]) {
       expect([method, path, await status(e, method, path)]).toEqual([method, path, "403 scope"]);
     }
     expect(e.forwarded).toEqual([]);
@@ -185,8 +223,16 @@ describe("the allowlist table", () => {
     }
   });
 
+  it("splits.apps never touches a settlement, a payment handle or a group delete", () => {
+    for (const entry of DELEGATION_ALLOWLIST) {
+      if (!entry.scopes.includes("splits.apps")) continue;
+      expect(entry.pattern.source).not.toMatch(/settlements|payment-handles/);
+      if (entry.name.startsWith("splits.group.") && !entry.name.includes("member")) expect(entry.methods).not.toContain("DELETE");
+    }
+  });
+
   it("allows nothing with no scope", () => {
-    for (const [method, path] of [...READS, ...WRITES]) expect(isDelegationAllowed(method, new URL(path, "https://x").pathname, [])).toBe(false);
+    for (const [method, path] of [...READS, ...WRITES, ...APPS]) expect(isDelegationAllowed(method, new URL(path, "https://x").pathname, [])).toBe(false);
   });
 });
 

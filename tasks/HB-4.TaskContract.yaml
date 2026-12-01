@@ -8,6 +8,10 @@ spec:
     - apps/api-edge/test/**
     - apps/identity-worker/**
     - apps/projects-worker/src/splits/scan.ts
+    - packages/contracts/src/mcp-connect.ts
+    - packages/sdk/src/__tests__/**
+    - tests/api-edge/**
+    - tests/identity-worker/**
     - tasks/HB-4.TaskContract.yaml
   doneWhen:
     - an app token with splits.apps creates and renames a group, adds and removes a member, and scans a bill

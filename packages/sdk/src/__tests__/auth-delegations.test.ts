@@ -37,7 +37,7 @@ const DELEGATION = {
 
 describe("AuthClient delegations", () => {
   it("publishes the two scopes in order", () => {
-    expect(DELEGATION_SCOPES).toEqual(["splits.read", "splits.write"]);
+    expect(DELEGATION_SCOPES).toEqual(["splits.read", "splits.write", "splits.apps"]);
   });
 
   it("delegations() GETs /v1/auth/delegations", async () => {

@@ -25,9 +25,26 @@
  * `splits.read` reads groups, members, friends, balances, expenses, activity,
  * comments, settlements and payment handles. `splits.write` adds, edits,
  * deletes and restores expenses and adds comments — never records a payment.
+ * `splits.apps` (HB-4, partner apps only) creates and edits groups, adds and
+ * removes members, scans bills and saves the bill photo — never archives a
+ * group, records a payment or writes a payment handle.
  */
-export const DELEGATION_SCOPES = ["splits.read", "splits.write"] as const;
+export const DELEGATION_SCOPES = ["splits.read", "splits.write", "splits.apps"] as const;
 export type DelegationScope = (typeof DELEGATION_SCOPES)[number];
+
+/**
+ * Scopes only a partner client (OAUTH_PARTNER_CLIENTS, with the scope in its
+ * allowedScopes) can be granted. POST /v1/auth/delegations — the assistant
+ * flow — refuses them.
+ */
+export const PARTNER_ONLY_SCOPES: readonly DelegationScope[] = ["splits.apps"];
+
+/** What an assistant (the MCP connect flow, POST /v1/auth/delegations) can be granted. */
+export const ASSISTANT_DELEGATION_SCOPES = ["splits.read", "splits.write"] as const satisfies readonly DelegationScope[];
+
+export function isPartnerOnlyScope(value: unknown): boolean {
+  return typeof value === "string" && (PARTNER_ONLY_SCOPES as readonly string[]).includes(value);
+}
 
 export function isDelegationScope(value: unknown): value is DelegationScope {
   return typeof value === "string" && (DELEGATION_SCOPES as readonly string[]).includes(value);

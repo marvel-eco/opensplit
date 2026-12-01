@@ -8,7 +8,7 @@ import type { Env } from "@api-edge/env";
 export const ORG = "org_0123456789abcdef0123456789abcdef";
 export const USER = "usr_0123456789abcdef0123456789abcdef";
 export const DLG = "dlg_0123456789abcdef0123456789abcdef";
-export const ALL_SCOPES = ["splits.read", "splits.write"];
+export const ALL_SCOPES = ["splits.read", "splits.write", "splits.apps"];
 
 export const SESSION_TOKEN = "sps_ses_0123456789abcdef0123456789abcdef.secret";
 export const delegatedToken = (n = 0) => `sps_dlg_${String(n).padStart(32, "0")}.secret`;
