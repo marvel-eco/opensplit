@@ -4156,7 +4156,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         open={createGroupOpen}
         onClose={() => setCreateGroupOpen(false)}
         onSubmit={handleCreateGroup}
-        friends={(balancesQuery.data?.friends ?? []).map((f) => ({ userId: f.userId, displayName: f.displayName, avatarColor: f.avatarColor }))}
+        friends={(balancesQuery.data?.friends ?? []).map((f) => ({
+          userId: f.userId,
+          displayName: f.displayName,
+          avatarColor: f.avatarColor,
+          rank: f.sharedGroupIds.length * 2 + (f.netBalances.some((b) => b.amountCents !== 0) ? 1 : 0),
+        }))}
         onInvitePerson={handleInvitePerson}
       />
       </MotionConfig>
