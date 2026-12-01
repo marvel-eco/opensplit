@@ -793,4 +793,25 @@ describe("SplitEco: forgetting an account before it is deleted", () => {
     expect((await call(db, "GET", `/expenses?groupId=${g.id}`)).data.expenses).toHaveLength(1);
     expect((await call(db, "GET", "/balances")).data.friends.find((f: { userId: string }) => f.userId === RAHUL.id).displayName).toBe("Deleted user");
   });
+
+  it("refuses removing a friend you share a group with, then allows it once the group is gone", async () => {
+    const db = d1();
+    const gijo = (await call(db, "POST", "/friends", { displayName: "Gijo" })).data.friend;
+    const group = (await call(db, "POST", "/groups", { name: "Flat", members: [{ userId: gijo.userId, displayName: "Gijo" }] })).data.group;
+    const other = (await call(db, "POST", "/groups", { name: "Trip", members: [{ userId: gijo.userId, displayName: "Gijo" }] })).data.group;
+
+    const blocked = await call(db, "DELETE", `/friends/${gijo.userId}`);
+    expect(blocked.status).toBe(409);
+    expect(blocked.error?.code).toBe("precondition_failed");
+    expect((blocked.error as { details?: { reason?: string; sharedGroups?: number } } | undefined)?.details).toMatchObject({
+      reason: "shared_groups",
+      sharedGroups: 2,
+    });
+
+    expect((await call(db, "DELETE", `/groups/${group.id}/members/${gijo.userId}`)).status).toBe(200);
+    expect((await call(db, "DELETE", `/groups/${other.id}/members/${gijo.userId}`)).status).toBe(200);
+
+    expect((await call(db, "DELETE", `/friends/${gijo.userId}`)).status).toBe(200);
+    expect((await call(db, "GET", "/friends")).data.friends).toHaveLength(0);
+  });
 });

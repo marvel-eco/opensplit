@@ -80,6 +80,7 @@ import { CreateGroupSheet } from "./create-group-sheet";
 import { GroupTypeArt } from "./group-type-art";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
+import { FriendSettingsSheet } from "./friend-settings-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
@@ -253,6 +254,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [editingExpense, setEditingExpense] = React.useState<SplitExpense | null>(null);
   const [copyingExpense, setCopyingExpense] = React.useState<SplitExpense | null>(null);
   const [settingsGroup, setSettingsGroup] = React.useState<SplitGroup | null>(null);
+  const [settingsFriendId, setSettingsFriendId] = React.useState<string | null>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [online, setOnline] = React.useState(true);
   const [lastSync, setLastSync] = React.useState<Date | null>(null);
@@ -860,16 +862,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleRemoveFriend = async (userId: string, name: string) => {
-    if (!(await askConfirm(`Remove ${name}?`, `${name} will no longer appear in your friends. Only friends you are settled up with can be removed.`, "Remove friend"))) return;
+    if (!(await askConfirm(`Remove ${name} from your friends list?`, `Past expenses with ${name} stay. ${name} just won't appear in your friends list.`, "Remove"))) return false;
     try {
       await client.splits.removeFriend(orgId, userId);
     } catch (err) {
       showError(errText(err, `Could not remove ${name}`));
-      return;
+      return false;
     }
     void invalidateAll();
     goTab(isPhone ? "friends" : "dashboard");
     showToast(`Removed ${name}`);
+    return true;
   };
 
   const handleSaveGroup = async (groupId: string, body: UpdateSplitGroupRequest) => {
@@ -1871,6 +1874,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </button>
                 <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} color={selectedFriend.avatarColor} size={36} />
                 <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
+                <button type="button" aria-label="Friend settings" onClick={() => setSettingsFriendId(selectedFriend.userId)} className={ROUND_BTN}>
+                  <Settings className="h-6 w-6" />
+                </button>
               </div>
             )}
             {activeTab === "friend" && selectedFriend && (
@@ -1961,15 +1967,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     >
                       Export
                     </button>
-                    {selectedFriend.sharedGroupIds.length === 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
-                        className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-err-fg)]"
-                      >
-                        Remove
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1986,6 +1983,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 )}
                 <div className="min-w-0">
                   <h1 className="truncate text-[24px] font-bold leading-tight">{title}</h1>
+                  {activeTab === "friend" && selectedFriend && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsFriendId(selectedFriend.userId)}
+                      className="inline-flex items-center gap-1 text-[13px] text-[var(--sw-link)] hover:underline"
+                    >
+                      <Settings className="h-3.5 w-3.5" /> settings
+                    </button>
+                  )}
                   {activeTab === "group" && selectedGroup && (
                     <p className="text-[13px] text-[var(--sw-muted)]">
                       {selectedGroup.members.length} people ·{" "}
@@ -2984,21 +2990,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     </p>
                   ))
                 )}
-                {selectedFriend.sharedGroupIds.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFriend(selectedFriend.userId, selectedFriend.displayName)}
-                    className="mt-6 block text-[13px] text-[var(--sw-err-fg)] hover:underline"
-                  >
-                    Remove this friend
-                  </button>
-                ) : (
-                  <p className="mt-6 text-[13px] text-[var(--sw-muted)]">
-                    You share {selectedFriend.sharedGroupIds.length} group
-                    {selectedFriend.sharedGroupIds.length === 1 ? "" : "s"} with {selectedFriend.displayName}. Remove
-                    them from those groups to remove them as a friend.
-                  </p>
-                )}
               </>
             ) : (
               <>
@@ -3983,6 +3974,25 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           } else {
             showError(`Imported ${r.expensesImported} expenses, but balances differ from the file. Check the group.`);
           }
+        }}
+      />
+
+      <FriendSettingsSheet
+        friend={friends.find((f) => f.userId === settingsFriendId) ?? null}
+        groups={(() => {
+          const f = friends.find((x) => x.userId === settingsFriendId);
+          return f ? groups.filter((g) => f.sharedGroupIds.includes(g.id)) : [];
+        })()}
+        groupIcon={(g) => <GroupAvatar type={g.type as SplitGroup["type"]} seed={g.id} size={40} rounded={10} />}
+        onClose={() => setSettingsFriendId(null)}
+        onOpenGroup={(groupId) => {
+          setSettingsFriendId(null);
+          goGroup(groupId);
+        }}
+        onRemove={(f) => {
+          void handleRemoveFriend(f.userId, f.displayName).then((removed) => {
+            if (removed) setSettingsFriendId(null);
+          });
         }}
       />
 
