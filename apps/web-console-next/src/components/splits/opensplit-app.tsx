@@ -99,7 +99,7 @@ import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
-import { isPartnerDelegation, partnerAppOf, scopeSummary } from "@/lib/oidc-consent";
+import { isPartnerDelegation, scopeSummary } from "@/lib/oidc-consent";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
@@ -4910,13 +4910,12 @@ function ConnectedAppsPage({ askConfirm }: { askConfirm: (title: string, body: s
       ) : (
         <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
           {list.map((d) => {
-            const app = partnerAppOf(d);
-            const name = app?.name || d.clientName || "An app";
+            const name = d.clientName || "An app";
             return (
               <li key={d.id} className="px-1 py-3">
                 <div className="flex items-center gap-3">
-                  {app?.iconUrl ? (
-                    <img src={app.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl bg-[var(--sw-bg-2)] object-cover" />
+                  {d.iconUrl ? (
+                    <img src={d.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl bg-[var(--sw-bg-2)] object-cover" />
                   ) : (
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-teal)] text-[17px] font-bold text-white">
                       {name.charAt(0).toUpperCase()}

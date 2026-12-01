@@ -13,7 +13,6 @@ import {
   consentRequestFrom,
   decideConsent,
   getConsentRequest,
-  rememberPartnerApp,
   scopeLines,
 } from "@/lib/oidc-consent";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
@@ -96,7 +95,6 @@ export default function OauthConsentPage() {
       else setError(r.error.message);
       return;
     }
-    if (decision === "approve") rememberPartnerApp(info.client);
     setView({ kind: "leaving", text: decision === "approve" ? `Going back to ${info.client.name}…` : "Denied. Going back…" });
     window.location.assign(r.data.redirectTo);
   };

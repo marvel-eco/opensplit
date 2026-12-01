@@ -34,6 +34,8 @@ describe("POST /v1/auth/delegations", () => {
       grantedScopes: ["splits.read", "splits.write"],
       clientName: "Claude",
       clientId: "cli_abc123",
+      kind: "assistant",
+      iconUrl: null,
       createdAt: T0.toISOString(),
       expiresAt: new Date(T0.getTime() + 90 * DAY).toISOString(),
       lastUsedAt: null,

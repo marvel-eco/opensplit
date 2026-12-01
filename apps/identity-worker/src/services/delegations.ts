@@ -57,12 +57,15 @@ export interface MintedDelegation {
 }
 
 export function toDelegation(d: StoredDelegation): Delegation {
+  // kind and iconUrl are filled from the partner config by the handler (withPartnerInfo).
   return {
     id: delegationPublicId(d.id),
     scopes: canonicalScopes(d.scopes),
     grantedScopes: canonicalScopes(d.grantedScopes ?? d.scopes),
     clientName: d.clientName,
     clientId: d.clientId,
+    kind: "assistant",
+    iconUrl: null,
     createdAt: d.createdAt.toISOString(),
     expiresAt: d.expiresAt.toISOString(),
     lastUsedAt: d.lastUsedAt ? d.lastUsedAt.toISOString() : null,

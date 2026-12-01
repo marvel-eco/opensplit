@@ -111,6 +111,8 @@ export interface CreateDelegationRequest {
   requestId?: string;
 }
 
+export type DelegationKind = "partner" | "assistant";
+
 export interface Delegation {
   /** `dlg_…` */
   id: string;
@@ -124,6 +126,13 @@ export interface Delegation {
   grantedScopes: DelegationScope[];
   clientName: string;
   clientId: string;
+  /**
+   * HB-3: "partner" when clientId is a partner app signed in with SplitEco
+   * (identity-worker's OAUTH_PARTNER_CLIENTS), else "assistant" (an MCP client).
+   */
+  kind: DelegationKind;
+  /** The partner app's icon from its client config; null for assistants or when unset. */
+  iconUrl: string | null;
   createdAt: string;
   expiresAt: string;
   /** Null until the token is first used; moves at most hourly. */

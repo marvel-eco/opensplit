@@ -5,6 +5,8 @@ spec:
   affects:
     - apps/web-console-next/**
     - tasks/HB-3.TaskContract.yaml
+    - packages/contracts/src/delegations.ts
+    - apps/identity-worker/**
   doneWhen:
     - the consent screen names the app, its icon and its scopes; Allow and Deny both return to the client
     - Connected apps lists each app with its scopes; Disconnect revokes its tokens
