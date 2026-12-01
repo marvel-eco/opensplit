@@ -1,9 +1,12 @@
 "use client";
 
+import type { SplitScanOdometer } from "@saas/contracts/splits";
+import { OdometerTrip } from "./odometer-trip";
+
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, ChevronLeft, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
-import { CURRENCIES, formatCents } from "@/lib/splits-format";
+import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN, SwitchKnob } from "./kit";
 
@@ -25,7 +28,7 @@ export interface ScanResult {
     totalCents: number | null;
     category: string | null;
   };
-  odometer: null | { reading: number; unit: "km" | "mi" };
+  odometer: SplitScanOdometer | null;
   summary: string;
 }
 
@@ -48,7 +51,7 @@ type Hint = "receipt" | "odometer" | null;
 type Stage = "pick" | "photo" | "scanning" | "receipt" | "odometer" | "other" | "error";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
-const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+export const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 
 /** Shrink a photo before upload: longest side 1600px, JPEG. */
 async function prepare(file: File): Promise<{ base64: string; dataUrl: string }> {
@@ -65,7 +68,7 @@ async function prepare(file: File): Promise<{ base64: string; dataUrl: string }>
   return { dataUrl, base64: dataUrl.slice(dataUrl.indexOf(",") + 1) };
 }
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   value,
   options,
   onChange,
@@ -137,13 +140,6 @@ export function ScanSheet({
   // receipt answers
   const [mode, setMode] = React.useState<"items" | "total">("items");
   const [include, setInclude] = React.useState({ tax: true, service: true, discount: true, tip: true });
-  // odometer answers
-  const [readingIs, setReadingIs] = React.useState<"end" | "start">("end");
-  const [scanned, setScanned] = React.useState("");
-  const [other, setOther] = React.useState("");
-  const [rate, setRate] = React.useState("");
-  const [from, setFrom] = React.useState("");
-  const [to, setTo] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [base64, setBase64] = React.useState<string | null>(null);
   /** The photo as is, unread: what a bill holds when AI wasn't asked. */
@@ -177,14 +173,6 @@ export function ScanSheet({
     setImage(null);
     setResult(null);
     setError(null);
-    setOther("");
-    setFrom("");
-    setTo("");
-    try {
-      setRate(window.localStorage.getItem("spliteco.tripRate") ?? "");
-    } catch {
-      // storage blocked
-    }
   }, [open]);
 
   const ranFile = React.useRef<File | null>(null);
@@ -242,7 +230,6 @@ export function ScanSheet({
         setInclude({ tax: !!rc.taxCents, service: !!rc.serviceCents, discount: !!rc.discountCents, tip: !!rc.tipCents });
         setStage("receipt");
       } else if (r.kind === "odometer" && r.odometer) {
-        setScanned(String(r.odometer.reading));
         setStage("odometer");
       } else setStage("other");
     } catch (err) {
@@ -256,18 +243,6 @@ export function ScanSheet({
 
   const rc = result?.receipt ?? null;
   const cur = rc?.currency || currency;
-  const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
-
-  // Trip maths
-  const unit = result?.odometer?.unit ?? "km";
-  const a = Number(scanned) || 0;
-  const b = Number(other) || 0;
-  const start = readingIs === "end" ? b : a;
-  const end = readingIs === "end" ? a : b;
-  const distance = Math.max(0, Math.round((end - start) * 10) / 10);
-  const rateCents = Math.round((Number(rate) || 0) * 100);
-  const tripCents = Math.round(distance * rateCents);
-  const tripReady = distance > 0 && rateCents > 0;
 
   const header = (title: string, back?: () => void) => (
     <header className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
@@ -517,107 +492,21 @@ export function ScanSheet({
               </motion.div>
             )}
 
-            {/* 3b · Odometer */}
-            {stage === "odometer" && (
+            {/* 3b · Odometer (hidden: only when the AI finds one in the photo) */}
+            {stage === "odometer" && result?.odometer && (
               <motion.div key="odo" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
                 {header("Trip", () => setStage("pick"))}
-                <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-                  <div className="flex flex-col items-center rounded-[24px] bg-[var(--sw-bg-2)] px-4 py-5 text-center">
-                    <Gauge className="h-8 w-8 text-[var(--sw-pos)]" />
-                    <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Reading on the photo</p>
-                    <input
-                      inputMode="decimal"
-                      value={scanned}
-                      onChange={(e) => setScanned(e.target.value.replace(/[^0-9.]/g, ""))}
-                      aria-label="Scanned reading"
-                      className="w-full bg-transparent text-center text-[34px] font-bold tabular-nums tracking-wider outline-none"
-                    />
-                    <p className="text-[13px] text-[var(--sw-muted)]">{unit}</p>
-                  </div>
-
-                  <p className={LABEL}>This reading is the</p>
-                  <Segmented
-                    id="which"
-                    value={readingIs}
-                    onChange={setReadingIs}
-                    options={[
-                      { id: "start", label: "Start" },
-                      { id: "end", label: "End" },
-                    ]}
-                  />
-
-                  <p className={LABEL}>{readingIs === "end" ? "Reading at the start" : "Reading at the end"}</p>
-                  <input
-                    inputMode="decimal"
-                    value={other}
-                    onChange={(e) => setOther(e.target.value.replace(/[^0-9.]/g, ""))}
-                    placeholder={readingIs === "end" ? "e.g. 24210" : "e.g. 24380"}
-                    className="h-12 w-full rounded-2xl bg-[var(--sw-bg-2)] px-4 text-[17px] tabular-nums outline-none placeholder:text-[var(--sw-muted)]"
-                  />
-
-                  <p className={LABEL}>Trip</p>
-                  <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
-                    <label className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                      <span className="w-14 text-[15px] text-[var(--sw-muted)]">From</span>
-                      <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Starting point" className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[var(--sw-muted)]" />
-                    </label>
-                    <label className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                      <span className="w-14 text-[15px] text-[var(--sw-muted)]">To</span>
-                      <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Destination" className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[var(--sw-muted)]" />
-                    </label>
-                    <label className="flex items-center gap-3 px-4 py-3">
-                      <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Cost per {unit}</span>
-                      <span className="text-[17px] text-[var(--sw-muted)]">{symbol}</span>
-                      <input
-                        inputMode="decimal"
-                        value={rate}
-                        onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ""))}
-                        placeholder="0.00"
-                        className="w-20 bg-transparent text-right text-[17px] tabular-nums outline-none placeholder:text-[var(--sw-muted)]"
-                      />
-                    </label>
-                  </div>
-
-                  <motion.div layout className="mt-5 flex items-center justify-between rounded-2xl border border-[var(--sw-line)] px-4 py-3">
-                    <span>
-                      <span className="block text-[13px] text-[var(--sw-muted)]">Distance</span>
-                      <span className="text-[20px] font-bold tabular-nums">
-                        {distance} {unit}
-                      </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block text-[13px] text-[var(--sw-muted)]">Trip cost</span>
-                      <span className="text-[20px] font-bold tabular-nums text-[var(--sw-pos)]">{formatCents(tripCents, currency)}</span>
-                    </span>
-                  </motion.div>
-                  {b > 0 && end <= start && <p className="pt-2 text-[13px] text-[var(--sw-err-fg)]">The end reading should be higher than the start.</p>}
-                </div>
-                <div className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-                  <button
-                    type="button"
-                    disabled={!tripReady}
-                    onClick={() => {
-                      try {
-                        window.localStorage.setItem("spliteco.tripRate", rate);
-                      } catch {
-                        // storage blocked
-                      }
-                      const route = from && to ? `${from} → ${to}` : from || to;
-                      onTrip({
-                        description: route ? `Drive · ${route}` : `Drive · ${distance} ${unit}`,
-                        amountCents: tripCents,
-                        distance,
-                        unit,
-                        notes: `Odometer ${start} → ${end} ${unit} (${distance} ${unit}) at ${symbol}${(rateCents / 100).toFixed(2)}/${unit}`,
-                      });
-                    }}
-                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
-                  >
-                    Continue to split
-                  </button>
-                  {laterButton}
-                  {error && <p className="text-center text-[13px] text-[var(--sw-err-fg)]">{error}</p>}
-                </div>
+                <OdometerTrip
+                  odometer={result.odometer}
+                  currency={currency}
+                  onTrip={onTrip}
+                  footer={
+                    <>
+                      {laterButton}
+                      {error && <p className="text-center text-[13px] text-[var(--sw-err-fg)]">{error}</p>}
+                    </>
+                  }
+                />
               </motion.div>
             )}
 

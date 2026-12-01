@@ -609,9 +609,29 @@ export interface SplitScanReceipt {
   category: SplitScanCategory | null;
 }
 
+export const SPLIT_ODOMETER_VEHICLE_TYPES = ["car", "motorbike", "scooter", "auto", "truck", "other"] as const;
+export const SPLIT_ODOMETER_FUELS = ["petrol", "diesel", "cng", "electric", "hybrid"] as const;
+export const SPLIT_ODOMETER_ECONOMY_UNITS = ["km/l", "l/100km", "mpg", "km/kWh", "kWh/100km", "mi/kWh"] as const;
+
 export interface SplitScanOdometer {
-  reading: number;
+  /** The total distance (ODO). Null when only a trip meter is visible. */
+  reading: number | null;
   unit: "km" | "mi";
+  /** Trip meters shown, e.g. [{ label: "A", value: 182.4 }]; the one on screen first. */
+  trips?: Array<{ label: string | null; value: number }>;
+  /** What the dashboard suggests about the vehicle; every part may be null. */
+  vehicle?: {
+    type: (typeof SPLIT_ODOMETER_VEHICLE_TYPES)[number] | null;
+    make: string | null;
+    model: string | null;
+    fuel: (typeof SPLIT_ODOMETER_FUELS)[number] | null;
+  } | null;
+  /** 0-100, from the fuel or battery gauge. */
+  fuelLevelPercent?: number | null;
+  /** Distance to empty, in `unit`. */
+  rangeRemaining?: number | null;
+  /** Average economy shown, e.g. { value: 18.2, unit: "km/l" }. */
+  economy?: { value: number; unit: (typeof SPLIT_ODOMETER_ECONOMY_UNITS)[number] } | null;
 }
 
 export interface SplitScanResult {
