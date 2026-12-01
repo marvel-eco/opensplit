@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useNoPinchZoom } from "@/lib/no-pinch-zoom";
 
 /**
  * Last-resort boundary for errors in the root layout itself. It replaces the
@@ -14,15 +15,21 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useNoPinchZoom();
   React.useEffect(() => {
     console.error("Global error boundary:", error);
   }, [error]);
 
   return (
     <html lang="en">
+      {/* This page replaces the root layout, so it repeats the no-zoom viewport (AGENTS.md: "No pinch zoom"). */}
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+      </head>
       <body
         style={{
           margin: 0,
+          touchAction: "pan-x pan-y",
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
