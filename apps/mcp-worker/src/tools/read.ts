@@ -1,6 +1,7 @@
 // splits.read: what the person can look at. None of these changes anything,
 // and settle_up_link makes no call at all: it only answers a link into the app.
 
+import { consoleOrigin } from "../env.js";
 import { z } from "zod";
 import type { ListOrganizationsResponse } from "@saas/contracts/membership";
 import type {
@@ -365,7 +366,7 @@ export const settleUpLink = defineTool({
     const orgs = await read<ListOrganizationsResponse>(ctx, "/v1/organizations");
     if (!orgs.ok) return orgs;
     const org = orgs.data.organizations.find((o) => o.id === args.orgId);
-    const origin = ctx.env.CONSOLE_ORIGIN.replace(/\/+$/, "");
+    const origin = consoleOrigin(ctx.env);
     const url = new URL(`${origin}/orgs/${encodeURIComponent(org?.slug ?? args.orgId)}/splits`);
     if (args.groupId) url.searchParams.set("group", args.groupId);
     if (args.friendId) url.searchParams.set("friend", args.friendId);

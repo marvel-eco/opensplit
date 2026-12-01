@@ -13,6 +13,10 @@ export interface Env {
   IDENTITY_WORKER?: Fetcher;
   ENVIRONMENT: string;
   /** The console's origin: where /authorize sends people, and the only origin /connect/* answers. */
+  /**
+   * The console's origin(s), comma-separated. The first is where people are
+   * sent to consent and the base for links; every one may call /connect/*.
+   */
   CONSOLE_ORIGIN: string;
   /** This worker's own origin: the OAuth issuer, and the MCP resource is `${MCP_PUBLIC_ORIGIN}/mcp`. */
   MCP_PUBLIC_ORIGIN: string;
@@ -40,4 +44,14 @@ export interface GrantProps {
 export interface GrantMetadata {
   delegationId: string;
   clientName: string;
+}
+
+/** Every console origin allowed for /connect/*, without trailing slashes. */
+export function consoleOrigins(env: Pick<Env, "CONSOLE_ORIGIN">): string[] {
+  return env.CONSOLE_ORIGIN.split(",").map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
+}
+
+/** The console origin people are sent to (the first listed). */
+export function consoleOrigin(env: Pick<Env, "CONSOLE_ORIGIN">): string {
+  return consoleOrigins(env)[0] ?? "";
 }

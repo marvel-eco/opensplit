@@ -113,6 +113,10 @@ describe("return path and MCP URL", () => {
   });
 
   it("derives the MCP server URL per environment", () => {
-    expect(mcpServerUrl("stage", resolveAppConfig({}))).toBe("https://opensplit-mcp-worker-stage.cookpool.workers.dev/mcp");
+    expect(mcpServerUrl("stage", resolveAppConfig({}))).toBe("https://mcp-stage.spliteco.app/mcp");
+    expect(mcpServerUrl("prod", resolveAppConfig({}))).toBe("https://mcp.spliteco.app/mcp");
+    // An environment with no custom domain falls back to workers.dev.
+    expect(mcpServerUrl("dev", resolveAppConfig({}))).toBe("https://opensplit-mcp-worker-dev.cookpool.workers.dev/mcp");
+    expect(mcpServerUrl("stage", resolveAppConfig({ CONSOLE_MCP_PUBLIC_ORIGINS: "stage=https://x.test/" }))).toBe("https://x.test/mcp");
   });
 });

@@ -23,6 +23,11 @@ export interface AppConfig {
   apiWorkerPrefix: string;
   /** mcp-worker name without its `-<env>` suffix (the MCP server assistants connect to). */
   mcpWorkerPrefix: string;
+  /**
+   * The MCP server's public origin per environment, "stage=https://…,prod=https://…".
+   * An environment not listed falls back to the worker's workers.dev host.
+   */
+  mcpPublicOrigins: string;
   /** Namespace prefix for console localStorage keys. */
   storagePrefix: string;
   /** Sales contact surfaced by the billing upgrade UX. */
@@ -46,6 +51,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   workersDevSubdomain: "cookpool",
   apiWorkerPrefix: "opensplit-api-edge",
   mcpWorkerPrefix: "opensplit-mcp-worker",
+  mcpPublicOrigins: "stage=https://mcp-stage.spliteco.app,prod=https://mcp.spliteco.app",
   storagePrefix: "opensplit.next",
   salesEmail: "sales@sourceplane.ai",
   deployEnv: BUILD_DEPLOY_ENV,
@@ -58,6 +64,7 @@ export const RUNTIME_KEYS: Record<keyof AppConfig, string> = {
   workersDevSubdomain: "CONSOLE_WORKERS_DEV_SUBDOMAIN",
   apiWorkerPrefix: "CONSOLE_API_WORKER_PREFIX",
   mcpWorkerPrefix: "CONSOLE_MCP_WORKER_PREFIX",
+  mcpPublicOrigins: "CONSOLE_MCP_PUBLIC_ORIGINS",
   storagePrefix: "CONSOLE_STORAGE_PREFIX",
   salesEmail: "CONSOLE_SALES_EMAIL",
   deployEnv: "CONSOLE_DEPLOY_ENV",
@@ -117,6 +124,7 @@ export function resolveAppConfig(
     workersDevSubdomain: pick("workersDevSubdomain") ?? defaults.workersDevSubdomain,
     apiWorkerPrefix: pick("apiWorkerPrefix") ?? defaults.apiWorkerPrefix,
     mcpWorkerPrefix: pick("mcpWorkerPrefix") ?? defaults.mcpWorkerPrefix,
+    mcpPublicOrigins: pick("mcpPublicOrigins") ?? defaults.mcpPublicOrigins,
     storagePrefix: pick("storagePrefix") ?? defaults.storagePrefix,
     salesEmail: pick("salesEmail") ?? defaults.salesEmail,
     deployEnv:
@@ -167,8 +175,15 @@ export function apiEdgeWorkersDevUrl(environment: string, config: AppConfig = ap
   return `https://${config.apiWorkerPrefix}-${environment}.${config.workersDevSubdomain}.workers.dev`;
 }
 
-/** mcp-worker's workers.dev origin for a given environment name (its /connect/* API lives here). */
+/**
+ * mcp-worker's public origin for an environment (its /connect/* API and the
+ * connector URL): the custom domain when one is configured, else workers.dev.
+ */
 export function mcpWorkerOrigin(environment: string, config: AppConfig = appConfig()): string {
+  for (const pair of config.mcpPublicOrigins.split(",")) {
+    const [env, origin] = pair.split("=").map((x) => x.trim());
+    if (env === environment && origin) return origin.replace(/\/+$/, "");
+  }
   return `https://${config.mcpWorkerPrefix}-${environment}.${config.workersDevSubdomain}.workers.dev`;
 }
 

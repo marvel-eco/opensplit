@@ -34,11 +34,16 @@
     },
     "stage": {
       // Public on purpose: assistants reach it here.
+      // workers.dev stays on so connections made before the custom domain
+      // fail with a clear "reconnect" rather than not resolving.
       "workers_dev": true,
+      // The connector URL people paste: https://mcp-stage.spliteco.app/mcp
+      "routes": [{ "pattern": "mcp-stage.spliteco.app", "custom_domain": true }],
       "vars": {
         "ENVIRONMENT": "stage",
-        "CONSOLE_ORIGIN": "https://opensplit-web-console-next-stage.cookpool.workers.dev",
-        "MCP_PUBLIC_ORIGIN": "https://opensplit-mcp-worker-stage.cookpool.workers.dev"
+        // First is where people consent; all may call /connect/*.
+        "CONSOLE_ORIGIN": "https://stage.spliteco.app,https://stage.spliteco.live,https://opensplit-web-console-next-stage.cookpool.workers.dev",
+        "MCP_PUBLIC_ORIGIN": "https://mcp-stage.spliteco.app"
       },
       "kv_namespaces": [
         {
@@ -60,11 +65,16 @@
     },
     "prod": {
       // Public on purpose: assistants reach it here.
+      // workers.dev stays on so connections made before the custom domain
+      // fail with a clear "reconnect" rather than not resolving.
       "workers_dev": true,
+      // The connector URL people paste: https://mcp.spliteco.app/mcp
+      "routes": [{ "pattern": "mcp.spliteco.app", "custom_domain": true }],
       "vars": {
         "ENVIRONMENT": "prod",
-        "CONSOLE_ORIGIN": "https://opensplit-web-console-next-prod.cookpool.workers.dev",
-        "MCP_PUBLIC_ORIGIN": "https://opensplit-mcp-worker-prod.cookpool.workers.dev"
+        // First is where people consent; all may call /connect/*.
+        "CONSOLE_ORIGIN": "https://spliteco.app,https://www.spliteco.app,https://spliteco.live,https://opensplit-web-console-next-prod.cookpool.workers.dev",
+        "MCP_PUBLIC_ORIGIN": "https://mcp.spliteco.app"
       },
       "kv_namespaces": [
         {

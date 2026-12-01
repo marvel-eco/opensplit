@@ -98,7 +98,7 @@ import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
 import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
-import { disconnectFlow, mcpConnectApi, scopesText } from "@/lib/mcp-connect";
+import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
@@ -2334,7 +2334,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     onClick={() => setAccountPage("ai")}
                     className="flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] p-3 text-left text-[17px] font-bold active:opacity-80"
                   >
-                    <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile> AI assistants
+                    <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile> AI connectors
                   </button>
                 </div>
                 <AccountSection title="Payments">
@@ -3319,7 +3319,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   appearance: "Appearance",
                   currency: "Default currency",
                   about: "About SplitEco",
-                  ai: "AI assistants",
+                  ai: "AI connectors",
                   install: "Install SplitEco",
                   notifications: "Notifications",
                   bills: "Bills",
@@ -3549,7 +3549,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </div>
               )}
 
-              {accountPage === "ai" && <AiAssistantsPage />}
+              {accountPage === "ai" && <AiConnectorsPage />}
 
               {accountPage === "bills" && (
                 <BillsList
@@ -4593,11 +4593,11 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
 const ANDROID_APK_URL = "https://github.com/marvel-eco/opensplit/releases/latest/download/spliteco.apk";
 
 /**
- * AI assistants: the SplitEco MCP server URL with how to add it to Claude,
- * ChatGPT and Gemini CLI, what an assistant can do, and the connected apps
- * (identity delegations) with Disconnect and an allow-writes switch.
+ * AI connectors: the SplitEco MCP link to copy, the connected assistants
+ * (identity delegations) with Disconnect and an allow-writes switch, and
+ * one-tap how-tos for Claude, ChatGPT and Gemini CLI.
  */
-function AiAssistantsPage() {
+function AiConnectorsPage() {
   const { client, token, target } = useSession();
   const url = mcpServerUrl(target.name);
   const [copied, setCopied] = React.useState(false);
@@ -4652,108 +4652,70 @@ function AiAssistantsPage() {
   };
 
   const steps: Array<[string, React.ReactNode]> = [
-    ["Claude", <>Settings → Connectors → <b>Add custom connector</b>, paste the URL, then sign in to SplitEco and allow.</>],
-    ["ChatGPT", <>Turn on developer mode, then Settings → Connectors → create one with the URL, sign in and allow.</>],
+    ["Claude", <>Settings → Connectors → <b>Add custom connector</b>. Paste the link, then sign in and allow.</>],
+    ["ChatGPT", <>Turn on developer mode, then Settings → Connectors → create one with the link.</>],
     [
       "Gemini CLI",
       <>
         Add to <code className="text-[13px]">~/.gemini/settings.json</code>:
-        <pre className="mt-2 overflow-x-auto rounded-xl bg-[var(--sw-bg)] p-3 text-[13px] leading-snug">
-          {JSON.stringify({ mcpServers: { opensplit: { httpUrl: url } } }, null, 2)}
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-[var(--sw-bg-2)] p-3 text-[13px] leading-snug">
+          {JSON.stringify({ mcpServers: { spliteco: { httpUrl: url } } }, null, 2)}
         </pre>
-        The Gemini app itself may not support custom connectors yet.
       </>,
     ],
   ];
-  const can: Array<[string, string]> = [
-    ["See your groups, balances and expenses", "Always, once connected"],
-    ["Add, edit and delete expenses", "Only if you allow writes; it asks you to confirm each one"],
-    ["Make a settle-up link", "It never records a payment or moves money"],
-  ];
+  const [open, setOpen] = React.useState<string | null>(null);
+  const label = "px-1 pb-1 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl bg-[var(--sw-bg-2)] p-4">
-        <div className="flex items-center gap-3">
-          <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
-          <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-bold">SplitEco MCP server</p>
-            <p className="text-[13px] text-[var(--sw-muted)]">Add this URL to your assistant as a custom connector</p>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <code className="min-w-0 flex-1 select-all break-all rounded-xl bg-[var(--sw-bg)] px-3 py-2 text-[13px]">{url}</code>
+    <div className="space-y-8">
+      {/* The one thing to copy */}
+      <section>
+        <p className="px-1 text-[15px] text-[var(--sw-muted)]">Use SplitEco from Claude, ChatGPT or Gemini.</p>
+        <div className="mt-3 flex items-center gap-3 border-y border-[var(--sw-line)] py-3">
+          <span className="min-w-0 flex-1 select-all truncate px-1 text-[15px]">{url}</span>
           <button
             type="button"
             onClick={() => void copy()}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-teal)] px-4 py-2 text-[15px] font-bold text-white"
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-teal)] px-4 py-1.5 text-[15px] font-bold text-white"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
           </button>
         </div>
-      </div>
+      </section>
 
-      <div>
-        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">How to connect</p>
-        <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
-          {steps.map(([name, body]) => (
-            <li key={name} className="border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-              <p className="text-[17px] font-bold">{name}</p>
-              <div className="text-[15px] text-[var(--sw-muted)]">{body}</div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
-        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">What an assistant can do</p>
-        <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
-          {can.map(([title, sub]) => (
-            <li key={title} className="flex items-start gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-              <Check className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sw-pos)]" />
-              <span>
-                <span className="block text-[17px]">{title}</span>
-                <span className="block text-[13px] text-[var(--sw-muted)]">{sub}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div>
-        <p className="px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Connected apps</p>
+      {/* What's connected */}
+      <section>
+        <p className={label}>Connected</p>
         {loadError ? (
-          <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-err-fg)]">
+          <p className="px-1 py-3 text-[15px] text-[var(--sw-err-fg)]">
             {loadError}{" "}
             <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-pos)]">Retry</button>
           </p>
         ) : list === null ? (
           <SkeletonRows count={2} />
         ) : list.length === 0 ? (
-          <p className="rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px] text-[var(--sw-muted)]">
-            None yet. Anything you connect shows here, and you can disconnect it at any time.
-          </p>
+          <p className="px-1 py-3 text-[15px] text-[var(--sw-muted)]">Nothing yet.</p>
         ) : (
-          <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
+          <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
             {list.map((d) => {
               const writing = d.scopes.includes("splits.write");
               const canWrite = d.grantedScopes.includes("splits.write");
               return (
-                <li key={d.id} className="border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
+                <li key={d.id} className="px-1 py-3">
                   <div className="flex items-center gap-3">
-                    <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[17px] font-bold">{d.clientName || "An assistant"}</p>
+                      <p className="truncate text-[17px]">{d.clientName || "An assistant"}</p>
                       <p className="text-[13px] text-[var(--sw-muted)]">
-                        {scopesText(d.scopes)} · connected {inSentence(dayLabel(d.createdAt))} ·{" "}
-                        {d.lastUsedAt ? `last used ${inSentence(activityTime(d.lastUsedAt))}` : "not used yet"}
+                        {writing ? "Can add expenses" : "View only"} ·{" "}
+                        {d.lastUsedAt ? `used ${inSentence(activityTime(d.lastUsedAt))}` : "not used yet"}
                       </p>
                     </div>
                     <button
                       type="button"
                       disabled={busyId === d.id}
                       onClick={() => void disconnect(d)}
-                      className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-3 py-1.5 text-[15px] font-bold text-[var(--sw-err-fg)] disabled:opacity-40"
+                      className="shrink-0 text-[15px] font-bold text-[var(--sw-err-fg)] disabled:opacity-40"
                     >
                       Disconnect
                     </button>
@@ -4767,7 +4729,7 @@ function AiAssistantsPage() {
                       onClick={() => void toggleWrite(d)}
                       className="mt-2 flex w-full items-center gap-3 text-left disabled:opacity-60"
                     >
-                      <span className="flex-1 text-[15px]">Allow adding and editing expenses</span>
+                      <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Allow adding expenses</span>
                       <SwitchKnob on={writing} />
                     </button>
                   )}
@@ -4777,12 +4739,32 @@ function AiAssistantsPage() {
             })}
           </ul>
         )}
-        {list && list.some((d) => !d.grantedScopes.includes("splits.write")) && (
-          <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
-            To let a read-only app add expenses, disconnect it and connect again with writes allowed.
-          </p>
-        )}
-      </div>
+      </section>
+
+      {/* How to add, one tap each */}
+      <section>
+        <p className={label}>How to add</p>
+        <ul className="divide-y divide-[var(--sw-line)] border-y border-[var(--sw-line)]">
+          {steps.map(([name, body]) => (
+            <li key={name}>
+              <button
+                type="button"
+                aria-expanded={open === name}
+                onClick={() => setOpen(open === name ? null : name)}
+                className="flex w-full items-center gap-3 px-1 py-3 text-left text-[17px]"
+              >
+                <span className="flex-1">{name}</span>
+                <ChevronDown className={"h-4 w-4 text-[var(--sw-muted)] transition-transform " + (open === name ? "rotate-180" : "")} />
+              </button>
+              {open === name && <div className="px-1 pb-3 text-[15px] text-[var(--sw-muted)]">{body}</div>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="px-1 text-[13px] text-[var(--sw-muted)]">
+        Assistants can read your groups and balances. They add expenses only if you allow it, and never move money.
+      </p>
     </div>
   );
 }

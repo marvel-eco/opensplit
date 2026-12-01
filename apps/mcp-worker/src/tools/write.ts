@@ -12,6 +12,7 @@
 // No tool here calls a settlement route, and api-edge refuses a delegated
 // token every one of them anyway (apps/api-edge/src/delegation-scopes.ts).
 
+import { consoleOrigin } from "../env.js";
 import { z } from "zod";
 import { EXPENSE_DRAFT_TTL_SECONDS } from "@saas/contracts/mcp-connect";
 import type {
@@ -442,7 +443,7 @@ function itemsOf(shareInput: string | null, owed: number): Array<{ label: string
 // ── save_expense ───────────────────────────────────────────
 
 function savedAnswer(ctx: ToolContext, draft: StoredDraft, e: SavedExpense, again: boolean) {
-  const origin = ctx.env.CONSOLE_ORIGIN.replace(/\/+$/, "");
+  const origin = consoleOrigin(ctx.env);
   return {
     summary: `${again ? "Already saved" : "Saved"}: "${e.description}", ${money(e.amountCents, e.currency)} on ${e.expenseDate}.`,
     data: {
