@@ -252,6 +252,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
   const [editingExpense, setEditingExpense] = React.useState<SplitExpense | null>(null);
+  /** Show the full-page expense detail on desktop too (opened from Bills, not a list row). */
+  const [detailOverlay, setDetailOverlay] = React.useState(false);
+  React.useEffect(() => {
+    if (!detailExpense) setDetailOverlay(false);
+  }, [detailExpense]);
   const [copyingExpense, setCopyingExpense] = React.useState<SplitExpense | null>(null);
   const [settingsGroup, setSettingsGroup] = React.useState<SplitGroup | null>(null);
   const [settingsFriendId, setSettingsFriendId] = React.useState<string | null>(null);
@@ -3352,7 +3357,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {(isPhone || openEventId) && detailExpense && (
+        {(isPhone || openEventId || detailOverlay) && detailExpense && (
           <ExpenseDetailPage
             key={detailExpense.id}
             expense={detailExpense}
@@ -3659,16 +3664,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   }}
                   onOpen={async (b) => {
                     if (b.status === "used") {
-                      const exp = b.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId) : undefined;
+                      if (!b.expenseId) return;
+                      let exp = (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId);
                       if (!exp) {
-                        showError("That expense was deleted or is in another workspace.");
-                        return;
+                        try {
+                          exp = (await client.splits.getExpense(orgId, b.expenseId)).expense;
+                        } catch {
+                          showError("That expense was deleted or is in another workspace.");
+                          return;
+                        }
                       }
                       setAccountPage(null);
-                      if (!isPhone) {
-                        if (exp.groupId) goGroup(exp.groupId);
-                        else goTab("all");
-                      }
+                      setDetailOverlay(true);
                       setDetailExpense(exp);
                       return;
                     }
