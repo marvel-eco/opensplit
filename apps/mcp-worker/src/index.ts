@@ -18,7 +18,7 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { ASSISTANT_SCOPES } from "@saas/contracts/mcp-connect";
 import { handleAuthorize, handleConnect } from "./connect.js";
-import type { Env, ProviderEnv } from "./env.js";
+import { consoleOrigins, type Env, type ProviderEnv } from "./env.js";
 import { errorResponse, requestIdOf } from "./http.js";
 import { mcpHandler } from "./mcp.js";
 import { onTokenExchange } from "./refresh.js";
@@ -73,9 +73,9 @@ function isConnectPath(pathname: string): boolean {
   return pathname.startsWith(CONNECT_PREFIX);
 }
 
-/** The browser origin /connect/* answers: the console's, and nothing else. */
+/** The browser origins /connect/* answers: the console's, and nothing else. */
 export function connectOriginAllowed(env: Env, origin: string): boolean {
-  return origin === env.CONSOLE_ORIGIN.replace(/\/+$/, "");
+  return consoleOrigins(env).includes(origin);
 }
 
 /** CORS for /connect/* only, and only for the origins allowed there. */

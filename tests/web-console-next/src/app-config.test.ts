@@ -33,6 +33,7 @@ describe("resolveAppConfig", () => {
       workersDevSubdomain: "acme-inc",
       apiWorkerPrefix: "acme-cloud-api-edge",
       mcpWorkerPrefix: DEFAULT_APP_CONFIG.mcpWorkerPrefix,
+      mcpPublicOrigins: DEFAULT_APP_CONFIG.mcpPublicOrigins,
       storagePrefix: "acme-cloud.next",
       salesEmail: "sales@acme.dev",
       deployEnv: "stage",

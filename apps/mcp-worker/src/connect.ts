@@ -26,7 +26,7 @@ import {
   type ConnectRedirectResponse,
   type ConnectRequestInfo,
 } from "@saas/contracts/mcp-connect";
-import type { GrantMetadata, GrantProps, ProviderEnv } from "./env.js";
+import { consoleOrigin, type GrantMetadata, type GrantProps, type ProviderEnv } from "./env.js";
 import { bearerOf, errorResponse, jsonObject, plainError, randomToken, successResponse } from "./http.js";
 import {
   DELEGATED_TOKEN_PREFIX,
@@ -87,7 +87,7 @@ export async function handleAuthorize(request: Request, env: ProviderEnv): Promi
   const req = randomToken(32);
   const pending: PendingConnect = { authRequest, info };
   await env.OAUTH_KV.put(PENDING_PREFIX + req, JSON.stringify(pending), { expirationTtl: CONNECT_REQUEST_TTL_SECONDS });
-  const to = new URL("/connect", env.CONSOLE_ORIGIN);
+  const to = new URL("/connect", consoleOrigin(env));
   to.searchParams.set("req", req);
   return redirect(to.toString());
 }
