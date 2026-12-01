@@ -59,7 +59,7 @@ const nextConfig = {
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
               // The API lives on its own host per environment.
-              "connect-src 'self' https:",
+              "connect-src 'self' https: wss:",
               "media-src 'self' blob:",
               "worker-src 'self'",
               "manifest-src 'self'",
