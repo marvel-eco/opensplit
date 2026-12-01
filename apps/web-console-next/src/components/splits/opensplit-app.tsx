@@ -96,7 +96,7 @@ import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob } from "./kit";
+import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapGroup, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
@@ -275,7 +275,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [openEventId, setOpenEventId] = React.useState<string | null>(null);
   const [addEventId, setAddEventId] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("groups");
+    // Phones open on Home (the "friends" tab), like Splitwise. Deep links
+    // (?group / ?friend / ?settle, notification taps) run after data loads and still win.
+    if (window.matchMedia("(max-width: 767px)").matches) setActiveTab("friends");
   }, []);
   const [toast, setToast] = React.useState<{
     text: string;
@@ -1219,6 +1221,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setSelectedGroupId(null);
     setSelectedFriendId(id);
   };
+  // Tappable names and tags (TapName / TapGroup in kit.tsx) open through here.
+  const openTargets: OpenTargets = {
+    canOpenPerson: (uid) => uid === actorUserId || friends.some((f) => f.userId === uid),
+    openPerson: (uid) => {
+      setDetailExpense(null);
+      setSettleChoices(null);
+      if (uid === actorUserId) goTab("account");
+      else goFriend(uid);
+    },
+    canOpenGroup: (gid) => groups.some((g) => g.id === gid),
+    openGroup: (gid) => {
+      setDetailExpense(null);
+      setSettleChoices(null);
+      goGroup(gid);
+    },
+  };
 
 
 
@@ -1424,6 +1442,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const showExpenseFeed = activeTab === "all" || activeTab === "group" || activeTab === "friend";
 
   return (
+    <OpenTargetsContext.Provider value={openTargets}>
     <div
       className="sw-root fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--sw-bg)] text-[var(--sw-fg)]"
       data-theme={theme === "system" ? undefined : theme}
@@ -2916,14 +2935,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           </div>
                         )}
                         <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
-                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={24} />
+                          <TapName userId={item.actorUserId} className="!mx-0 !px-0 block rounded-full"><Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={24} /></TapName>
                         </span>
                       </div>
                       <div className="min-w-0 flex-1 text-[15px] leading-snug">
                         <p>
                           {item.title.startsWith(item.actorName) ? (
                             <>
-                              <strong>{me ? "You" : shortName(item.actorName)}</strong>
+                              <TapName userId={item.actorUserId}><strong>{me ? "You" : shortName(item.actorName)}</strong></TapName>
                               {item.title.slice(item.actorName.length)}
                             </>
                           ) : (
@@ -2931,7 +2950,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           )}
                           {item.groupName && (
                             <>
-                              {" "}in <strong>&ldquo;{item.groupName}&rdquo;</strong>
+                              {" "}in <TapGroup groupId={item.groupId}><strong>&ldquo;{item.groupName}&rdquo;</strong></TapGroup>
                             </>
                           )}
                           .
@@ -3794,10 +3813,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const bal = groupBalancesQuery.data?.members.find((x) => x.userId === m.userId)?.balances.find((b) => b.amountCents !== 0);
                       return (
                         <li key={m.userId} className="flex items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3">
-                          <Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={36} />
+                          <TapName userId={m.userId} className="!mx-0 !px-0 rounded-full"><Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={36} /></TapName>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[17px]">
-                              {me ? `${m.displayName} (you)` : m.displayName}
+                              <TapName userId={m.userId}>{me ? `${m.displayName} (you)` : m.displayName}</TapName>
                               {placeholder && <NotJoinedPill />}
                               {m.role === "admin" && <span className="ml-2 rounded-full bg-[var(--sw-bg-3)] px-2 text-[13px] text-[var(--sw-muted)]">admin</span>}
                             </p>
@@ -3856,9 +3875,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     return (
                       <li key={m.userId} className="border-b border-[var(--sw-line)] px-4 py-4">
                         <div className="flex items-center gap-4">
-                          <Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={36} />
+                          <TapName userId={m.userId} className="!mx-0 !px-0 rounded-full"><Avatar name={m.displayName} seed={m.userId} color={m.avatarColor} size={36} /></TapName>
                           <p className="min-w-0 flex-1 text-[17px]">
-                            <strong>{name}</strong>{" "}
+                            <TapName userId={m.userId}><strong>{name}</strong></TapName>{" "}
                             {!b ? (
                               <span className="text-[var(--sw-muted)]">{name === "You" ? "are" : "is"} settled up</span>
                             ) : b.amountCents > 0 ? (
@@ -3882,7 +3901,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               const involvesMe = t.fromUserId === actorUserId || t.toUserId === actorUserId;
                               return (
                                 <li key={i} className="text-[17px] text-[var(--sw-fg-2)]">
-                                  {from} {from === "You" ? "owe" : "owes"} {formatCents(t.amountCents, t.currency)} to {to}
+                                  <TapName userId={t.fromUserId}>{from}</TapName> {from === "You" ? "owe" : "owes"} {formatCents(t.amountCents, t.currency)} to <TapName userId={t.toUserId}>{to}</TapName>
                                   {involvesMe && (
                                     <span className="mt-1 flex gap-2">
                                       <button
@@ -4360,6 +4379,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       />
       </MotionConfig>
     </div>
+    </OpenTargetsContext.Provider>
   );
 }
 
