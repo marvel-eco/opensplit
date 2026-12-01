@@ -6,7 +6,7 @@ import { Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucid
 import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
 import { SwAvatar } from "./sw-ui";
 import { NotJoinedPill } from "./not-joined-pill";
-import { CURRENCIES } from "@/lib/splits-format";
+import { CURRENCIES, APP_DEFAULT_CURRENCY, resolveDefaultCurrency } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN } from "./kit";
 import { focusAtTop } from "@/lib/focus-at-top";
@@ -51,7 +51,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
   const [shared, setShared] = React.useState<Set<string>>(new Set());
   const [name, setName] = React.useState("");
   const [type, setType] = React.useState<SplitGroupType>("trip");
-  const [defaultCurrency, setDefaultCurrency] = React.useState("USD");
+  const [defaultCurrency, setDefaultCurrency] = React.useState(APP_DEFAULT_CURRENCY);
   const [simplifyDebts, setSimplifyDebts] = React.useState(true);
   const [members, setMembers] = React.useState<Array<{ key: number; displayName: string; email: string }>>([]);
   const [saving, setSaving] = React.useState(false);
@@ -71,12 +71,14 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
     setShowAllFriends(false);
     setCreated(null);
     setShared(new Set());
+    let preferred: string | null = null;
     try {
-      const preferred = window.localStorage.getItem("opensplit.defaultCurrency");
-      if (preferred) setDefaultCurrency(preferred);
+      preferred = window.localStorage.getItem("opensplit.defaultCurrency");
     } catch {
       // storage blocked
     }
+    // Same default Account shows: the saved one, else INR.
+    setDefaultCurrency(resolveDefaultCurrency(preferred));
   }, [open]);
 
   const rankedFriends = React.useMemo(
