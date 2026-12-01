@@ -2,7 +2,7 @@
  * App pages and API calls always go to the network (balances must be fresh);
  * the shell's static files are cached so a reopened app paints straight away,
  * and a page load with no network falls back to the last cached copy. */
-const CACHE = "spliteco-v4";
+const CACHE = "spliteco-v5";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/icons/icon-192.png", "/icons/icon-512.png"])));
@@ -89,12 +89,16 @@ self.addEventListener("push", (e) => {
     data = { title: "SplitEco", body: e.data ? e.data.text() : "" };
   }
   e.waitUntil(
-    self.registration.showNotification(data.title || "SplitEco", {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      // SplitEco is open on screen: the live channel already showed it.
+      if (wins.some((w) => w.visibilityState === "visible")) return undefined;
+      return self.registration.showNotification(data.title || "SplitEco", {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: data.tag || undefined,
       data: { url: data.url || "/orgs" },
+      });
     }),
   );
 });

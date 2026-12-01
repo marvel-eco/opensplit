@@ -56,6 +56,7 @@ import {
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
 import { adminAnalytics, isAdmin } from "./admin-analytics.js";
 import { withIdempotency } from "./idempotency.js";
+import { publishWrite } from "../realtime/publish.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
 import {
@@ -748,11 +749,14 @@ export async function handleSplitsRoute(
     const res = await withIdempotency(request, env.PLATFORM_DB, actor.subjectId, () =>
       routeSplits(request, env, requestId, actor, background, timing),
     );
+    // A replayed response was already published the first time.
+    if (res.headers.get("idempotent-replayed") !== "true") await announce(env, request, res, actor, background);
     return withSplitsTiming(res, started, timing);
   }
   const started = Date.now();
   const timing: SplitsTiming = { queries: 0, ms: 0, authMs: 0 };
   const res = await routeSplits(request, env, requestId, actor, background, timing);
+  await announce(env, request, res, actor, background);
   return withSplitsTiming(res, started, timing);
 }
 
@@ -829,6 +833,17 @@ function withSplitsTiming(res: Response, started: number, t: SplitsTiming): Resp
   }
 }
 
+/** Realtime (RT-2): tell everyone a write touched, after the response. */
+async function announce(env: Env, request: Request, res: Response, actor: ActorContext, background: Background): Promise<void> {
+  if (request.method === "GET" || res.status >= 300 || !env.PLATFORM_DB || !env.REALTIME_HUB) return;
+  const subPath = new URL(request.url).pathname.match(SPLITS_PREFIX_RE)?.[2] ?? "";
+  const work = publishWrite(env, env.PLATFORM_DB, request.method, subPath, res, actor.subjectId).catch((err: unknown) =>
+    console.warn("splits: realtime publish failed", err),
+  );
+  if (background) background(work);
+  else await work;
+}
+
 async function routeSplits(
   request: Request,
   env: Env,
@@ -876,7 +891,13 @@ async function routeSplits(
   // ── Account: forget you before your account closes ──────────────────────
   if (subPath === "/account/forget") {
     if (request.method !== "POST") return methodNotAllowed(requestId);
-    return forgetAccount(db, actor, requestId);
+    const forgotten = await forgetAccount(db, actor, requestId);
+    // Close the person's live sockets too.
+    if (env.REALTIME_HUB && forgotten.status < 300) {
+      const work = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(actor.subjectId)).closeAll("Account deleted").catch(() => undefined);
+      if (background) background(work);
+    }
+    return forgotten;
   }
 
   // ── Admin (product analytics; ADMIN_EMAILS only, a 404 for anyone else) ──

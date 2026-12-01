@@ -556,12 +556,64 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     ]);
   }, [queryClient, orgId]);
 
-  // Live channel (realtime-sync): someone in your groups changed something.
-  // RT-1 refreshes everything; RT-3 narrows it to what the event touched.
+  // A toast for each new activity from someone else (live or on refresh).
+  // The first load only remembers what's there.
+  const seenNotifs = React.useRef<Set<string> | null>(null);
+  React.useEffect(() => {
+    const list = (notificationsQuery.data?.notifications ?? []) as AppNotification[];
+    if (!notificationsQuery.data) return;
+    if (seenNotifs.current === null) {
+      seenNotifs.current = new Set(list.map((n) => n.id));
+      return;
+    }
+    const fresh = list.filter((n) => !n.readAt && !seenNotifs.current!.has(n.id));
+    for (const n of list) seenNotifs.current.add(n.id);
+    if (fresh.length === 1) showToast(fresh[0]!.title);
+    else if (fresh.length > 1) showToast(`${fresh.length} new updates in your groups`);
+  }, [notificationsQuery.data, showToast]);
+
+  // Live channel (realtime-sync): refresh exactly what an event touched.
   const liveStatus = useRealtime(target.url, token, (m) => {
-    if (m.type === "hello") return;
-    void invalidateAll();
-    void queryClient.invalidateQueries({ queryKey: ["splitNotifications", orgId] });
+    if (!orgId) return;
+    const inv = (queryKey: readonly unknown[]) => void queryClient.invalidateQueries({ queryKey });
+    const money = () => {
+      inv(["splitBalances", orgId]);
+      if (m.groupId) inv(qk.splitGroupBalances(orgId, m.groupId));
+      else inv(["splitGroupBalances", orgId]);
+      inv(qk.splitActivity(orgId));
+    };
+    switch (m.type) {
+      case "expense.added":
+      case "expense.updated":
+      case "expense.deleted":
+        inv(["splitExpenses", orgId]);
+        if (m.id) inv(["splitExpenseHistory", orgId, m.id]);
+        money();
+        break;
+      case "payment.added":
+      case "payment.deleted":
+        inv(["splitSettlements", orgId]);
+        money();
+        break;
+      case "comment.added":
+        if (m.id) {
+          inv(qk.splitComments(orgId, m.id));
+          inv(["splitSettlementComments", orgId, m.id]);
+        }
+        inv(qk.splitActivity(orgId));
+        break;
+      case "group.changed":
+      case "member.joined":
+        inv(["splitGroups", orgId]);
+        inv(["splitEvents", orgId]);
+        money();
+        break;
+      default:
+        // "reset" (too much missed) or anything new: reload everything.
+        void invalidateAll();
+    }
+    // Someone else's action lands a notification; the toast comes from it.
+    inv(["splitNotifications", orgId]);
   });
 
   const groups = groupsQuery.data ?? [];

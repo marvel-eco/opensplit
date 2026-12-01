@@ -794,3 +794,77 @@ describe("SplitEco: forgetting an account before it is deleted", () => {
     expect((await call(db, "GET", "/balances")).data.friends.find((f: { userId: string }) => f.userId === RAHUL.id).displayName).toBe("Deleted user");
   });
 });
+
+describe("SplitEco: live events after writes (realtime RT-2)", () => {
+  type Sent = { to: string; event: { type: string; groupId?: string | null; id?: string | null; by?: string | null } };
+  function hubEnv(db: D1Database, sent: Sent[]) {
+    return {
+      PLATFORM_DB: db,
+      MEMBERSHIP_WORKER: { fetch: async () => Response.json({ data: { memberships: [{ orgId: ORG_UUID, role: "owner" }] } }) },
+      REALTIME_HUB: {
+        idFromName: (n: string) => n,
+        get: (id: string) => ({
+          publish: async (event: Sent["event"]) => {
+            sent.push({ to: id, event });
+            return sent.length;
+          },
+          closeAll: async () => undefined,
+        }),
+      },
+    } as never;
+  }
+  async function send(db: D1Database, sent: Sent[], method: string, path: string, body?: unknown, who = { id: ME, email: "me@example.com" }, key?: string) {
+    const res = await handleSplitsRoute(
+      new Request(`https://api.test/v1/organizations/${ORG}/splits${path}`, {
+        method,
+        headers: { "content-type": "application/json", "x-actor-email": who.email, ...(key ? { "idempotency-key": key } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      hubEnv(db, sent),
+      "req_test",
+      { subjectId: who.id, subjectType: "user" },
+    );
+    return { status: res.status, data: ((await res.json()) as { data?: any }).data }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
+
+  it("tells every member with an account (and the actor's other devices), never placeholders", async () => {
+    const db = d1();
+    const sent: Sent[] = [];
+    const RAHUL = { id: "usr_rahul", email: "rahul@example.com" };
+    const g = (await send(db, sent, "POST", "/groups", { name: "Trip", members: [{ displayName: "Asha" }] })).data.group;
+    await send(db, sent, "POST", `/invites/${g.inviteCode}/join`, undefined, RAHUL);
+    sent.length = 0;
+
+    const asha = g.members.find((m: { displayName: string }) => m.displayName === "Asha").userId;
+    const body = { groupId: g.id, description: "Fuel", amountCents: 900, currency: "INR", splitMethod: "equal", paidByUserId: ME, participants: [{ userId: ME }, { userId: asha }, { userId: RAHUL.id }] };
+    const e = (await send(db, sent, "POST", "/expenses", body, undefined, "key-fuel-0001")).data.expense;
+    expect(sent.map((s) => s.to).sort()).toEqual([ME, RAHUL.id].sort());
+    expect(sent[0]!.event).toEqual(expect.objectContaining({ type: "expense.added", groupId: g.id, id: e.id, by: ME }));
+
+    // A replayed retry doesn't announce twice.
+    sent.length = 0;
+    await send(db, sent, "POST", "/expenses", body, undefined, "key-fuel-0001");
+    expect(sent).toHaveLength(0);
+
+    // A comment finds its group through the expense.
+    await send(db, sent, "POST", `/expenses/${e.id}/comments`, { body: "paid in cash", authorName: "Me" }, RAHUL);
+    expect(sent.map((s) => s.event.type)).toEqual(["comment.added", "comment.added"]);
+    expect(sent[0]!.event.groupId).toBe(g.id);
+
+    // Reads announce nothing.
+    sent.length = 0;
+    await send(db, sent, "GET", "/balances");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("a 1:1 expense reaches just the two people on it", async () => {
+    const db = d1();
+    const sent: Sent[] = [];
+    await send(db, sent, "POST", "/expenses", {
+      groupId: null, description: "Coffee", amountCents: 300, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: "usr_sam" }],
+    });
+    expect(sent.map((s) => s.to).sort()).toEqual([ME, "usr_sam"].sort());
+    expect(sent[0]!.event.groupId).toBeNull();
+  });
+});
