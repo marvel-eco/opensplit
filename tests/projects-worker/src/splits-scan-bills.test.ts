@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildScanParams } from "../../../apps/projects-worker/src/splits/scan.js";
 import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
 import { orgPublicId } from "../../../apps/projects-worker/src/ids.js";
 import {
@@ -366,5 +367,40 @@ describe("bills", () => {
     expect(bobs.data.image).toBe(DATA_URL);
     expect((await call(db, "GET", `/expenses/${expenseId}/receipt`, undefined, { as: "usr_stranger" })).status).toBe(403);
     expect((await call(db, "GET", `/expenses/exp_missing/receipt`)).status).toBe(404);
+  });
+});
+
+
+describe("SplitEco scan: the output schema stays within Claude's limits", () => {
+  it("has no nullable / union-typed fields (the API allows at most 16 per request)", () => {
+    const params = buildScanParams("aGk=", "image/jpeg", null) as unknown as { output_config: { format: { schema: unknown } } };
+    let unions = 0;
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== "object") return;
+      const o = node as Record<string, unknown>;
+      if ("anyOf" in o || "oneOf" in o || Array.isArray(o.type)) unions += 1;
+      Object.values(o).forEach(walk);
+    };
+    walk(params.output_config.format.schema);
+    expect(unions).toBe(0);
+  });
+
+  it("reads the -1 / \"\" / \"unknown\" placeholders as missing", async () => {
+    stub({
+      kind: "receipt",
+      confidence: 0.8,
+      receipt: {
+        merchant: "", date: "", currency: "INR", items: [{ name: "Tea", quantity: 1, unitCents: -1, totalCents: 2000 }],
+        subtotalCents: -1, taxCents: -1, taxLabel: "", serviceCents: -1, discountCents: -1, tipCents: -1, totalCents: 2000, category: "unknown",
+      },
+      odometer: { reading: -1, unit: "km", trips: [], vehicle: { type: "unknown", make: "", model: "", fuel: "unknown" }, fuelLevelPercent: -1, rangeRemaining: -1, economy: { value: -1, unit: "unknown" } },
+      summary: "Tea, ₹20",
+    });
+    const scan = (await call(d1(), "POST", "/scan", { image: IMG, mediaType: "image/jpeg" })).data.scan;
+    expect(scan.kind).toBe("receipt");
+    expect(scan.odometer).toBeNull();
+    expect(scan.receipt).toEqual(expect.objectContaining({ merchant: null, date: null, subtotalCents: null, taxCents: null, category: null, totalCents: 2000 }));
+    expect(scan.receipt.items[0].unitCents).toBeNull();
   });
 });
