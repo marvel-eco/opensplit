@@ -1,0 +1,11 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: Adopt the spliteco-hub epic so the HB doc set and task contracts are on main.
+  affects:
+    - specs/epics/spliteco-hub/**
+    - tasks/HB-*.TaskContract.yaml
+  doneWhen:
+    - specs/epics/spliteco-hub has epic.yaml, README, design, plan, risks and status
+    - tasks/HB-1..HB-6 contracts exist
+  gates: []

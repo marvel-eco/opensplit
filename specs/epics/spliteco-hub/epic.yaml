@@ -1,0 +1,35 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: spliteco-hub
+  key: HB
+spec:
+  title: "SplitEco as the hub: one sign-in, one set of groups, one AI for partner apps"
+  summary: "SplitEco becomes the sign-in, the group store and the AI for its sister apps, Cookpool first. A partner signs people in with SplitEco, manages their real groups through a scoped API, scans bills with SplitEco's AI, and posts its costs as finalized itemized expenses once they are settled in the partner app. Notifications all come from SplitEco. SplitEco shows nothing app-specific."
+  state: backlog
+  milestones:
+    - name: "HB0 — the spec"
+      exitCriteria:
+        - "this doc set and the HB task contracts are on main"
+      tasks: [HB-1]
+    - name: "HB1 — Sign in with SplitEco"
+      exitCriteria:
+        - "a registered test client completes authorization code + PKCE on stage and gets an id token and an access token"
+        - "the consent screen names the app; Deny returns access_denied; Connected apps lists it and Disconnect revokes it"
+      tasks: [HB-2, HB-3]
+    - name: "HB2 — groups and AI for apps"
+      exitCriteria:
+        - "with an app token, the test client lists, creates and renames a group and adds and removes a member"
+        - "the test client scans a bill photo through SplitEco's AI and gets its items back"
+        - "a splits.write assistant token still gets 403 scope on group and member changes"
+      tasks: [HB-4]
+    - name: "HB3 — finalized splits from apps"
+      exitCriteria:
+        - "the test client posts a finalized itemized expense tagged cookpool and lists only its own with ?source=cookpool"
+        - "an app token cannot create an open split; SplitEco shows the expense in balances and sends the usual expense notifications"
+      tasks: [HB-5]
+    - name: "HB4 — partner guide and stage client"
+      exitCriteria:
+        - "docs/partner-apps.md walks a new app from registration to its first expense"
+        - "the Cookpool stage client is registered and its smoke script passes against stage"
+      tasks: [HB-6]

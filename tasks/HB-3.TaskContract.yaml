@@ -1,0 +1,12 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: The consent screen and Settings > Connected apps in the web app.
+  affects:
+    - apps/web-console-next/**
+    - tasks/HB-3.TaskContract.yaml
+  doneWhen:
+    - the consent screen names the app, its icon and its scopes; Allow and Deny both return to the client
+    - Connected apps lists each app with its scopes; Disconnect revokes its tokens
+    - web-console-next typecheck and lint pass
+  gates: []

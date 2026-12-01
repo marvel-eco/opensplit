@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+spec:
+  goal: A splits.apps scope lets partner apps manage groups and members and scan bills with SplitEco's AI.
+  affects:
+    - packages/contracts/src/delegations.ts
+    - apps/api-edge/src/delegation-scopes.ts
+    - apps/api-edge/test/**
+    - apps/identity-worker/**
+    - apps/projects-worker/src/splits/scan.ts
+    - tasks/HB-4.TaskContract.yaml
+  doneWhen:
+    - an app token with splits.apps creates and renames a group, adds and removes a member, and scans a bill
+    - scans by app token count against the person's scan limits and metering
+    - a splits.write-only token gets 403 scope on group and member changes; settlements stay refused for both
+  gates: []
