@@ -56,6 +56,7 @@ import {
   type ParsedSplitwiseCsv,
 } from "./splitwise-csv.js";
 import { errorResponse, methodNotAllowed, successResponse, validationError } from "../http.js";
+import { ACTOR_DELEGATION_ID_HEADER, ACTOR_PARTNER_CLIENT_HEADER } from "@saas/contracts/delegations";
 import { adminAnalytics, isAdmin } from "./admin-analytics.js";
 import { withIdempotency } from "./idempotency.js";
 import { publishWrite } from "../realtime/publish.js";
@@ -267,6 +268,9 @@ interface ExpenseRow {
   draft_state_json?: string | null;
   finalized_at?: string | null;
   finalized_by?: string | null;
+  source?: string | null;
+  source_ref?: string | null;
+  updated_by?: string | null;
   created_by: string;
   deleted_at: string | null;
   created_at: string;
@@ -405,6 +409,43 @@ function parseDraftStateJson(raw: string | null | undefined): SplitDraftState | 
   }
 }
 
+const SOURCE_REF_MAX = 200;
+const SOURCE_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+
+/**
+ * HB-5: the partner app's client id when the caller is a partner app's
+ * delegated token (api-edge forwards x-actor-partner-client only for one, and
+ * only beside a delegation id); null for a session or an assistant.
+ */
+function partnerSource(request: Request): string | null {
+  if (!request.headers.has(ACTOR_DELEGATION_ID_HEADER)) return null;
+  const raw = request.headers.get(ACTOR_PARTNER_CLIENT_HEADER);
+  if (!raw) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  return SOURCE_RE.test(id) ? id : null;
+}
+
+/** HB-5 (design §6): a partner app cannot create or reopen an Open split — 400, not the usual 422. */
+function partnerOpenRefused(requestId: string): Response {
+  return errorResponse("validation_failed", "A partner app can only post finalized expenses", 400, requestId, {
+    fields: { status: ["A partner app can only post finalized expenses"] },
+  });
+}
+
+/** A partner's sourceRef: undefined when absent, null to clear, or an error. */
+function readSourceRef(value: unknown): { ok: true; value: string | null | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== "string" || value.length > SOURCE_REF_MAX) return { ok: false };
+  const trimmed = value.trim();
+  return { ok: true, value: trimmed ? trimmed : null };
+}
+
 function serializeDraftState(
   draft: SplitDraftState | null | undefined,
 ): { ok: true; json: string | null } | { ok: false; message: string } {
@@ -445,10 +486,13 @@ function mapExpense(
     draftState: status === "open" ? parseDraftStateJson(row.draft_state_json) : null,
     finalizedAt: row.finalized_at ?? null,
     finalizedBy: row.finalized_by ?? null,
+    source: row.source ?? null,
+    sourceRef: row.source_ref ?? null,
     createdBy: row.created_by,
     deletedAt: row.deleted_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    updatedBy: row.updated_by ?? null,
     payers,
     shares,
     ...(commentCount !== undefined ? { commentCount } : {}),
@@ -1808,21 +1852,25 @@ async function listExpenses(
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 100) || 100, 1), 250);
 
   const eventId = url.searchParams.get("eventId");
+  // HB-5: ?source=<client id> keeps only that partner app's expenses.
+  const source = url.searchParams.get("source");
+  const bySource = source ? ` AND source = ?` : "";
+  const sourceBind = source ? [source] : [];
   let rows: ExpenseRow[];
   if (eventId) {
     const res = await db
       .prepare(
-        `SELECT * FROM split_expenses WHERE org_id = ? AND event_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+        `SELECT * FROM split_expenses WHERE org_id = ? AND event_id = ? AND deleted_at IS NULL${bySource} ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
       )
-      .bind(orgUuid, eventId, limit)
+      .bind(orgUuid, eventId, ...sourceBind, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else if (groupId) {
     const res = await db
       .prepare(
-        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+        `SELECT * FROM split_expenses WHERE org_id = ? AND group_id = ? AND deleted_at IS NULL${bySource} ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
       )
-      .bind(orgUuid, groupId, limit)
+      .bind(orgUuid, groupId, ...sourceBind, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else if (friendId) {
@@ -1831,19 +1879,19 @@ async function listExpenses(
         `SELECT DISTINCT e.* FROM split_expenses e
          LEFT JOIN split_expense_payers p ON p.expense_id = e.id
          LEFT JOIN split_expense_shares s ON s.expense_id = e.id
-         WHERE e.org_id = ? AND e.deleted_at IS NULL AND (p.user_id = ? OR s.user_id = ?)
+         WHERE e.org_id = ? AND e.deleted_at IS NULL AND (p.user_id = ? OR s.user_id = ?)${source ? " AND e.source = ?" : ""}
          ORDER BY e.expense_date DESC, e.created_at DESC LIMIT ?`,
       )
-      .bind(orgUuid, friendId, friendId, limit)
+      .bind(orgUuid, friendId, friendId, ...sourceBind, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else {
     const m = scoped(orgUuid, shared);
     const res = await db
       .prepare(
-        `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
+        `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL${bySource} ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
       )
-      .bind(...m.binds, limit)
+      .bind(...m.binds, ...sourceBind, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   }
@@ -1891,6 +1939,15 @@ async function createExpense(
     ? body.splitMethod
     : "equal";
   const status: SplitExpenseStatus = body.status === "open" ? "open" : "finalized";
+  // HB-5: a partner app posts only finalized expenses, tagged with its client id.
+  const source = partnerSource(request);
+  if (source && status === "open") return partnerOpenRefused(requestId);
+  let sourceRef: string | null = null;
+  if (source) {
+    const ref = readSourceRef(body.sourceRef);
+    if (!ref.ok) return validationError(requestId, { sourceRef: [`Must be a string of at most ${SOURCE_REF_MAX} characters`] });
+    sourceRef = ref.value ?? null;
+  }
   const draftCheck = status === "open" ? serializeDraftState(body.draftState) : { ok: true as const, json: null };
   if (!draftCheck.ok) {
     return validationError(requestId, { draftState: [draftCheck.message] });
@@ -1933,8 +1990,8 @@ async function createExpense(
            id, org_id, group_id, description, category, currency, amount_cents,
            split_method, paid_by_user_id, expense_date, notes, receipt_url,
            created_by, created_at, updated_at, event_id,
-           status, draft_state_json, finalized_at, finalized_by
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           status, draft_state_json, finalized_at, finalized_by, source, source_ref
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         expenseId,
@@ -1957,6 +2014,8 @@ async function createExpense(
         draftCheck.json,
         finalizedAt,
         finalizedBy,
+        source,
+        sourceRef,
       ),
   ];
 
@@ -2003,10 +2062,13 @@ async function createExpense(
     draftState: status === "open" ? (body.draftState ?? null) : null,
     finalizedAt,
     finalizedBy,
+    source,
+    sourceRef,
     createdBy: creatorId,
     deletedAt: null,
     createdAt: now,
     updatedAt: now,
+    updatedBy: null,
     payers: split.payers,
     shares: split.shares,
     commentCount: 0,
@@ -2082,6 +2144,16 @@ async function updateExpense(
   const prevStatus: SplitExpenseStatus = existing.status === "open" ? "open" : "finalized";
   const nextStatus: SplitExpenseStatus =
     body.status === "open" || body.status === "finalized" ? body.status : prevStatus;
+  // HB-5: source never changes on edit; a partner may not reopen an expense,
+  // and only a partner may change its sourceRef.
+  const partner = partnerSource(request);
+  if (partner && body.status === "open") return partnerOpenRefused(requestId);
+  let sourceRef = existing.source_ref ?? null;
+  if (partner) {
+    const ref = readSourceRef(body.sourceRef);
+    if (!ref.ok) return validationError(requestId, { sourceRef: [`Must be a string of at most ${SOURCE_REF_MAX} characters`] });
+    if (ref.value !== undefined) sourceRef = ref.value;
+  }
 
   let nextDraftStateJson: string | null = null;
   if (nextStatus === "open") {
@@ -2169,7 +2241,8 @@ async function updateExpense(
         `UPDATE split_expenses
          SET description = ?, category = ?, currency = ?, amount_cents = ?, split_method = ?,
              paid_by_user_id = ?, expense_date = ?, notes = ?, receipt_url = ?, event_id = ?, group_id = ?,
-             status = ?, draft_state_json = ?, finalized_at = ?, finalized_by = ?, updated_at = ?
+             status = ?, draft_state_json = ?, finalized_at = ?, finalized_by = ?, updated_at = ?,
+             source_ref = ?, updated_by = ?
          WHERE id = ? AND org_id = ?`,
       )
       .bind(
@@ -2189,6 +2262,8 @@ async function updateExpense(
         finalizedAt,
         finalizedBy,
         now,
+        sourceRef,
+        actor.subjectId,
         expenseId,
         orgUuid,
       ),

@@ -29,12 +29,13 @@ function withinScopes(info: ActorInfo, request: Request, requestId: string): Act
 /** The delegation identity answered, kept only when well formed; scopes this edge does not know are dropped. */
 function readDelegation(raw: unknown): DelegationActor | null {
   if (!raw || typeof raw !== "object") return null;
-  const d = raw as { id?: unknown; scopes?: unknown; clientName?: unknown };
+  const d = raw as { id?: unknown; scopes?: unknown; clientName?: unknown; partnerClientId?: unknown };
   if (typeof d.id !== "string" || !Array.isArray(d.scopes)) return null;
   return {
     id: d.id,
     scopes: d.scopes.filter(isDelegationScope),
     clientName: typeof d.clientName === "string" ? d.clientName : "",
+    ...(typeof d.partnerClientId === "string" && d.partnerClientId && { partnerClientId: d.partnerClientId }),
   };
 }
 

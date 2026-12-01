@@ -7,6 +7,11 @@ spec:
     - packages/db/src/**
     - packages/contracts/src/**
     - apps/projects-worker/**
+    - apps/identity-worker/src/services/delegations.ts
+    - apps/api-edge/src/resolve-actor.ts
+    - apps/api-edge/src/project-facade.ts
+    - tests/projects-worker/**
+    - tests/identity-worker/src/delegations-resolve.test.ts
     - tasks/HB-5.TaskContract.yaml
   doneWhen:
     - an app-posted itemized expense is finalized with source and sourceRef; a body-supplied source is ignored

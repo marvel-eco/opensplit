@@ -34,6 +34,7 @@ function d1(): { db: D1Database; sqlite: SqliteDb } {
     "240_opensplit_payment_handles",
     "300_opensplit_events",
     "350_opensplit_open_splits",
+    "360_opensplit_expense_source",
     "280_opensplit_notifications",
     "310_opensplit_push",
   ]) {

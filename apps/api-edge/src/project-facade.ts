@@ -5,6 +5,7 @@ import { resolveActor } from "./resolve-actor.js";
 import { createTimings } from "@saas/contracts/timing";
 import {
   ACTOR_DELEGATION_CLIENT_HEADER,
+  ACTOR_PARTNER_CLIENT_HEADER,
   ACTOR_DELEGATION_ID_HEADER,
   ACTOR_SCOPES_HEADER,
 } from "@saas/contracts/delegations";
@@ -83,6 +84,9 @@ export async function handleProjectRoute(
       headers.set(ACTOR_DELEGATION_ID_HEADER, sessionResult.delegation.id);
       headers.set(ACTOR_SCOPES_HEADER, sessionResult.delegation.scopes.join(","));
       headers.set(ACTOR_DELEGATION_CLIENT_HEADER, encodeURIComponent(sessionResult.delegation.clientName));
+      if (sessionResult.delegation.partnerClientId) {
+        headers.set(ACTOR_PARTNER_CLIENT_HEADER, encodeURIComponent(sessionResult.delegation.partnerClientId));
+      }
     }
     if (sessionResult.orgId) {
     }
