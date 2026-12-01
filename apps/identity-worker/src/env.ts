@@ -33,4 +33,14 @@ export interface Env {
   OAUTH_ALLOWED_CONSOLE_ORIGINS?: string;
   /** MB-3: where a native (phone app) sign-in returns; default spliteco://auth. */
   NATIVE_AUTH_REDIRECT?: string;
+
+  // --- Sign in with SplitEco: OIDC provider for partner apps (HB-2) ---
+  /** JSON list of partner clients (secret); see oidc/clients.ts. */
+  OAUTH_PARTNER_CLIENTS?: string;
+  /** Private JWK (EC P-256 → ES256, or RSA → RS256) that signs id tokens (secret); see oidc/id-token.ts. */
+  OAUTH_ID_TOKEN_KEY?: string;
+  /** The OIDC issuer (public api-edge origin); defaults to OAUTH_REDIRECT_BASE_URL. */
+  OAUTH_ISSUER?: string;
+  /** The console's consent page; defaults to the first OAUTH_ALLOWED_CONSOLE_ORIGINS + /oauth/consent. */
+  OAUTH_CONSENT_URL?: string;
 }

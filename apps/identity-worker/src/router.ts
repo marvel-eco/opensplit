@@ -21,6 +21,15 @@ import {
   handleRevokeDelegation,
   handleUpdateDelegation,
 } from "./handlers/delegations.js";
+import {
+  handleOidcAuthorize,
+  handleOidcConsentDecision,
+  handleOidcConsentView,
+  handleOidcDiscovery,
+  handleOidcJwks,
+  handleOidcToken,
+  handleOidcUserinfo,
+} from "./handlers/oidc.js";
 import { errorResponse, notFound, methodNotAllowed } from "./http.js";
 
 const ORG_API_KEYS_RE = /^\/v1\/organizations\/[^/]+\/api-keys$/;
@@ -109,6 +118,34 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (url.pathname === "/v1/auth/native/exchange") {
       if (request.method !== "POST") return methodNotAllowed(requestId);
       return handleNativeExchange(request, env, requestId);
+    }
+
+    // HB-2: Sign in with SplitEco — the OIDC provider for partner apps.
+    if (url.pathname === "/.well-known/openid-configuration") {
+      if (request.method !== "GET") return methodNotAllowed(requestId);
+      return handleOidcDiscovery(env);
+    }
+    if (url.pathname === "/oauth/jwks") {
+      if (request.method !== "GET") return methodNotAllowed(requestId);
+      return handleOidcJwks(env);
+    }
+    if (url.pathname === "/oauth/authorize") {
+      if (request.method !== "GET") return methodNotAllowed(requestId);
+      return handleOidcAuthorize(request, env);
+    }
+    if (url.pathname === "/oauth/token") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleOidcToken(request, env, requestId);
+    }
+    if (url.pathname === "/oauth/userinfo") {
+      if (request.method !== "GET" && request.method !== "POST") return methodNotAllowed(requestId);
+      return handleOidcUserinfo(request, env);
+    }
+    // The console's consent screen (HB-3): a signed-in session only.
+    if (url.pathname === "/v1/auth/oauth/consent") {
+      if (request.method === "GET") return handleOidcConsentView(request, env, requestId);
+      if (request.method === "POST") return handleOidcConsentDecision(request, env, requestId);
+      return methodNotAllowed(requestId);
     }
 
     // Delegated tokens for assistants: a signed-in session only.

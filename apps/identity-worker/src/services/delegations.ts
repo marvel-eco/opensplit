@@ -207,6 +207,41 @@ export function createDelegationService(deps: DelegationServiceDeps) {
       return { delegation: toDelegation(created.value), token: raw };
     },
 
+    /**
+     * HB-2: mint a delegation for a partner app the person approved on the
+     * consent screen (oidc/). The caller has already checked the session and
+     * the client; scopes are the request's ∩ the client's allowed ones.
+     */
+    async createForPartner(
+      userId: string,
+      input: { clientId: string; clientName: string; scopes: readonly string[] },
+    ): Promise<MintedDelegation | DelegationFailure> {
+      const scopes = canonicalScopes(input.scopes);
+      if (scopes.length === 0) return { status: 422, code: "validation_failed", message: "No delegation scope granted" };
+      const id = generateDelegationId();
+      const { tokenHash, token: raw } = await mint(id);
+      const createdAt = now();
+      const created = await delegations.create({
+        id,
+        userId,
+        clientName: input.clientName.slice(0, DELEGATION_CLIENT_NAME_MAX),
+        clientId: input.clientId,
+        scopes,
+        tokenHash,
+        createdAt,
+        expiresAt: new Date(createdAt.getTime() + TTL_MS),
+      });
+      if (!created.ok) return { status: 500, code: "internal_error", message: "Failed to create delegation" };
+      await event("delegation.created", userId, null, {
+        delegationId: delegationPublicId(id),
+        clientName: input.clientName,
+        clientId: input.clientId,
+        scopes,
+        via: "oidc",
+      });
+      return { delegation: toDelegation(created.value), token: raw };
+    },
+
     async list(token: string | null): Promise<{ delegations: Delegation[] } | DelegationFailure> {
       const who = await sessionUser(token);
       if (isFailure(who)) return who;
