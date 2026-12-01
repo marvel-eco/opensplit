@@ -115,8 +115,16 @@ export const SW_GLOBAL_CSS = `
 .sw-root :where(.font-bold, strong, b, h1, h2, h3) { font-weight: 600; }
 :where(.sw-root) :where(input, textarea, select, button) { font-family: inherit; letter-spacing: inherit; }
 .sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+@keyframes swCalmDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.sw-root .sw-calm-dot {
+  animation: swCalmDot 3.6s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .sw-root :where(button, [role="button"]):active { transform: none; }
+  .sw-root .sw-calm-dot { animation: none; }
 }
 .sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-teal);

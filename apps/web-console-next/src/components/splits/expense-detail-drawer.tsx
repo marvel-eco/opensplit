@@ -179,10 +179,23 @@ export function ExpenseDetailInline({
           {cat.emoji}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px]">{expense.description}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[17px]">{expense.description}</p>
+            {expense.status === "open" && (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
+                <span className="sw-calm-dot h-1.5 w-1.5 rounded-full bg-[var(--sw-pos)]" />
+                Open
+              </span>
+            )}
+          </div>
           <p className="text-[24px] font-bold leading-tight">
             {formatCents(expense.amountCents, expense.currency)}
           </p>
+          {expense.status === "open" && (
+            <p className="text-[13px] text-[var(--sw-muted)]">
+              Unfinished Open split · not included in overall balances until finalized
+            </p>
+          )}
           <p className="text-[13px] text-[var(--sw-muted)]">
             Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
           </p>
