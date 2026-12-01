@@ -358,6 +358,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.getExpenseReceipt(orgId, detailExpense!.id)).image),
     { enabled: !!orgId && !!detailExpense },
   );
+  const editReceiptQuery = useApiQuery(
+    ["splitExpenseReceipt", orgId, editingExpense?.id ?? "none"] as const,
+    () => wrap(async () => (await client.splits.getExpenseReceipt(orgId, editingExpense!.id)).image),
+    { enabled: !!orgId && !!editingExpense },
+  );
   const loadBillImage = React.useCallback(
     (billId: string) =>
       queryClient.fetchQuery({
@@ -3250,6 +3255,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setAddEventId(null);
         }}
         editExpense={editingExpense}
+        editReceiptImage={editReceiptQuery.data ?? null}
         copyExpense={copyingExpense}
         groups={groups}
         defaultGroupId={selectedGroupId}
