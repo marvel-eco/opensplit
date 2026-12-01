@@ -93,6 +93,7 @@ import {
   notifyExpense,
   notifyExpenseComment,
   notifyMemberAdded,
+  notifyOpenSplitNudge,
   notifyPayment,
   notifySettlementComment,
   sendReminder,
@@ -1263,6 +1264,23 @@ async function routeSplits(
   if (expenseHistoryMatch) {
     if (request.method === "GET") return listExpenseHistory(db, orgUuid, expenseHistoryMatch[1]!, requestId);
     return methodNotAllowed(requestId);
+  }
+
+  const expenseNudgeMatch = subPath.match(/^\/expenses\/([^/]+)\/nudge$/);
+  if (expenseNudgeMatch) {
+    if (request.method !== "POST") return methodNotAllowed(requestId);
+    const expenseId = expenseNudgeMatch[1]!;
+    const row = await db
+      .prepare(`SELECT * FROM split_expenses WHERE id = ? AND org_id = ? AND deleted_at IS NULL`)
+      .bind(expenseId, orgUuid)
+      .first<ExpenseRow>();
+    if (!row) return errorResponse("not_found", "Expense not found", 404, requestId);
+    if (row.status !== "open") {
+      return validationError(requestId, { status: ["Only unfinished Open splits can be nudged"] });
+    }
+    const [hydrated] = await hydrateExpenses(db, [row]);
+    const nudged = await notifyOpenSplitNudge(db, orgUuid, hydrated!, actor, actorDisplayName);
+    return successResponse({ nudged }, requestId);
   }
 
   const expenseIdMatch = subPath.match(/^\/expenses\/([^/]+)$/);

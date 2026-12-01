@@ -271,6 +271,7 @@ interface ExpenseLike {
   description: string;
   currency: string;
   amountCents: number;
+  status?: "open" | "finalized";
   payers: Array<{ userId: string; paidCents: number }>;
   shares: Array<{ userId: string; owedCents: number }>;
 }
@@ -305,16 +306,77 @@ export async function notifyExpense(
     groupName(db, orgUuid, expense.groupId),
     actorName(db, orgUuid, actor.subjectId, expense.groupId, fallbackName),
   ]);
+  const isOpen = expense.status === "open";
+  let recipients = involved(expense);
+  if (isOpen && kind === "expense_added" && expense.groupId) {
+    const members = await db
+      .prepare(`SELECT user_id FROM split_group_members WHERE group_id = ?`)
+      .bind(expense.groupId)
+      .all<{ user_id: string }>();
+    recipients = [...new Set([...recipients, ...(members.results ?? []).map((m) => m.user_id)])];
+  }
   const verb = kind === "expense_added" ? "added" : kind === "expense_updated" ? "updated" : "deleted";
   await createNotifications(
     db,
     orgUuid,
-    involved(expense).map((userId) => ({
+    recipients.map((userId) => ({
       recipientUserId: userId,
       type: kind,
-      title: `${aName} ${verb} ${q(expense.description)}`,
+      title:
+        isOpen && kind === "expense_added"
+          ? `${aName} started an Open split ${q(expense.description)}`
+          : `${aName} ${verb} ${q(expense.description)}`,
       body: withGroup(
-        kind === "expense_deleted" ? `${formatMoney(expense.amountCents, expense.currency)} total` : positionLine(expense, userId),
+        kind === "expense_deleted"
+          ? `${formatMoney(expense.amountCents, expense.currency)} total`
+          : isOpen
+            ? kind === "expense_added"
+              ? `Tap to claim your share · ${formatMoney(expense.amountCents, expense.currency)}`
+              : `Open split updated · ${formatMoney(expense.amountCents, expense.currency)}`
+            : positionLine(expense, userId),
+        gName,
+      ),
+      groupId: expense.groupId,
+      groupName: gName,
+      expenseId: expense.id,
+      actorUserId: actor.subjectId,
+      actorName: aName,
+      amountCents: expense.amountCents,
+      currency: expense.currency,
+    })),
+  );
+}
+
+/** Nudge unclaimed group members on an unfinished Open split. Returns how many notifications were sent. */
+export async function notifyOpenSplitNudge(
+  db: D1Database,
+  orgUuid: string,
+  expense: ExpenseLike,
+  actor: ActorContext,
+  fallbackName: string,
+): Promise<number> {
+  if (!expense.groupId) return 0;
+  const [gName, aName, membersRes] = await Promise.all([
+    groupName(db, orgUuid, expense.groupId),
+    actorName(db, orgUuid, actor.subjectId, expense.groupId, fallbackName),
+    db
+      .prepare(`SELECT user_id FROM split_group_members WHERE group_id = ?`)
+      .bind(expense.groupId)
+      .all<{ user_id: string }>(),
+  ]);
+  const claimed = new Set(expense.shares.filter((s) => s.owedCents > 0).map((s) => s.userId));
+  const allMembers = (membersRes.results ?? []).map((m) => m.user_id);
+  const unclaimed = allMembers.filter((uid) => !claimed.has(uid) && uid !== actor.subjectId);
+  const targets = unclaimed.length > 0 ? unclaimed : allMembers.filter((uid) => uid !== actor.subjectId);
+  return createNotifications(
+    db,
+    orgUuid,
+    targets.map((userId) => ({
+      recipientUserId: userId,
+      type: "expense_updated",
+      title: `${aName} nudged you on ${q(expense.description)}`,
+      body: withGroup(
+        `Open split · tap to claim your share (${formatMoney(expense.amountCents, expense.currency)})`,
         gName,
       ),
       groupId: expense.groupId,
