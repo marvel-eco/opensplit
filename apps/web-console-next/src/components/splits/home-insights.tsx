@@ -18,21 +18,46 @@ export interface InsightFriend {
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const PALETTE = ["#1cc29f", "#ff7a45", "#6366f1", "#f59e0b", "#ec4899", "#0ea5e9", "#94a3b8"];
 
-/** Counts up from 0 to `value` on mount / change. */
-function useCountUp(value: number, ms = 900) {
-  const [v, setV] = React.useState(0);
+/**
+ * Counts up to `value`: from the last shown value when it changes, and not at
+ * all when `still` (Home came back with the same money as before).
+ */
+function useCountUp(value: number, still = false, ms = 900) {
+  const [v, setV] = React.useState(still ? value : 0);
+  const shown = React.useRef(v);
+  shown.current = v;
   React.useEffect(() => {
+    const from = shown.current;
+    if (from === value) return;
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
       const p = Math.min(1, (t - t0) / ms);
-      setV(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      setV(Math.round(from + (value - from) * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, ms]);
   return v;
+}
+
+/** What Home last showed, so coming back to it doesn't replay the intro. */
+let lastShownMoney: string | null = null;
+
+/** A key for the money Home shows: balances plus the chart's values. */
+export function moneySignature(balances: Money[], currency: string, points: number[]): string {
+  const b = [...balances]
+    .filter((x) => x.amountCents !== 0)
+    .sort((a, c) => a.currency.localeCompare(c.currency))
+    .map((x) => `${x.currency}:${x.amountCents}`)
+    .join(",");
+  return `${currency}|${b}|${points.join(",")}`;
+}
+
+/** Whether Home should animate: only when the money differs from last time. */
+export function moneyChanged(previous: string | null, next: string): boolean {
+  return previous !== next;
 }
 
 /** The home dashboard above the friends list: balance, trend, categories, people, recent. */
@@ -99,8 +124,15 @@ export function HomeInsights({
   void onExpense;
   const recent = [...live].sort((a, b) => b.expenseDate.localeCompare(a.expenseDate) || b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
 
-  const net = useCountUp(owedTotal - oweTotal);
-  const monthCount = useCountUp(thisMonth);
+  const signature = moneySignature(balances, currency, series.points.map((p) => p.value));
+  // Decided once per visit: same money as last time → no intro animation.
+  const [mount] = React.useState(() => ({ signature, same: !moneyChanged(lastShownMoney, signature) }));
+  const still = mount.same && signature === mount.signature;
+  React.useEffect(() => {
+    lastShownMoney = signature;
+  }, [signature]);
+  const net = useCountUp(owedTotal - oweTotal, still);
+  const monthCount = useCountUp(thisMonth, still);
   const monthName = series.points[sel]?.title ?? "";
   const lastMonthName = series.unit === "day" ? "the 30 days before" : sel > 0 ? series.points[sel - 1]!.title : "last period";
   const avg = monthExpenses > 0 ? Math.round(thisMonth / monthExpenses) : 0;
@@ -121,7 +153,7 @@ export function HomeInsights({
     <div className="pb-4">
       {/* Hero: one number, one line, one curve */}
       <motion.div
-        initial={{ opacity: 0 }}
+        initial={still ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, ease: EASE }}
         className="px-5 pt-5"
@@ -174,6 +206,7 @@ export function HomeInsights({
             selected={sel}
             onSelect={(i) => setPicked(i === series.points.length - 1 ? null : i)}
             format={(v) => formatCents(v, currency)}
+            animate={!still}
           />
           <div className="mt-3 flex items-center justify-between">
             <Segmented options={RANGES} value={range} onChange={setRange} />

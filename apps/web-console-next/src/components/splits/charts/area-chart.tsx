@@ -72,7 +72,10 @@ export function AreaChart({
   height = 110,
   color = "var(--sw-teal)",
   showLabels = true,
+  animate: animateIn = true,
 }: {
+  /** false: draw at once (same data as last time it was shown). */
+  animate?: boolean;
   points: AreaPoint[];
   compare?: number[];
   selected?: number | null;
@@ -82,7 +85,7 @@ export function AreaChart({
   color?: string;
   showLabels?: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotion() || !animateIn;
   const id = React.useId().replace(/:/g, "");
   const W = 320;
   const H = height;

@@ -92,3 +92,12 @@ export function formatShortDate(isoDate: string): { month: string; day: string }
     day: String(parts[2] || 1).padStart(2, "0"),
   };
 }
+
+/** The app's fallback currency when no default is saved (Account shows INR). */
+export const APP_DEFAULT_CURRENCY = "INR";
+
+/** The default currency from Account, else the app default. */
+export function resolveDefaultCurrency(stored: string | null | undefined): string {
+  const code = stored?.trim().toUpperCase();
+  return code && CURRENCIES.some((c) => c.code === code) ? code : APP_DEFAULT_CURRENCY;
+}
