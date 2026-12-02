@@ -42,6 +42,8 @@ spec:
     # CLOUDFLARE_ACCOUNT_ID / TF_VAR_cloudflare_account_id CI values.
     CLOUDFLARE_ACCOUNT_ID: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/CLOUDFLARE_ACCOUNT_ID"
     TF_VAR_cloudflare_account_id: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/CLOUDFLARE_ACCOUNT_ID"
+    # R2 only (the receipts bucket): the r2-data brokered token, buckets-scoped.
+    TF_VAR_cloudflare_r2_api_token: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/CLOUDFLARE_R2_TOKEN"
 
   subscribe:
     environments:
