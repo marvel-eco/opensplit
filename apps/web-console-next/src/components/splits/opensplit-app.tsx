@@ -3406,6 +3406,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       <AddExpenseSheet
         open={addExpenseOpen}
+        onDelete={(id) => handleDeleteExpense(id)}
         onClose={() => {
           setAddExpenseOpen(false);
           setEditingExpense(null);
