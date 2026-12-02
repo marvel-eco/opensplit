@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 /** Just enough of D1 for the splits router: prepare/bind/all/first/run and batch. */
 function d1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "280_opensplit_notifications", "290_opensplit_bills", "300_opensplit_events", "310_opensplit_push", "320_opensplit_person_invites", "330_opensplit_idempotency", "350_opensplit_open_splits", "360_opensplit_expense_source"]) {
+  for (const m of ["010_identity_core", "200_opensplit_ledger", "210_opensplit_friends", "220_opensplit_settlement_comments", "230_opensplit_expense_history", "240_opensplit_payment_handles", "270_identity_user_avatar", "280_opensplit_notifications", "290_opensplit_bills", "300_opensplit_events", "310_opensplit_push", "320_opensplit_person_invites", "330_opensplit_idempotency", "350_opensplit_open_splits", "360_opensplit_expense_source"]) {
     sqlite.exec(readFileSync(join(migrations, m, "up.sql"), "utf8"));
   }
   const stmt = (sql: string, args: unknown[] = []) => {
@@ -699,6 +699,27 @@ describe("SplitEco: UPI IDs across accounts", () => {
 });
 
 describe("SplitEco: names come from people's profiles", () => {
+  it("returns each account's profile photo for members, balances and friends", async () => {
+    const db = d1();
+    const RID = "usr_f0a0becf4d5043d2b5f757e49136e0e5";
+    const PIC = "https://lh3.googleusercontent.com/a/photo";
+    await db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name, avatar_url) VALUES ('f0a0becf-4d50-43d2-b5f7-57e49136e0e5', 'p@x.com', 'p@x.com', 'Pia', ?)`).bind(PIC).run();
+    const g = (await call(db, "POST", "/groups", { name: "Trip" })).data.group;
+    await callAs(db, { id: RID, email: "p@x.com" }, "POST", `/invites/${g.inviteCode}/join`);
+    const one = (await call(db, "GET", `/groups/${g.id}`)).data.group;
+    expect(one.members.find((m: { userId: string }) => m.userId === RID).avatarUrl).toBe(PIC);
+    const list = (await call(db, "GET", "/groups")).data.groups;
+    expect(list[0].members.find((m: { userId: string }) => m.userId === RID).avatarUrl).toBe(PIC);
+    await call(db, "POST", "/expenses", {
+      groupId: g.id, description: "Fuel", amountCents: 1000, currency: "INR", splitMethod: "equal",
+      paidByUserId: ME, participants: [{ userId: ME }, { userId: RID }],
+    });
+    const friends = (await call(db, "GET", "/balances")).data.friends;
+    expect(friends.find((f: { userId: string }) => f.userId === RID).avatarUrl).toBe(PIC);
+    const gb = (await call(db, "GET", `/groups/${g.id}/balances`)).data;
+    expect(gb.members.find((m: { userId: string }) => m.userId === RID).avatarUrl).toBe(PIC);
+  });
+
   it("shows a member's profile name instead of their email, in the group and in balances", async () => {
     const db = d1();
     // identity_users keeps the UUID; splits rows use the public usr_<hex> id.

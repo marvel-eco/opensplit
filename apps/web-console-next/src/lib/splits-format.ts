@@ -13,6 +13,7 @@ export const CURRENCIES = [
   { code: "CAD", symbol: "CA$", label: "CAD (CA$)" },
   { code: "AUD", symbol: "A$", label: "AUD (A$)" },
   { code: "SGD", symbol: "S$", label: "SGD (S$)" },
+  { code: "AED", symbol: "AED", label: "AED (د.إ)" },
 ] as const;
 
 export function formatCents(amountCents: number, currency = "USD"): string {
@@ -97,8 +98,64 @@ export function formatShortDate(isoDate: string): { month: string; day: string }
 /** The app's fallback currency when no default is saved (Account shows INR). */
 export const APP_DEFAULT_CURRENCY = "INR";
 
-/** The default currency from Account, else the app default. */
+const EURO_COUNTRIES = new Set(
+  "AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK".split(" "),
+);
+const COUNTRY_CURRENCY: Record<string, string> = {
+  IN: "INR", US: "USD", GB: "GBP", CA: "CAD", AU: "AUD", SG: "SGD", AE: "AED",
+};
+
+/** A supported currency for an ISO country code, or null. */
+export function currencyForCountry(country: string | null | undefined): string | null {
+  const cc = country?.trim().toUpperCase();
+  if (!cc) return null;
+  if (EURO_COUNTRIES.has(cc)) return "EUR";
+  return COUNTRY_CURRENCY[cc] ?? null;
+}
+
+/** Time zones that pin down a country we have a currency for. */
+const ZONE_COUNTRY: Array<[RegExp, string]> = [
+  [/^Asia\/(Kolkata|Calcutta)$/, "IN"],
+  [/^Asia\/Dubai$/, "AE"],
+  [/^Asia\/Singapore$/, "SG"],
+  [/^Europe\/(London|Belfast)$/, "GB"],
+  [/^Australia\//, "AU"],
+  [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina)$/, "CA"],
+  [/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise)|Pacific\/Honolulu|US\/)/, "US"],
+  [/^Europe\/(Amsterdam|Athens|Berlin|Bratislava|Brussels|Dublin|Helsinki|Lisbon|Ljubljana|Luxembourg|Madrid|Malta|Monaco|Paris|Riga|Rome|Tallinn|Vienna|Vilnius|Zagreb|Nicosia|Andorra|San_Marino|Vatican|Podgorica)$/, "DE"],
+];
+
+/**
+ * Best guess at the local currency on first use: the device's time zone
+ * (where the person is), then the region in their language (en-IN, de-DE).
+ */
+export function guessLocalCurrency(
+  timeZone: string | undefined = safeTimeZone(),
+  languages: readonly string[] = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]),
+): string | null {
+  if (timeZone) {
+    for (const [re, cc] of ZONE_COUNTRY) if (re.test(timeZone)) return currencyForCountry(cc);
+  }
+  for (const lang of languages) {
+    const region = /^[a-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(lang ?? "")?.[1];
+    const code = currencyForCountry(region);
+    if (code) return code;
+  }
+  return null;
+}
+
+function safeTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The default currency from Account, else a guess from where you are, else the app default. */
 export function resolveDefaultCurrency(stored: string | null | undefined): string {
   const code = stored?.trim().toUpperCase();
-  return code && CURRENCIES.some((c) => c.code === code) ? code : APP_DEFAULT_CURRENCY;
+  if (code && CURRENCIES.some((c) => c.code === code)) return code;
+  if (typeof window === "undefined") return APP_DEFAULT_CURRENCY;
+  return guessLocalCurrency() ?? APP_DEFAULT_CURRENCY;
 }

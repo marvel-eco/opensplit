@@ -4,23 +4,9 @@ import * as React from "react";
 import { Camera } from "lucide-react";
 import { PatternAvatar } from "./kit";
 
-/** The signed-in person's photo, or their pattern avatar when there is none. */
+/** The signed-in person's photo, or their pattern avatar when there is none (or it fails to load). */
 export function MyAvatar({ url, seed, size }: { url: string | null | undefined; seed: string; size: number }) {
-  if (url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={url}
-        alt=""
-        width={size}
-        height={size}
-        referrerPolicy="no-referrer"
-        className="shrink-0 rounded-full object-cover"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return <PatternAvatar seed={seed} color="#ff7a45" size={size} />;
+  return <PatternAvatar seed={seed} color="#ff7a45" size={size} photoUrl={url ?? null} />;
 }
 
 /** Shrinks a picked photo to a 256px square JPEG data URL (well under the 300 KB limit). */

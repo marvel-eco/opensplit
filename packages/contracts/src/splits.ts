@@ -60,6 +60,8 @@ export interface SplitGroupMember {
   displayName: string;
   email: string | null;
   avatarColor: string;
+  /** The account's profile photo (uploaded, or from Google sign-in), if any. */
+  avatarUrl?: string | null;
   role: "admin" | "member";
   joinedAt: string;
 }
@@ -186,6 +188,7 @@ export interface MemberBalance {
   userId: string;
   displayName: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   balances: CurrencyAmount[];
 }
 
@@ -202,6 +205,7 @@ export interface FriendSummary {
   displayName: string;
   email: string | null;
   avatarColor: string;
+  avatarUrl?: string | null;
   /** Positive means friend owes current actor; negative means actor owes friend. */
   netBalances: CurrencyAmount[];
   sharedGroupIds: string[];

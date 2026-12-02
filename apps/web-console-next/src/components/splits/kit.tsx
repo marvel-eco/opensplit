@@ -49,12 +49,19 @@ function patternPolys(seed: string, base: string, w: number, h: number) {
   return pts.map((p, i) => ({ d: p.map((xy) => xy.join(",")).join(" "), fill: shades[(i + (r & 3)) % shades.length]! }));
 }
 
+/** Profile photos by user id; PatternAvatar shows one when its seed is in here. */
+export const PersonPhotosContext = React.createContext<ReadonlyMap<string, string>>(new Map());
+
+/** Photo URLs that failed to load this session, so we don't retry them on every render. */
+const brokenPhotos = new Set<string>();
+
 export function PatternAvatar({
   seed,
   color,
   size,
   className,
   label,
+  photoUrl,
 }: {
   seed: string;
   color: string;
@@ -62,7 +69,32 @@ export function PatternAvatar({
   className?: string | undefined;
   /** Accessible name; omit when the name is printed beside it. */
   label?: string | undefined;
+  /** Overrides the photo looked up by seed. */
+  photoUrl?: string | null | undefined;
 }) {
+  const photos = React.useContext(PersonPhotosContext);
+  const url = photoUrl ?? photos.get(seed) ?? null;
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
+  if (url && failedUrl !== url && !brokenPhotos.has(url)) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt={label ?? ""}
+        aria-hidden={label ? undefined : true}
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        onError={() => {
+          brokenPhotos.add(url);
+          setFailedUrl(url);
+        }}
+        className={cn("shrink-0 rounded-full bg-[var(--sw-bg-2)] object-cover", className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const w = waveBands(seed);
   const cid = `w${hash(seed)}`;
   return (
