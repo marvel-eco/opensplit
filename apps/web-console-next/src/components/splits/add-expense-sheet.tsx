@@ -5,7 +5,7 @@ import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
@@ -42,6 +42,8 @@ interface AddExpenseSheetProps {
   editExpense?: SplitExpense | null;
   /** "Add again": start a new expense pre-filled from this one, dated today. */
   copyExpense?: SplitExpense | null;
+  /** Delete the expense being edited (shown only while editing). */
+  onDelete?: (expenseId: string) => Promise<void>;
   onSubmit: (
     payload: CreateSplitExpenseRequest,
     recurring?: { cadence: RecurringCadence; nextRunDate: string } | null,
@@ -81,6 +83,7 @@ export function AddExpenseSheet({
   allParticipants,
   editExpense = null,
   copyExpense = null,
+  onDelete,
   onSubmit,
   scanApi,
   startBill = null,
@@ -133,7 +136,16 @@ export function AddExpenseSheet({
   const [notes, setNotes] = React.useState("");
   const [isRecurring, setIsRecurring] = React.useState(false);
   const [cadence, setCadence] = React.useState<RecurringCadence>("monthly");
-  const [submitting, setSubmitting] = React.useState(false);
+  // Which header button is in flight: "open" = Save (open split), "final" = ✓.
+  // Both disable while either runs; only the tapped one spins.
+  const [pendingAction, setPendingAction] = React.useState<null | "open" | "final">(null);
+  const submitting = pendingAction !== null;
+  // Delete asks once: first tap arms it, second tap deletes.
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  React.useEffect(() => {
+    if (!open) setConfirmDelete(false);
+  }, [open]);
   const [error, setError] = React.useState<string | null>(null);
 
   const selectedGroup = React.useMemo(
@@ -463,7 +475,7 @@ export function AddExpenseSheet({
       draftState,
     };
 
-    setSubmitting(true);
+    setPendingAction(saveAsOpen ? "open" : "final");
     setError(null);
     try {
       await onSubmit(payload, isRecurring ? { cadence, nextRunDate: expenseDate } : null, billId);
@@ -477,7 +489,7 @@ export function AddExpenseSheet({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save expense");
     } finally {
-      setSubmitting(false);
+      setPendingAction(null);
     }
   };
 
@@ -957,27 +969,70 @@ export function AddExpenseSheet({
                         {editExpense ? "Edit expense" : copyExpense ? "Add again" : "Add an expense"}
                       </h2>
                       <div className="flex shrink-0 items-center gap-2">
+                        {editExpense && onDelete && (
+                          <button
+                            type="button"
+                            disabled={submitting || deleting}
+                            onClick={async () => {
+                              if (!confirmDelete) {
+                                setConfirmDelete(true);
+                                return;
+                              }
+                              setDeleting(true);
+                              setError(null);
+                              try {
+                                await onDelete(editExpense.id);
+                                onClose();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : "Failed to delete expense");
+                              } finally {
+                                setDeleting(false);
+                                setConfirmDelete(false);
+                              }
+                            }}
+                            aria-label={confirmDelete ? "Tap again to delete" : "Delete expense"}
+                            title={confirmDelete ? "Tap again to delete" : "Delete expense"}
+                            aria-busy={deleting}
+                            className={cn(
+                              ROUND_BTN,
+                              confirmDelete && "w-auto px-3 text-[14px] font-semibold text-[var(--sw-neg)]",
+                            )}
+                          >
+                            {deleting ? (
+                              <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+                            ) : confirmDelete ? (
+                              "Delete?"
+                            ) : (
+                              <Trash2 className="h-5 w-5" />
+                            )}
+                          </button>
+                        )}
                         {!personal && (
                           <button
                             type="button"
-                            disabled={submitting}
+                            disabled={submitting || deleting}
                             onClick={() => void submitExpense(true)}
-                            aria-label="Save as Open split (unfinished)"
+                            aria-label={pendingAction === "open" ? "Saving" : "Save as Open split (unfinished)"}
+                            aria-busy={pendingAction === "open"}
                             title="Save as Open split — stays editable and excluded from overall balance"
                             className={cn(ROUND_BTN, editExpense?.status === "open" && "text-[var(--sw-pos)]")}
                           >
-                            <Save className="h-5 w-5" />
+                            {pendingAction === "open" ? (
+                              <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+                            ) : (
+                              <Save className="h-5 w-5" />
+                            )}
                           </button>
                         )}
                         <button
                           type="submit"
-                          aria-label={submitting ? "Saving" : editExpense?.status === "open" ? "Finalize split" : "Save"}
+                          aria-label={pendingAction === "final" ? "Saving" : editExpense?.status === "open" ? "Finalize split" : "Save"}
                           title={editExpense?.status === "open" ? "Finish and finalize split" : "Save"}
-                          aria-busy={submitting}
-                          disabled={submitting}
+                          aria-busy={pendingAction === "final"}
+                          disabled={submitting || deleting}
                           className={cn(ROUND_BTN, "bg-[var(--sw-teal)] text-white")}
                         >
-                          {submitting ? (
+                          {pendingAction === "final" ? (
                             <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
                           ) : (
                             <Check className="h-6 w-6" />
