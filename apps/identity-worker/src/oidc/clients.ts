@@ -80,6 +80,26 @@ export function findPartnerClient(json: string | undefined, clientId: string | n
   return parsePartnerClients(json).find((c) => c.clientId === clientId) ?? null;
 }
 
+/** Merge secret OAUTH_PARTNER_CLIENTS with non-secret OAUTH_PARTNER_CLIENTS_EXTRA (secret takes precedence). */
+export function allPartnerClients(env: {
+  OAUTH_PARTNER_CLIENTS?: string;
+  OAUTH_PARTNER_CLIENTS_EXTRA?: string;
+}): PartnerClient[] {
+  const out = parsePartnerClients(env.OAUTH_PARTNER_CLIENTS);
+  for (const extra of parsePartnerClients(env.OAUTH_PARTNER_CLIENTS_EXTRA)) {
+    if (!out.some((o) => o.clientId === extra.clientId)) out.push(extra);
+  }
+  return out;
+}
+
+export function findPartnerClientInEnv(
+  env: { OAUTH_PARTNER_CLIENTS?: string; OAUTH_PARTNER_CLIENTS_EXTRA?: string },
+  clientId: string | null | undefined,
+): PartnerClient | null {
+  if (!clientId) return null;
+  return allPartnerClients(env).find((c) => c.clientId === clientId) ?? null;
+}
+
 /** Exact string match only: no prefix, no wildcard, no trailing-slash leniency. */
 export function isRegisteredRedirect(client: PartnerClient, redirectUri: string | null | undefined): redirectUri is string {
   return typeof redirectUri === "string" && client.redirectUris.includes(redirectUri);

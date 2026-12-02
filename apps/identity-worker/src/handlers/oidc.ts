@@ -46,7 +46,7 @@ import { extractRequestContext } from "../request-context.js";
 import { isValidChallenge, isValidVerifier } from "../oauth/native.js";
 import { createDelegationService, isFailure } from "../services/delegations.js";
 import { requireSessionUser, isServiceFailure } from "../services/session-user.js";
-import { authenticateClient, findPartnerClient, isRegisteredRedirect, type PartnerClient } from "../oidc/clients.js";
+import { authenticateClient, findPartnerClientInEnv, isRegisteredRedirect, type PartnerClient } from "../oidc/clients.js";
 import { issueCode, redeemCode } from "../oidc/codes.js";
 import { signJson, verifyJson } from "../oidc/encoding.js";
 import { loadSigningKey, signJwt } from "../oidc/id-token.js";
@@ -194,7 +194,7 @@ export async function handleOidcJwks(env: Env): Promise<Response> {
 
 export async function handleOidcAuthorize(request: Request, env: Env, now: Date = new Date()): Promise<Response> {
   const q = new URL(request.url).searchParams;
-  const client = findPartnerClient(env.OAUTH_PARTNER_CLIENTS, q.get("client_id"));
+  const client = findPartnerClientInEnv(env, q.get("client_id"));
   // An unknown client or an unregistered redirect_uri is never redirected to.
   if (!client) return oauthError("invalid_client", "Unknown client_id", 400);
   const redirectUri = q.get("redirect_uri");
@@ -245,7 +245,7 @@ async function consentContext(
   if (isServiceFailure(who)) return errorResponse(who.code, who.message, who.status, requestId, who.details);
   const req = await readConsentRequest(env, raw, d.now());
   if (!req) return validationError(requestId, { request: ["This sign-in request has expired. Go back to the app and try again."] });
-  const client = findPartnerClient(env.OAUTH_PARTNER_CLIENTS, req.clientId);
+  const client = findPartnerClientInEnv(env, req.clientId);
   if (!client || !isRegisteredRedirect(client, req.redirectUri)) {
     return validationError(requestId, { request: ["This app is no longer connected to SplitEco."] });
   }
@@ -357,7 +357,7 @@ export async function handleOidcToken(request: Request, env: Env, requestId: str
     return oauthError("invalid_request", "Form body required", 400);
   }
   const creds = clientCredentials(request, form);
-  const client = creds ? findPartnerClient(env.OAUTH_PARTNER_CLIENTS, creds.id) : null;
+  const client = creds ? findPartnerClientInEnv(env, creds.id) : null;
   if (!creds || !client || !(await authenticateClient(client, creds.secret))) {
     return oauthError("invalid_client", "Client authentication failed", 401, { "www-authenticate": 'Basic realm="spliteco"' });
   }
@@ -452,7 +452,7 @@ export async function handleOidcUserinfo(request: Request, env: Env, deps?: Oidc
     const { delegation, user } = found.value;
     if (delegation.revokedAt !== null || delegation.expiresAt.getTime() <= d.now().getTime()) return unauthorized();
     // Only a partner app's token reads userinfo; an assistant's does not.
-    if (!findPartnerClient(env.OAUTH_PARTNER_CLIENTS, delegation.clientId)) return unauthorized();
+    if (!findPartnerClientInEnv(env, delegation.clientId)) return unauthorized();
     return Response.json(claimsFor(user), { headers: NO_STORE });
   });
 }

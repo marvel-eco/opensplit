@@ -37,6 +37,8 @@ export interface Env {
   // --- Sign in with SplitEco: OIDC provider for partner apps (HB-2) ---
   /** JSON list of partner clients (secret); see oidc/clients.ts. */
   OAUTH_PARTNER_CLIENTS?: string;
+  /** Optional non-secret partner client entries (metadata + SHA-256 secretHash) merged with OAUTH_PARTNER_CLIENTS. */
+  OAUTH_PARTNER_CLIENTS_EXTRA?: string;
   /** Private JWK (EC P-256 → ES256, or RSA → RS256) that signs id tokens (secret); see oidc/id-token.ts. */
   OAUTH_ID_TOKEN_KEY?: string;
   /** The OIDC issuer (public api-edge origin); defaults to OAUTH_REDIRECT_BASE_URL. */

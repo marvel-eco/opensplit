@@ -32,12 +32,15 @@ import { createTimings } from "@saas/contracts/timing";
 import { errorResponse, extractBearerToken, notFound, successResponse, validationError, withTimings } from "../http.js";
 import { extractRequestContext } from "../request-context.js";
 import { createDelegationService, isFailure, type DelegationFailure } from "../services/delegations.js";
-import { parsePartnerClients } from "../oidc/clients.js";
+import { allPartnerClients } from "../oidc/clients.js";
 import type { Delegation } from "@saas/contracts/delegations";
 
 /** HB-3: mark partner apps (OAUTH_PARTNER_CLIENTS) and carry their icon. */
-export function withPartnerInfo(env: Pick<Env, "OAUTH_PARTNER_CLIENTS">, list: Delegation[]): Delegation[] {
-  const partners = parsePartnerClients(env.OAUTH_PARTNER_CLIENTS);
+export function withPartnerInfo(
+  env: Pick<Env, "OAUTH_PARTNER_CLIENTS" | "OAUTH_PARTNER_CLIENTS_EXTRA">,
+  list: Delegation[],
+): Delegation[] {
+  const partners = allPartnerClients(env);
   return list.map((d) => {
     const p = partners.find((c) => c.clientId === d.clientId);
     return p ? { ...d, kind: "partner", iconUrl: p.iconUrl } : { ...d, kind: "assistant", iconUrl: null };
