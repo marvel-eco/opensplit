@@ -2,19 +2,13 @@
 
 import * as React from "react";
 import { useNoPinchZoom } from "@/lib/no-pinch-zoom";
+import { SwStatusScreen } from "@/components/splits/sw-status-screen";
 
 /**
  * Last-resort boundary for errors in the root layout itself. It replaces the
- * whole document, so it can't rely on the app's CSS/providers — inline styles
- * only. This is the safety net that prevents a bare "Application error".
+ * whole document, so the screen it renders carries its own CSS.
  */
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useNoPinchZoom();
   React.useEffect(() => {
     console.error("Global error boundary:", error);
@@ -26,59 +20,14 @@ export default function GlobalError({
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       </head>
-      <body
-        style={{
-          margin: 0,
-          touchAction: "pan-x pan-y",
-          minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
-          background: "#09090b",
-          color: "#fafafa",
-          fontFamily: "Inter, system-ui, sans-serif",
-          padding: "1rem",
-        }}
-      >
-        <div style={{ maxWidth: 420, textAlign: "center" }}>
-          <h1 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px" }}>Something went wrong</h1>
-          <p style={{ fontSize: 14, color: "#a1a1aa", margin: "0 0 16px" }}>
-            The console hit an unexpected error. Please retry.
-          </p>
-          <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-            <button
-              type="button"
-              onClick={() => reset()}
-              style={{
-                height: 36,
-                padding: "0 16px",
-                borderRadius: 8,
-                border: "1px solid #27272a",
-                background: "transparent",
-                color: "#fafafa",
-                fontSize: 14,
-                cursor: "pointer",
-              }}
-            >
-              Try again
-            </button>
-            <a
-              href="/orgs"
-              style={{
-                height: 36,
-                display: "inline-flex",
-                alignItems: "center",
-                padding: "0 16px",
-                borderRadius: 8,
-                background: "#6d5efc",
-                color: "#fff",
-                fontSize: 14,
-                textDecoration: "none",
-              }}
-            >
-              Back to organizations
-            </a>
-          </div>
-        </div>
+      <body style={{ margin: 0, touchAction: "pan-x pan-y" }}>
+        <SwStatusScreen
+          mark="!"
+          title="Something went wrong"
+          message="SplitEco hit a snag. Your expenses are safe — try again, or head home."
+          onRetry={reset}
+          reference={error.digest}
+        />
       </body>
     </html>
   );

@@ -73,6 +73,7 @@ import {
   formatCents,
   formatShortDate,
   groupExpensesByMonth,
+  resolveDefaultCurrency,
 } from "@/lib/splits-format";
 import { AddExpenseSheet, type ParticipantOption } from "./add-expense-sheet";
 import { SettleUpSheet, type SettleUpPrefill } from "./settle-up-sheet";
@@ -96,7 +97,7 @@ import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
+import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PersonPhotosContext, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import { isPartnerDelegation, scopeSummary } from "@/lib/oidc-consent";
@@ -1493,7 +1494,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const showExpenseFeed = activeTab === "all" || activeTab === "group" || activeTab === "friend";
 
+  const personPhotos = new Map<string, string>();
+  for (const g of groups) for (const m of g.members) if (m.avatarUrl) personPhotos.set(m.userId, m.avatarUrl);
+  for (const m of groupBalancesQuery.data?.members ?? []) if (m.avatarUrl) personPhotos.set(m.userId, m.avatarUrl);
+  for (const f of friends) if (f.avatarUrl) personPhotos.set(f.userId, f.avatarUrl);
+  if (myAvatarUrl) personPhotos.set(actorUserId, myAvatarUrl);
+
   return (
+    <PersonPhotosContext.Provider value={personPhotos}>
     <OpenTargetsContext.Provider value={openTargets}>
     <div
       className="sw-root fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--sw-bg)] text-[var(--sw-fg)]"
@@ -2060,7 +2068,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     >
                       Export
                     </button>
-                    <label className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold">
+                    <label className="relative overflow-hidden inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold">
                       <Calendar className="h-5 w-5" />
                       {settleBy[selectedGroup.id]
                         ? `By ${new Date(`${settleBy[selectedGroup.id]}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
@@ -2070,7 +2078,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         aria-label="Settle up date"
                         value={settleBy[selectedGroup.id] ?? ""}
                         onChange={(e) => saveSettleBy(selectedGroup.id, e.target.value || null)}
-                        className="absolute inset-0 cursor-pointer opacity-0"
+                        className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
                       />
                     </label>
                   </div>
@@ -2407,7 +2415,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 )}
                 <HomeInsights
                   personalGroupId={personalGroup?.id ?? null}
-                  primaryCurrency={defaultCurrency ?? "INR"}
+                  primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
                   me={actorUserId}
                   balances={balances?.overallBalances ?? []}
                   expenses={everyExpenseQuery.data ?? []}
@@ -2422,7 +2430,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <PersonalRow
                   group={personalGroup}
                   me={actorUserId}
-                  currency={defaultCurrency ?? "INR"}
+                  currency={resolveDefaultCurrency(defaultCurrency)}
                   expenses={everyExpenseQuery.data ?? []}
                   onOpen={() => void openPersonal()}
                 />
@@ -2577,7 +2585,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow
                     icon={<IconTile color="#10b981"><Coins className="h-5 w-5" /></IconTile>}
                     label="Default currency"
-                    detail={defaultCurrency ?? "INR"}
+                    detail={resolveDefaultCurrency(defaultCurrency)}
                     onClick={() => setAccountPage("currency")}
                   />
                 </AccountSection>
@@ -3786,7 +3794,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           className="flex w-full items-center justify-between px-1 py-3 text-left text-[17px]"
                         >
                           {c.label}
-                          {(defaultCurrency ?? "INR") === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                          {resolveDefaultCurrency(defaultCurrency) === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
                         </button>
                       </li>
                     ))}
@@ -4520,6 +4528,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       </MotionConfig>
     </div>
     </OpenTargetsContext.Provider>
+    </PersonPhotosContext.Provider>
   );
 }
 

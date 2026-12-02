@@ -20,7 +20,7 @@ import type {
   SplitMethod,
   SplitParticipantInput,
 } from "@saas/contracts/splits";
-import { CATEGORY_META, CURRENCIES, formatCents } from "@/lib/splits-format";
+import { CATEGORY_META, CURRENCIES, formatCents, resolveDefaultCurrency } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 
@@ -236,7 +236,7 @@ export function AddExpenseSheet({
       } catch {
         // storage blocked
       }
-      if (preferred ?? last.currency) setCurrency((preferred ?? last.currency)!);
+      setCurrency(preferred ? resolveDefaultCurrency(preferred) : (last.currency ?? resolveDefaultCurrency(null)));
     }
     setPaidByUserId(actorUserId);
     setCategory("general");
@@ -1248,7 +1248,7 @@ export function AddExpenseSheet({
 
                     {/* Bottom toolbar: date · group · receipt · notes */}
                     <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-                      <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[17px] hover:bg-[var(--sw-bg-2)]">
+                      <label className="relative overflow-hidden flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[17px] hover:bg-[var(--sw-bg-2)]">
                         <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
                         {shortDate}
                         <input
@@ -1256,7 +1256,7 @@ export function AddExpenseSheet({
                           value={expenseDate}
                           onChange={(e) => e.target.value && setExpenseDate(e.target.value)}
                           aria-label="Date"
-                          className="absolute inset-0 cursor-pointer opacity-0"
+                          className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
                         />
                       </label>
                       <button

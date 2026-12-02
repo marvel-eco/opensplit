@@ -348,24 +348,36 @@ function accountUuid(userId: string): string | null {
   return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4]}-${m[5]}`.toLowerCase() : null;
 }
 
-/** Profile names (identity_users.display_name) for real accounts, by public id. */
-async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<string, string>> {
+/** Photos small enough to ride along in list responses (https, or a resized upload). */
+const MAX_LISTED_AVATAR_CHARS = 64_000;
+export function listedAvatarUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("https://")) return url.length <= 2048 ? url : null;
+  if (url.startsWith("data:image/")) return url.length <= MAX_LISTED_AVATAR_CHARS ? url : null;
+  return null;
+}
+
+/** Profile names and photos (identity_users) for real accounts, by public id. */
+async function accountProfiles(
+  db: D1Database,
+  ids: Iterable<string>,
+): Promise<Map<string, { name: string | null; avatarUrl: string | null }>> {
   const byUuid = new Map<string, string>();
   for (const id of new Set(ids)) {
     const u = accountUuid(id);
     if (u) byUuid.set(u, id);
   }
   const uuids = [...byUuid.keys()].slice(0, 90);
-  const out = new Map<string, string>();
+  const out = new Map<string, { name: string | null; avatarUrl: string | null }>();
   if (uuids.length === 0) return out;
   try {
     const res = await db
-      .prepare(`SELECT id, display_name FROM identity_users WHERE id IN (${uuids.map(() => "?").join(",")})`)
+      .prepare(`SELECT id, display_name, avatar_url FROM identity_users WHERE id IN (${uuids.map(() => "?").join(",")})`)
       .bind(...uuids)
-      .all<{ id: string; display_name: string | null }>();
+      .all<{ id: string; display_name: string | null; avatar_url?: string | null }>();
     for (const r of res.results ?? []) {
       const pub = byUuid.get(r.id.toLowerCase());
-      if (pub && r.display_name?.trim()) out.set(pub, r.display_name.trim());
+      if (pub) out.set(pub, { name: r.display_name?.trim() || null, avatarUrl: listedAvatarUrl(r.avatar_url) });
     }
   } catch (err) {
     console.warn("splits: profile names unavailable", err);
@@ -373,10 +385,25 @@ async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<
   return out;
 }
 
-/** Members with each real account's current profile name. */
-async function withAccountNames<T extends { userId: string; displayName: string }>(db: D1Database, list: T[]): Promise<T[]> {
-  const names = await accountNames(db, list.map((m) => m.userId));
-  return names.size ? list.map((m) => (names.has(m.userId) ? { ...m, displayName: names.get(m.userId)! } : m)) : list;
+/** Profile names (identity_users.display_name) for real accounts, by public id. */
+async function accountNames(db: D1Database, ids: Iterable<string>): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const [id, p] of await accountProfiles(db, ids)) if (p.name) out.set(id, p.name);
+  return out;
+}
+
+/** Members with each real account's current profile name and photo. */
+async function withAccountNames<T extends { userId: string; displayName: string; avatarUrl?: string | null }>(
+  db: D1Database,
+  list: T[],
+): Promise<T[]> {
+  const profiles = await accountProfiles(db, list.map((m) => m.userId));
+  if (!profiles.size) return list;
+  return list.map((m) => {
+    const p = profiles.get(m.userId);
+    if (!p) return m;
+    return { ...m, displayName: p.name ?? m.displayName, avatarUrl: p.avatarUrl };
+  });
 }
 
 function mapGroup(row: GroupRow, members: SplitGroupMember[]): SplitGroup {
@@ -1465,13 +1492,13 @@ async function listGroups(db: D1Database, orgUuid: string, actorUserId: string, 
   const groupsSql = `SELECT * FROM split_groups WHERE ${visible} AND archived_at IS NULL ORDER BY created_at DESC`;
   const membersSql = `SELECT mm.* FROM split_group_members mm WHERE mm.group_id IN (SELECT id FROM split_groups WHERE ${visible}) ORDER BY mm.joined_at ASC`;
   let groupRows: GroupRow[];
-  let memberRows: Array<MemberRow & { account_name?: string | null }>;
+  let memberRows: Array<MemberRow & { account_name?: string | null; account_avatar?: string | null }>;
   try {
     const [gr, mr] = await db.batch([
       db.prepare(groupsSql).bind(orgUuid, actorUserId),
       db
         .prepare(
-          `SELECT mm.*, u.display_name AS account_name FROM (${membersSql}) mm
+          `SELECT mm.*, u.display_name AS account_name, u.avatar_url AS account_avatar FROM (${membersSql}) mm
            LEFT JOIN identity_users u ON mm.user_id LIKE 'usr\\_%' ESCAPE '\\' AND u.id = ${ACCOUNT_UUID_SQL("mm.user_id")}`,
         )
         .bind(orgUuid, actorUserId),
@@ -1488,7 +1515,7 @@ async function listGroups(db: D1Database, orgUuid: string, actorUserId: string, 
   const membersByGroup = new Map<string, SplitGroupMember[]>();
   for (const m of memberRows) {
     const list = membersByGroup.get(m.group_id) ?? [];
-    const member = mapMember(m);
+    const member: SplitGroupMember = { ...mapMember(m), avatarUrl: listedAvatarUrl(m.account_avatar) };
     list.push(m.account_name?.trim() ? { ...member, displayName: m.account_name.trim() } : member);
     membersByGroup.set(m.group_id, list);
   }
@@ -2521,6 +2548,7 @@ async function getGroupBalances(
     }
   }
 
+  const photos = await accountProfiles(db, memberMeta.keys());
   const members: MemberBalance[] = [...memberMeta.entries()].map(([userId, meta]) => {
     const balances: CurrencyAmount[] = [];
     for (const [currency, userMap] of netByCurrency.entries()) {
@@ -2533,6 +2561,7 @@ async function getGroupBalances(
       userId,
       displayName: meta.displayName,
       avatarColor: meta.avatarColor,
+      avatarUrl: photos.get(userId)?.avatarUrl ?? null,
       balances,
     };
   });
@@ -2568,7 +2597,7 @@ async function getOrgBalances(
     db
       .prepare(
         withNames
-          ? `SELECT mm.*, u.display_name AS account_name FROM (${membersSql}) mm
+          ? `SELECT mm.*, u.display_name AS account_name, u.avatar_url AS account_avatar FROM (${membersSql}) mm
              LEFT JOIN identity_users u ON mm.user_id LIKE 'usr\\_%' ESCAPE '\\' AND u.id = ${ACCOUNT_UUID_SQL("mm.user_id")}`
           : membersSql,
       )
@@ -2717,8 +2746,11 @@ async function getOrgBalances(
     }
   }
   const realNames = new Map(accountName);
-  const missing = [...friendIds].filter((id) => id.startsWith("usr_") && !realNames.has(id));
-  if (missing.length) for (const [id, name] of await accountNames(db, missing)) realNames.set(id, name);
+  const friendProfiles = await accountProfiles(
+    db,
+    [...friendIds].filter((id) => id.startsWith("usr_")),
+  );
+  for (const [id, p] of friendProfiles) if (p.name && !realNames.has(id)) realNames.set(id, p.name);
   for (const [id, name] of realNames) {
     const info = memberInfo.get(id);
     if (info) info.displayName = name;
@@ -2752,6 +2784,7 @@ async function getOrgBalances(
       displayName: info?.displayName ?? friendId,
       email: info?.email ?? null,
       avatarColor: info?.avatarColor ?? pickColor(friendId),
+      avatarUrl: friendProfiles.get(friendId)?.avatarUrl ?? null,
       netBalances,
       sharedGroupIds: info ? [...info.sharedGroupIds].filter((g) => actorGroupIds.has(g)) : [],
     });
