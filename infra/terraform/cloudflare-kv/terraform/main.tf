@@ -24,6 +24,20 @@ terraform {
 # never transits Terraform variables.
 provider "cloudflare" {}
 
+# R2 needs its own brokered token: the Deploy Workers template carries no R2
+# permission (it is why the receipts bucket was never created after RS-3).
+# CLOUDFLARE_R2_TOKEN is the r2-data template, limited to the receipts buckets.
+provider "cloudflare" {
+  alias     = "r2"
+  api_token = var.cloudflare_r2_api_token
+}
+
+variable "cloudflare_r2_api_token" {
+  type        = string
+  sensitive   = true
+  description = "Brokered r2-data token (TF_VAR_cloudflare_r2_api_token from CLOUDFLARE_R2_TOKEN)"
+}
+
 # --- Variables (standard Orun parameters) ---
 
 variable "cloudflare_account_id" {
@@ -132,6 +146,7 @@ resource "cloudflare_workers_kv_namespace" "mcp_oauth" {
 # deletes a photo with its bill; nothing here expires objects.
 
 resource "cloudflare_r2_bucket" "receipts" {
+  provider   = cloudflare.r2
   account_id = var.cloudflare_account_id
   name       = "${var.repo}-receipts-${var.environment}"
 }
