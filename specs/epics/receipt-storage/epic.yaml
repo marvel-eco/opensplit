@@ -32,3 +32,7 @@ spec:
         - "each person has a storage quota and a daily scan limit, shown in Account → Bills"
         - "orphaned R2 objects are swept daily"
       tasks: [RS-5]
+    - name: "RS5 — a live camera that finds the receipt"
+      exitCriteria:
+        - "Scan opens the camera at once, outlines the receipt, snaps it when steady and sharp, and straightens the crop"
+      tasks: [RS-6]

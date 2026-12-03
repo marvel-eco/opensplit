@@ -5,10 +5,11 @@ import { OdometerTrip } from "./odometer-trip";
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, ChevronLeft, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
+import { Camera, ChevronLeft, Crop, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN, SwitchKnob } from "./kit";
+import { CropEditor, LiveCamera, type Capture } from "./live-camera";
 
 /** What the server's AI scan returns (mirrors `SplitScanResult` in contracts). */
 export interface ScanResult {
@@ -48,7 +49,7 @@ export interface TripChoice {
 }
 
 type Hint = "receipt" | "odometer" | null;
-type Stage = "pick" | "photo" | "scanning" | "receipt" | "odometer" | "other" | "error";
+type Stage = "pick" | "crop" | "photo" | "scanning" | "receipt" | "odometer" | "other" | "error";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 export const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
@@ -148,6 +149,10 @@ export function ScanSheet({
   const [include, setInclude] = React.useState({ tax: true, service: true, discount: true, tip: true });
   const [saving, setSaving] = React.useState(false);
   const [base64, setBase64] = React.useState<string | null>(null);
+  /** The live camera couldn't open: the system camera and picker instead (RS-6). */
+  const [noLiveCamera, setNoLiveCamera] = React.useState(false);
+  /** The last live capture, so its crop can be adjusted. */
+  const [capture, setCapture] = React.useState<Capture | null>(null);
   /** The photo as is, unread: what a bill holds when AI wasn't asked. */
   const PHOTO_ONLY: ScanResult = { kind: "other", confidence: 0, receipt: null, odometer: null, summary: "Receipt photo" };
   const saveLater = async (photoOnly = false) => {
@@ -176,6 +181,8 @@ export function ScanSheet({
   React.useEffect(() => {
     if (!open) return;
     setStage("pick");
+    setNoLiveCamera(false);
+    setCapture(null);
     setImage(null);
     setResult(null);
     setError(null);
@@ -191,8 +198,9 @@ export function ScanSheet({
   }, [open, initialFile]);
 
   /** A photo was taken or picked: show it and let the person choose what to do. */
-  const run = async (file: File | undefined) => {
+  const run = async (file: File | undefined, from: Capture | null = null) => {
     if (!file) return;
+    setCapture(from);
     setError(null);
     try {
       const { base64: b64, dataUrl } = await prepare(file);
@@ -276,7 +284,29 @@ export function ScanSheet({
 
           <AnimatePresence mode="wait">
             {/* 1 · Pick */}
-            {stage === "pick" && (
+            {stage === "pick" && !noLiveCamera && !initialFile && (
+              <motion.div key="live" className="flex min-h-0 flex-1 flex-col bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))]">
+                  <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white">
+                    <X className="h-6 w-6" />
+                  </button>
+                </header>
+                <LiveCamera
+                  onCapture={(c) => void run(c.file, c)}
+                  onUnavailable={() => setNoLiveCamera(true)}
+                  onLibrary={() => libRef.current?.click()}
+                />
+              </motion.div>
+            )}
+
+            {stage === "crop" && capture && (
+              <motion.div key="crop" className="flex min-h-0 flex-1 flex-col bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {header("Adjust crop", () => setStage("photo"))}
+                <CropEditor capture={capture} onCancel={() => setStage("photo")} onDone={(file) => void run(file, capture)} />
+              </motion.div>
+            )}
+
+            {stage === "pick" && (noLiveCamera || !!initialFile) && (
               <motion.div key="pick" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 {header("Scan")}
                 <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-5">
@@ -323,6 +353,11 @@ export function ScanSheet({
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={image} alt="Receipt" className="block max-h-[50vh] w-full max-w-[340px] rounded-[24px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.25)]" />
+                  {capture && (
+                    <button type="button" onClick={() => setStage("crop")} className="mt-3 flex h-10 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 text-[14px] font-bold">
+                      <Crop className="h-4 w-4" /> Adjust crop
+                    </button>
+                  )}
                   {error && <p className="mt-3 text-center text-[13px] text-[var(--sw-err-fg)]">{error}</p>}
                 </div>
                 <div className="shrink-0 space-y-2 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">

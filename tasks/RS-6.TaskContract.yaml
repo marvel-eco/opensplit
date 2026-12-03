@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: RS-6
+  title: "A live camera that finds the receipt"
+spec:
+  goal: Scan opens a live camera straight away that finds the receipt, focuses, snaps it by itself and crops it straight.
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/receipt-detect.ts
+    - apps/mobile/ios/App/App/Info.plist
+    - apps/mobile/android/app/src/main/AndroidManifest.xml
+    - tests/web-console-next/**
+    - specs/epics/receipt-storage/**
+    - tasks/RS-6.TaskContract.yaml
+  doneWhen:
+    - opening Scan shows the live back camera with no extra tap; without camera access it falls back to Take photo and the picker
+    - the receipt is outlined live, auto-captured once steady and sharp (Auto can be turned off), and tap focuses there
+    - the capture is straightened to the receipt, Adjust crop moves its corners, and Full photo keeps the whole frame
+  gates: []
