@@ -194,3 +194,30 @@ describe("HB-5: expense source", () => {
     expect(del.status).toBeLessThan(300);
   });
 });
+
+describe("partner app recording a payment", () => {
+  it("records a payment the person is part of, and refuses one between two other people", async () => {
+    const { db, group } = await setup();
+    const priya = group.members.find((m: { displayName: string }) => m.displayName === "Priya").userId;
+
+    const mine = await call(
+      db,
+      "POST",
+      "/settlements",
+      { groupId: group.id, fromUserId: priya, toUserId: ME, amountCents: 800, currency: "INR", paymentMethod: "upi" },
+      PARTNER,
+    );
+    expect(mine.status).toBe(201);
+    expect(mine.data.settlement).toMatchObject({ fromUserId: priya, toUserId: ME, amountCents: 800, paymentMethod: "upi" });
+
+    const others = await call(
+      db,
+      "POST",
+      "/settlements",
+      { groupId: group.id, fromUserId: priya, toUserId: "usr_someone_else", amountCents: 500, currency: "INR" },
+      PARTNER,
+    );
+    expect(others.status).toBe(403);
+    expect(others.error?.code).toBe("forbidden");
+  });
+});

@@ -67,17 +67,17 @@ const APPS: Array<[string, string]> = [
   ["DELETE", `${S}/groups/${GRP}/members/gmb_${HEX}`],
   ["POST", `${S}/scan`],
   ["POST", `${S}/bills`],
+  ["POST", `${S}/settlements`],
 ];
 
+/** Payment changes no scope allows: deleting or restoring one. */
 const SETTLEMENTS: Array<[string, string]> = [
-  ["POST", `${S}/settlements`],
   ["DELETE", `${S}/settlements/${STL}`],
   ["DELETE", `${S}/settlements/${STL}?restore=1`],
 ];
 
 /** Every other splits route: no scope allows any of them. */
 const NEVER_SPLITS: Array<[string, string]> = [
-  ["POST", `${S}/settlements`],
   ["DELETE", `${S}/settlements/${STL}`],
   ["DELETE", `${S}/settlements/${STL}?restore=1`],
   ["PUT", `${S}/payment-handles/upi`],
@@ -128,7 +128,13 @@ describe("each scope alone", () => {
     expect(e.forwarded.every((f) => f.headers.get("x-actor-subject-id") === USER)).toBe(true);
   });
 
-  it("settlements are refused for splits.write and for splits.apps", async () => {
+  it("recording a payment needs splits.apps; splits.read + splits.write alone are refused", async () => {
+    const e = edge({ [delegatedToken()]: delegatedActor(["splits.read", "splits.write"]) });
+    expect(await status(e, "POST", `${S}/settlements`)).toBe("403 scope");
+    expect(e.forwarded).toEqual([]);
+  });
+
+  it("deleting or restoring a payment is refused for splits.write and for splits.apps", async () => {
     for (const scopes of [["splits.read", "splits.write"], ["splits.apps"], ALL_SCOPES]) {
       const e = edge({ [delegatedToken()]: delegatedActor(scopes) });
       for (const [method, path] of SETTLEMENTS) expect([scopes, method, path, await status(e, method, path)]).toEqual([scopes, method, path, "403 scope"]);
@@ -206,7 +212,7 @@ describe("what no scope allows", () => {
   it("is refused the same way however the Authorization header is spelled", async () => {
     const e = edge({ [delegatedToken()]: delegatedActor(ALL_SCOPES) });
     for (const authorization of [`bearer ${delegatedToken()}`, `Bearer  ${delegatedToken()}`, delegatedToken(), `Basic ${delegatedToken()}`]) {
-      expect((await reasonOf(await e.fetch(`${S}/settlements`, "POST", { authorization }))).reason).toBe("scope");
+      expect((await reasonOf(await e.fetch(`${S}/settlements/${STL}`, "DELETE", { authorization }))).reason).toBe("scope");
     }
     expect(e.forwarded).toEqual([]);
   });
@@ -223,10 +229,14 @@ describe("the allowlist table", () => {
     }
   });
 
-  it("splits.apps never touches a settlement, a payment handle or a group delete", () => {
+  it("splits.apps only records a payment, and never touches a payment handle or a group delete", () => {
     for (const entry of DELEGATION_ALLOWLIST) {
       if (!entry.scopes.includes("splits.apps")) continue;
-      expect(entry.pattern.source).not.toMatch(/settlements|payment-handles/);
+      expect(entry.pattern.source).not.toMatch(/payment-handles/);
+      if (entry.pattern.source.includes("settlements")) {
+        expect([entry.name, entry.methods]).toEqual(["splits.settlements.create", ["POST"]]);
+        expect(entry.pattern.source.endsWith("/settlements$")).toBe(true);
+      }
       if (entry.name.startsWith("splits.group.") && !entry.name.includes("member")) expect(entry.methods).not.toContain("DELETE");
     }
   });
@@ -265,7 +275,7 @@ describe("resolveActor holds every delegated actor to its scopes", () => {
     // A resolution carrying a delegation, for a token without the prefix.
     const e = edge({ opaque_token: delegatedActor(ALL_SCOPES) });
     expect(await status(e, "GET", `${O}/members`, "opaque_token")).toBe("403 scope");
-    expect(await status(e, "POST", `${S}/settlements`, "opaque_token")).toBe("403 scope");
+    expect(await status(e, "DELETE", `${S}/settlements/${STL}`, "opaque_token")).toBe("403 scope");
     expect(await status(e, "GET", `${S}/balances`, "opaque_token")).toBe("200");
     expect(e.forwarded.map((f) => f.binding)).toEqual(["PROJECTS_WORKER"]);
   });
