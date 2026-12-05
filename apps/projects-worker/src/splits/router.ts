@@ -2862,6 +2862,17 @@ async function createSettlement(
     });
   }
 
+  // A partner app (delegated token) may record only a payment the person is
+  // part of: they paid it or they received it. api-edge already limits which
+  // delegations reach this route (splits.apps).
+  if (
+    request.headers.has(ACTOR_DELEGATION_ID_HEADER) &&
+    body.fromUserId !== actor.subjectId &&
+    body.toUserId !== actor.subjectId
+  ) {
+    return errorResponse("forbidden", "A partner app can only record a payment you are part of", 403, requestId);
+  }
+
   if (!Number.isInteger(body.amountCents) || body.amountCents <= 0) {
     return validationError(requestId, {
       amountCents: ["amountCents must be a positive integer"],

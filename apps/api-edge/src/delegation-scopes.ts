@@ -19,14 +19,15 @@ import { errorResponse } from "./http";
 // Never allowed, by having no entry: /v1/auth/… (the delegation routes
 // included), organization create/edit/delete, members, invitations, API keys,
 // billing, config, webhooks, integrations, notifications, metering, audit,
-// projects, and in the splits API: settlements (recording, deleting or
-// restoring a payment), payment-handle writes, group delete (archive), friend
+// projects, and in the splits API: deleting or restoring a payment (and
+// recording one, except for a partner app: see below), payment-handle writes, group delete (archive), friend
 // changes, invite preview/join/claim, personal invites, invite codes, recurring
 // expense writes, the Splitwise import and the export, and the inbox
 // (notifications, notification preferences, reminders).
 //
 // Group create/edit and group membership changes, scanning and saving a
-// bill are `splits.apps` only (HB-4): a partner app's scope, which the
+// bill, and recording a payment the person is part of, are `splits.apps`
+// only (HB-4): a partner app's scope, which the
 // assistant flow cannot grant. PATCH /groups/{id} edits name, type, icon,
 // currency and simplify-debts; it cannot archive (that is DELETE, refused).
 //
@@ -107,6 +108,10 @@ export const DELEGATION_ALLOWLIST: readonly AllowEntry[] = [
   { name: "splits.scan", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/scan") },
   // Saving a scanned bill with its photo; counts against the person's receipt storage.
   { name: "splits.bills.save", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/bills") },
+  // Recording a payment ("Settle up" in a partner app such as Paytrol). Create
+  // only — never delete or restore — and projects-worker holds a partner app to
+  // payments the person is part of (from or to them).
+  { name: "splits.settlements.create", scopes: ["splits.apps"], methods: ["POST"], pattern: splits("/settlements") },
 ];
 
 function entryFor(method: string, pathname: string): AllowEntry | null {
