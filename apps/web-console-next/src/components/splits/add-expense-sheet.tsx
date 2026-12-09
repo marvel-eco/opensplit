@@ -21,6 +21,7 @@ import type {
   SplitParticipantInput,
 } from "@saas/contracts/splits";
 import { CATEGORY_META, CURRENCIES, formatCents, resolveDefaultCurrency } from "@/lib/splits-format";
+import { evalAmount, sanitizeAmountInput } from "@/lib/amount-expr";
 import { cn } from "@/lib/cn";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
 
@@ -285,11 +286,18 @@ export function AddExpenseSheet({
     }
   }, [availableMembers]);
 
-  const amountCents = React.useMemo(() => {
-    const parsed = Number.parseFloat(amountStr);
-    if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-    return Math.round(parsed * 100);
-  }, [amountStr]);
+  // The amount field takes sums ("450+80", "1200÷3"); the money is what they come to.
+  const amountValue = React.useMemo(() => evalAmount(amountStr), [amountStr]);
+  const amountCents = amountValue.cents;
+  const [amountFocused, setAmountFocused] = React.useState(false);
+  // The operator keys leave a moment after the field does, so the tap that took
+  // focus away lands on what was under the finger, not on whatever slides up.
+  const amountBlurTimer = React.useRef<number | null>(null);
+  React.useEffect(() => () => void (amountBlurTimer.current && window.clearTimeout(amountBlurTimer.current)), []);
+  const typeAmountOp = (op: string) => {
+    setAmountStr((v) => sanitizeAmountInput(v + op));
+    amountRef.current?.focus();
+  };
 
   const toggleParticipant = (uid: string) => {
     setSelectedIds((prev) =>
@@ -1228,18 +1236,47 @@ export function AddExpenseSheet({
                           </select>
                         </label>
                         <input
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          step="0.01"
-                          min="0.01"
+                          autoComplete="off"
                           ref={amountRef}
                           value={amountStr}
-                          onChange={(e) => setAmountStr(e.target.value)}
+                          onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
+                          onFocus={() => {
+                            if (amountBlurTimer.current) window.clearTimeout(amountBlurTimer.current);
+                            setAmountFocused(true);
+                          }}
+                          onBlur={() => {
+                            amountBlurTimer.current = window.setTimeout(() => setAmountFocused(false), 250);
+                            // Leaving the field settles a sum into its result.
+                            if (amountValue.isSum && amountValue.cents > 0) setAmountStr((amountValue.cents / 100).toFixed(2));
+                          }}
                           placeholder="0.00"
                           aria-label="Amount"
                           className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
                         />
                       </div>
+                      {/* Sums: the number pad has no + − × ÷, so they sit here while the amount is being typed. */}
+                      {(amountFocused || amountValue.isSum) && (
+                        <div className={cn("flex w-full max-w-[340px] items-center justify-end gap-2", !amountValue.isSum && "md:hidden")}>
+                          <span className="mr-auto whitespace-nowrap text-[15px] tabular-nums text-[var(--sw-muted)]" aria-live="polite">
+                            {amountValue.isSum && amountValue.cents > 0 ? `= ${formatCents(amountValue.cents, currency)}` : ""}
+                          </span>
+                          {(["+", "−", "×", "÷"] as const).map((op) => (
+                            <button
+                              key={op}
+                              type="button"
+                              // Keep the keyboard up: don't let the tap take focus from the amount.
+                              onPointerDown={(e) => e.preventDefault()}
+                              onClick={() => typeAmountOp(op)}
+                              aria-label={{ "+": "Plus", "−": "Minus", "×": "Times", "÷": "Divided by" }[op]}
+                              className="flex h-8 w-10 items-center justify-center rounded-[8px] border border-[var(--sw-line-strong)] text-[17px] font-bold text-[var(--sw-fg-2)] active:bg-[var(--sw-bg-2)] md:hidden"
+                            >
+                              {op}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {personal ? (
                         <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
                           Personal expense · only you see it
