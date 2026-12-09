@@ -44,7 +44,6 @@ import {
   PartyPopper,
   HandCoins,
   Scale,
-  Sigma,
   BarChart3,
   LogOut,
 } from "lucide-react";
@@ -114,6 +113,11 @@ import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { once } from "@/lib/once";
 import { useRealtime } from "@/lib/realtime";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
+import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount, feedFilterOptions, paymentMatchesFilter } from "@/lib/feed-filter";
+import { balanceBreakdown } from "@/lib/balance-breakdown";
+import { FeedFilterSheet, monthLabel } from "./feed-filter-sheet";
+import { WhyAmountSheet, type WhyAmount } from "./why-amount-sheet";
+import { SwipeRow } from "./swipe-row";
 
 type TabId = "groups" | "friends" | "account" | "dashboard" | "activity" | "all" | "recurring" | "group" | "friend";
 
@@ -276,7 +280,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     };
   }, []);
   const [searchQ, setSearchQ] = React.useState("");
-  const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "totals" | "charts" | null>(null);
+  const [groupPanel, setGroupPanel] = React.useState<"people" | "balances" | "insights" | null>(null);
+  // Narrowing a group or friend feed by person, category and month; reset on leaving the page.
+  const [feedFilter, setFeedFilter] = React.useState<FeedFilter>(NO_FEED_FILTER);
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [why, setWhy] = React.useState<WhyAmount | null>(null);
   // Events: the group's events list, one open event, and the event a new expense starts in.
   const [eventsOpen, setEventsOpen] = React.useState(false);
   const [openEventId, setOpenEventId] = React.useState<string | null>(null);
@@ -1131,8 +1139,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [refreshing, setRefreshing] = React.useState(false);
   const pullStart = React.useRef<number | null>(null);
 
-  if (orgLoading || !org) return <LaunchScreen />;
-
   const balances = balancesQuery.data;
   const allExpenses = expensesQuery.data ?? [];
   const groupEvents = eventsQuery.data ?? [];
@@ -1167,6 +1173,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     });
   }, [expenses]);
 
+  // Below every hook: a cold open (a shared group link, a notification) renders
+  // this first and the page after, and both must call the same hooks.
+  if (orgLoading || !org) return <LaunchScreen />;
+
   const handleNudgeOpenSplit = async (expenseId: string) => {
     if (!token) return;
     try {
@@ -1189,11 +1199,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     type FeedItem =
       | { kind: "expense"; date: string; exp: SplitExpense }
       | { kind: "payment"; date: string; pay: SplitSettlement };
-    const visibleExpenses =
-      activeTab === "group" && openSplitsOnly
-        ? expenses.filter((e) => e.status === "open")
-        : expenses;
-    const visiblePayments = activeTab === "group" && openSplitsOnly ? [] : payments;
+    const visibleExpenses = (
+      activeTab === "group" && openSplitsOnly ? expenses.filter((e) => e.status === "open") : expenses
+    ).filter((e) => expenseMatchesFilter(e, feedFilter));
+    const visiblePayments =
+      activeTab === "group" && openSplitsOnly ? [] : payments.filter((p) => paymentMatchesFilter(p, feedFilter));
     const items: FeedItem[] = [
       ...visibleExpenses.map((exp) => ({ kind: "expense" as const, date: exp.expenseDate, exp })),
       ...visiblePayments.map((pay) => ({ kind: "payment" as const, date: pay.settledAt, pay })),
@@ -1218,7 +1228,65 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     return [...buckets.values()].sort((a, b) => b.monthKey.localeCompare(a.monthKey));
   })();
 
+  const filterOptions = feedFilterOptions(expenses, payments);
+  const filterCount = feedFilterCount(feedFilter);
+
+  // "Why this amount?" for one balance line in the open group: what adds up to it.
+  const openWhy = (t: { fromUserId: string; toUserId: string; currency: string; amountCents: number }) => {
+    if (!selectedGroup) return;
+    const iOwe = t.fromUserId === actorUserId;
+    const otherId = iOwe ? t.toUserId : t.fromUserId;
+    const otherName = shortName(memberNames.get(otherId) ?? "Someone");
+    const title = iOwe
+      ? `You owe ${otherName} ${formatCents(t.amountCents, t.currency)}`
+      : `${otherName} owes you ${formatCents(t.amountCents, t.currency)}`;
+    const base = {
+      expenses: allExpenses,
+      payments: settlementsQuery.data ?? [],
+      me: actorUserId,
+      currency: t.currency,
+      // The list loads the latest 100 expenses; a longer history is summed into one closing row.
+      mayBeIncomplete: allExpenses.length >= 100,
+      nameOf: (uid: string) => shortName(memberNames.get(uid) ?? "someone"),
+    };
+    const groupName = selectedGroup.name;
+    if (!selectedGroup.simplifyDebts) {
+      const b = balanceBreakdown({ ...base, other: otherId, expectedCents: iOwe ? -t.amountCents : t.amountCents });
+      setWhy({
+        title,
+        groupName,
+        intro: `Everything between you and ${otherName} in this group adds up to it.`,
+        rows: b.rows,
+        totalLabel: iOwe ? `You owe ${otherName}` : `${otherName} owes you`,
+        totalCents: b.totalCents,
+        currency: t.currency,
+      });
+      return;
+    }
+    const net =
+      balances?.groups.find((g) => g.groupId === selectedGroup.id)?.actorBalances.find((x) => x.currency === t.currency)?.amountCents ??
+      (iOwe ? -t.amountCents : t.amountCents);
+    const routes = (groupBalancesQuery.data?.transfers ?? [])
+      .filter((x) => x.currency === t.currency && (x.fromUserId === actorUserId || x.toUserId === actorUserId))
+      .map((x) => {
+        const who = shortName(memberNames.get(x.fromUserId === actorUserId ? x.toUserId : x.fromUserId) ?? "someone");
+        return `${formatCents(x.amountCents, x.currency)} ${x.fromUserId === actorUserId ? "to" : "from"} ${who}`;
+      });
+    const routeText = routes.length > 1 ? `${routes.slice(0, -1).join(", ")} and ${routes.at(-1)}` : (routes[0] ?? "");
+    const b = balanceBreakdown({ ...base, other: null, expectedCents: net });
+    setWhy({
+      title,
+      groupName,
+      intro: `Simplify debts is on, so this group settles each person's total in the fewest payments, not expense by expense. ${routeText ? `Your total here is settled as ${routeText.replace(/\.$/, "")}. ` : ""}It adds up like this.`,
+      rows: b.rows,
+      totalLabel: net < 0 ? "You owe in total" : "You are owed in total",
+      totalCents: b.totalCents,
+      currency: t.currency,
+    });
+  };
+
   const goTab = (t: TabId) => {
+    setFeedFilter(NO_FEED_FILTER);
     setActiveTab(t);
     setSelectedGroupId(null);
     setSelectedFriendId(null);
@@ -1265,11 +1333,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setEventsOpen(false);
     setOpenEventId(null);
     setOpenSplitsOnly(false);
+    setFeedFilter(NO_FEED_FILTER);
     setActiveTab("group");
     setSelectedFriendId(null);
     setSelectedGroupId(id);
   };
   const goFriend = (id: string) => {
+    setFeedFilter(NO_FEED_FILTER);
     setActiveTab("friend");
     setSelectedGroupId(null);
     setSelectedFriendId(id);
@@ -1793,7 +1863,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       <div
         ref={scrollerRef}
-        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+128px)]"
+        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]"
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
         }}
@@ -1969,13 +2039,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                   <button
                                     type="button"
                                     aria-label="Why this amount?"
-                                    onClick={() =>
-                                      showToast(
-                                        selectedGroup.simplifyDebts
-                                          ? "Debts are simplified: the group's balances are combined into the fewest payments, so this may differ from individual expenses."
-                                          : "This is the sum of the expenses and payments between you two in this group.",
-                                      )
-                                    }
+                                    onClick={() => openWhy(t)}
                                     className="rounded-full text-[var(--sw-muted)]"
                                   >
                                     <HelpCircle className="h-5 w-5" />
@@ -1988,6 +2052,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       </>
                     );
                   })()}
+                  {settleBy[selectedGroup.id] && !isPersonalView && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsGroup(selectedGroup)}
+                      className="mt-2 flex items-center gap-1.5 text-[15px] text-[var(--sw-muted)]"
+                    >
+                      <Calendar className="h-4 w-4" />
+                      Settle up by{" "}
+                      {new Date(`${settleBy[selectedGroup.id]}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    </button>
+                  )}
                   <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {!isPersonalView && (
                       <button
@@ -1998,6 +2073,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Settle up
                     </button>
                     )}
+                    <FilterChip count={feedFilterCount(feedFilter)} onClick={() => setFilterOpen(true)} />
                     {!isPersonalView && (
                       <button
                         type="button"
@@ -2036,51 +2112,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     {(
                       [
                         ["balances", "Balances"],
-                        ["totals", "Totals"],
-                        ["charts", "Charts"],
+                        ["insights", "Insights"],
                       ] as const
                     ).map(([id, label]) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setGroupPanel(id)}
-                        className={cn(
-                          "shrink-0 rounded-full border px-4 py-1.5 text-[15px] font-bold",
-                          "border-[var(--sw-line-strong)]",
-                        )}
+                        className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
                       >
                         {label}
                       </button>
                     ))}
-                    {!isPersonalView && (
-                      <button
-                      type="button"
-                      onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
-                      className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
-                    >
-                      Invite
-                    </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}
-                      className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
-                    >
-                      Export
-                    </button>
-                    <label className="relative overflow-hidden inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold">
-                      <Calendar className="h-5 w-5" />
-                      {settleBy[selectedGroup.id]
-                        ? `By ${new Date(`${settleBy[selectedGroup.id]}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                        : "Settle up date"}
-                      <input
-                        type="date"
-                        aria-label="Settle up date"
-                        value={settleBy[selectedGroup.id] ?? ""}
-                        onChange={(e) => saveSettleBy(selectedGroup.id, e.target.value || null)}
-                        className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
-                      />
-                    </label>
                   </div>
                 </div>
               </div>
@@ -2169,6 +2212,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Settle up
                     </button>
                     )}
+                    <FilterChip count={feedFilterCount(feedFilter)} onClick={() => setFilterOpen(true)} />
                     {selectedFriend.netBalances
                       .filter((b) => b.amountCents > 0)
                       .slice(0, 1)
@@ -2274,6 +2318,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
                   Settle up
                 </button>
+                )}
+                {(activeTab === "group" || activeTab === "friend") && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterOpen(true)}
+                    className={cn(
+                      SW_BTN,
+                      filterCount > 0 ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : SW_BTN_GREY,
+                      "max-md:hidden inline-flex items-center gap-1.5",
+                    )}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" /> Filter{filterCount > 0 ? ` (${filterCount})` : ""}
+                  </button>
                 )}
               </div>
             </div>
@@ -2764,9 +2821,40 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             )}
 
             {/* ── EXPENSE FEED (all / group / friend) ───────────── */}
+            {showExpenseFeed && filterCount > 0 && (
+              <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2 text-[15px] text-[var(--sw-muted)]">
+                <button type="button" onClick={() => setFilterOpen(true)} className="min-w-0 flex-1 truncate text-left">
+                  Showing{" "}
+                  <span className="text-[var(--sw-fg)]">
+                    {[
+                      feedFilter.personId
+                        ? feedFilter.personId === actorUserId
+                          ? "You"
+                          : shortName(memberNames.get(feedFilter.personId) ?? "Someone")
+                        : null,
+                      feedFilter.category ? CATEGORY_META[feedFilter.category].label : null,
+                      feedFilter.month ? monthLabel(feedFilter.month) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </button>
+                <button type="button" onClick={() => setFeedFilter(NO_FEED_FILTER)} className="shrink-0 font-bold text-[var(--sw-pos)]">
+                  Clear
+                </button>
+              </div>
+            )}
             {showExpenseFeed &&
               (expensesQuery.loading ? (
                 <SkeletonRows square />
+              ) : monthBuckets.length === 0 && filterCount > 0 ? (
+                <div className="px-8 py-16 text-center">
+                  <p className="text-[20px] font-bold text-[var(--sw-muted)]">Nothing matches</p>
+                  <p className="mt-1 text-[15px] text-[var(--sw-muted)]">No expenses or payments fit these filters.</p>
+                  <button type="button" onClick={() => setFeedFilter(NO_FEED_FILTER)} className={cn(SW_BTN, SW_BTN_GREY, "mt-4")}>
+                    Clear filters
+                  </button>
+                </div>
               ) : monthBuckets.length === 0 ? (
                 <div className="px-8 py-16 text-center">
                   <p className="text-[20px] font-bold text-[var(--sw-muted)]">
@@ -2852,8 +2940,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         activeTab !== "group" && exp.groupId
                           ? groups.find((g) => g.id === exp.groupId)?.name
                           : null;
+                      // Phones: swipe right to add it again, left for Delete. Not while saving, and not Open splits.
+                      const canSwipe = isPhone && !exp.id.startsWith("pending-") && !isOpenSplit;
                       return (
                         <React.Fragment key={exp.id}>
+                        <SwipeRow
+                          enabled={canSwipe}
+                          onRepeat={() => {
+                            setCopyingExpense(exp);
+                            setAddExpenseOpen(true);
+                          }}
+                          // A scanned receipt is kept: it goes back to Bills as unsplit.
+                          onDelete={() => void handleDeleteExpense(exp.id, { deleteReceipt: false }).catch((err) => showError(errText(err, "Could not delete the expense.")))}
+                        >
                         <button
                           type="button"
                           onClick={() => {
@@ -2989,6 +3088,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             )}
                           </div>
                         </button>
+                        </SwipeRow>
                         <AnimatePresence initial={false}>
                           {!isPhone && detailExpense?.id === exp.id && (
                             <ExpenseDetailInline
@@ -3346,26 +3446,40 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </div>
 
-      {/* Mobile: floating "Add expense" pill + floating rounded tab bar (Splitwise app) */}
-      <button
-        type="button"
-        onClick={() => setAddExpenseOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+68px)] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[17px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] active:brightness-95 md:hidden"
-      >
-        <ReceiptText className="h-6 w-6" /> Add expense
-      </button>
+      {/* Mobile: one floating bar. Four tabs and Add in the middle, so nothing else floats over the list. */}
+      {/* The page fades out behind the bar, so rows don't show through the gaps around it. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden"
+      />
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-2 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+        className="fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-5 items-center rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] md:hidden"
       >
         {(
           [
             ["friends", "Home", HomeIcon],
             ["groups", "Groups", Users],
+            ["add", "Add", null],
             ["activity", "Activity", ActivityIcon],
             ["account", "Account", null],
           ] as const
         ).map(([id, label, Icon]) => {
+          if (id === "add") {
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label="Add expense"
+                onClick={() => setAddExpenseOpen(true)}
+                className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white transition-transform active:scale-95"
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            );
+          }
           const active =
             activeTab === id ||
             (id === "groups" && (activeTab === "group" || activeTab === "dashboard")) ||
@@ -3377,28 +3491,20 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => goTab(id)}
+              // Selected is the page's own ink, everything else is quiet: no tinted box, no second accent colour.
               className={cn(
-                "relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[13px]",
-                active ? "font-bold text-[var(--sw-pos)]" : "text-[var(--sw-muted)]",
+                "flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
+                active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
               )}
             >
-              {active && (
-                <motion.span
-                  layoutId="tabPill"
-                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  className="absolute inset-x-3 inset-y-0 rounded-2xl bg-[var(--sw-tint)]"
-                />
+              {Icon ? (
+                <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
+              ) : (
+                <span className={cn("block rounded-full", active ? "ring-[1.5px] ring-[var(--sw-fg)] ring-offset-1 ring-offset-[var(--sw-bg)] dark:ring-offset-[var(--sw-bg-2)]" : "opacity-80")}>
+                  <MyAvatar url={myAvatarUrl} seed={actorUserId} size={22} />
+                </span>
               )}
-              <span className="relative">
-                {Icon ? (
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
-                ) : (
-                  <span className={cn("block rounded-full", active && "ring-2 ring-[var(--sw-pos)]")}>
-                    <MyAvatar url={myAvatarUrl} seed={actorUserId} size={20} />
-                  </span>
-                )}
-              </span>
-              <span className="relative">{label}</span>
+              <span>{label}</span>
             </button>
           );
         })}
@@ -3902,7 +4008,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {/* ── Group sub-pages (phone): People · Balances · Totals · Charts ─── */}
+      {/* ── Group sub-pages (phone): People · Balances · Insights ─── */}
       <AnimatePresence>
         {groupPanel && selectedGroup && (
           <motion.div
@@ -4097,7 +4203,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </ul>
               )}
 
-              {groupPanel === "totals" && (
+              {groupPanel === "insights" && (
                 <div className="px-4 py-5">
                   {(() => {
                     const by = (pick: (e: SplitExpense) => number) => {
@@ -4112,7 +4218,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const k = e.expenseDate.slice(0, 7);
                       months.set(k, (months.get(k) ?? 0) + e.amountCents);
                     }
-                    const rows = [...months.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+                    const newestFirst = [...months.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+                    const bars = [...newestFirst].reverse().slice(-6);
+                    const max = Math.max(1, ...bars.map(([, v]) => v));
                     return (
                       <>
                         {(
@@ -4122,60 +4230,47 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             ["Your total share", by((e) => e.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0), "text-[var(--sw-neg)]"],
                           ] as const
                         ).map(([label, value, tone]) => (
-                          <div key={label} className="border-b border-[var(--sw-line)] py-4">
+                          <div key={label} className="border-b border-[var(--sw-line)] py-4 first:pt-0">
                             <p className="text-[15px] text-[var(--sw-muted)]">{label}</p>
                             <p className={cn("text-[28px]", tone)}>{value}</p>
                           </div>
                         ))}
-                        {rows.length > 0 && (
-                          <div className="pt-5">
-                            <p className="mb-2 text-[17px] font-bold">By month</p>
-                            <ul className="space-y-2">
-                              {rows.map(([k, cents]) => (
-                                <li key={k} className="flex justify-between text-[17px]">
-                                  <span>
-                                    {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-                                  </span>
-                                  <span className="tabular-nums">{formatCents(cents, selectedGroup.defaultCurrency)}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {groupPanel === "charts" && (
-                <div className="space-y-8 px-4 py-5">
-                  <CategoryChart expenses={allExpenses} />
-                  {(() => {
-                    const months = new Map<string, number>();
-                    for (const e of allExpenses) {
-                      if (e.currency !== selectedGroup.defaultCurrency) continue;
-                      const k = e.expenseDate.slice(0, 7);
-                      months.set(k, (months.get(k) ?? 0) + e.amountCents);
-                    }
-                    const rows = [...months.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6);
-                    const max = Math.max(1, ...rows.map(([, v]) => v));
-                    if (rows.length === 0) return null;
-                    return (
-                      <div>
-                        <p className="mb-3 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Spending by month</p>
-                        <div className="flex h-40 items-end gap-2">
-                          {rows.map(([k, v]) => (
-                            <div key={k} className="flex flex-1 flex-col items-center gap-1">
-                              <span className="text-[13px] tabular-nums text-[var(--sw-muted)]">{formatCents(v, selectedGroup.defaultCurrency).replace(/\.00$/, "")}</span>
-                              <div className="w-full rounded-t-[4px] bg-[var(--sw-teal)]" style={{ height: `${Math.max(4, (v / max) * 110)}px` }} />
-                              <span className="text-[13px] text-[var(--sw-muted)]">
-                                {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" })}
-                              </span>
+                        <div className="space-y-8 pt-6">
+                          <CategoryChart expenses={allExpenses} />
+                          {bars.length > 0 && (
+                            <div>
+                              <p className="mb-3 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Spending by month</p>
+                              <div className="flex h-40 items-end gap-2">
+                                {bars.map(([k, v]) => (
+                                  <div key={k} className="flex flex-1 flex-col items-center gap-1">
+                                    <span className="text-[13px] tabular-nums text-[var(--sw-muted)]">{formatCents(v, selectedGroup.defaultCurrency).replace(/\.00$/, "")}</span>
+                                    <div className="w-full rounded-t-[4px] bg-[var(--sw-teal)]" style={{ height: `${Math.max(4, (v / max) * 110)}px` }} />
+                                    <span className="text-[13px] text-[var(--sw-muted)]">
+                                      {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" })}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
-                          ))}
+                          )}
+                          {/* The bars show the last six months; older ones are listed. */}
+                          {newestFirst.length > 6 && (
+                            <div>
+                              <p className="mb-2 text-[13px] font-bold uppercase text-[var(--sw-muted)]">Earlier months</p>
+                              <ul className="space-y-2">
+                                {newestFirst.slice(6).map(([k, cents]) => (
+                                  <li key={k} className="flex justify-between text-[17px]">
+                                    <span>
+                                      {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                                    </span>
+                                    <span className="tabular-nums">{formatCents(cents, selectedGroup.defaultCurrency)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      </>
                     );
                   })()}
                 </div>
@@ -4329,6 +4424,32 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         }}
       />
 
+      <FeedFilterSheet
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        filter={feedFilter}
+        onChange={setFeedFilter}
+        people={
+          activeTab === "group" && selectedGroup && !isPersonalView
+            ? selectedGroup.members.map((m) => ({ userId: m.userId, name: m.userId === actorUserId ? "You" : shortName(m.displayName) }))
+            : []
+        }
+        categories={filterOptions.categories}
+        months={filterOptions.months}
+      />
+      <WhyAmountSheet
+        why={why}
+        onClose={() => setWhy(null)}
+        onOpenExpense={(id) => {
+          const e = allExpenses.find((x) => x.id === id);
+          setWhy(null);
+          if (e) setDetailExpense(e);
+        }}
+        onOpenPayment={(id) => {
+          setWhy(null);
+          setOpenPaymentId(id);
+        }}
+      />
       <GroupSettingsSheet
         group={settingsGroup}
         onClose={() => setSettingsGroup(null)}
@@ -4343,7 +4464,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               actions: (() => {
                 const g = settingsGroup;
                 const open = () => setSelectedGroupId(g.id);
-                const panel = (p: "people" | "balances" | "totals" | "charts") => () => {
+                const panel = (p: "people" | "balances" | "insights") => () => {
                   open();
                   setGroupPanel(p);
                 };
@@ -4352,8 +4473,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   { id: "events", color: "#ec4899", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
                   { id: "people", color: "#3b82f6", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
                   { id: "balances", color: "#5bc5a7", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
-                  { id: "totals", color: "#a855f7", label: "Totals", icon: <Sigma className="h-6 w-6" />, onClick: panel("totals") },
-                  { id: "charts", color: "#f59e0b", label: "Charts", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("charts") },
+                  { id: "insights", color: "#f59e0b", label: "Insights", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("insights") },
                   { id: "invite", color: "#14b8a6", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
                   { id: "export", color: "#0ea5e9", label: "Export", icon: <Download className="h-6 w-6" />, onClick: () => void handleExportCsv(g.id, "splitwise") },
                 ];
@@ -4649,6 +4769,24 @@ function DashPerson({
             </p>
           ))}
       </div>
+    </button>
+  );
+}
+
+/** The feed's filter button, as a chip in the header row; tinted with a count when something is picked. */
+function FilterChip({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={count > 0 ? `Filter, ${count} on` : "Filter"}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[15px] font-bold",
+        count > 0 ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]",
+      )}
+    >
+      <SlidersHorizontal className="h-5 w-5" />
+      {count > 0 && count}
     </button>
   );
 }

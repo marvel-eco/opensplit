@@ -95,5 +95,13 @@ export function GoogleSheetButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
-  return <div ref={ref} className="flex h-12 w-full items-center justify-center" data-testid="google-gis" />;
+  // Google draws a stand-in button, then its real one in a frame below it until the
+  // frame has loaded. The 40px window shows one button throughout instead of two.
+  // `color-scheme: light` matches the frame's own scheme, so it stays see-through
+  // on a dark page instead of sitting in a white box.
+  return (
+    <div className="flex h-12 w-full items-center justify-center">
+      <div ref={ref} className="h-10 w-full overflow-hidden rounded-full [color-scheme:light]" data-testid="google-gis" />
+    </div>
+  );
 }
