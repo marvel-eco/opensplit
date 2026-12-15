@@ -62,6 +62,23 @@ public class NativeDevicePlugin extends Plugin {
         super.load();
         Intent launch = getActivity().getIntent();
         if (keepShare(launch)) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
+        // MB-5: a notification tap that launched the app. FCM puts the message's
+        // data fields in the launch intent's extras; later taps reach the page
+        // through the FirebaseMessaging plugin instead.
+        if (launch != null && launch.getExtras() != null && launch.getExtras().containsKey("google.message_id")) {
+            pendingPushUrl = launch.getStringExtra("url");
+        }
+    }
+
+    private String pendingPushUrl;
+
+    /** MB-5: the in-app path of the notification that launched the app, once. */
+    @PluginMethod
+    public void takePushUrl(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("url", pendingPushUrl);
+        pendingPushUrl = null;
+        call.resolve(out);
     }
 
     @Override

@@ -87,6 +87,8 @@ import {
   markNotificationsRead,
   clearNotifications,
   configurePush,
+  deleteNativePushToken,
+  saveNativePushToken,
   deletePushSubscription,
   getPushKey,
   savePushSubscription,
@@ -846,6 +848,9 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
     db.prepare(`DELETE FROM split_bills WHERE owner_user_id = ?`).bind(me),
     db.prepare(`DELETE FROM split_idempotency WHERE user_id = ?`).bind(me),
   ]);
+  // MB-5's table, outside the batch: a worker that deploys before migration 370
+  // has applied must still forget the rest.
+  await db.prepare(`DELETE FROM split_native_push_tokens WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
 }
 
@@ -1003,7 +1008,7 @@ async function routeSplits(
   const session = openSession(env.PLATFORM_DB!, request);
   timing.session = session;
   const db = timedDb(session.db, timing);
-  configurePush(env.VAPID_PRIVATE_KEY, env.PUSH_SUBJECT);
+  configurePush(env.VAPID_PRIVATE_KEY, env.PUSH_SUBJECT, env.FCM_SERVICE_ACCOUNT);
   // A group someone else made lives in their org. Joining it makes you a
   // member there; requests about that group run in the group's org.
   const orgUuid = (await resolveSharedOrg(request, url, subPath, db, homeOrg, actor.subjectId)) ?? homeOrg;
@@ -1065,6 +1070,11 @@ async function routeSplits(
   if (subPath === "/push/subscriptions") {
     if (request.method === "POST") return savePushSubscription(request, db, actor, requestId);
     if (request.method === "DELETE") return deletePushSubscription(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/push/native") {
+    if (request.method === "POST") return saveNativePushToken(request, db, actor, requestId);
+    if (request.method === "DELETE") return deleteNativePushToken(request, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/push/test") {

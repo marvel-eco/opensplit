@@ -165,7 +165,7 @@ describe("SplitEco: Web Push", () => {
     const payload = JSON.parse(await bob.decrypt(sent[0]!.body));
     expect(payload.title).toContain("Rent");
     expect(payload.body).toContain("You owe");
-    expect(payload.url).toBe(`/orgs?group=${g.id}`);
+    expect(payload.url).toMatch(new RegExp(`^/orgs\\?group=${g.id}&expense=exp_`));
 
     status = 410;
     await call(db, secret, "POST", "/push/test", undefined, BOB);
