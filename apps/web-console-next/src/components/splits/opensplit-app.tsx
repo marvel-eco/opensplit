@@ -1999,7 +1999,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       <div
         ref={scrollerRef}
-        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]"
+        className={cn(
+          "flex-1 overflow-y-auto overscroll-y-contain",
+          // MB-10: the native bar's floating Add button sits above the bar, so the list ends higher.
+          nativeTabs ? "max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]" : "max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]",
+        )}
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
         }}

@@ -161,9 +161,9 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
 // MARK: - MB-10: the native tab bar
 
 /// The iPhone app's main navigation as system chrome (MB-10): a `UITabBar`
-/// with the places (Home, Groups, Activity, Account) and, beside it, a
-/// separate round glass button for the main action (Add), the way iOS's own
-/// apps set apart their primary action. iOS draws both with its Liquid Glass
+/// with the places (Home, Groups, Activity, Account) across the full width
+/// and, floating just above its trailing end, a separate round glass button
+/// for the main action (Add). iOS draws both with its Liquid Glass
 /// on iOS 26+ and follows the system's settings (Clear/Tinted, Reduce
 /// Transparency, Increase Contrast, Dynamic Type). The action is never a tab,
 /// so it can't hold the selection. The page stays the only UI behind it: it
@@ -284,17 +284,18 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
             container.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             container.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             container.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            container.topAnchor.constraint(equalTo: bar.topAnchor),
+            container.topAnchor.constraint(equalTo: button.topAnchor),
 
+            // The bar keeps the full width for its four places...
             bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             bar.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            bar.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: 4),
 
-            button.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            // ...and Add floats just above its trailing end.
+            button.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            button.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -10),
             button.widthAnchor.constraint(equalToConstant: side),
-            button.heightAnchor.constraint(equalToConstant: side),
-            // Level with the bar's capsule: the bar's content sits above the home indicator.
-            button.centerYAnchor.constraint(equalTo: bar.safeAreaLayoutGuide.centerYAnchor)
+            button.heightAnchor.constraint(equalToConstant: side)
         ])
         self.container = container
         self.bar = bar
