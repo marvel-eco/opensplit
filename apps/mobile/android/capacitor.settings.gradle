@@ -4,3 +4,6 @@ project(':capacitor-android').projectDir = new File('../../../node_modules/.pnpm
 
 include ':spliteco-native-auth'
 project(':spliteco-native-auth').projectDir = new File('../plugins/native-auth/android')
+
+include ':spliteco-native-device'
+project(':spliteco-native-device').projectDir = new File('../plugins/native-device/android')

@@ -6,6 +6,7 @@ import { Banknote, Check, ExternalLink, Smartphone, Wallet, X } from "lucide-rea
 import QRCode from "qrcode";
 import { CURRENCIES, formatCents } from "@/lib/splits-format";
 import { UPI_ID_RE, deviceKind, upiAppLinks, upiLink } from "@/lib/upi";
+import { haptic, installedUpiApps, openUpiChooser, type InstalledUpiApp } from "@/lib/native";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
 import type { CreateSplitSettlementRequest, SettlementPaymentMethod } from "@saas/contracts/splits";
@@ -67,6 +68,8 @@ export function SettleUpSheet({
 }: SettleUpSheetProps) {
   const [openedUpi, setOpenedUpi] = React.useState(false);
   const [chooseApp, setChooseApp] = React.useState(false);
+  /** MB-4: the UPI apps installed on this phone; null when the page cannot tell (keep today's sheet). */
+  const [installed, setInstalled] = React.useState<InstalledUpiApp[] | null>(null);
   const [addingUpi, setAddingUpi] = React.useState(false);
   const [upiDraft, setUpiDraft] = React.useState("");
   const [upiErr, setUpiErr] = React.useState<string | null>(null);
@@ -101,6 +104,34 @@ export function SettleUpSheet({
     payingWithUpi && cents > 0 && method === "upi"
       ? { upiId: receiverUpiId!, name: prefill!.toName, amountCents: cents, note: "SplitEco settle up" }
       : null;
+
+  // The phone app: ask which UPI apps are installed, so the sheet offers only those.
+  React.useEffect(() => {
+    if (!upi || device === "desktop") {
+      setInstalled(null);
+      return;
+    }
+    let live = true;
+    void installedUpiApps(upiLink(upi), upiAppLinks(upi)).then((apps) => {
+      if (live) setInstalled(apps);
+    });
+    return () => {
+      live = false;
+    };
+  }, [upi?.upiId, upi?.amountCents, device]);
+
+  /** What the "Pay with UPI" chooser lists. */
+  const choices: Array<{ key: string; label: string; href?: string; onOpen?: () => void }> = !upi
+    ? []
+    : installed === null
+      ? [...upiAppLinks(upi), { app: "Other UPI app", href: upiLink(upi) }].map((a) => ({ key: a.app, label: a.app, href: a.href }))
+      : [
+          ...installed.map((a, i) => ({ key: `${i}:${a.label}`, label: a.label, onOpen: a.open })),
+          // Android keeps its own chooser as the fallback.
+          ...(device === "android" ? [{ key: "other", label: "Other UPI app", onOpen: () => void openUpiChooser(upiLink(upi)) }] : []),
+        ];
+  /** The phone app knows the list: always choose in the sheet, never hand off blind. */
+  const chooseInSheet = installed !== null || device === "ios";
 
   // Desktop: the payment link as a QR code to scan with a phone.
   React.useEffect(() => {
@@ -138,11 +169,7 @@ export function SettleUpSheet({
       const full = cents >= prefill.amountCents;
       setPaidInFull(full);
       setSettled(true);
-      try {
-        navigator.vibrate?.(full ? [12, 60, 24] : 12);
-      } catch {
-        // vibration unsupported
-      }
+      haptic(full ? "success" : "partial");
       setTimeout(onClose, full ? 1900 : 1200);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record the payment");
@@ -434,26 +461,43 @@ export function SettleUpSheet({
                       exit={{ height: 0, opacity: 0 }}
                       className="overflow-hidden"
                     >
-                      <div className="grid grid-cols-2 gap-2 pb-3">
-                        {[...upiAppLinks(upi), { app: "Other UPI app", href: upiLink(upi) }].map((a) => (
-                          <a
-                            key={a.app}
-                            href={a.href}
-                            onClick={() => {
+                      {choices.length === 0 ? (
+                        <p className="pb-3 text-center text-[15px] text-[var(--sw-muted)]">
+                          No UPI app found on this phone. Pay another way, then record it below.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2 pb-3">
+                          {choices.map((a) => {
+                            const opened = () => {
                               setOpenedUpi(true);
                               setChooseApp(false);
-                            }}
-                            className="flex h-11 items-center justify-center rounded-xl bg-[var(--sw-bg-2)] text-[15px] font-bold"
-                          >
-                            {a.app}
-                          </a>
-                        ))}
-                      </div>
+                            };
+                            const cls = "flex h-11 items-center justify-center truncate rounded-xl bg-[var(--sw-bg-2)] px-2 text-[15px] font-bold";
+                            return a.href ? (
+                              <a key={a.key} href={a.href} onClick={opened} className={cls}>
+                                {a.label}
+                              </a>
+                            ) : (
+                              <button
+                                key={a.key}
+                                type="button"
+                                onClick={() => {
+                                  a.onOpen?.();
+                                  opened();
+                                }}
+                                className={cls}
+                              >
+                                {a.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
                 {upi && device !== "desktop" && !openedUpi ? (
-                  device === "android" ? (
+                  !chooseInSheet ? (
                     <a
                       href={upiLink(upi)}
                       onClick={() => setOpenedUpi(true)}

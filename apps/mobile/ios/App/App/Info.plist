@@ -49,6 +49,13 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<!-- MB-4: the UPI sheet lists only the payment apps installed (canOpenURL). -->
+		<string>gpay</string>
+		<string>phonepe</string>
+		<string>paytmmp</string>
+	</array>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>armv7</string>

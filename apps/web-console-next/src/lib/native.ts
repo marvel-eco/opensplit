@@ -115,3 +115,134 @@ export async function restoreToken(): Promise<string | null> {
     return null;
   }
 }
+
+// ── Device features (MB-4, design §2) ───────────────────────────────────────
+//
+// The installed app loads this live site, so an app built before MB-4 has no
+// NativeDevice plugin. Every helper below falls back to today's web behaviour
+// when the plugin is missing, not only in a browser.
+
+/** The shell's device plugin (apps/mobile/plugins/native-device). */
+interface NativeDevicePlugin {
+  haptic(opts: { style: HapticStyle }): Promise<void>;
+  /** iOS: which of these URLs an installed app would open. */
+  canOpen(opts: { urls: string[] }): Promise<{ open: boolean[] }>;
+  /** Android: the installed apps that answer upi://pay. */
+  upiApps(): Promise<{ apps: Array<{ packageName: string; label: string }> }>;
+  /** Android: open a upi://pay link in one app (or the system chooser with no package). */
+  openUpi(opts: { url: string; packageName?: string }): Promise<void>;
+  pickContact(): Promise<{ name: string; phone: string | null }>;
+}
+
+function nativeDevice(): NativeDevicePlugin | null {
+  if (!isNative()) return null;
+  return (capacitor()?.Plugins?.NativeDevice as NativeDevicePlugin | undefined) ?? null;
+}
+
+/** `tap`: a light tick; `success`: a payment settled in full; `partial`: part of one. */
+export type HapticStyle = "tap" | "success" | "partial";
+
+const VIBRATION: Record<HapticStyle, number | number[]> = {
+  tap: 10,
+  success: [12, 60, 24],
+  partial: 12,
+};
+
+/** A native haptic in the app; `navigator.vibrate` anywhere else. Never throws. */
+export function haptic(style: HapticStyle = "tap"): void {
+  const device = nativeDevice();
+  if (device) {
+    void device.haptic({ style }).catch(() => undefined);
+    return;
+  }
+  try {
+    navigator.vibrate?.(VIBRATION[style]);
+  } catch {
+    // vibration unsupported
+  }
+}
+
+/** One installed UPI app the settle-up sheet can offer. */
+export interface InstalledUpiApp {
+  label: string;
+  open: () => void;
+}
+
+/**
+ * The UPI apps installed on this phone, each ready to open `link` (a
+ * `upi://pay` link) or its own-scheme twin from `iosLinks`. Returns null when
+ * the page cannot tell (a browser, or an app built before MB-4): the caller
+ * keeps today's sheet then. An empty array means none are installed.
+ */
+export async function installedUpiApps(
+  link: string,
+  iosLinks: Array<{ app: string; href: string }>,
+): Promise<InstalledUpiApp[] | null> {
+  const device = nativeDevice();
+  if (!device) return null;
+  try {
+    if (platform() === "android") {
+      const { apps } = await device.upiApps();
+      return apps.map((a) => ({
+        label: a.label,
+        open: () => void device.openUpi({ url: link, packageName: a.packageName }).catch(() => undefined),
+      }));
+    }
+    const { open } = await device.canOpen({ urls: iosLinks.map((l) => `${new URL(l.href).protocol}//`) });
+    return iosLinks
+      .filter((_, i) => open[i] === true)
+      .map((l) => ({ label: l.app, open: () => window.location.assign(l.href) }));
+  } catch {
+    return null;
+  }
+}
+
+/** Android's own app chooser for a upi://pay link; false when the app cannot do it. */
+export function openUpiChooser(link: string): boolean {
+  const device = nativeDevice();
+  if (!device || platform() !== "android") return false;
+  void device.openUpi({ url: link }).catch(() => undefined);
+  return true;
+}
+
+export interface PickedContact {
+  name: string;
+  phone: string | null;
+}
+
+interface ContactPickerApi {
+  select(props: string[], opts?: { multiple?: boolean }): Promise<Array<{ name?: string[]; tel?: string[] }>>;
+}
+
+function webContacts(): ContactPickerApi | null {
+  if (typeof navigator === "undefined") return null;
+  return (navigator as unknown as { contacts?: ContactPickerApi }).contacts ?? null;
+}
+
+/** True when `pickContact` can open a contacts picker here. */
+export function canPickContact(): boolean {
+  return nativeDevice() !== null || typeof webContacts()?.select === "function";
+}
+
+/**
+ * The phone's contacts picker: the app's native one, or the browser's Contact
+ * Picker API where it exists (Chrome on Android). Resolves null when the
+ * person closes it or nothing usable came back.
+ */
+export async function pickContact(): Promise<PickedContact | null> {
+  const device = nativeDevice();
+  try {
+    if (device) {
+      const c = await device.pickContact();
+      const name = c.name.trim();
+      return name ? { name, phone: c.phone } : null;
+    }
+    const web = webContacts();
+    if (!web) return null;
+    const [c] = await web.select(["name", "tel"], { multiple: false });
+    const name = c?.name?.[0]?.trim();
+    return name ? { name, phone: c?.tel?.[0] ?? null } : null;
+  } catch {
+    return null; // closed the picker
+  }
+}
