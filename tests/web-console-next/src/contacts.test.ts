@@ -7,14 +7,23 @@ import { contactNumbers, findContactsOnSplitEco, forgetContactsCache } from "@/l
 
 const g = globalThis as unknown as Record<string, unknown>;
 
-function app(contacts: Array<{ name: string; phones: string[] }> | "denied") {
+function app(contacts: Array<{ name: string; phones: string[] }> | "denied", reads: string[] = []) {
+  const store = new Map<string, string>();
   g.window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
     Capacitor: {
       isNativePlatform: () => true,
       getPlatform: () => "android",
       Plugins: {
         NativeDevice: {
-          readContacts: async () => (contacts === "denied" ? { permission: "denied", contacts: [] } : { permission: "granted", contacts }),
+          readContacts: async () => {
+            reads.push("read");
+            return contacts === "denied" ? { permission: "denied", contacts: [] } : { permission: "granted", contacts };
+          },
         },
       },
     },
@@ -79,5 +88,17 @@ describe("contacts on SplitEco", () => {
     expect(await findContactsOnSplitEco(client, "org_1")).toBeNull();
     app("denied");
     expect(await findContactsOnSplitEco(client, "org_1")).toBeNull();
+  });
+
+  it("never reads (so never asks) quietly until contacts were allowed once", async () => {
+    const reads: string[] = [];
+    app([{ name: "Asha", phones: ["9876543210"] }], reads);
+    const client = { splits: { matchContacts: async () => ({ matches: [] }) } } as never;
+    expect(await findContactsOnSplitEco(client, "org_1", false, true)).toBeNull();
+    expect(reads).toEqual([]);
+    expect(await findContactsOnSplitEco(client, "org_1")).not.toBeNull();
+    forgetContactsCache();
+    expect(await findContactsOnSplitEco(client, "org_1", false, true)).not.toBeNull();
+    expect(reads).toEqual(["read", "read"]);
   });
 });

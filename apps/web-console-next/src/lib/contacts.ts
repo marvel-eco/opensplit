@@ -49,6 +49,25 @@ export function contactNumbers(contacts: PhoneContact[]): Array<{ name: string; 
 }
 
 const MAX_HASHES = 3000;
+const ALLOWED_KEY = "spliteco.contactsAllowed";
+
+/** Whether contacts were read successfully before (so opening the picker may read them again quietly). */
+function allowedBefore(): boolean {
+  try {
+    return window.localStorage.getItem(ALLOWED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function remember(allowed: boolean): void {
+  try {
+    if (allowed) window.localStorage.setItem(ALLOWED_KEY, "1");
+    else window.localStorage.removeItem(ALLOWED_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 let cached: { key: string; at: number; result: ContactsResult } | null = null;
 
 /**
@@ -56,10 +75,21 @@ let cached: { key: string; at: number; result: ContactsResult } | null = null;
  * here (a browser, an older app build, or access refused). Cached for ten
  * minutes per org; `fresh` skips the cache.
  */
-export async function findContactsOnSplitEco(client: OpenSplit, orgId: string, fresh = false): Promise<ContactsResult | null> {
+export async function findContactsOnSplitEco(
+  client: OpenSplit,
+  orgId: string,
+  fresh = false,
+  /** Only when contacts were allowed before: never shows the permission prompt. */
+  quiet = false,
+): Promise<ContactsResult | null> {
   if (!fresh && cached && cached.key === orgId && Date.now() - cached.at < 10 * 60_000) return cached.result;
+  if (quiet && !allowedBefore()) return null;
   const read = await readPhoneContacts();
-  if (!read) return null;
+  if (!read) {
+    remember(false);
+    return null;
+  }
+  remember(true);
   const people = contactNumbers(read.contacts);
   const byHash = new Map<string, { name: string; e164: string }>();
   for (const p of people) {
