@@ -7,6 +7,9 @@ spec:
     - apps/web-console-next/src/lib/native.ts
     - apps/web-console-next/public/.well-known/**
     - tasks/MB-2.TaskContract.yaml
+    - apps/web-console-next/src/lib/install-app.ts
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
   doneWhen:
     - iOS simulator and Android emulator open the prod site full screen with SplitEco icon and splash
     - upi/gpay/phonepe/paytmmp/tel links open outside the app
