@@ -6,7 +6,7 @@
 | MB1 | Shell | Done | #46 |
 | MB2 | Sign-in | Google done (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | #52 |
 | MB3 | Device features | Done | #98 |
-| MB4 | Push | Built; off until the Firebase project and FCM_SERVICE_ACCOUNT exist | #PR |
+| MB4 | Push | Built; off until the Firebase project and FCM_SERVICE_ACCOUNT exist | #101 |
 | MB5 | Share a bill in | Done | #99 |
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
