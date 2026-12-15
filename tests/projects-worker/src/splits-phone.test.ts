@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
 import { orgPublicId } from "../../../apps/projects-worker/src/ids.js";
+import { resetFirebaseKeyCache } from "../../../apps/projects-worker/src/splits/firebase-phone.js";
 
 interface SqliteStatement {
   all(...params: unknown[]): unknown[];
@@ -71,7 +72,7 @@ const ME = "usr_me";
 const BOB = "usr_bob";
 const WA = { EVOLUTION_API_URL: "https://wa.example.com/", EVOLUTION_API_KEY: "evo-key", EVOLUTION_INSTANCE: "spliteco" };
 
-async function call(db: D1Database, wa: boolean, method: string, path: string, body?: unknown, as = ME) {
+async function call(db: D1Database, wa: boolean, method: string, path: string, body?: unknown, as = ME, extra: Record<string, string> = {}) {
   const res = await handleSplitsRoute(
     new Request(`https://api.test/v1/organizations/${orgPublicId(ORG)}/splits${path}`, {
       method,
@@ -81,6 +82,7 @@ async function call(db: D1Database, wa: boolean, method: string, path: string, b
     {
       PLATFORM_DB: db,
       ...(wa ? WA : {}),
+      ...extra,
       MEMBERSHIP_WORKER: { fetch: async () => Response.json({ data: { memberships: [{ orgId: ORG, role: "owner" }] } }) },
     } as never,
     "req_test",
@@ -114,11 +116,11 @@ describe("SplitEco: phone numbers over WhatsApp (MB-11)", () => {
 
   it("is unavailable until the Evolution gateway is configured", async () => {
     const { db } = d1();
-    expect((await call(db, false, "GET", "/phone")).data).toEqual({ phone: null, available: false });
+    expect((await call(db, false, "GET", "/phone")).data).toEqual({ phone: null, available: false, methods: [], firebase: null });
     const r = await call(db, false, "POST", "/phone/start", { phone: "9876543210" });
     expect(r.status).toBe(503);
     expect(r.error?.code).toBe("whatsapp_unavailable");
-    expect((await call(db, true, "GET", "/phone")).data.available).toBe(true);
+    expect((await call(db, true, "GET", "/phone")).data).toMatchObject({ available: true, methods: ["whatsapp"], firebase: null });
   });
 
   it("sends a code through Evolution, verifies it, and stores the number hashed and findable", async () => {
@@ -232,5 +234,110 @@ describe("SplitEco: contact matching (MB-12)", () => {
     const many = await Promise.all(Array.from({ length: 250 }, (_, i) => hash(`+9190000${String(i).padStart(5, "0")}`)));
     many.push(await hash("+919876543210"));
     expect((await call(db, true, "POST", "/contacts/match", { hashes: many })).data.matches.map((m: { userId: string }) => m.userId)).toEqual([BOB]);
+  });
+});
+
+describe("SplitEco: phone numbers by Firebase SMS (MB-14)", () => {
+  const realFetch = globalThis.fetch;
+  const PROJECT = "spliteco-test";
+  const FB = { FIREBASE_PROJECT_ID: PROJECT, FIREBASE_WEB_API_KEY: "AIza-test", FIREBASE_WEB_APP_ID: "1:2:web:3" };
+  let keys: CryptoKeyPair;
+  let other: CryptoKeyPair;
+  let keyFetches = 0;
+
+  const b64u = (b: Uint8Array | string) =>
+    Buffer.from(typeof b === "string" ? new TextEncoder().encode(b) : b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+
+  async function token(claims: Record<string, unknown> = {}, opts: { kid?: string; sign?: CryptoKey; alg?: string } = {}) {
+    const t = Math.floor(Date.now() / 1000);
+    const header = b64u(JSON.stringify({ alg: opts.alg ?? "RS256", kid: opts.kid ?? "k1", typ: "JWT" }));
+    const payload = b64u(
+      JSON.stringify({
+        iss: `https://securetoken.google.com/${PROJECT}`,
+        aud: PROJECT,
+        sub: "fb-user-1",
+        iat: t - 5,
+        exp: t + 3600,
+        auth_time: t - 5,
+        phone_number: "+919876543210",
+        firebase: { sign_in_provider: "phone" },
+        ...claims,
+      }),
+    );
+    const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", opts.sign ?? keys.privateKey, new TextEncoder().encode(`${header}.${payload}`));
+    return `${header}.${payload}.${b64u(new Uint8Array(sig))}`;
+  }
+
+  beforeAll(async () => {
+    const alg = { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" };
+    keys = (await crypto.subtle.generateKey(alg, true, ["sign", "verify"])) as CryptoKeyPair;
+    other = (await crypto.subtle.generateKey(alg, true, ["sign", "verify"])) as CryptoKeyPair;
+  });
+  beforeEach(async () => {
+    resetFirebaseKeyCache();
+    keyFetches = 0;
+    const jwk = { ...(await crypto.subtle.exportKey("jwk", keys.publicKey)), kid: "k1" };
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (!String(input).includes("securetoken@system.gserviceaccount.com")) throw new Error(`unexpected fetch ${String(input)}`);
+      keyFetches++;
+      return Response.json({ keys: [jwk] }, { headers: { "cache-control": "public, max-age=3600" } });
+    }) as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("prefers SMS when Firebase is configured, and falls back to WhatsApp when it isn't or is switched off", async () => {
+    const { db } = d1();
+    const both = await call(db, true, "GET", "/phone", undefined, ME, FB);
+    expect(both.data).toMatchObject({
+      available: true,
+      methods: ["sms", "whatsapp"],
+      firebase: { projectId: PROJECT, apiKey: "AIza-test", authDomain: `${PROJECT}.firebaseapp.com`, appId: "1:2:web:3" },
+    });
+    expect((await call(db, false, "GET", "/phone", undefined, ME, FB)).data.methods).toEqual(["sms"]);
+    expect((await call(db, true, "GET", "/phone", undefined, ME, { ...FB, FIREBASE_SMS: "off" })).data).toMatchObject({ methods: ["whatsapp"], firebase: null });
+    // The project id can come from the FCM service account; the web key is still needed.
+    const fromFcm = { FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "from-fcm" }), FIREBASE_WEB_API_KEY: "AIza-test" };
+    expect((await call(db, false, "GET", "/phone", undefined, ME, fromFcm)).data.firebase.projectId).toBe("from-fcm");
+    expect((await call(db, true, "GET", "/phone", undefined, ME, { FIREBASE_PROJECT_ID: PROJECT })).data.methods).toEqual(["whatsapp"]);
+    const off = await call(db, true, "POST", "/phone/verify-sms", { idToken: await token() });
+    expect(off.status).toBe(503);
+    expect(off.error?.code).toBe("sms_unavailable");
+  });
+
+  it("takes the number a valid Firebase phone sign-in proves", async () => {
+    const { db, sqlite } = d1();
+    const r = await call(db, false, "POST", "/phone/verify-sms", { idToken: await token() }, ME, FB);
+    expect(r.status).toBe(200);
+    expect(r.data.phone).toMatchObject({ e164: "+919876543210", findable: true });
+    expect(sqlite.prepare(`SELECT user_id, e164 FROM split_phone_numbers`).all()).toEqual([{ user_id: ME, e164: "+919876543210" }]);
+    // Bob proves the same number later: it moves to him. Keys are cached.
+    await call(db, false, "POST", "/phone/verify-sms", { idToken: await token({ sub: "fb-user-2" }) }, BOB, FB);
+    expect(sqlite.prepare(`SELECT user_id FROM split_phone_numbers`).all()).toEqual([{ user_id: BOB }]);
+    expect(keyFetches).toBe(1);
+  });
+
+  it("rejects tokens that are forged, for another project, stale, or not a phone sign-in", async () => {
+    const { db, sqlite } = d1();
+    const t = Math.floor(Date.now() / 1000);
+    const bad = [
+      await token({}, { sign: other.privateKey }),
+      await token({ aud: "someone-else" }),
+      await token({ iss: "https://securetoken.google.com/someone-else" }),
+      await token({ exp: t - 600 }),
+      await token({ auth_time: t - 3600 }),
+      await token({ firebase: { sign_in_provider: "google.com" } }),
+      await token({ phone_number: undefined }),
+      await token({}, { kid: "unknown" }),
+      await token({}, { alg: "HS256" }),
+      "not.a.token",
+    ];
+    for (const idToken of bad) {
+      const r = await call(db, false, "POST", "/phone/verify-sms", { idToken }, ME, FB);
+      expect([r.status, r.error?.code]).toEqual([401, "sms_token_invalid"]);
+    }
+    expect((await call(db, false, "POST", "/phone/verify-sms", {}, ME, FB)).status).toBe(422);
+    expect(sqlite.prepare(`SELECT COUNT(*) AS n FROM split_phone_numbers`).get()).toEqual({ n: 0 });
   });
 });

@@ -1,0 +1,28 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-14
+  title: "Verify phone numbers by Firebase SMS, with WhatsApp as the backup"
+spec:
+  goal: "When Firebase is configured, adding a phone number sends the code by Firebase SMS; when it isn't, or the SMS can't be sent, the code goes on WhatsApp as before."
+  affects:
+    - apps/projects-worker/src/env.ts
+    - apps/projects-worker/src/splits/firebase-phone.ts
+    - apps/projects-worker/src/splits/phone.ts
+    - apps/projects-worker/src/splits/router.ts
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/package.json
+    - pnpm-lock.yaml
+    - apps/web-console-next/src/lib/firebase-sms.ts
+    - apps/web-console-next/src/components/splits/phone-settings.tsx
+    - tests/projects-worker/**
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-14.TaskContract.yaml
+  doneWhen:
+    - "GET /splits/phone lists the ways a number can be verified, SMS first when FIREBASE_PROJECT_ID (or FCM_SERVICE_ACCOUNT's project) and FIREBASE_WEB_API_KEY are set and FIREBASE_SMS isn't 'off', then WhatsApp when Evolution is configured"
+    - "POST /splits/phone/verify-sms takes a Firebase ID token, checks its signature against Google's keys, its project, age and phone sign-in, and makes the number in it yours"
+    - "the Phone number page sends the code by SMS when it can; if Firebase can't send it, or the person asks, the code goes on WhatsApp instead"
+    - "with Firebase unconfigured the page and server behave exactly as before (WhatsApp only)"
+  gates: []

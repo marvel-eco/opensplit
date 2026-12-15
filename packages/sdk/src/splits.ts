@@ -64,6 +64,7 @@ import type {
   StartSplitPhoneVerificationResponse,
   UpdateSplitPhoneRequest,
   VerifySplitPhoneRequest,
+  VerifySplitPhoneSmsRequest,
 } from "@saas/contracts/splits";
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -625,6 +626,14 @@ export class SplitsClient {
   verifyPhone(orgId: string, body: VerifySplitPhoneRequest, opts: RequestOptions = {}): Promise<{ phone: SplitPhoneNumber | null }> {
     return this.transport.request<{ phone: SplitPhoneNumber | null }>(
       { method: "POST", path: `${this.base(orgId)}/phone/verify`, body },
+      opts,
+    );
+  }
+
+  /** MB-14: hand over a Firebase phone sign-in's ID token; its number becomes yours. */
+  verifyPhoneSms(orgId: string, body: VerifySplitPhoneSmsRequest, opts: RequestOptions = {}): Promise<{ phone: SplitPhoneNumber | null }> {
+    return this.transport.request<{ phone: SplitPhoneNumber | null }>(
+      { method: "POST", path: `${this.base(orgId)}/phone/verify-sms`, body },
       opts,
     );
   }

@@ -21,6 +21,12 @@ export interface Env {
   EVOLUTION_API_URL?: string;
   EVOLUTION_API_KEY?: string;
   EVOLUTION_INSTANCE?: string;
+  /** MB-14: Firebase SMS verification, preferred over WhatsApp when set. Project id falls back to FCM_SERVICE_ACCOUNT's. */
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_WEB_API_KEY?: string;
+  FIREBASE_WEB_APP_ID?: string;
+  /** "off" turns Firebase SMS off even with the keys set. */
+  FIREBASE_SMS?: string;
   /** Receipt photos (RS epic), bills/{owner}/{billId}. Unbound → photos stay in D1. */
   RECEIPTS?: R2Bucket;
 }
