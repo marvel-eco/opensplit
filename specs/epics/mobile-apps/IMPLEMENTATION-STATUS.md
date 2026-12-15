@@ -10,6 +10,7 @@
 | MB5 | Share a bill in | Done | #99 |
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
+| MB8 | Native chrome | Done (needs a new iOS build to show) | #PR |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
@@ -33,3 +34,6 @@
 - MB4: the app reuses the "Notifications on this device" switch (`lib/push.ts` has a phone-app branch). Signing in registers the token and asks for permission once; Log out removes it. A tap opens `/orgs?group=…&expense=…`, and the deep link now opens the expense. Browser pushes use the same link.
 - MB4: account deletion removes the phone tokens outside its atomic batch, so a worker deployed before migration 370 runs still deletes the rest.
 - MB4: §7's silent push to refresh the widget is not sent yet; the widget's own 30-minute refresh stays.
+- MB8: the iPhone app's tab bar is a native `UITabBar` (`NativeTabBarController` in the NativeDevice plugin), so iOS draws it with its own Liquid Glass and follows Clear/Tinted, Reduce Transparency, Increase Contrast and Dynamic Type. The page keeps its own bar laid out but invisible (`opacity: 0`) and checks with `isCovered()` whether a sheet is drawn over it; while one is, the native bar hides. Add is an action tab: it opens Add expense and the bar keeps the current tab lit.
+- MB8: the round header buttons and pill buttons (`ROUND_BTN`, `PILL_BTN`) stay web but get a CSS glass look inside the iOS app only (`html[data-shell="ios"]`), solid again under Increase Contrast or Reduce Transparency. iOS builds without the native bar get the same CSS glass on the web bar.
+- MB8: it needs a new iOS build. Until one is installed, the live site sees no `showTabBar` and keeps the web bar.

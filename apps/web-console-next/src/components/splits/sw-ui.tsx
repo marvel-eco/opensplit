@@ -48,6 +48,12 @@ export const SW_GLOBAL_CSS = `
   --sw-note-bg: #fcf8e3; --sw-note-fg: #7a5d2b;
   --sw-err-bg: #fbeaea; --sw-err-line: #eed3d7; --sw-err-fg: #a93c3a;
   --sw-ok-bg: #dff0d8; --sw-ok-line: #d6e9c6; --sw-ok-fg: #2f6b30;
+  /* MB-10: iOS "liquid glass" chrome (only used under html[data-shell="ios"]). */
+  --sw-glass-bg: rgba(255, 255, 255, 0.56);
+  --sw-glass-edge: rgba(0, 0, 0, 0.07);
+  --sw-glass-hi: rgba(255, 255, 255, 0.95);
+  --sw-glass-shadow: rgba(0, 0, 0, 0.14);
+  --sw-glass-pill: rgba(0, 0, 0, 0.065);
   font-variant-numeric: tabular-nums;
   background: var(--sw-bg);
   color: var(--sw-fg);
@@ -73,6 +79,11 @@ export const SW_GLOBAL_CSS = `
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
     --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
+    --sw-glass-bg: rgba(44, 48, 50, 0.52);
+    --sw-glass-edge: rgba(255, 255, 255, 0.12);
+    --sw-glass-hi: rgba(255, 255, 255, 0.16);
+    --sw-glass-shadow: rgba(0, 0, 0, 0.55);
+    --sw-glass-pill: rgba(255, 255, 255, 0.11);
   }
 }
 .sw-root[data-theme="dark"] {
@@ -95,6 +106,56 @@ export const SW_GLOBAL_CSS = `
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
     --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
+    --sw-glass-bg: rgba(44, 48, 50, 0.52);
+    --sw-glass-edge: rgba(255, 255, 255, 0.12);
+    --sw-glass-hi: rgba(255, 255, 255, 0.16);
+    --sw-glass-shadow: rgba(0, 0, 0, 0.55);
+    --sw-glass-pill: rgba(255, 255, 255, 0.11);
+}
+/*
+ * MB-10: inside the iOS app (html[data-shell="ios"], set by SessionProvider),
+ * the floating tab bar and the round header buttons are frosted "liquid
+ * glass", like iOS's own: the page shows through, blurred and brightened, with
+ * a lit top edge. Browsers and the Android app keep the solid look.
+ */
+html[data-shell="ios"] .sw-glass {
+  background: var(--sw-glass-bg, rgba(255, 255, 255, 0.56));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid var(--sw-glass-edge, rgba(0, 0, 0, 0.07));
+  box-shadow: inset 0 1px 0 var(--sw-glass-hi, rgba(255, 255, 255, 0.95)), 0 8px 28px var(--sw-glass-shadow, rgba(0, 0, 0, 0.14));
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.3), filter 160ms;
+}
+html[data-shell="ios"] button.sw-glass:active { transform: scale(0.94); filter: none; }
+/* The list scrolls under the glass bar instead of fading out above it. */
+html[data-shell="ios"] .sw-nav-fade { display: none; }
+/* The selected tab sits in its own lighter glass pill. */
+html[data-shell="ios"] .sw-glass-tab { border-radius: 20px; padding-top: 6px; padding-bottom: 6px; margin: 0 2px; transition: background-color 200ms; }
+html[data-shell="ios"] .sw-glass-tab[aria-current="page"] { background: var(--sw-glass-pill, rgba(0, 0, 0, 0.065)); }
+html[data-shell="ios"] .sw-glass-tab:active { transform: scale(0.94); }
+/* Add: tinted glass, teal shining through. */
+html[data-shell="ios"] .sw-glass-add {
+  background: rgba(31, 138, 109, 0.86);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 6px 18px rgba(31, 138, 109, 0.45);
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
+/* The iPhone's accessibility settings win over the glass: solid bars when
+   Reduce Transparency or Increase Contrast is on, no bounce with Reduce Motion. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-shell="ios"] .sw-glass {
+    background: var(--sw-bg-2, #f6f6f6);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--sw-line-strong, #c4c4c4);
+  }
+  html[data-shell="ios"] .sw-glass-add { background: var(--sw-teal, #1f8a6d); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-shell="ios"] .sw-nav-fade { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell="ios"] :is(.sw-glass, .sw-glass-add, .sw-glass-tab):active { transform: none; }
 }
 /* Text fields show focus with their own underline/border colour; everything else gets a ring. */
 .sw-root :where(input, textarea, select):focus,

@@ -15,6 +15,11 @@ import {
   onSharedImage,
   openUpiChooser,
   pickContact,
+  hasNativeTabBar,
+  isCovered,
+  onNativeTab,
+  setNativeTabBar,
+  showNativeTabBar,
   updateWidget,
   widgetLines,
 } from "@/lib/native";
@@ -320,5 +325,79 @@ describe("push in the phone app (MB-5)", () => {
     expect(opened).toEqual(["/orgs?group=g1&expense=e1", "/orgs?group=g2"]);
     expect(() => stop()).not.toThrow();
     expect(fm.listeners.notificationActionPerformed).toEqual([]);
+  });
+});
+
+describe("native tab bar (MB-10, iOS)", () => {
+  function withBar(platform: "ios" | "android", extra: Record<string, unknown> = {}) {
+    const calls: Calls = [];
+    const listeners: Array<(e: { id?: string }) => void> = [];
+    const device = {
+      ...fakeDevice(calls),
+      showTabBar: async (o: { tabs: unknown[]; selected?: string; actions?: string[] }) => {
+        calls.push(`show ${o.tabs.length} ${o.selected} ${o.actions?.join(",")}`);
+        return { height: 83 };
+      },
+      setTabBar: async (o: { selected?: string; hidden?: boolean }) => void calls.push(`set ${JSON.stringify(o)}`),
+      // Capacitor iOS: the handle itself, not a Promise.
+      addListener: (_e: string, cb: (e: { id?: string }) => void) => {
+        listeners.push(cb);
+        return { remove: () => void listeners.splice(listeners.indexOf(cb), 1) };
+      },
+      ...extra,
+    };
+    setEnv(platform, device, calls);
+    return { calls, listeners };
+  }
+
+  it("is only there in an iOS build that has it", () => {
+    withBar("android");
+    expect(hasNativeTabBar()).toBe(false);
+    setEnv("ios", fakeDevice([]), []);
+    expect(hasNativeTabBar()).toBe(false);
+    withBar("ios");
+    expect(hasNativeTabBar()).toBe(true);
+  });
+
+  it("shows the tabs, follows the page, and hears taps", async () => {
+    const { calls, listeners } = withBar("ios");
+    const tabs = [{ id: "friends", title: "Home", icon: "house" }, { id: "add", title: "Add", icon: "plus.circle.fill" }];
+    expect(await showNativeTabBar(tabs, "friends", ["add"])).toBe(83);
+    setNativeTabBar({ selected: "groups" });
+    setNativeTabBar({ hidden: true });
+    const taps: string[] = [];
+    const stop = onNativeTab((id) => taps.push(id));
+    await tick();
+    listeners[0]!({ id: "add" });
+    listeners[0]!({});
+    stop();
+    expect(listeners).toHaveLength(0);
+    await tick();
+    expect(taps).toEqual(["add"]);
+    expect(calls).toEqual(["show 2 friends add", 'set {"selected":"groups"}', 'set {"hidden":true}']);
+  });
+
+  it("reports null when the bar can't be shown", async () => {
+    withBar("ios", { showTabBar: async () => { throw new Error("No view"); } });
+    expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
+    withBar("android");
+    expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
+  });
+
+  it("calls the page's bar covered when a sheet is drawn over most of it", () => {
+    const nav = { getBoundingClientRect: () => ({ left: 0, top: 800, width: 400, height: 60 }), contains: (n: unknown) => n === nav || n === navChild };
+    const navChild = {};
+    const sheet = {};
+    const toast = {};
+    let at: (x: number) => unknown = () => navChild;
+    g.document = { elementFromPoint: (x: number) => at(x) };
+    expect(isCovered(nav as unknown as Element)).toBe(false);
+    at = () => sheet;
+    expect(isCovered(nav as unknown as Element)).toBe(true);
+    at = (x) => (x > 150 && x < 250 ? toast : navChild); // a toast over the middle only
+    expect(isCovered(nav as unknown as Element)).toBe(false);
+    const gone = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }), contains: () => false };
+    expect(isCovered(gone as unknown as Element)).toBe(true);
+    delete g.document;
   });
 });
