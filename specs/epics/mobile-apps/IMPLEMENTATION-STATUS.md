@@ -8,7 +8,7 @@
 | MB3 | Device features | Done | #98 |
 | MB4 | Push | Not started | |
 | MB5 | Share a bill in | Done | #99 |
-| MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #PR |
+| MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
 
 ## Departures from design.md
