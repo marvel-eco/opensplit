@@ -56,6 +56,12 @@ import type {
   SplitSettlementResponse,
   UpdateSplitExpenseRequest,
   UpdateSplitGroupRequest,
+  GetSplitPhoneResponse,
+  SplitPhoneNumber,
+  StartSplitPhoneVerificationRequest,
+  StartSplitPhoneVerificationResponse,
+  UpdateSplitPhoneRequest,
+  VerifySplitPhoneRequest,
 } from "@saas/contracts/splits";
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -594,6 +600,40 @@ export class SplitsClient {
       { method: "DELETE", path: `${this.base(orgId)}/push/native`, body: { token } },
       opts,
     );
+  }
+
+  /** MB-11: your phone number, and whether numbers can be verified on this server. */
+  getPhone(orgId: string, opts: RequestOptions = {}): Promise<GetSplitPhoneResponse> {
+    return this.transport.request<GetSplitPhoneResponse>({ method: "GET", path: `${this.base(orgId)}/phone` }, opts);
+  }
+
+  /** Send a verification code over WhatsApp to the number being added. */
+  startPhoneVerification(
+    orgId: string,
+    body: StartSplitPhoneVerificationRequest,
+    opts: RequestOptions = {},
+  ): Promise<StartSplitPhoneVerificationResponse> {
+    return this.transport.request<StartSplitPhoneVerificationResponse>(
+      { method: "POST", path: `${this.base(orgId)}/phone/start`, body },
+      opts,
+    );
+  }
+
+  /** Type the code back: the number becomes yours. */
+  verifyPhone(orgId: string, body: VerifySplitPhoneRequest, opts: RequestOptions = {}): Promise<{ phone: SplitPhoneNumber | null }> {
+    return this.transport.request<{ phone: SplitPhoneNumber | null }>(
+      { method: "POST", path: `${this.base(orgId)}/phone/verify`, body },
+      opts,
+    );
+  }
+
+  /** Turn "Let friends find me by this number" on or off. */
+  updatePhone(orgId: string, body: UpdateSplitPhoneRequest, opts: RequestOptions = {}): Promise<{ phone: SplitPhoneNumber | null }> {
+    return this.transport.request<{ phone: SplitPhoneNumber | null }>({ method: "PATCH", path: `${this.base(orgId)}/phone`, body }, opts);
+  }
+
+  deletePhone(orgId: string, opts: RequestOptions = {}): Promise<{ phone: null }> {
+    return this.transport.request<{ phone: null }>({ method: "DELETE", path: `${this.base(orgId)}/phone` }, opts);
   }
 
   /** Send yourself a test push on every device you turned it on in. */

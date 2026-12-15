@@ -47,6 +47,7 @@ import {
   Scale,
   BarChart3,
   LogOut,
+  Phone,
 } from "lucide-react";
 import type {
   CreateSplitExpenseRequest,
@@ -121,6 +122,7 @@ import { isPartnerDelegation, scopeSummary } from "@/lib/oidc-consent";
 import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
+import { PhoneSettings } from "./phone-settings";
 import { LaunchScreen } from "./launch-screen";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
@@ -234,7 +236,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "phone" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -2735,6 +2737,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     <IconTile color="#7c5cff"><Sparkles className="h-5 w-5" /></IconTile> AI connectors
                   </button>
                 </div>
+                <AccountSection title="Find me">
+                  <AccountRow
+                    icon={<IconTile color="#25d366"><Phone className="h-5 w-5" /></IconTile>}
+                    label="Phone number"
+                    onClick={() => setAccountPage("phone")}
+                  />
+                </AccountSection>
                 <AccountSection title="Payments">
                   <AccountRow
                     icon={<IconTile color="#3b82f6"><Wallet className="h-5 w-5" /></IconTile>}
@@ -3820,6 +3829,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   profile: "Profile",
                   code: "Your code",
                   payments: "Payments",
+                  phone: "Phone number",
                   join: "Join a group",
                   appearance: "Appearance",
                   currency: "Default currency",
@@ -4138,6 +4148,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
+              {accountPage === "phone" && <PhoneSettings client={client} orgId={orgId} onToast={showToast} confirm={askConfirm} />}
 
               {accountPage === "about" && (
                 <div className="space-y-3 text-[17px] text-[var(--sw-fg-2)]">

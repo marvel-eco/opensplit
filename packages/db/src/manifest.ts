@@ -354,5 +354,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco phone-app push — split_native_push_tokens: one FCM registration token per signed-in phone app",
     },
+    {
+      id: "380_opensplit_phone_numbers",
+      context: "projects",
+      path: "380_opensplit_phone_numbers/up.sql",
+      checksum:
+        "aca4f9848397c41e3cb1ca3e12a0b2392be390fa36b4b9e390aaf8f38d03a4ad",
+      description:
+        "SplitEco phone numbers — split_phone_numbers (verified, hashed for contact matching, findable switch) and split_phone_codes (WhatsApp codes)",
+    },
   ],
 };
