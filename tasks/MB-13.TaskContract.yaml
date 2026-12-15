@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-13
+  title: "A new people picker in Add expense, with your contacts"
+spec:
+  goal: "'With you and:' in Add expense opens a full people picker: search, groups, your people with ticks, and in the phone app your contacts on SplitEco and the rest as new people."
+  affects:
+    - apps/web-console-next/src/components/splits/people-picker.tsx
+    - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/lib/contacts.ts
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-13.TaskContract.yaml
+  doneWhen:
+    - "tapping 'With you and:' opens the picker sheet instead of a dropdown; picking a group closes it with that group, as before"
+    - people are multi-selected with tick circles and shown as removable chips; Done returns them
+    - in the phone app a 'Find friends from your contacts' card asks for access only when tapped, then lists contacts on SplitEco (with a SplitEco badge) and other contacts with Add, which creates a new person
+    - a typed name nobody matches offers to add it as a new person
+  gates: []

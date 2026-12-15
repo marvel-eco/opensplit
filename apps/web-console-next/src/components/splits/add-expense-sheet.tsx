@@ -9,6 +9,8 @@ import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, Pa
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
+import { PeoplePicker } from "./people-picker";
+import type { ContactsResult } from "@/lib/contacts";
 import type {
   SplitEvent,
   CreateSplitExpenseRequest,
@@ -65,6 +67,10 @@ interface AddExpenseSheetProps {
   startWithScan?: boolean;
   /** A photo shared from another app, scanned as soon as the sheet opens. */
   sharedFile?: File | null;
+  /** MB-13 (phone app): read and match the phone's contacts for the people picker. */
+  findContacts?: ((fresh?: boolean, quiet?: boolean) => Promise<ContactsResult | null>) | undefined;
+  /** MB-13: add someone new by name from the people picker. */
+  createPerson?: ((name: string) => Promise<ParticipantOption>) | undefined;
   /** Events of the open group; the Event chip shows for that group only. */
   events?: SplitEvent[];
   /** Pre-pick this event (adding from an event page). */
@@ -92,6 +98,8 @@ export function AddExpenseSheet({
   startWithScan = false,
   sharedFile = null,
   events = [],
+  findContacts,
+  createPerson,
   defaultEventId = null,
   onCreateEvent,
 }: AddExpenseSheetProps) {
@@ -164,8 +172,8 @@ export function AddExpenseSheet({
   const [payMap, setPayMap] = React.useState<Record<string, string>>({});
   const [receiptUrl, setReceiptUrl] = React.useState("");
   const [pickedPeople, setPickedPeople] = React.useState<ParticipantOption[]>([]);
-  const [withQuery, setWithQuery] = React.useState("");
-  const [withFocus, setWithFocus] = React.useState(false);
+  // MB-13: the people picker sheet ("With you and:").
+  const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const availableMembers = React.useMemo<ParticipantOption[]>(() => {
     if (selectedGroup && selectedGroup.members.length > 0) {
@@ -189,7 +197,6 @@ export function AddExpenseSheet({
 
   React.useEffect(() => {
     if (!open) return;
-    setWithQuery("");
     setError(null);
     setCategoryTouched(!!(editExpense ?? copyExpense));
     // Phones: amount first (number pad); desktop: description first.
@@ -536,7 +543,6 @@ export function AddExpenseSheet({
     billAdjs: BillAdjustment[];
   };
   const [snapshot, setSnapshot] = React.useState<Snap | null>(null);
-  const withRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!open) {
       setShowCategories(false);
@@ -1079,90 +1085,40 @@ export function AddExpenseSheet({
                 </span>
               ))}
             {!selectedGroup && (
-              <input
-                type="text"
-                value={withQuery}
-                onChange={(e) => setWithQuery(e.target.value)}
-                ref={withRef}
-                onFocus={() => setWithFocus(true)}
-                onBlur={() => setTimeout(() => setWithFocus(false), 150)}
-                placeholder={pickedPeople.length ? "" : "Just you · add names or a group"}
-                className="min-w-[120px] flex-1 border-0 bg-transparent py-0.5 text-[15px] outline-none placeholder:text-[var(--sw-muted)]"
-              />
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="min-w-[120px] flex-1 py-0.5 text-left text-[15px] text-[var(--sw-muted)]"
+              >
+                {pickedPeople.length ? "+ Add more" : "Just you · add people or a group"}
+              </button>
+            )}
+            {selectedGroup && (
+              <button type="button" onClick={() => setPickerOpen(true)} className="py-0.5 text-[15px] text-[var(--sw-link)]">
+                Change
+              </button>
             )}
           </div>
-          <AnimatePresence>
-            {withFocus && !selectedGroup && (
-              <motion.ul
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.12 }}
-                className="absolute inset-x-4 top-full z-30 max-h-64 overflow-y-auto rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] py-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
-              >
-                {(() => {
-                  const q = withQuery.trim().toLowerCase();
-                  // Personal first: the one-tap answer to "nobody else".
-                  const gs = groups
-                    .filter((g) => !q || g.name.toLowerCase().includes(q) || (g.type === "personal" && "just me".includes(q)))
-                    .sort((a, b) => Number(b.type === "personal") - Number(a.type === "personal"));
-                  const ps = allParticipants.filter(
-                    (p) =>
-                      p.userId !== actorUserId &&
-                      !pickedPeople.some((x) => x.userId === p.userId) &&
-                      (!q || p.displayName.toLowerCase().includes(q)),
-                  );
-                  if (!gs.length && !ps.length)
-                    return <li className="px-3 py-2 text-[15px] text-[var(--sw-muted)]">No matches</li>;
-                  return (
-                    <>
-                      {gs.map((g) => (
-                        <li key={g.id}>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              setGroupId(g.id);
-                              setCurrency(g.defaultCurrency);
-                              setPickedPeople([]);
-                              setWithQuery("");
-                              setWithFocus(false);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white"
-                          >
-                            {g.type === "personal" ? (
-                              <>
-                                <span className="text-[17px]">👤</span> Personal · just you
-                              </>
-                            ) : (
-                              <>
-                                <span className="text-[17px]">👥</span> All of {g.name}
-                              </>
-                            )}
-                          </button>
-                        </li>
-                      ))}
-                      {ps.map((p) => (
-                        <li key={p.userId}>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              setPickedPeople((prev) => [...prev, p]);
-                              setWithQuery("");
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white"
-                          >
-                            <SwAvatar name={p.displayName} color={p.avatarColor} size={22} /> {p.displayName}
-                          </button>
-                        </li>
-                      ))}
-                    </>
-                  );
-                })()}
-              </motion.ul>
-            )}
-          </AnimatePresence>
+          <PeoplePicker
+            open={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            groups={groups}
+            people={allParticipants.filter((p) => p.userId !== actorUserId)}
+            picked={pickedPeople}
+            findContacts={findContacts}
+            createPerson={createPerson}
+            onPickGroup={(g) => {
+              setGroupId(g.id);
+              setCurrency(g.defaultCurrency);
+              setPickedPeople([]);
+              setPickerOpen(false);
+            }}
+            onDone={(people) => {
+              setGroupId("");
+              setPickedPeople(people.filter((p) => p.userId !== actorUserId));
+              setPickerOpen(false);
+            }}
+          />
         </div>
 
                     {/* Centre: category + description, currency + amount, the sentence */}
@@ -1779,7 +1735,7 @@ export function AddExpenseSheet({
                                   if (grp) setCurrency(grp.defaultCurrency);
                                   setPickedPeople([]);
                                   setView("main");
-                                  if (!g.id) setTimeout(() => withRef.current?.focus(), 300);
+                                  if (!g.id) setTimeout(() => setPickerOpen(true), 300);
                                 }}
                                 className={cn(
                                   "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",

@@ -89,6 +89,7 @@ import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import {
   canPickContact,
+  canReadContacts,
   haptic,
   hasNativeTabBar,
   hideNativeTabBar,
@@ -123,6 +124,7 @@ import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
 import { PhoneSettings } from "./phone-settings";
+import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
@@ -3685,6 +3687,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         actorUserId={actorUserId}
         actorName={actorName}
         allParticipants={allParticipants}
+        findContacts={canReadContacts() ? (fresh?: boolean, quiet?: boolean) => findContactsOnSplitEco(client, orgId, fresh, quiet) : undefined}
+        createPerson={async (name: string) => {
+          const { friend } = await client.splits.addFriend(orgId, { displayName: name });
+          void queryClient.invalidateQueries({ queryKey: qk.splitBalances(orgId) });
+          return { userId: friend.userId, displayName: friend.displayName, avatarColor: friend.avatarColor };
+        }}
         onSubmit={handleCreateExpense}
         startBill={billToSplit}
         startWithScan={scanOnOpen}
