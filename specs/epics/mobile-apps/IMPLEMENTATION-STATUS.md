@@ -5,7 +5,7 @@
 | MB0 | Spec | Done | #42 |
 | MB1 | Shell | Done | #46 |
 | MB2 | Sign-in | Google done (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | #52 |
-| MB3 | Device features | Done | MB4_PR |
+| MB3 | Device features | Done | #98 |
 | MB4 | Push | Not started | |
 | MB5 | Share a bill in | Not started | |
 | MB6 | Balance widget | Not started | |
