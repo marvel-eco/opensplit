@@ -12,6 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.6.3"),
+        .package(name: "CapacitorFirebaseMessaging", path: "../../../../../node_modules/.pnpm/@capacitor-firebase+messaging@8.7.0_@capacitor+core@8.6.3/node_modules/@capacitor-firebase/messaging"),
         .package(name: "SplitecoNativeAuth", path: "../../../plugins/native-auth"),
         .package(name: "SplitecoNativeDevice", path: "../../../plugins/native-device")
     ],
@@ -21,6 +22,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
                 .product(name: "Cordova", package: "capacitor-swift-pm"),
+                .product(name: "CapacitorFirebaseMessaging", package: "CapacitorFirebaseMessaging"),
                 .product(name: "SplitecoNativeAuth", package: "SplitecoNativeAuth"),
                 .product(name: "SplitecoNativeDevice", package: "SplitecoNativeDevice")
             ]

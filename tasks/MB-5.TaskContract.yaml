@@ -4,13 +4,19 @@ spec:
   goal: Expense and settle-up notifications reach both phone apps through FCM.
   affects:
     - apps/projects-worker/src/splits/**
-    - packages/db/src/migrations/340_*/**
+    - packages/db/src/migrations/370_*/**
+    - packages/db/src/manifest.ts
+    - packages/sdk/src/splits.ts
+    - apps/projects-worker/src/env.ts
     - apps/mobile/**
     - apps/web-console-next/src/**
     - tests/projects-worker/**
     - tasks/MB-5.TaskContract.yaml
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - pnpm-lock.yaml
   doneWhen:
-    - migration 340 adds split_native_push_tokens; the app registers its token on sign-in and removes it on sign-out
+    - migration 370 adds split_native_push_tokens; the app registers its token on sign-in and removes it on sign-out
     - notifications that reach browsers also reach both phone apps; a tap opens the expense
     - tokens FCM reports unregistered are deleted
   gates: []

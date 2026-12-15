@@ -1,20 +1,24 @@
 /**
  * lib/native.ts — the one bridge to the phone app (epic mobile-apps, design §2).
  * MB-4: haptics, installed UPI apps, the contacts picker. MB-6: share-in.
- * MB-7: the balance widget's lines and snapshot.
+ * MB-7: the balance widget's lines and snapshot. MB-5: push in the phone app.
  * Every helper must keep today's web behaviour when the NativeDevice plugin is
  * missing, which includes app builds from before MB-4 loading the live site.
  */
 import {
   canPickContact,
+  hasNativePush,
   haptic,
   installedUpiApps,
+  nativePushToken,
+  onPushOpened,
   onSharedImage,
   openUpiChooser,
   pickContact,
   updateWidget,
   widgetLines,
 } from "@/lib/native";
+import { enablePush, forgetPushOnSignOut, pushSupport, resyncPush } from "@/lib/push";
 
 type Calls = string[];
 const g = globalThis as unknown as Record<string, unknown>;
@@ -218,5 +222,103 @@ describe("iOS plugin listeners (hotfix)", () => {
     setEnv("ios", device, calls);
     expect(() => onSharedImage(() => undefined)()).not.toThrow();
     await tick();
+  });
+});
+
+describe("push in the phone app (MB-5)", () => {
+  function fakeFirebase(opts: { token?: string | null; permission?: string } = {}) {
+    const listeners: Record<string, Array<(e: unknown) => void>> = {};
+    let permission = opts.permission ?? "granted";
+    return {
+      listeners,
+      checkPermissions: async () => ({ receive: permission }),
+      requestPermissions: async () => ({ receive: (permission = "granted") }),
+      getToken: async () => {
+        if (opts.token === null) throw new Error("Default FirebaseApp is not initialized");
+        return { token: opts.token ?? "fcm-token-1" };
+      },
+      // Like Capacitor iOS: the handle itself, not a Promise.
+      addListener: (e: string, cb: (e: unknown) => void) => {
+        (listeners[e] ??= []).push(cb);
+        return { remove: () => void (listeners[e] = listeners[e]!.filter((x) => x !== cb)) };
+      },
+    };
+  }
+  function withPush(platform: "ios" | "android", fm: unknown, device: Record<string, unknown> = {}) {
+    const calls: Calls = [];
+    setEnv(platform, { ...fakeDevice(calls), ...device }, calls);
+    const plugins = (g.window as { Capacitor: { Plugins: Record<string, unknown> } }).Capacitor.Plugins;
+    plugins.FirebaseMessaging = fm;
+    const store = new Map<string, string>();
+    (g.window as Record<string, unknown>).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    return store;
+  }
+  function fakeClient(push = true) {
+    const calls: string[] = [];
+    return {
+      calls,
+      client: {
+        splits: {
+          saveNativePushToken: async (_o: string, b: { token: string; platform: string }) => {
+            calls.push(`save ${b.platform} ${b.token}`);
+            return { registered: true, push };
+          },
+          deleteNativePushToken: async (_o: string, t: string) => {
+            calls.push(`delete ${t}`);
+            return { registered: false };
+          },
+        },
+      } as never,
+    };
+  }
+
+  it("is absent in a browser and in builds from before MB-5", async () => {
+    setEnv(null, null, []);
+    expect(hasNativePush()).toBe(false);
+    setEnv("android", fakeDevice([]), []);
+    expect(hasNativePush()).toBe(false);
+    expect(await nativePushToken()).toBeNull();
+  });
+
+  it("registers the token on sign-in, asks for permission once, and removes it on sign-out", async () => {
+    const store = withPush("ios", fakeFirebase({ permission: "prompt" }));
+    expect(pushSupport()).toBe("ok");
+    const { client, calls } = fakeClient();
+    expect(await resyncPush(client, "org_1")).toBe(true);
+    expect(calls).toEqual(["save ios fcm-token-1"]);
+    expect(store.get("spliteco.nativePushAsked")).toBe("1");
+    await forgetPushOnSignOut(client, "org_1");
+    expect(calls).toEqual(["save ios fcm-token-1", "delete fcm-token-1"]);
+    expect(store.has("spliteco.nativePushToken")).toBe(false);
+  });
+
+  it("does not ask again after a no, and says so when the server or the build has no FCM", async () => {
+    withPush("android", fakeFirebase({ permission: "denied" }));
+    const { client, calls } = fakeClient();
+    expect(await resyncPush(client, "org_1")).toBe(false);
+    expect(calls).toEqual([]);
+
+    withPush("android", fakeFirebase());
+    await expect(enablePush(fakeClient(false).client, "org_1")).rejects.toThrow("switched on for this server");
+    withPush("android", fakeFirebase({ token: null }));
+    await expect(enablePush(fakeClient().client, "org_1")).rejects.toThrow("switched on for this app");
+  });
+
+  it("opens the path of the notification that launched the app and of later taps, and nothing off-site", async () => {
+    const fm = fakeFirebase();
+    withPush("android", fm, { takePushUrl: async () => ({ url: "/orgs?group=g1&expense=e1" }) });
+    const opened: string[] = [];
+    const stop = onPushOpened((p) => opened.push(p));
+    await tick();
+    fm.listeners.notificationActionPerformed![0]!({ notification: { data: { url: "/orgs?group=g2" } } });
+    fm.listeners.notificationActionPerformed![0]!({ notification: { data: { url: "//evil.example/x" } } });
+    fm.listeners.notificationActionPerformed![0]!({ notification: { data: { url: "https://evil.example" } } });
+    expect(opened).toEqual(["/orgs?group=g1&expense=e1", "/orgs?group=g2"]);
+    expect(() => stop()).not.toThrow();
+    expect(fm.listeners.notificationActionPerformed).toEqual([]);
   });
 });

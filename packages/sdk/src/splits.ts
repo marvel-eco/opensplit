@@ -573,6 +573,29 @@ export class SplitsClient {
     );
   }
 
+  /**
+   * Register this phone app's FCM token for whoever is signed in (MB-5).
+   * `push` is false while the server has no Firebase account set up.
+   */
+  saveNativePushToken(
+    orgId: string,
+    body: { token: string; platform: "ios" | "android" },
+    opts: RequestOptions = {},
+  ): Promise<{ registered: boolean; push: boolean }> {
+    return this.transport.request<{ registered: boolean; push: boolean }>(
+      { method: "POST", path: `${this.base(orgId)}/push/native`, body },
+      opts,
+    );
+  }
+
+  /** Stop pushing to this phone app (sign-out). */
+  deleteNativePushToken(orgId: string, token: string, opts: RequestOptions = {}): Promise<{ registered: boolean }> {
+    return this.transport.request<{ registered: boolean }>(
+      { method: "DELETE", path: `${this.base(orgId)}/push/native`, body: { token } },
+      opts,
+    );
+  }
+
   /** Send yourself a test push on every device you turned it on in. */
   sendTestPush(orgId: string, opts: RequestOptions = {}): Promise<{ sent: number }> {
     return this.transport.request<{ sent: number }>({ method: "POST", path: `${this.base(orgId)}/push/test` }, opts);

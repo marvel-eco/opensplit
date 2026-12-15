@@ -137,6 +137,8 @@ interface NativeDevicePlugin {
   addListener(event: "sharedImage", cb: () => void): Promise<{ remove: () => Promise<void> }>;
   /** MB-7: what the home-screen widget shows, and where it refreshes from. */
   updateWidget(opts: WidgetSnapshot | { signedOut: true }): Promise<void>;
+  /** MB-5 (Android): the path of the notification that launched the app, once. */
+  takePushUrl?(): Promise<{ url: string | null }>;
 }
 
 function nativeDevice(): NativeDevicePlugin | null {
@@ -369,4 +371,108 @@ export function updateWidget(snapshot: WidgetSnapshot | null): void {
   void device.updateWidget(payload).catch(() => {
     lastWidget = "";
   });
+}
+
+// ── Push in the phone app (MB-5, design §5) ─────────────────────────────────
+// The FirebaseMessaging plugin hands out an FCM token on both phones; the
+// server sends to it through FCM. Builds from before MB-5 have no plugin and
+// keep today's behaviour (no push in the app, the inbox still fills).
+
+interface FirebaseMessagingPlugin {
+  checkPermissions(): Promise<{ receive: string }>;
+  requestPermissions(): Promise<{ receive: string }>;
+  getToken(): Promise<{ token: string }>;
+  /** A Promise of the handle on Android, the handle itself on iOS: go through listen(). */
+  addListener(
+    event: "tokenReceived" | "notificationActionPerformed",
+    cb: (e: { token?: string; notification?: { data?: Record<string, unknown> } }) => void,
+  ): unknown;
+}
+
+function firebaseMessaging(): FirebaseMessagingPlugin | null {
+  if (!isNative()) return null;
+  const cap = (window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor;
+  return (cap?.Plugins?.FirebaseMessaging as FirebaseMessagingPlugin | undefined) ?? null;
+}
+
+/** Whether this is a phone app that can take push (an MB-5 build). */
+export function hasNativePush(): boolean {
+  return firebaseMessaging() !== null;
+}
+
+export type NativePushPermission = "granted" | "denied" | "prompt";
+
+export async function nativePushPermission(ask: boolean): Promise<NativePushPermission> {
+  const fm = firebaseMessaging();
+  if (!fm) return "denied";
+  const r = ask ? await fm.requestPermissions() : await fm.checkPermissions();
+  return r.receive === "granted" ? "granted" : r.receive === "denied" ? "denied" : "prompt";
+}
+
+/** This phone's FCM token; null when Firebase isn't set up in this build. */
+export async function nativePushToken(): Promise<string | null> {
+  const fm = firebaseMessaging();
+  if (!fm) return null;
+  try {
+    const { token } = await fm.getToken();
+    return token || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Calls back with a new token when FCM rotates it. */
+export function onNativePushToken(cb: (token: string) => void): () => void {
+  const fm = firebaseMessaging();
+  if (!fm) return () => {};
+  let live = true;
+  let handle: ListenerHandle | null = null;
+  void listen(() =>
+    fm.addListener("tokenReceived", (e) => {
+      if (e.token) cb(e.token);
+    }),
+  ).then((h) => {
+    if (h && live) handle = h;
+    else if (h) removeListener(h);
+  });
+  return () => {
+    live = false;
+    if (handle) removeListener(handle);
+  };
+}
+
+/** In-app path from a tapped notification (the server's `url` data field). */
+function pushPath(raw: unknown): string | null {
+  return typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") ? raw : null;
+}
+
+/**
+ * Calls back with the in-app path of a tapped notification: the one that
+ * launched the app (Android hands that to NativeDevice) and every later tap.
+ */
+export function onPushOpened(cb: (path: string) => void): () => void {
+  const fm = firebaseMessaging();
+  if (!fm) return () => {};
+  const device = nativeDevice();
+  if (device && typeof device.takePushUrl === "function") {
+    void device.takePushUrl().then((r) => {
+      const path = pushPath(r?.url);
+      if (path) cb(path);
+    }).catch(() => undefined);
+  }
+  let live = true;
+  let handle: ListenerHandle | null = null;
+  void listen(() =>
+    fm.addListener("notificationActionPerformed", (e) => {
+      const path = pushPath(e.notification?.data?.url);
+      if (path) cb(path);
+    }),
+  ).then((h) => {
+    if (h && live) handle = h;
+    else if (h) removeListener(h);
+  });
+  return () => {
+    live = false;
+    if (handle) removeListener(handle);
+  };
 }

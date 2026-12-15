@@ -86,7 +86,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
-import { canPickContact, haptic, onSharedImage, pickContact, updateWidget, widgetLines } from "@/lib/native";
+import { canPickContact, haptic, onNativePushToken, onPushOpened, onSharedImage, pickContact, updateWidget, widgetLines } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
@@ -108,7 +108,7 @@ import { PushCard } from "./push-card";
 import { LaunchScreen } from "./launch-screen";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
-import { resyncPush } from "@/lib/push";
+import { forgetPushOnSignOut, resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
@@ -156,6 +156,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   React.useEffect(() => {
     if (orgId) void resyncPush(client, orgId).catch(() => undefined);
   }, [client, orgId]);
+  // MB-5, phone app: FCM rotated the token → register the new one; a tapped
+  // notification → open its group and expense (a reload runs the deep link below).
+  React.useEffect(() => {
+    if (!orgId) return;
+    return onNativePushToken(() => void resyncPush(client, orgId).catch(() => undefined));
+  }, [client, orgId]);
+  React.useEffect(
+    () =>
+      onPushOpened((path) => {
+        if (path !== window.location.pathname + window.location.search) window.location.assign(path);
+      }),
+    [],
+  );
   // An invite link (`/join?code=…`) opened before or during sign-in.
   React.useEffect(() => {
     const code = takePendingJoin();
@@ -1133,13 +1146,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // opens that group or friend; `settle=1` then opens Settle up once its
   // balances are in. Read once, then dropped from the address. The step runs
   // after every render (refreshed below, past the loading return).
-  const deepLink = React.useRef<{ group: string | null; friend: string | null; settle: boolean; stage: "open" | "settle" | "done" } | null>(null);
+  const deepLink = React.useRef<{
+    group: string | null;
+    friend: string | null;
+    expense: string | null;
+    settle: boolean;
+    stage: "open" | "expense" | "settle" | "done";
+  } | null>(null);
   if (deepLink.current === null && typeof window !== "undefined") {
     const q = new URLSearchParams(window.location.search);
     const group = q.get("group");
     const friend = q.get("friend");
     const settle = q.get("settle") === "1";
-    deepLink.current = { group, friend, settle, stage: group || friend || settle ? "open" : "done" };
+    // MB-5: a tapped notification opens its expense inside the group.
+    const expense = group ? q.get("expense") : null;
+    deepLink.current = { group, friend, expense, settle, stage: group || friend || settle ? "open" : "done" };
   }
   const deepLinkStep = React.useRef<() => void>(() => {});
   React.useEffect(() => deepLinkStep.current());
@@ -1432,9 +1453,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         else link.settle = false;
       }
       const url = new URL(window.location.href);
-      for (const k of ["group", "friend", "settle"]) url.searchParams.delete(k);
+      for (const k of ["group", "friend", "settle", "expense"]) url.searchParams.delete(k);
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-      link.stage = link.settle ? "settle" : "done";
+      const groupOpened = !!link.group && !!groupsQuery.data?.some((g) => g.id === link.group);
+      link.stage = link.expense && groupOpened ? "expense" : link.settle ? "settle" : "done";
+      return;
+    }
+    if (link.stage === "expense") {
+      // Wait for the group's own expenses, not the list that was on screen before.
+      if (selectedGroupId !== link.group || !expensesQuery.data || expensesQuery.loading) return;
+      const e = allExpenses.find((x) => x.id === link.expense);
+      if (e) setDetailExpense(e);
+      link.stage = "done";
       return;
     }
     // "settle": wait for what handleSettleUpClick reads.
@@ -2681,6 +2711,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   type="button"
                   onClick={async () => {
                     if (!(await askConfirm("Log out?", "You'll need to sign in again to see your groups.", "Log out"))) return;
+                    // MB-5: this phone stops getting this account's notifications.
+                    await forgetPushOnSignOut(client, orgId);
                     try {
                       await client.auth.logout();
                     } catch {

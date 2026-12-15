@@ -15,6 +15,8 @@ export interface Env {
   VAPID_PRIVATE_KEY?: string;
   /** VAPID contact, e.g. mailto:support@spliteco.app. */
   PUSH_SUBJECT?: string;
+  /** Runtime secret (MB-5): the Firebase service-account JSON for FCM. Unset → no phone-app push. */
+  FCM_SERVICE_ACCOUNT?: string;
   /** Receipt photos (RS epic), bills/{owner}/{billId}. Unbound → photos stay in D1. */
   RECEIPTS?: R2Bucket;
 }

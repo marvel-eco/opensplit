@@ -17,18 +17,69 @@ import {
 } from "@saas/contracts/splits";
 import { errorResponse, successResponse, validationError } from "../http.js";
 import { parseVapidKey, sendPush, vapidPublicKey, type PushSubscriptionRow } from "./web-push.js";
+import { parseFcmAccount, sendFcm, type FcmAccount, type NativeTokenRow } from "./fcm.js";
 
 // ── Push (Web Push to every device a recipient turned notifications on in) ──
 let pushKey: ReturnType<typeof parseVapidKey> = null;
 let pushSubject = "mailto:support@spliteco.app";
-/** Called per request with the worker's env; no key means no push, inbox only. */
-export function configurePush(vapidPrivateKey: string | undefined, subject: string | undefined): void {
+let fcmAccount: FcmAccount | null = null;
+/**
+ * Called per request with the worker's env. No VAPID key means no browser
+ * push; no FCM service account means no phone-app push (MB-5). Either way
+ * the inbox still fills.
+ */
+export function configurePush(
+  vapidPrivateKey: string | undefined,
+  subject: string | undefined,
+  fcmServiceAccount?: string | undefined,
+): void {
   pushKey = parseVapidKey(vapidPrivateKey);
   if (subject) pushSubject = subject;
+  fcmAccount = parseFcmAccount(fcmServiceAccount);
+}
+
+/** Where a tap on a notification opens: the group, and the expense when there is one. */
+export function notificationUrl(n: { groupId?: string | null; expenseId?: string | null }): string {
+  if (!n.groupId) return "/orgs";
+  const q = new URLSearchParams({ group: n.groupId });
+  if (n.expenseId) q.set("expense", n.expenseId);
+  return `/orgs?${q.toString()}`;
 }
 
 async function pushTo(db: D1Database, items: NewNotification[]): Promise<void> {
-  if (!pushKey || items.length === 0) return;
+  if (items.length === 0) return;
+  await Promise.all([pushToPhones(db, items), pushToBrowsers(db, items)]);
+}
+
+/** MB-5: the same notifications, through FCM, to every phone app the recipient signed in on. */
+async function pushToPhones(db: D1Database, items: NewNotification[]): Promise<void> {
+  if (!fcmAccount) return;
+  const users = [...new Set(items.map((n) => n.recipientUserId))];
+  const rows = (
+    await db
+      .prepare(`SELECT id, user_id, token, platform FROM split_native_push_tokens WHERE user_id IN (${users.map(() => "?").join(",")})`)
+      .bind(...users)
+      .all<NativeTokenRow & { user_id: string }>()
+  ).results ?? [];
+  if (rows.length === 0) return;
+  const gone = (
+    await Promise.all(
+      items.map((n) =>
+        sendFcm(
+          fcmAccount!,
+          rows.filter((r) => r.user_id === n.recipientUserId),
+          { title: n.title, body: n.body, url: notificationUrl(n), tag: n.expenseId ?? n.settlementId ?? n.groupId ?? n.type },
+        ),
+      ),
+    )
+  ).flat();
+  if (gone.length) {
+    await db.prepare(`DELETE FROM split_native_push_tokens WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone).run();
+  }
+}
+
+async function pushToBrowsers(db: D1Database, items: NewNotification[]): Promise<void> {
+  if (!pushKey) return;
   const users = [...new Set(items.map((n) => n.recipientUserId))];
   const res = await db
     .prepare(
@@ -48,7 +99,7 @@ async function pushTo(db: D1Database, items: NewNotification[]): Promise<void> {
           {
             title: n.title,
             body: n.body,
-            url: n.groupId ? `/orgs?group=${encodeURIComponent(n.groupId)}` : "/orgs",
+            url: notificationUrl(n),
             tag: n.expenseId ?? n.settlementId ?? n.groupId ?? n.type,
           },
         ),
@@ -865,6 +916,62 @@ export async function deletePushSubscription(
     await db.prepare(`DELETE FROM split_push_subscriptions WHERE endpoint = ? AND user_id = ?`).bind(endpoint, actor.subjectId).run();
   }
   return successResponse({ subscribed: false }, requestId);
+}
+
+// ── Phone-app push tokens (MB-5) ───────────────────────────────────────────
+
+function newTokenId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `npt_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Register this phone app's FCM token for the caller; a token moves to whoever signed in there last. */
+export async function saveNativePushToken(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  if (!isRealUserId(actor.subjectId) || !actor.subjectId.startsWith("usr_")) {
+    return errorResponse("forbidden", "Only a person can do this", 403, requestId);
+  }
+  let body: { token?: unknown; platform?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return validationError(requestId, { body: ["Invalid JSON"] });
+  }
+  const token = typeof body?.token === "string" ? body.token.trim() : "";
+  const platform = body?.platform === "ios" || body?.platform === "android" ? body.platform : "";
+  if (!/^[\w:.\-]{20,4096}$/.test(token)) return validationError(requestId, { token: ["An FCM registration token is required"] });
+  if (!platform) return validationError(requestId, { platform: ["platform must be ios or android"] });
+  await db
+    .prepare(
+      `INSERT INTO split_native_push_tokens (id, user_id, token, platform, created_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform`,
+    )
+    .bind(newTokenId(), actor.subjectId, token, platform, new Date().toISOString())
+    .run();
+  return successResponse({ registered: true, push: fcmAccount !== null }, requestId, 201);
+}
+
+/** Remove this phone app's token (sign-out). Only the caller's own token goes. */
+export async function deleteNativePushToken(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+): Promise<Response> {
+  let token = "";
+  try {
+    token = String(((await request.json()) as { token?: unknown }).token ?? "");
+  } catch {
+    /* no body: nothing to remove */
+  }
+  if (token) {
+    await db.prepare(`DELETE FROM split_native_push_tokens WHERE token = ? AND user_id = ?`).bind(token, actor.subjectId).run();
+  }
+  return successResponse({ registered: false }, requestId);
 }
 
 /** Send yourself a test notification on every device you turned push on in. */

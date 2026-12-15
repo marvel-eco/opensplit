@@ -345,5 +345,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco expense source — split_expenses.source (partner client id), source_ref and updated_by, indexed on (group_id, source)",
     },
+    {
+      id: "370_opensplit_native_push",
+      context: "projects",
+      path: "370_opensplit_native_push/up.sql",
+      checksum:
+        "201f2d48e07b684f9e652f6a17560abeb5fa042623041cd509778db9199920fd",
+      description:
+        "SplitEco phone-app push — split_native_push_tokens: one FCM registration token per signed-in phone app",
+    },
   ],
 };

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { BellRing, Send } from "lucide-react";
 import type { OpenSplit } from "@saas/sdk";
-import { currentPushSubscription, disablePush, enablePush, pushSupport, type PushSupport } from "@/lib/push";
+import { disablePush, enablePush, pushIsOn, pushSupport, type PushSupport } from "@/lib/push";
 import { SwitchKnob } from "./kit";
 
 /** "Notifications on this device": Web Push on/off, with a test send. */
@@ -24,7 +24,7 @@ export function PushCard({
 
   React.useEffect(() => {
     setSupport(pushSupport());
-    void currentPushSubscription().then((s) => setOn(!!s && Notification.permission === "granted"));
+    void pushIsOn().then(setOn).catch(() => setOn(false));
   }, []);
 
   const toggle = async () => {
