@@ -57,6 +57,8 @@ import type {
   UpdateSplitExpenseRequest,
   UpdateSplitGroupRequest,
   GetSplitPhoneResponse,
+  MatchSplitContactsRequest,
+  MatchSplitContactsResponse,
   SplitPhoneNumber,
   StartSplitPhoneVerificationRequest,
   StartSplitPhoneVerificationResponse,
@@ -630,6 +632,11 @@ export class SplitsClient {
   /** Turn "Let friends find me by this number" on or off. */
   updatePhone(orgId: string, body: UpdateSplitPhoneRequest, opts: RequestOptions = {}): Promise<{ phone: SplitPhoneNumber | null }> {
     return this.transport.request<{ phone: SplitPhoneNumber | null }>({ method: "PATCH", path: `${this.base(orgId)}/phone`, body }, opts);
+  }
+
+  /** MB-12: which of these contact-number hashes belong to people on SplitEco. */
+  matchContacts(orgId: string, body: MatchSplitContactsRequest, opts: RequestOptions = {}): Promise<MatchSplitContactsResponse> {
+    return this.transport.request<MatchSplitContactsResponse>({ method: "POST", path: `${this.base(orgId)}/contacts/match`, body }, opts);
   }
 
   deletePhone(orgId: string, opts: RequestOptions = {}): Promise<{ phone: null }> {

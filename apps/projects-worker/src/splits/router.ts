@@ -69,7 +69,7 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
-import { deletePhone, getPhone, startPhoneVerification, updatePhone, verifyPhone } from "./phone.js";
+import { deletePhone, getPhone, matchContacts, startPhoneVerification, updatePhone, verifyPhone } from "./phone.js";
 import {
   deleteAllBillImages,
   deleteBill,
@@ -1084,6 +1084,11 @@ async function routeSplits(
   }
   if (subPath === "/phone/start") {
     if (request.method === "POST") return startPhoneVerification(request, db, env, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  // MB-12: which of your phone's contacts are on SplitEco (hashed numbers only).
+  if (subPath === "/contacts/match") {
+    if (request.method === "POST") return matchContacts(request, db, actor, requestId, (ids) => accountProfiles(db, ids), pickColor);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/phone/verify") {

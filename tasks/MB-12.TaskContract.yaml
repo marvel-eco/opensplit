@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-12
+  title: "Find which phone contacts are on SplitEco (hashed numbers only)"
+spec:
+  goal: The phone apps read the person's contacts and learn which of them are on SplitEco, without sending any phone number to the server.
+  affects:
+    - apps/mobile/**
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/lib/contacts.ts
+    - tests/projects-worker/**
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-12.TaskContract.yaml
+  doneWhen:
+    - NativeDevice.readContacts asks for Contacts access and returns names and numbers on iOS (CNContactStore, limited access honoured) and Android (READ_CONTACTS)
+    - the page normalises every number to E.164 and hashes it with SHA-256 on the phone; POST /splits/contacts/match takes only hashes
+    - matches are people who verified that number and left 'Let friends find me' on, never the caller, never with a number
+    - lib/contacts.ts returns contacts on SplitEco (their name, else yours for them) and the rest as new people
+  gates: []

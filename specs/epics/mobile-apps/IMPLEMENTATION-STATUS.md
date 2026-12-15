@@ -11,7 +11,7 @@
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
 | MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
-| MB9 | Find friends by phone | Phone numbers done (MB-11); contact matching (MB-12) and the new people picker (MB-13) next | #105 |
+| MB9 | Find friends by phone | Phone numbers (MB-11, #105) and contact matching (MB-12) done; the new people picker (MB-13) next | #105 |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
@@ -41,3 +41,4 @@
 - MB9 (MB-11): numbers are verified with a 6-digit code sent on WhatsApp through `WhatsAppGateway` (`splits/whatsapp.ts`). The one adapter today is Evolution API (self-hosted; sends from an ordinary WhatsApp number at no per-message cost). Evolution drives WhatsApp the way WhatsApp Web does, which WhatsApp's terms don't allow, so its number may be banned: use a dedicated one. Codes: 10-minute expiry, 5 wrong tries, 30 s between sends, 5 sends an hour per person and 5 an hour per number across accounts.
 - MB9 (MB-11): to switch it on, run Evolution API, connect the sending WhatsApp number to an instance, and set `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` and `EVOLUTION_INSTANCE` as projects-worker runtime secrets (add them to `apps/projects-worker/component.yaml`'s `secrets` and `runtimeSecrets` when they exist). Until then the Phone number page says numbers can't be verified yet.
 - MB9 (MB-11): only the owner ever sees their number. The table keeps a SHA-256 of the E.164 number for MB-12's contact matching, which compares hashes only and skips people who turned "Let friends find me" off.
+- MB9 (MB-12): `NativeDevice.readContacts` reads names and numbers after asking for Contacts access: `CNContactStore` on iOS (with iOS 18's limited access, only the chosen contacts), `READ_CONTACTS` on Android. `lib/contacts.ts` normalises every number to E.164 and hashes it with SHA-256 on the phone; `POST /splits/contacts/match` gets only hashes (at most 3000) and answers with the people who verified one of them and left "Let friends find me" on. Unsalted hashes of phone numbers can be reversed by trying every number, so they keep numbers out of logs and request bodies rather than making them secret; the server never stores a contact's hash.

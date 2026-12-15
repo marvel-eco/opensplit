@@ -22,6 +22,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.PermissionState;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -47,7 +52,13 @@ import java.util.Set;
  * keeps it until the page takes it, and fires "sharedImage" so a page that is
  * already open knows to ask.
  */
-@CapacitorPlugin(name = "NativeDevice")
+@CapacitorPlugin(
+    name = "NativeDevice",
+    permissions = {
+        // MB-12: read contacts' numbers to find which friends are on SplitEco.
+        @Permission(alias = "contacts", strings = { android.Manifest.permission.READ_CONTACTS })
+    }
+)
 public class NativeDevicePlugin extends Plugin {
 
     /** Larger shares are ignored: the scanner shrinks photos to a few hundred KB anyway. */
@@ -264,5 +275,77 @@ public class NativeDevicePlugin extends Plugin {
         } catch (Exception ex) {
             call.reject("That contact could not be read", ex);
         }
+    }
+
+    /**
+     * MB-12: every contact's name and phone numbers, after asking for the
+     * Contacts permission. Resolves { permission, contacts: [{ name, phones }] };
+     * a "no" resolves with permission "denied" and no contacts. The page hashes
+     * the numbers before anything leaves the phone.
+     */
+    @PluginMethod
+    public void readContacts(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            requestPermissionForAlias("contacts", call, "contactsPermissionCallback");
+            return;
+        }
+        resolveContacts(call);
+    }
+
+    @PermissionCallback
+    private void contactsPermissionCallback(PluginCall call) {
+        if (getPermissionState("contacts") == PermissionState.GRANTED) {
+            resolveContacts(call);
+        } else {
+            JSObject out = new JSObject();
+            out.put("permission", "denied");
+            out.put("contacts", new JSArray());
+            call.resolve(out);
+        }
+    }
+
+    private void resolveContacts(PluginCall call) {
+        getBridge().execute(() -> {
+            Map<String, JSObject> byId = new LinkedHashMap<>();
+            Map<String, JSArray> phonesById = new LinkedHashMap<>();
+            String[] projection = {
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            };
+            try (Cursor c = getContext().getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC")) {
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        String id = c.getString(0);
+                        String name = c.getString(1);
+                        String number = c.getString(2);
+                        if (id == null || number == null || number.trim().isEmpty()) continue;
+                        if (!byId.containsKey(id)) {
+                            JSObject contact = new JSObject();
+                            contact.put("name", name == null ? "" : name.trim());
+                            byId.put(id, contact);
+                            phonesById.put(id, new JSArray());
+                        }
+                        phonesById.get(id).put(number.trim());
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "readContacts failed", e);
+                call.reject("Couldn't read contacts");
+                return;
+            }
+            JSArray contacts = new JSArray();
+            for (Map.Entry<String, JSObject> e : byId.entrySet()) {
+                JSObject contact = e.getValue();
+                contact.put("phones", phonesById.get(e.getKey()));
+                contacts.put(contact);
+            }
+            JSObject out = new JSObject();
+            out.put("permission", "granted");
+            out.put("contacts", contacts);
+            call.resolve(out);
+        });
     }
 }
