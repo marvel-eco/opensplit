@@ -5,6 +5,9 @@ spec:
   affects:
     - apps/mobile/**
     - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - tests/web-console-next/src/native-bridge.test.ts
+    - specs/epics/mobile-apps/**
     - tasks/MB-6.TaskContract.yaml
   doneWhen:
     - sharing an image from Photos or WhatsApp opens the scanner with it on both phones

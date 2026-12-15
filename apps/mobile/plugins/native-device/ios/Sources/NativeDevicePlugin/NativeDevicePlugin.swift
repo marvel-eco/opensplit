@@ -13,6 +13,10 @@ import UIKit
 /// - `pickContact`: the system contacts picker. It runs out of process and
 ///   hands back only the contact the person taps, so no Contacts permission is
 ///   asked for. Resolves `{ name, phone }`; closing it rejects with "cancelled".
+/// - `takeSharedImage` (MB-6, design §6): the Share Extension saves a shared
+///   image in the App Group folder and opens `spliteco://share`. The plugin hands
+///   it to the page once, and fires "sharedImage" whenever the app opens or comes
+///   to the front with one waiting.
 @objc(NativeDevicePlugin)
 public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDelegate {
     public let identifier = "NativeDevicePlugin"
@@ -20,8 +24,55 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "canOpen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "pickContact", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "pickContact", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeSharedImage", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Shared with the Share Extension (both targets' entitlements).
+    static let appGroup = "group.eco.marvel.spliteco"
+
+    public override func load() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(announceShare), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(announceShare), name: .capacitorOpenURL, object: nil)
+    }
+
+    private static func shareFolder() -> URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+            .appendingPathComponent("SharedImage", isDirectory: true)
+    }
+
+    @objc private func announceShare() {
+        guard let folder = Self.shareFolder(),
+              FileManager.default.fileExists(atPath: folder.appendingPathComponent("image").path) else { return }
+        notifyListeners("sharedImage", data: [:], retainUntilConsumed: true)
+    }
+
+    @objc func takeSharedImage(_ call: CAPPluginCall) {
+        guard let folder = Self.shareFolder() else {
+            call.resolve(["data": NSNull()])
+            return
+        }
+        let image = folder.appendingPathComponent("image")
+        let meta = folder.appendingPathComponent("meta.json")
+        defer {
+            try? FileManager.default.removeItem(at: image)
+            try? FileManager.default.removeItem(at: meta)
+        }
+        guard let bytes = try? Data(contentsOf: image) else {
+            call.resolve(["data": NSNull()])
+            return
+        }
+        var mimeType = "image/jpeg"
+        var name = "shared"
+        if let raw = try? Data(contentsOf: meta),
+           let info = try? JSONSerialization.jsonObject(with: raw) as? [String: String] {
+            mimeType = info["mimeType"] ?? mimeType
+            name = info["name"] ?? name
+        }
+        call.resolve(["data": bytes.base64EncodedString(), "mimeType": mimeType, "name": name])
+    }
 
     private var pendingContactCall: CAPPluginCall?
 
