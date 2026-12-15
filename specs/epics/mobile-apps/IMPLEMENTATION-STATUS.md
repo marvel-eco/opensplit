@@ -12,6 +12,7 @@
 | MB7 | Release | Not started | |
 
 ## Departures from design.md
+- MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
 - MB1: Universal Links / App Links files moved out of MB-2; they need the Apple Team ID and the signing fingerprint.
 - MB2: Sign in with Apple split into its own task, MB-9. It cannot be built or tested without the owner's Apple Developer account, while Google sign-in can ship now.
 - MB2: Android "Clear data" erases the encrypted session copy, so the mirror covers lost web view storage only (design §3).

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { isNative } from "./native";
 
 /**
  * "Install app": registers the service worker, keeps the browser's install
@@ -43,9 +44,15 @@ if (typeof window !== "undefined") {
 
 export type InstallPlatform = "prompt" | "ios" | "manual";
 
+/**
+ * True when SplitEco already runs as an app: installed to the Home Screen, or
+ * the iOS/Android app (epic mobile-apps), where "Install SplitEco" (the Home
+ * banner and the Account row) makes no sense.
+ */
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
   return (
+    isNative() ||
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
