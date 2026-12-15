@@ -27,7 +27,10 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
         CAPPluginMethod(name: "canOpen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickContact", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeSharedImage", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showTabBar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTabBar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hideTabBar", returnType: CAPPluginReturnPromise)
     ]
 
     /// Shared with the Share Extension (both targets' entitlements).
@@ -152,5 +155,220 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
         guard let call = pendingContactCall else { return }
         pendingContactCall = nil
         call.reject("cancelled", "CANCELLED")
+    }
+}
+
+// MARK: - MB-10: the native tab bar
+
+/// The iPhone app's main navigation as system chrome (MB-10): a `UITabBar`
+/// with the places (Home, Groups, Activity, Account) across the full width
+/// and, floating just above its trailing end, a separate round glass button
+/// for the main action (Add). iOS draws both with its Liquid Glass
+/// on iOS 26+ and follows the system's settings (Clear/Tinted, Reduce
+/// Transparency, Increase Contrast, Dynamic Type). The action is never a tab,
+/// so it can't hold the selection. The page stays the only UI behind it: it
+/// says which tab is selected, hides the bar while a sheet covers the bottom
+/// edge, and gets a `tabSelected` event for each tap (the action's id too).
+final class NativeTabBarController: NSObject, UITabBarDelegate {
+    weak var plugin: NativeDevicePlugin?
+    private var container: UIView?
+    private var bar: UITabBar?
+    private var actionButton: UIButton?
+    private var ids: [String] = []
+    private var actionId: String?
+    private var selectedId: String?
+
+    func show(on view: UIView, tabs: [JSObject], selected: String?, action: JSObject?) -> CGFloat {
+        if container == nil { make(on: view) }
+        guard let bar = bar, let button = actionButton else { return 0 }
+        ids = tabs.map { $0["id"] as? String ?? "" }
+        bar.items = tabs.enumerated().map { index, tab in
+            let icon = tab["icon"] as? String ?? "circle"
+            let item = UITabBarItem(
+                title: tab["title"] as? String,
+                image: UIImage(systemName: icon),
+                selectedImage: UIImage(systemName: (tab["selectedIcon"] as? String) ?? icon)
+            )
+            item.tag = index
+            item.accessibilityLabel = (tab["label"] as? String) ?? (tab["title"] as? String)
+            return item
+        }
+        actionId = action?["id"] as? String
+        if let action = action {
+            let symbol = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+            button.setImage(UIImage(systemName: action["icon"] as? String ?? "plus", withConfiguration: symbol), for: .normal)
+            button.accessibilityLabel = (action["label"] as? String) ?? (action["title"] as? String)
+            button.isHidden = false
+        } else {
+            button.isHidden = true
+        }
+        select(selected)
+        setHidden(false, animated: true)
+        view.layoutIfNeeded()
+        return container?.frame.height ?? 0
+    }
+
+    func select(_ id: String?) {
+        guard let bar = bar else { return }
+        selectedId = id
+        if let id = id, let index = ids.firstIndex(of: id), let items = bar.items, index < items.count {
+            bar.selectedItem = items[index]
+        } else {
+            bar.selectedItem = nil
+        }
+    }
+
+    func setHidden(_ hidden: Bool, animated: Bool) {
+        guard let view = container, view.isHidden != hidden || view.alpha != (hidden ? 0 : 1) else { return }
+        if !hidden { view.isHidden = false }
+        let change = {
+            view.alpha = hidden ? 0 : 1
+            view.transform = hidden ? CGAffineTransform(translationX: 0, y: 16) : .identity
+        }
+        let done: (Bool) -> Void = { _ in if hidden && view.alpha == 0 { view.isHidden = true } }
+        if animated && !UIAccessibility.isReduceMotionEnabled {
+            UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseOut], animations: change, completion: done)
+        } else {
+            change()
+            done(true)
+        }
+    }
+
+    func remove() {
+        container?.removeFromSuperview()
+        container = nil
+        bar = nil
+        actionButton = nil
+        ids = []
+        selectedId = nil
+    }
+
+    private static let teal = UIColor(red: 0x1F / 255, green: 0x8A / 255, blue: 0x6D / 255, alpha: 1)
+
+    private func make(on view: UIView) {
+        // A pass-through strip along the bottom: only the bar and the button take touches.
+        let container = PassThroughView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(container)
+
+        let bar = UITabBar()
+        bar.delegate = self
+        bar.tintColor = Self.teal
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(bar)
+
+        let button = UIButton(type: .system)
+        if #available(iOS 26.0, *) {
+            var config = UIButton.Configuration.prominentGlass()
+            config.baseBackgroundColor = Self.teal
+            config.baseForegroundColor = .white
+            config.cornerStyle = .capsule
+            button.configuration = config
+        } else {
+            var config = UIButton.Configuration.filled()
+            config.baseBackgroundColor = Self.teal
+            config.baseForegroundColor = .white
+            config.cornerStyle = .capsule
+            button.configuration = config
+            button.layer.shadowColor = UIColor.black.cgColor
+            button.layer.shadowOpacity = 0.18
+            button.layer.shadowRadius = 10
+            button.layer.shadowOffset = CGSize(width: 0, height: 4)
+        }
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.addTarget(self, action: #selector(actionTapped), for: .touchUpInside)
+        container.addSubview(button)
+
+        let side: CGFloat = 56
+        NSLayoutConstraint.activate([
+            container.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            container.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            container.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            container.topAnchor.constraint(equalTo: button.topAnchor),
+
+            // The bar keeps the full width for its four places...
+            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            bar.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            // ...and Add floats just above its trailing end.
+            button.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            button.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -10),
+            button.widthAnchor.constraint(equalToConstant: side),
+            button.heightAnchor.constraint(equalToConstant: side)
+        ])
+        self.container = container
+        self.bar = bar
+        self.actionButton = button
+    }
+
+    @objc private func actionTapped() {
+        guard let id = actionId else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        plugin?.tabSelected(id)
+    }
+
+    func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+        guard item.tag < ids.count else { return }
+        let id = ids[item.tag]
+        selectedId = id
+        UISelectionFeedbackGenerator().selectionChanged()
+        plugin?.tabSelected(id)
+    }
+}
+
+/// Lets touches through everywhere but its subviews (the bar and the button).
+private final class PassThroughView: UIView {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        subviews.contains { !$0.isHidden && $0.alpha > 0.01 && $0.point(inside: convert(point, to: $0), with: event) }
+    }
+}
+
+extension NativeDevicePlugin {
+    private static var tabBars: [ObjectIdentifier: NativeTabBarController] = [:]
+
+    private var tabBarController: NativeTabBarController {
+        if let existing = Self.tabBars[ObjectIdentifier(self)] { return existing }
+        let made = NativeTabBarController()
+        made.plugin = self
+        Self.tabBars[ObjectIdentifier(self)] = made
+        return made
+    }
+
+    func tabSelected(_ id: String) {
+        notifyListeners("tabSelected", data: ["id": id])
+    }
+
+    /// `{ tabs: [{ id, title, icon (SF Symbol), selectedIcon?, label? }], selected?, action?: { id, icon, label? } }` → `{ height }`.
+    @objc func showTabBar(_ call: CAPPluginCall) {
+        let tabs = call.getArray("tabs", JSObject.self) ?? []
+        let selected = call.getString("selected")
+        let action = call.getObject("action")
+        DispatchQueue.main.async {
+            guard let view = self.bridge?.viewController?.view, !tabs.isEmpty else {
+                call.reject("No view to put a tab bar on")
+                return
+            }
+            let height = self.tabBarController.show(on: view, tabs: tabs, selected: selected, action: action)
+            call.resolve(["height": height])
+        }
+    }
+
+    /// `{ selected?, hidden? }`: follow the page's current tab, and step aside for its sheets.
+    @objc func setTabBar(_ call: CAPPluginCall) {
+        let selected = call.getString("selected")
+        let hidden = call.getBool("hidden")
+        DispatchQueue.main.async {
+            if let selected = selected { self.tabBarController.select(selected) }
+            if let hidden = hidden { self.tabBarController.setHidden(hidden, animated: true) }
+            call.resolve()
+        }
+    }
+
+    @objc func hideTabBar(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.tabBarController.remove()
+            call.resolve()
+        }
     }
 }

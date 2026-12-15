@@ -134,9 +134,14 @@ interface NativeDevicePlugin {
   pickContact(): Promise<{ name: string; phone: string | null }>;
   /** MB-6: an image shared to the app, once; `data` is base64, null when none waits. */
   takeSharedImage(): Promise<{ data: string | null; mimeType?: string; name?: string }>;
-  addListener(event: "sharedImage", cb: () => void): Promise<{ remove: () => Promise<void> }>;
+  /** A Promise of the handle on Android, the handle itself on iOS: go through listen(). */
+  addListener(event: "sharedImage" | "tabSelected", cb: (e: { id?: string }) => void): unknown;
   /** MB-7: what the home-screen widget shows, and where it refreshes from. */
   updateWidget(opts: WidgetSnapshot | { signedOut: true }): Promise<void>;
+  /** MB-10 (iOS): the native tab bar. Missing in builds from before MB-10. */
+  showTabBar?(opts: { tabs: NativeTab[]; selected?: string; action?: NativeTab }): Promise<{ height: number }>;
+  setTabBar?(opts: { selected?: string; hidden?: boolean }): Promise<void>;
+  hideTabBar?(): Promise<void>;
   /** MB-5 (Android): the path of the notification that launched the app, once. */
   takePushUrl?(): Promise<{ url: string | null }>;
 }
@@ -475,4 +480,92 @@ export function onPushOpened(cb: (path: string) => void): () => void {
     live = false;
     if (handle) removeListener(handle);
   };
+}
+
+// ── Native tab bar (MB-10, iOS) ─────────────────────────────────────────────
+// The iPhone app draws the main navigation as a system UITabBar (Liquid Glass,
+// following iOS's own settings). The page tells it the tabs and the selected
+// one, hides it while a sheet covers the bottom edge, and hears each tap.
+
+export interface NativeTab {
+  id: string;
+  title: string;
+  /** SF Symbol name, e.g. "house". */
+  icon: string;
+  selectedIcon?: string;
+  label?: string;
+}
+
+/** Whether this is the iOS app with a native tab bar (an MB-10 build). */
+export function hasNativeTabBar(): boolean {
+  return platform() === "ios" && typeof nativeDevice()?.showTabBar === "function";
+}
+
+/**
+ * Show the bar: `tabs` are places and hold the selection; `action` (Add) is a
+ * separate round glass button beside them that never does. Resolves the bar's
+ * height in points, or null when there is none.
+ */
+export async function showNativeTabBar(tabs: NativeTab[], selected?: string, action?: NativeTab): Promise<number | null> {
+  const device = nativeDevice();
+  if (!device?.showTabBar || platform() !== "ios") return null;
+  try {
+    const r = await device.showTabBar({ tabs, ...(selected ? { selected } : {}), ...(action ? { action } : {}) });
+    return typeof r?.height === "number" ? r.height : 0;
+  } catch {
+    return null;
+  }
+}
+
+export function setNativeTabBar(opts: { selected?: string; hidden?: boolean }): void {
+  const device = nativeDevice();
+  if (!device?.setTabBar) return;
+  void Promise.resolve(device.setTabBar(opts)).catch(() => undefined);
+}
+
+export function hideNativeTabBar(): void {
+  const device = nativeDevice();
+  if (!device?.hideTabBar) return;
+  void Promise.resolve(device.hideTabBar()).catch(() => undefined);
+}
+
+/** Calls back with the id of each tapped tab. */
+export function onNativeTab(cb: (id: string) => void): () => void {
+  const device = nativeDevice();
+  if (!device?.showTabBar) return () => {};
+  let live = true;
+  let handle: ListenerHandle | null = null;
+  void listen(() =>
+    device.addListener("tabSelected", (e) => {
+      if (typeof e?.id === "string") cb(e.id);
+    }),
+  ).then((h) => {
+    if (h && live) handle = h;
+    else if (h) removeListener(h);
+  });
+  return () => {
+    live = false;
+    if (handle) removeListener(handle);
+  };
+}
+
+/**
+ * Whether something the page drew (a sheet, a dialog) covers `el`, which is
+ * still laid out but invisible: the native bar steps aside for it. Exported
+ * for tests.
+ */
+export function isCovered(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return true;
+  const points: Array<[number, number]> = [
+    [r.left + r.width * 0.12, r.top + r.height / 2],
+    [r.left + r.width / 2, r.top + r.height / 2],
+    [r.left + r.width * 0.88, r.top + r.height / 2],
+  ];
+  // Covered when most of the bar is under something else (a toast over one spot isn't a sheet).
+  const hidden = points.filter(([x, y]) => {
+    const hit = document.elementFromPoint(x, y);
+    return !hit || !el.contains(hit);
+  }).length;
+  return hidden >= 2;
 }

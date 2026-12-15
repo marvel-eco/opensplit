@@ -46,3 +46,8 @@ spec:
       exitCriteria:
         - "SplitEco is installable from TestFlight and the Play internal testing track"
       tasks: [MB-8]
+    - name: "MB8 — native chrome"
+      exitCriteria:
+        - "the iPhone app's main navigation is a system tab bar with Liquid Glass, following iOS's own glass and accessibility settings"
+        - "the bar steps aside while a sheet covers the bottom of the screen; app builds without it keep the web bar"
+      tasks: [MB-10]

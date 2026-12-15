@@ -86,7 +86,23 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
-import { canPickContact, haptic, onNativePushToken, onPushOpened, onSharedImage, pickContact, updateWidget, widgetLines } from "@/lib/native";
+import {
+  canPickContact,
+  haptic,
+  hasNativeTabBar,
+  hideNativeTabBar,
+  isCovered,
+  onNativePushToken,
+  onNativeTab,
+  onPushOpened,
+  onSharedImage,
+  pickContact,
+  setNativeTabBar,
+  showNativeTabBar,
+  updateWidget,
+  widgetLines,
+  type NativeTab,
+} from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
@@ -1327,6 +1343,81 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setSelectedGroupId(null);
     setSelectedFriendId(null);
   };
+
+  // MB-10, iPhone app: the main navigation is a native UITabBar (system
+  // Liquid Glass). The page's own bar stays laid out but invisible underneath,
+  // so we can tell when a sheet covers that edge and step the native bar aside.
+  const navTab: "friends" | "groups" | "activity" | "account" | null =
+    activeTab === "friends" || activeTab === "friend"
+      ? "friends"
+      : activeTab === "groups" || activeTab === "group" || activeTab === "dashboard"
+        ? "groups"
+        : activeTab === "activity"
+          ? "activity"
+          : activeTab === "account" || activeTab === "all" || activeTab === "recurring"
+            ? "account"
+            : null;
+  const [nativeTabs, setNativeTabs] = React.useState(false);
+  const webNavRef = React.useRef<HTMLElement | null>(null);
+  const nativeTabTap = React.useRef<(id: string) => void>(() => {});
+  nativeTabTap.current = (id) => {
+    if (id === "add") setAddExpenseOpen(true);
+    else if (id === "friends" || id === "groups" || id === "activity" || id === "account") goTab(id);
+  };
+  React.useEffect(() => {
+    if (!hasNativeTabBar()) return;
+    const tabs: NativeTab[] = [
+      { id: "friends", title: "Home", icon: "house", selectedIcon: "house.fill" },
+      { id: "groups", title: "Groups", icon: "person.2", selectedIcon: "person.2.fill" },
+      { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
+      { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
+    ];
+    // Add is a separate round button beside the bar, never a selected tab.
+    const add: NativeTab = { id: "add", title: "Add", icon: "plus", label: "Add expense" };
+    let live = true;
+    const stop = onNativeTab((id) => nativeTabTap.current(id));
+    void showNativeTabBar(tabs, navTab ?? undefined, add).then((h) => {
+      if (live && h !== null) setNativeTabs(true);
+    });
+    return () => {
+      live = false;
+      stop();
+      hideNativeTabBar();
+    };
+    // Once per mount: later tab changes go through setNativeTabBar below.
+  }, []);
+  React.useEffect(() => {
+    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab });
+  }, [nativeTabs, navTab]);
+  React.useEffect(() => {
+    const nav = webNavRef.current;
+    if (!nativeTabs || !nav) return;
+    let frame = 0;
+    let last: boolean | null = null;
+    const check = () => {
+      frame = 0;
+      const covered = isCovered(nav);
+      if (covered !== last) {
+        last = covered;
+        setNativeTabBar({ hidden: covered });
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+    window.addEventListener("resize", schedule);
+    // Sheets animate in and out: look again as they settle.
+    const settle = window.setInterval(schedule, 400);
+    schedule();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.clearInterval(settle);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [nativeTabs]);
   // Personal ↔ group: into a group splits equally with everyone there; back to
   // Personal only when nobody else is on the expense (it would change balances).
   const moveTargetsFor = (e: SplitExpense) => {
@@ -1908,7 +1999,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       <div
         ref={scrollerRef}
-        className="flex-1 overflow-y-auto overscroll-y-contain max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]"
+        className={cn(
+          "flex-1 overflow-y-auto overscroll-y-contain",
+          // MB-10: the native bar's floating Add button sits above the bar, so the list ends higher.
+          nativeTabs ? "max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]" : "max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]",
+        )}
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
         }}
@@ -3497,11 +3592,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       {/* The page fades out behind the bar, so rows don't show through the gaps around it. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden"
+        className={cn(nativeTabs && "hidden", "sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
       />
       <nav
+        ref={webNavRef}
         aria-label="Main"
-        className="fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-5 items-center rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] md:hidden"
+        aria-hidden={nativeTabs || undefined}
+        // MB-10: under the native bar it stays laid out but invisible (see isCovered).
+        style={nativeTabs ? { opacity: 0 } : undefined}
+        className="sw-glass fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-5 items-center rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] md:hidden"
       >
         {(
           [
@@ -3519,7 +3618,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 type="button"
                 aria-label="Add expense"
                 onClick={() => setAddExpenseOpen(true)}
-                className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white transition-transform active:scale-95"
+                className="sw-glass-add mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white transition-transform active:scale-95"
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                   <path d="M12 5v14M5 12h14" />
@@ -3540,7 +3639,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               onClick={() => goTab(id)}
               // Selected is the page's own ink, everything else is quiet: no tinted box, no second accent colour.
               className={cn(
-                "flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
+                "sw-glass-tab flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
                 active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
               )}
             >

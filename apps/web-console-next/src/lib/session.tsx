@@ -10,7 +10,7 @@ import {
   type ApiTarget,
 } from "./api";
 import { appConfig } from "./app-config";
-import { isNative, mirrorToken, restoreToken, updateWidget } from "./native";
+import { isNative, mirrorToken, platform, restoreToken, updateWidget } from "./native";
 
 // Keys are built per call, not at import: the storage prefix is runtime config
 // (saas-console-artifact CA1), installed by <AppConfigProvider> before any of
@@ -80,6 +80,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         /* ignore */
       }
     }
+  }, []);
+
+  // MB-10: mark the iOS app so CSS can give its bars and buttons the glass look.
+  React.useEffect(() => {
+    if (platform() === "ios") document.documentElement.dataset.shell = "ios";
   }, []);
 
   // MB-3: the phone app's web view storage can be cleared (iOS storage
