@@ -135,6 +135,8 @@ interface NativeDevicePlugin {
   /** MB-6: an image shared to the app, once; `data` is base64, null when none waits. */
   takeSharedImage(): Promise<{ data: string | null; mimeType?: string; name?: string }>;
   addListener(event: "sharedImage", cb: () => void): Promise<{ remove: () => Promise<void> }>;
+  /** MB-7: what the home-screen widget shows, and where it refreshes from. */
+  updateWidget(opts: WidgetSnapshot | { signedOut: true }): Promise<void>;
 }
 
 function nativeDevice(): NativeDevicePlugin | null {
@@ -294,4 +296,55 @@ export function onSharedImage(onFile: (file: File) => void): () => void {
     live = false;
     void handle?.remove().catch(() => undefined);
   };
+}
+
+// ── Balance widget (MB-7, design §7) ────────────────────────────────────────
+
+/** One line of the widget: "Overall, you are owed ₹50.00", in teal (owed) or coral (owe). */
+export interface WidgetLine {
+  text: string;
+  tone: "owed" | "owe" | "settled";
+}
+
+/** What the page hands the widget: the lines to show now, and where the widget refetches them. */
+export interface WidgetSnapshot {
+  apiBase: string;
+  orgId: string;
+  lines: WidgetLine[];
+}
+
+/**
+ * The widget's lines, worded like the app's "Overall" line: one sentence per
+ * direction, owed first, currencies joined with "and". `format` is
+ * splits-format's formatCents (passed in to keep this module dependency-free).
+ */
+export function widgetLines(
+  overall: Array<{ currency: string; amountCents: number }>,
+  format: (amountCents: number, currency: string) => string,
+): WidgetLine[] {
+  const nonzero = overall.filter((b) => b.amountCents !== 0);
+  if (nonzero.length === 0) return [{ text: "You are all settled up!", tone: "settled" }];
+  return (["owed", "owe"] as const)
+    .map((dir) => ({ dir, list: nonzero.filter((b) => (dir === "owed" ? b.amountCents > 0 : b.amountCents < 0)) }))
+    .filter((g) => g.list.length > 0)
+    .map(({ dir, list }) => {
+      const amounts = list.map((b) => format(Math.abs(b.amountCents), b.currency));
+      const joined = amounts.length === 1 ? amounts[0]! : `${amounts.slice(0, -1).join(", ")} and ${amounts[amounts.length - 1]}`;
+      return { text: `Overall, ${dir === "owed" ? "you are owed" : "you owe"} ${joined}`, tone: dir };
+    });
+}
+
+let lastWidget = "";
+
+/** Refresh the home-screen widget with the page's balances; no-op outside an app that has it. */
+export function updateWidget(snapshot: WidgetSnapshot | null): void {
+  const device = nativeDevice();
+  if (!device || typeof device.updateWidget !== "function") return;
+  const payload = snapshot ?? { signedOut: true as const };
+  const key = JSON.stringify(payload);
+  if (key === lastWidget) return; // the balances query refetches often; the widget only needs changes
+  lastWidget = key;
+  void device.updateWidget(payload).catch(() => {
+    lastWidget = "";
+  });
 }

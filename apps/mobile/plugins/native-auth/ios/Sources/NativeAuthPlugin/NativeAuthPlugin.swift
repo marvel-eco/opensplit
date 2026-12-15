@@ -23,6 +23,8 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
     private static let callbackScheme = "spliteco"
     private static let keychainService = "eco.marvel.spliteco.session"
     private static let keychainAccount = "token"
+    /// The App Group, used as a keychain access group (both targets' entitlements).
+    private static let sharedAccessGroup = "group.eco.marvel.spliteco"
     private var session: ASWebAuthenticationSession?
 
     @objc func signIn(_ call: CAPPluginCall) {
@@ -68,7 +70,13 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
             var add = base
             add[kSecValueData as String] = Data(token.utf8)
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = SecItemAdd(add as CFDictionary, nil)
+            // MB-7: in the App Group's keychain, so the balance widget can read it too.
+            add[kSecAttrAccessGroup as String] = Self.sharedAccessGroup
+            var status = SecItemAdd(add as CFDictionary, nil)
+            if status == errSecMissingEntitlement {
+                add.removeValue(forKey: kSecAttrAccessGroup as String)
+                status = SecItemAdd(add as CFDictionary, nil)
+            }
             if status != errSecSuccess {
                 call.reject("Keychain write failed (\(status))")
                 return

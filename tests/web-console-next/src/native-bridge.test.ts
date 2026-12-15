@@ -1,6 +1,7 @@
 /**
  * lib/native.ts — the one bridge to the phone app (epic mobile-apps, design §2).
  * MB-4: haptics, installed UPI apps, the contacts picker. MB-6: share-in.
+ * MB-7: the balance widget's lines and snapshot.
  * Every helper must keep today's web behaviour when the NativeDevice plugin is
  * missing, which includes app builds from before MB-4 loading the live site.
  */
@@ -11,6 +12,8 @@ import {
   onSharedImage,
   openUpiChooser,
   pickContact,
+  updateWidget,
+  widgetLines,
 } from "@/lib/native";
 
 type Calls = string[];
@@ -141,5 +144,50 @@ describe("iOS app", () => {
     apps![0]!.open();
     expect(calls).toEqual(["assign gpay://upi/pay?x"]);
     expect(openUpiChooser(LINK)).toBe(false);
+  });
+});
+
+describe("balance widget (MB-7)", () => {
+  const fmt = (cents: number, cur: string) => `${cur} ${(cents / 100).toFixed(2)}`;
+
+  it("words the lines like the app's Overall line", () => {
+    expect(widgetLines([], fmt)).toEqual([{ text: "You are all settled up!", tone: "settled" }]);
+    expect(widgetLines([{ currency: "INR", amountCents: 0 }], fmt)).toEqual([{ text: "You are all settled up!", tone: "settled" }]);
+    expect(
+      widgetLines(
+        [
+          { currency: "USD", amountCents: -1250 },
+          { currency: "INR", amountCents: 5000 },
+          { currency: "EUR", amountCents: 100 },
+          { currency: "GBP", amountCents: 200 },
+        ],
+        fmt,
+      ),
+    ).toEqual([
+      { text: "Overall, you are owed INR 50.00, EUR 1.00 and GBP 2.00", tone: "owed" },
+      { text: "Overall, you owe USD 12.50", tone: "owe" },
+    ]);
+  });
+
+  it("hands the widget a snapshot once per change, and signedOut on sign-out", async () => {
+    const calls: Calls = [];
+    const sent: unknown[] = [];
+    const device = { ...fakeDevice(calls), updateWidget: async (o: unknown) => void sent.push(o) };
+    setEnv("android", device, calls);
+    const snap = { apiBase: "https://api.example", orgId: "org_1", lines: [{ text: "Overall, you owe ₹5.00", tone: "owe" as const }] };
+    updateWidget(snap);
+    updateWidget({ ...snap });
+    updateWidget(null);
+    await tick();
+    expect(sent).toEqual([snap, { signedOut: true }]);
+  });
+
+  it("does nothing in a browser or an app without the widget", () => {
+    const calls: Calls = [];
+    setEnv(null, null, calls);
+    expect(() => updateWidget(null)).not.toThrow();
+    setEnv("ios", fakeDevice(calls), calls);
+    expect(() => updateWidget(null)).not.toThrow();
+    expect(calls).toEqual([]);
   });
 });

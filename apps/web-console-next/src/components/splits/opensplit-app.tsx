@@ -86,7 +86,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
-import { canPickContact, haptic, onSharedImage, pickContact } from "@/lib/native";
+import { canPickContact, haptic, onSharedImage, pickContact, updateWidget, widgetLines } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
@@ -1150,6 +1150,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const pullStart = React.useRef<number | null>(null);
 
   const balances = balancesQuery.data;
+  // MB-7: the phone app's home-screen widget shows the same "Overall" line.
+  React.useEffect(() => {
+    if (!balances || !orgId) return;
+    updateWidget({ apiBase: target.url, orgId, lines: widgetLines(balances.overallBalances, formatCents) });
+  }, [balances, orgId, target.url]);
   const allExpenses = expensesQuery.data ?? [];
   const groupEvents = eventsQuery.data ?? [];
   const eventsById = new Map(groupEvents.map((ev) => [ev.id, ev] as const));

@@ -10,7 +10,7 @@ import {
   type ApiTarget,
 } from "./api";
 import { appConfig } from "./app-config";
-import { isNative, mirrorToken, restoreToken } from "./native";
+import { isNative, mirrorToken, restoreToken, updateWidget } from "./native";
 
 // Keys are built per call, not at import: the storage prefix is runtime config
 // (saas-console-artifact CA1), installed by <AppConfigProvider> before any of
@@ -70,6 +70,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setTokenState(t);
     // MB-3: inside the phone app, keep a copy outside the web view's storage.
     mirrorToken(t);
+    // MB-7: signed out, the widget says "Sign in to SplitEco".
+    if (!t) updateWidget(null);
     if (typeof window !== "undefined") {
       try {
         if (t) window.localStorage.setItem(tokenKey(), t);
