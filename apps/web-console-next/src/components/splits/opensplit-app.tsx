@@ -1229,6 +1229,91 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     });
   }, [expenses]);
 
+  const goTab = (t: TabId) => {
+    setFeedFilter(NO_FEED_FILTER);
+    setActiveTab(t);
+    setSelectedGroupId(null);
+    setSelectedFriendId(null);
+  };
+
+  // Hooks, so above the early return below: React needs the same hooks on
+  // every render, and the launch screen renders first.
+  const appReady = !orgLoading && !!org;
+  // MB-10, iPhone app: the main navigation is a native UITabBar (system
+  // Liquid Glass). The page's own bar stays laid out but invisible underneath,
+  // so we can tell when a sheet covers that edge and step the native bar aside.
+  const navTab: "friends" | "groups" | "activity" | "account" | null =
+    activeTab === "friends" || activeTab === "friend"
+      ? "friends"
+      : activeTab === "groups" || activeTab === "group" || activeTab === "dashboard"
+        ? "groups"
+        : activeTab === "activity"
+          ? "activity"
+          : activeTab === "account" || activeTab === "all" || activeTab === "recurring"
+            ? "account"
+            : null;
+  const [nativeTabs, setNativeTabs] = React.useState(false);
+  const webNavRef = React.useRef<HTMLElement | null>(null);
+  const nativeTabTap = React.useRef<(id: string) => void>(() => {});
+  nativeTabTap.current = (id) => {
+    if (id === "add") setAddExpenseOpen(true);
+    else if (id === "friends" || id === "groups" || id === "activity" || id === "account") goTab(id);
+  };
+  React.useEffect(() => {
+    if (!appReady || !hasNativeTabBar()) return;
+    const tabs: NativeTab[] = [
+      { id: "friends", title: "Home", icon: "house", selectedIcon: "house.fill" },
+      { id: "groups", title: "Groups", icon: "person.2", selectedIcon: "person.2.fill" },
+      { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
+      { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
+    ];
+    // Add is a separate round button beside the bar, never a selected tab.
+    const add: NativeTab = { id: "add", title: "Add", icon: "plus", label: "Add expense" };
+    let live = true;
+    const stop = onNativeTab((id) => nativeTabTap.current(id));
+    void showNativeTabBar(tabs, navTab ?? undefined, add).then((h) => {
+      if (live && h !== null) setNativeTabs(true);
+    });
+    return () => {
+      live = false;
+      stop();
+      hideNativeTabBar();
+    };
+    // Once the page is up: later tab changes go through setNativeTabBar below.
+  }, [appReady]);
+  React.useEffect(() => {
+    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab });
+  }, [nativeTabs, navTab]);
+  React.useEffect(() => {
+    const nav = webNavRef.current;
+    if (!appReady || !nativeTabs || !nav) return;
+    let frame = 0;
+    let last: boolean | null = null;
+    const check = () => {
+      frame = 0;
+      const covered = isCovered(nav);
+      if (covered !== last) {
+        last = covered;
+        setNativeTabBar({ hidden: covered });
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+    window.addEventListener("resize", schedule);
+    // Sheets animate in and out: look again as they settle.
+    const settle = window.setInterval(schedule, 400);
+    schedule();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.clearInterval(settle);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [appReady, nativeTabs]);
+
   // Below every hook: a cold open (a shared group link, a notification) renders
   // this first and the page after, and both must call the same hooks.
   if (orgLoading || !org) return <LaunchScreen />;
@@ -1341,87 +1426,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     });
   };
 
-  const goTab = (t: TabId) => {
-    setFeedFilter(NO_FEED_FILTER);
-    setActiveTab(t);
-    setSelectedGroupId(null);
-    setSelectedFriendId(null);
-  };
 
-  // MB-10, iPhone app: the main navigation is a native UITabBar (system
-  // Liquid Glass). The page's own bar stays laid out but invisible underneath,
-  // so we can tell when a sheet covers that edge and step the native bar aside.
-  const navTab: "friends" | "groups" | "activity" | "account" | null =
-    activeTab === "friends" || activeTab === "friend"
-      ? "friends"
-      : activeTab === "groups" || activeTab === "group" || activeTab === "dashboard"
-        ? "groups"
-        : activeTab === "activity"
-          ? "activity"
-          : activeTab === "account" || activeTab === "all" || activeTab === "recurring"
-            ? "account"
-            : null;
-  const [nativeTabs, setNativeTabs] = React.useState(false);
-  const webNavRef = React.useRef<HTMLElement | null>(null);
-  const nativeTabTap = React.useRef<(id: string) => void>(() => {});
-  nativeTabTap.current = (id) => {
-    if (id === "add") setAddExpenseOpen(true);
-    else if (id === "friends" || id === "groups" || id === "activity" || id === "account") goTab(id);
-  };
-  React.useEffect(() => {
-    if (!hasNativeTabBar()) return;
-    const tabs: NativeTab[] = [
-      { id: "friends", title: "Home", icon: "house", selectedIcon: "house.fill" },
-      { id: "groups", title: "Groups", icon: "person.2", selectedIcon: "person.2.fill" },
-      { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
-      { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
-    ];
-    // Add is a separate round button beside the bar, never a selected tab.
-    const add: NativeTab = { id: "add", title: "Add", icon: "plus", label: "Add expense" };
-    let live = true;
-    const stop = onNativeTab((id) => nativeTabTap.current(id));
-    void showNativeTabBar(tabs, navTab ?? undefined, add).then((h) => {
-      if (live && h !== null) setNativeTabs(true);
-    });
-    return () => {
-      live = false;
-      stop();
-      hideNativeTabBar();
-    };
-    // Once per mount: later tab changes go through setNativeTabBar below.
-  }, []);
-  React.useEffect(() => {
-    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab });
-  }, [nativeTabs, navTab]);
-  React.useEffect(() => {
-    const nav = webNavRef.current;
-    if (!nativeTabs || !nav) return;
-    let frame = 0;
-    let last: boolean | null = null;
-    const check = () => {
-      frame = 0;
-      const covered = isCovered(nav);
-      if (covered !== last) {
-        last = covered;
-        setNativeTabBar({ hidden: covered });
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(check);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
-    window.addEventListener("resize", schedule);
-    // Sheets animate in and out: look again as they settle.
-    const settle = window.setInterval(schedule, 400);
-    schedule();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", schedule);
-      window.clearInterval(settle);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [nativeTabs]);
   // Personal ↔ group: into a group splits equally with everyone there; back to
   // Personal only when nobody else is on the expense (it would change balances).
   const moveTargetsFor = (e: SplitExpense) => {
