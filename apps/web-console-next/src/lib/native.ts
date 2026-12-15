@@ -268,6 +268,30 @@ async function takeSharedImage(device: NativeDevicePlugin): Promise<File | null>
   }
 }
 
+type ListenerHandle = { remove: () => unknown };
+
+/**
+ * A plugin's addListener, whatever it returns. Through `window.Capacitor.Plugins`
+ * Android hands back a Promise of the handle but iOS hands back the handle
+ * itself, so never call `.then` on it directly. Never throws: a listener that
+ * can't be added must not take the page down.
+ */
+function listen(add: () => unknown): Promise<ListenerHandle | null> {
+  try {
+    return Promise.resolve(add() as ListenerHandle | Promise<ListenerHandle>).catch(() => null);
+  } catch {
+    return Promise.resolve(null);
+  }
+}
+
+function removeListener(h: ListenerHandle): void {
+  try {
+    void Promise.resolve(h.remove()).catch(() => undefined);
+  } catch {
+    /* already gone */
+  }
+}
+
 /**
  * Calls `onFile` with each image shared to SplitEco from another app: one
  * waiting at launch, and any shared while the app is open. The browser's share
@@ -284,17 +308,15 @@ export function onSharedImage(onFile: (file: File) => void): () => void {
     });
   };
   take();
-  let handle: { remove: () => Promise<void> } | null = null;
-  void device
-    .addListener("sharedImage", take)
-    .then((h) => {
-      if (live) handle = h;
-      else void h.remove();
-    })
-    .catch(() => undefined);
+  let handle: ListenerHandle | null = null;
+  void listen(() => device.addListener("sharedImage", take)).then((h) => {
+    if (!h) return;
+    if (live) handle = h;
+    else removeListener(h);
+  });
   return () => {
     live = false;
-    void handle?.remove().catch(() => undefined);
+    if (handle) removeListener(handle);
   };
 }
 

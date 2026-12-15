@@ -191,3 +191,32 @@ describe("balance widget (MB-7)", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("iOS plugin listeners (hotfix)", () => {
+  it("works when addListener hands back the handle itself, as Capacitor iOS does", async () => {
+    const calls: Calls = [];
+    const removed: string[] = [];
+    const device = {
+      ...fakeDevice(calls, [{ data: null }]),
+      // Capacitor iOS: a plain handle, not a Promise.
+      addListener: (_e: string, _cb: () => void) => ({ remove: () => void removed.push("removed") }),
+    };
+    setEnv("ios", device, calls);
+    let stop: () => void = () => undefined;
+    expect(() => {
+      stop = onSharedImage(() => undefined);
+    }).not.toThrow();
+    await tick();
+    stop();
+    await tick();
+    expect(removed).toEqual(["removed"]);
+  });
+
+  it("survives an addListener that throws", async () => {
+    const calls: Calls = [];
+    const device = { ...fakeDevice(calls), addListener: () => { throw new Error("no listeners here"); } };
+    setEnv("ios", device, calls);
+    expect(() => onSharedImage(() => undefined)()).not.toThrow();
+    await tick();
+  });
+});
