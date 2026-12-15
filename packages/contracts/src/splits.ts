@@ -827,10 +827,30 @@ export interface SplitPhoneNumber {
   verifiedAt: string;
 }
 
+/** How a number can be verified: a Firebase SMS (MB-14) or a WhatsApp code (MB-11). */
+export type SplitPhoneMethod = "sms" | "whatsapp";
+
+/** What the page needs to start Firebase phone sign-in; all of it is public. */
+export interface SplitFirebaseWebConfig {
+  projectId: string;
+  apiKey: string;
+  authDomain: string;
+  appId?: string;
+}
+
 export interface GetSplitPhoneResponse {
   phone: SplitPhoneNumber | null;
-  /** False while the server has no WhatsApp gateway: numbers can't be verified yet. */
+  /** False while the server can verify numbers neither way. */
   available: boolean;
+  /** The ways this server can verify a number, preferred first: SMS, then WhatsApp. */
+  methods: SplitPhoneMethod[];
+  /** Present when "sms" is in `methods`. */
+  firebase: SplitFirebaseWebConfig | null;
+}
+
+export interface VerifySplitPhoneSmsRequest {
+  /** The Firebase ID token from a phone sign-in; its phone_number becomes yours. */
+  idToken: string;
 }
 
 export interface StartSplitPhoneVerificationRequest {

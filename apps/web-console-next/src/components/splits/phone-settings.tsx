@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import type { OpenSplit } from "@saas/sdk";
-import type { GetSplitPhoneResponse, SplitPhoneNumber } from "@saas/contracts/splits";
+import type { GetSplitPhoneResponse, SplitPhoneMethod, SplitPhoneNumber } from "@saas/contracts/splits";
 import { maskPhone, normalizePhone } from "@saas/contracts/splits";
 import { SwitchKnob } from "./kit";
+import { sendSmsCode, SmsError, type SmsCode } from "@/lib/firebase-sms";
+
+const SMS_RESEND_S = 30;
 
 function errText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -17,8 +20,10 @@ function pretty(e164: string): string {
 
 /**
  * Account → Phone number (epic mobile-apps, MB-11): add your number, prove
- * it with a 6-digit code sent on WhatsApp, and choose whether friends can
- * find you by it from their phone's contacts.
+ * it with a 6-digit code, and choose whether friends can find you by it from
+ * their phone's contacts. The code goes by Firebase SMS when the server has
+ * Firebase configured (MB-14), else on WhatsApp; if the SMS can't be sent,
+ * WhatsApp is tried instead.
  */
 export function PhoneSettings({
   client,
@@ -38,6 +43,11 @@ export function PhoneSettings({
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState("");
   const [sentTo, setSentTo] = React.useState<string | null>(null);
+  /** How the pending code was sent. */
+  const [via, setVia] = React.useState<SplitPhoneMethod>("whatsapp");
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const smsRef = React.useRef<SmsCode | null>(null);
+  const numberRef = React.useRef<string>("");
   const [code, setCode] = React.useState("");
   const [resendAt, setResendAt] = React.useState(0);
   const [now, setNow] = React.useState(() => Date.now());
@@ -50,9 +60,10 @@ export function PhoneSettings({
     client.splits
       .getPhone(orgId)
       .then((r) => live && setState(r))
-      .catch(() => live && setState({ phone: null, available: false }));
+      .catch(() => live && setState({ phone: null, available: false, methods: [], firebase: null }));
     return () => {
       live = false;
+      smsRef.current?.cancel();
     };
   }, [client, orgId]);
 
@@ -63,21 +74,55 @@ export function PhoneSettings({
   }, [sentTo]);
 
   const setPhone = (phone: SplitPhoneNumber | null) => {
-    setState((s) => ({ available: s?.available ?? true, phone }));
+    setState((s) => (s ? { ...s, phone } : { available: true, methods: [], firebase: null, phone }));
     onChange?.(phone);
   };
 
-  const send = async (number = draft) => {
+  const methods = state?.methods ?? [];
+  const canWhatsApp = methods.includes("whatsapp");
+  const preferred: SplitPhoneMethod | null = methods[0] ?? null;
+
+  const waiting = (to: string, method: SplitPhoneMethod, resendS: number) => {
+    setVia(method);
+    setSentTo(to);
+    setResendAt(Date.now() + resendS * 1000);
+    setCode("");
+    window.setTimeout(() => codeRef.current?.focus(), 50);
+  };
+
+  const sendWhatsApp = async (e164: string) => {
+    smsRef.current?.cancel();
+    smsRef.current = null;
+    const r = await client.splits.startPhoneVerification(orgId, { phone: e164 });
+    waiting(r.sentTo, "whatsapp", r.resendInSeconds);
+  };
+
+  const send = async (number = numberRef.current || draft, method: SplitPhoneMethod | null = preferred) => {
     const e164 = normalizePhone(number);
     if (!e164) return setError("Enter a mobile number, like 98765 43210 or +44 7700 900123.");
+    if (!method) return;
+    numberRef.current = e164;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      const r = await client.splits.startPhoneVerification(orgId, { phone: e164 });
-      setSentTo(r.sentTo);
-      setResendAt(Date.now() + r.resendInSeconds * 1000);
-      setCode("");
-      window.setTimeout(() => codeRef.current?.focus(), 50);
+      if (method === "sms" && state?.firebase) {
+        try {
+          smsRef.current?.cancel();
+          smsRef.current = await sendSmsCode(state.firebase, e164);
+          waiting(maskPhone(e164), "sms", SMS_RESEND_S);
+        } catch (err) {
+          // The SMS couldn't go out (Firebase, quota, network): WhatsApp is the backup.
+          if (err instanceof SmsError && err.serviceFault && canWhatsApp) {
+            await sendWhatsApp(e164);
+            setNotice("Couldn't send an SMS, so we sent the code on WhatsApp instead.");
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        await sendWhatsApp(e164);
+      }
     } catch (err) {
       setError(errText(err, "Couldn't send the code"));
     } finally {
@@ -90,7 +135,13 @@ export function PhoneSettings({
     setBusy(true);
     setError(null);
     try {
-      const r = await client.splits.verifyPhone(orgId, { code: value });
+      const r =
+        via === "sms" && smsRef.current
+          ? await client.splits.verifyPhoneSms(orgId, { idToken: await smsRef.current.confirm(value) })
+          : await client.splits.verifyPhone(orgId, { code: value });
+      smsRef.current = null;
+      numberRef.current = "";
+      setNotice(null);
       setPhone(r.phone);
       setSentTo(null);
       setEditing(false);
@@ -113,8 +164,9 @@ export function PhoneSettings({
     return (
       <div className="flex flex-col gap-4">
         <p className="text-[17px] text-[var(--sw-fg-2)]">
-          We sent a 6-digit code on WhatsApp to <span className="font-semibold text-[var(--sw-fg)]">{sentTo}</span>.
+          We sent a 6-digit code {via === "sms" ? "by SMS" : "on WhatsApp"} to <span className="font-semibold text-[var(--sw-fg)]">{sentTo}</span>.
         </p>
+        {notice && <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-[15px] text-[var(--sw-note-fg)]">{notice}</p>}
         <input
           ref={codeRef}
           value={code}
@@ -125,7 +177,7 @@ export function PhoneSettings({
           }}
           inputMode="numeric"
           autoComplete="one-time-code"
-          aria-label="Code from WhatsApp"
+          aria-label={via === "sms" ? "Code from the SMS" : "Code from WhatsApp"}
           placeholder="••••••"
           className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-center text-[32px] tracking-[0.5em] focus:border-[var(--sw-teal)]"
         />
@@ -139,13 +191,27 @@ export function PhoneSettings({
           {busy ? "Checking…" : "Verify"}
         </button>
         <div className="flex items-center justify-between text-[15px]">
-          <button type="button" onClick={() => setSentTo(null)} className="text-[var(--sw-link)]">
+          <button
+            type="button"
+            onClick={() => {
+              smsRef.current?.cancel();
+              smsRef.current = null;
+              setNotice(null);
+              setSentTo(null);
+            }}
+            className="text-[var(--sw-link)]"
+          >
             Change number
           </button>
-          <button type="button" disabled={wait > 0 || busy} onClick={() => void send()} className="text-[var(--sw-link)] disabled:text-[var(--sw-muted)]">
+          <button type="button" disabled={wait > 0 || busy} onClick={() => void send(numberRef.current, via)} className="text-[var(--sw-link)] disabled:text-[var(--sw-muted)]">
             {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
           </button>
         </div>
+        {via === "sms" && canWhatsApp && (
+          <button type="button" disabled={busy} onClick={() => void send(numberRef.current, "whatsapp")} className="text-[15px] text-[var(--sw-link)]">
+            No SMS? Send the code on WhatsApp
+          </button>
+        )}
       </div>
     );
   }
@@ -215,7 +281,8 @@ export function PhoneSettings({
       }}
     >
       <p className="text-[17px] text-[var(--sw-fg-2)]">
-        Add your number so friends who have it saved can find you on SplitEco. We&apos;ll send a code on WhatsApp to check it&apos;s yours.
+        Add your number so friends who have it saved can find you on SplitEco. We&apos;ll send a code {preferred === "sms" ? "by SMS" : "on WhatsApp"} to check
+        it&apos;s yours.
       </p>
       {!state.available && (
         <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-[15px] text-[var(--sw-note-fg)]">
@@ -226,7 +293,10 @@ export function PhoneSettings({
         <span className="text-[15px] text-[var(--sw-muted)]">Mobile number</span>
         <input
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            numberRef.current = "";
+          }}
           inputMode="tel"
           autoComplete="tel"
           placeholder="98765 43210"
@@ -238,9 +308,11 @@ export function PhoneSettings({
       <button
         type="submit"
         disabled={busy || !state.available || !normalizePhone(draft)}
-        className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#25d366] text-[17px] font-bold text-white disabled:opacity-50"
+        className={`flex h-12 items-center justify-center gap-2 rounded-full text-[17px] font-bold text-white disabled:opacity-50 ${
+          preferred === "sms" ? "bg-[var(--sw-teal)]" : "bg-[#25d366]"
+        }`}
       >
-        {busy ? "Sending…" : "Send code on WhatsApp"}
+        {busy ? "Sending…" : preferred === "sms" ? "Send code by SMS" : "Send code on WhatsApp"}
       </button>
       {phone && (
         <button type="button" onClick={() => setEditing(false)} className="text-[17px] text-[var(--sw-link)]">

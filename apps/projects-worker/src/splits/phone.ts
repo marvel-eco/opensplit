@@ -1,6 +1,6 @@
 /**
  * Your phone number on SplitEco (epic mobile-apps, MB-11): added and verified
- * with a code sent over WhatsApp, so friends can find you from their phone's
+ * by a Firebase SMS (MB-14) or, when that's off, a code sent over WhatsApp, so friends can find you from their phone's
  * contacts. Per person, not per org. The number is only ever shown to you;
  * contact matching (MB-12) compares SHA-256 hashes of E.164 numbers, and only
  * finds people whose `findable` switch is on.
@@ -11,11 +11,15 @@ import {
   normalizePhone,
   type GetSplitPhoneResponse,
   type SplitContactMatch,
+  type SplitPhoneMethod,
   type SplitPhoneNumber,
   type StartSplitPhoneVerificationResponse,
 } from "@saas/contracts/splits";
 import { errorResponse, successResponse, validationError } from "../http.js";
 import { whatsappGateway, type WhatsAppEnv } from "./whatsapp.js";
+import { firebaseSmsConfig, verifiedPhoneFromIdToken, type FirebasePhoneEnv, type KeyFetcher } from "./firebase-phone.js";
+
+export type PhoneEnv = WhatsAppEnv & FirebasePhoneEnv;
 
 const CODE_TTL_S = 10 * 60;
 const RESEND_AFTER_S = 30;
@@ -67,13 +71,67 @@ function mapPhone(r: PhoneRow): SplitPhoneNumber {
   return { e164: r.e164, findable: r.findable === 1, verifiedAt: r.verified_at };
 }
 
-export async function getPhone(db: D1Database, env: WhatsAppEnv, actor: ActorContext, requestId: string): Promise<Response> {
+export async function getPhone(db: D1Database, env: PhoneEnv, actor: ActorContext, requestId: string): Promise<Response> {
   const row = await db
     .prepare(`SELECT e164, findable, verified_at FROM split_phone_numbers WHERE user_id = ?`)
     .bind(actor.subjectId)
     .first<PhoneRow>();
-  const out: GetSplitPhoneResponse = { phone: row ? mapPhone(row) : null, available: whatsappGateway(env) !== null };
+  const firebase = firebaseSmsConfig(env);
+  const methods: SplitPhoneMethod[] = [];
+  if (firebase) methods.push("sms");
+  if (whatsappGateway(env)) methods.push("whatsapp");
+  const out: GetSplitPhoneResponse = { phone: row ? mapPhone(row) : null, available: methods.length > 0, methods, firebase };
   return successResponse(out, requestId);
+}
+
+/** Make a proved number yours (moved from any other account) and return it. */
+async function claimNumber(db: D1Database, userId: string, e164: string): Promise<SplitPhoneNumber | null> {
+  const now = new Date().toISOString();
+  const hash = await phoneHash(e164);
+  await db.batch([
+    // Whoever proves the number now owns it.
+    db.prepare(`DELETE FROM split_phone_numbers WHERE e164 = ? AND user_id != ?`).bind(e164, userId),
+    db
+      .prepare(
+        `INSERT INTO split_phone_numbers (user_id, e164, phone_hash, findable, verified_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET e164 = excluded.e164, phone_hash = excluded.phone_hash,
+           verified_at = excluded.verified_at, updated_at = excluded.updated_at`,
+      )
+      .bind(userId, e164, hash, now, now),
+    db.prepare(`DELETE FROM split_phone_codes WHERE user_id = ?`).bind(userId),
+  ]);
+  const row = await db
+    .prepare(`SELECT e164, findable, verified_at FROM split_phone_numbers WHERE user_id = ?`)
+    .bind(userId)
+    .first<PhoneRow>();
+  return row ? mapPhone(row) : null;
+}
+
+/** MB-14: take the number a Firebase phone sign-in proved. */
+export async function verifyPhoneSms(
+  request: Request,
+  db: D1Database,
+  env: PhoneEnv,
+  actor: ActorContext,
+  requestId: string,
+  fetchKeys?: KeyFetcher,
+): Promise<Response> {
+  if (!isPerson(actor)) return errorResponse("forbidden", "Only a person can do this", 403, requestId);
+  const firebase = firebaseSmsConfig(env);
+  if (!firebase) return errorResponse("sms_unavailable", "SMS verification isn't switched on for this server", 503, requestId);
+  const input = await body<{ idToken?: unknown }>(request);
+  const token = typeof input?.idToken === "string" ? input.idToken.trim() : "";
+  if (!token || token.length > 4096) return validationError(requestId, { idToken: ["Send the Firebase ID token"] });
+  let proved: string | null;
+  try {
+    proved = await verifiedPhoneFromIdToken(token, firebase.projectId, { fetchKeys });
+  } catch (err) {
+    console.warn("splits: firebase keys unavailable", err);
+    return errorResponse("sms_unavailable", "Couldn't check the SMS sign-in right now. Try again.", 503, requestId);
+  }
+  const e164 = proved ? normalizePhone(proved) : null;
+  if (!e164) return errorResponse("sms_token_invalid", "That SMS sign-in couldn't be checked. Ask for a new code.", 401, requestId);
+  return successResponse({ phone: await claimNumber(db, actor.subjectId, e164) }, requestId);
 }
 
 /** Send a 6-digit code over WhatsApp to the number being added. */
@@ -159,25 +217,7 @@ export async function verifyPhone(request: Request, db: D1Database, actor: Actor
     await db.prepare(`UPDATE split_phone_codes SET attempts = attempts + 1 WHERE user_id = ?`).bind(actor.subjectId).run();
     return errorResponse("code_mismatch", "That code isn't right. Check the WhatsApp message and try again.", 422, requestId);
   }
-  const now = new Date().toISOString();
-  const hash = await phoneHash(pending.e164);
-  await db.batch([
-    // Whoever proves the number now owns it.
-    db.prepare(`DELETE FROM split_phone_numbers WHERE e164 = ? AND user_id != ?`).bind(pending.e164, actor.subjectId),
-    db
-      .prepare(
-        `INSERT INTO split_phone_numbers (user_id, e164, phone_hash, findable, verified_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET e164 = excluded.e164, phone_hash = excluded.phone_hash,
-           verified_at = excluded.verified_at, updated_at = excluded.updated_at`,
-      )
-      .bind(actor.subjectId, pending.e164, hash, now, now),
-    db.prepare(`DELETE FROM split_phone_codes WHERE user_id = ?`).bind(actor.subjectId),
-  ]);
-  const row = await db
-    .prepare(`SELECT e164, findable, verified_at FROM split_phone_numbers WHERE user_id = ?`)
-    .bind(actor.subjectId)
-    .first<PhoneRow>();
-  return successResponse({ phone: row ? mapPhone(row) : null }, requestId);
+  return successResponse({ phone: await claimNumber(db, actor.subjectId, pending.e164) }, requestId);
 }
 
 export async function updatePhone(request: Request, db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {

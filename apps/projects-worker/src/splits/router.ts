@@ -69,7 +69,7 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
-import { deletePhone, getPhone, matchContacts, startPhoneVerification, updatePhone, verifyPhone } from "./phone.js";
+import { deletePhone, getPhone, matchContacts, startPhoneVerification, updatePhone, verifyPhone, verifyPhoneSms } from "./phone.js";
 import {
   deleteAllBillImages,
   deleteBill,
@@ -1089,6 +1089,11 @@ async function routeSplits(
   // MB-12: which of your phone's contacts are on SplitEco (hashed numbers only).
   if (subPath === "/contacts/match") {
     if (request.method === "POST") return matchContacts(request, db, actor, requestId, (ids) => accountProfiles(db, ids), pickColor);
+    return methodNotAllowed(requestId);
+  }
+  // MB-14: a Firebase SMS sign-in proves the number.
+  if (subPath === "/phone/verify-sms") {
+    if (request.method === "POST") return verifyPhoneSms(request, db, env, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/phone/verify") {
