@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MB-7: the web app colours for owed and owe (sw-pos, sw-neg in sw-ui.tsx), light theme. -->
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_fg">#1C1C1E</color>
+    <color name="widget_muted">#6B7280</color>
+    <color name="widget_owed">#1A7F63</color>
+    <color name="widget_owe">#C4441A</color>
+    <color name="widget_brand">#1F8A6D</color>
+</resources>

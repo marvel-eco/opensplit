@@ -3,6 +3,7 @@ import Contacts
 import ContactsUI
 import Foundation
 import UIKit
+import WidgetKit
 
 /// SplitEco's device features (epic mobile-apps, MB-4, design §2).
 ///
@@ -25,7 +26,8 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "canOpen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickContact", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "takeSharedImage", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takeSharedImage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise)
     ]
 
     /// Shared with the Share Extension (both targets' entitlements).
@@ -47,6 +49,21 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
         guard let folder = Self.shareFolder(),
               FileManager.default.fileExists(atPath: folder.appendingPathComponent("image").path) else { return }
         notifyListeners("sharedImage", data: [:], retainUntilConsumed: true)
+    }
+
+    /// MB-7: keep what the balance widget shows (`{ apiBase, orgId, lines }` or
+    /// `{ signedOut }`) in the App Group, and ask WidgetKit to redraw. The widget
+    /// refetches from `apiBase` itself every 30 minutes with the session copy
+    /// NativeAuth keeps in the App Group keychain.
+    @objc func updateWidget(_ call: CAPPluginCall) {
+        guard let defaults = UserDefaults(suiteName: Self.appGroup),
+              let data = try? JSONSerialization.data(withJSONObject: call.options ?? [:]) else {
+            call.reject("The widget's storage is not available")
+            return
+        }
+        defaults.set(data, forKey: "widgetSnapshot")
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
     }
 
     @objc func takeSharedImage(_ call: CAPPluginCall) {

@@ -7,6 +7,11 @@ spec:
     - apps/projects-worker/src/splits/**
     - tests/projects-worker/**
     - tasks/MB-7.TaskContract.yaml
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/lib/session.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
   doneWhen:
     - iOS and Android widgets show Overall, you owe/are owed X in teal or coral
     - the widget updates within a minute of a balance-changing save and every 30 minutes otherwise

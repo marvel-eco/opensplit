@@ -116,6 +116,28 @@ public class NativeDevicePlugin extends Plugin {
         return last == null ? null : last.substring(Math.max(last.lastIndexOf('/'), last.lastIndexOf(':')) + 1);
     }
 
+    /** Shared with the app's BalanceWidgetProvider (MB-7). */
+    public static final String WIDGET_PREFS = "spliteco_widget";
+    public static final String WIDGET_REFRESH = "eco.marvel.spliteco.WIDGET_REFRESH";
+
+    /**
+     * MB-7: keep what the widget shows ({ apiBase, orgId, lines } or { signedOut })
+     * and ask the app's widget to redraw. The widget refetches from apiBase itself
+     * every 30 minutes with the session NativeAuth keeps.
+     */
+    @PluginMethod
+    public void updateWidget(PluginCall call) {
+        getContext()
+            .getSharedPreferences(WIDGET_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("snapshot", call.getData().toString())
+            .apply();
+        Intent refresh = new Intent(WIDGET_REFRESH);
+        refresh.setPackage(getContext().getPackageName());
+        getContext().sendBroadcast(refresh);
+        call.resolve();
+    }
+
     @PluginMethod
     public void takeSharedImage(PluginCall call) {
         JSObject share = pendingShare;

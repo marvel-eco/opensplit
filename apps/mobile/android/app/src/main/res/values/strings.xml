@@ -4,4 +4,5 @@
     <string name="title_activity_main">SplitEco</string>
     <string name="package_name">eco.marvel.spliteco</string>
     <string name="custom_url_scheme">eco.marvel.spliteco</string>
+    <string name="widget_description">Your overall SplitEco balance</string>
 </resources>
