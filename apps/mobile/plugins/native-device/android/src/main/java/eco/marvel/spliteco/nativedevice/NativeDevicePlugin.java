@@ -9,6 +9,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.ContactsContract;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import androidx.activity.result.ActivityResult;
@@ -19,6 +22,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -36,9 +41,93 @@ import java.util.Set;
  * pickContact: the system contacts picker for phone numbers. It grants read
  * access to the one row the person picks, so no READ_CONTACTS permission is
  * asked for. Resolves { name, phone }; backing out rejects with "cancelled".
+ *
+ * takeSharedImage (MB-6, design §6): an image shared to SplitEco from another
+ * app arrives as an ACTION_SEND intent, at launch or while running. The plugin
+ * keeps it until the page takes it, and fires "sharedImage" so a page that is
+ * already open knows to ask.
  */
 @CapacitorPlugin(name = "NativeDevice")
 public class NativeDevicePlugin extends Plugin {
+
+    /** Larger shares are ignored: the scanner shrinks photos to a few hundred KB anyway. */
+    private static final int MAX_SHARE_BYTES = 20 * 1024 * 1024;
+
+    private static final String TAG = "NativeDevice";
+
+    private JSObject pendingShare;
+
+    @Override
+    public void load() {
+        super.load();
+        Intent launch = getActivity().getIntent();
+        if (keepShare(launch)) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (keepShare(intent)) notifyListeners("sharedImage", new JSObject(), true);
+    }
+
+    /** Read a shared image into pendingShare; true when the intent was one. */
+    private boolean keepShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return false;
+        String type = intent.getType();
+        if (type == null || !type.startsWith("image/")) return false;
+        Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (uri == null) {
+            Log.w(TAG, "Shared image had no EXTRA_STREAM");
+            return false;
+        }
+        try (InputStream in = getContext().getContentResolver().openInputStream(uri)) {
+            if (in == null) return false;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > MAX_SHARE_BYTES) {
+                    Log.w(TAG, "Shared image is over 20 MB; ignored");
+                    return false;
+                }
+            }
+            String name = displayName(uri);
+            JSObject share = new JSObject();
+            share.put("data", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP));
+            share.put("mimeType", type);
+            share.put("name", name == null || name.isEmpty() ? "shared" : name);
+            pendingShare = share;
+            return true;
+        } catch (Exception ex) {
+            Log.w(TAG, "Could not read the shared image", ex);
+            return false;
+        }
+    }
+
+    /** The file's own name from its provider; else the URI's last part ("primary:Download/x.jpg" → "x.jpg"). */
+    private String displayName(Uri uri) {
+        try (Cursor c = getContext().getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (Exception ignored) {
+            // fall back to the URI
+        }
+        String last = uri.getLastPathSegment();
+        return last == null ? null : last.substring(Math.max(last.lastIndexOf('/'), last.lastIndexOf(':')) + 1);
+    }
+
+    @PluginMethod
+    public void takeSharedImage(PluginCall call) {
+        JSObject share = pendingShare;
+        pendingShare = null;
+        if (share == null) {
+            JSObject none = new JSObject();
+            none.put("data", JSObject.NULL);
+            call.resolve(none);
+        } else {
+            call.resolve(share);
+        }
+    }
 
     @PluginMethod
     public void haptic(PluginCall call) {

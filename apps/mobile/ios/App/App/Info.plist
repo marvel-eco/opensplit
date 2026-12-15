@@ -49,6 +49,18 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<!-- MB-6: the Share Extension opens spliteco://share to show the scanner. -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>eco.marvel.spliteco</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>spliteco</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<!-- MB-4: the UPI sheet lists only the payment apps installed (canOpenURL). -->

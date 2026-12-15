@@ -86,7 +86,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
-import { canPickContact, haptic, pickContact } from "@/lib/native";
+import { canPickContact, haptic, onSharedImage, pickContact } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
@@ -371,6 +371,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       }
     })();
   }, []);
+  // The phone app: a photo shared from Photos or WhatsApp (MB-6) opens the same scanner.
+  React.useEffect(
+    () =>
+      onSharedImage((file) => {
+        setSharedFile(file);
+        setAddExpenseOpen(true);
+      }),
+    [],
+  );
   const billsQuery = useApiQuery(
     ["splitBills", orgId] as const,
     () => wrap(async () => (await client.splits.listBills(orgId, { status: "all" })).bills),

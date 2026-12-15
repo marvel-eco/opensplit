@@ -27,6 +27,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="spliteco" android:host="auth" />
             </intent-filter>
+
+            <!-- MB-6: "Share" an image to SplitEco from Photos, WhatsApp or any
+                 app; NativeDevicePlugin hands it to the page's scanner. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <provider

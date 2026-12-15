@@ -132,6 +132,9 @@ interface NativeDevicePlugin {
   /** Android: open a upi://pay link in one app (or the system chooser with no package). */
   openUpi(opts: { url: string; packageName?: string }): Promise<void>;
   pickContact(): Promise<{ name: string; phone: string | null }>;
+  /** MB-6: an image shared to the app, once; `data` is base64, null when none waits. */
+  takeSharedImage(): Promise<{ data: string | null; mimeType?: string; name?: string }>;
+  addListener(event: "sharedImage", cb: () => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 function nativeDevice(): NativeDevicePlugin | null {
@@ -245,4 +248,50 @@ export async function pickContact(): Promise<PickedContact | null> {
   } catch {
     return null; // closed the picker
   }
+}
+
+// ── Share a bill in (MB-6, design §6) ───────────────────────────────────────
+
+async function takeSharedImage(device: NativeDevicePlugin): Promise<File | null> {
+  try {
+    const shared = await device.takeSharedImage();
+    if (!shared.data) return null;
+    const bin = atob(shared.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const type = shared.mimeType || "image/jpeg";
+    return new File([bytes], shared.name || "shared", { type });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Calls `onFile` with each image shared to SplitEco from another app: one
+ * waiting at launch, and any shared while the app is open. The browser's share
+ * target goes through sw.js instead, so this does nothing outside the app.
+ * Returns the unsubscribe.
+ */
+export function onSharedImage(onFile: (file: File) => void): () => void {
+  const device = nativeDevice();
+  if (!device || typeof device.takeSharedImage !== "function") return () => undefined;
+  let live = true;
+  const take = () => {
+    void takeSharedImage(device).then((file) => {
+      if (live && file) onFile(file);
+    });
+  };
+  take();
+  let handle: { remove: () => Promise<void> } | null = null;
+  void device
+    .addListener("sharedImage", take)
+    .then((h) => {
+      if (live) handle = h;
+      else void h.remove();
+    })
+    .catch(() => undefined);
+  return () => {
+    live = false;
+    void handle?.remove().catch(() => undefined);
+  };
 }

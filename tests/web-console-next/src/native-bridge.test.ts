@@ -1,0 +1,145 @@
+/**
+ * lib/native.ts — the one bridge to the phone app (epic mobile-apps, design §2).
+ * MB-4: haptics, installed UPI apps, the contacts picker. MB-6: share-in.
+ * Every helper must keep today's web behaviour when the NativeDevice plugin is
+ * missing, which includes app builds from before MB-4 loading the live site.
+ */
+import {
+  canPickContact,
+  haptic,
+  installedUpiApps,
+  onSharedImage,
+  openUpiChooser,
+  pickContact,
+} from "@/lib/native";
+
+type Calls = string[];
+const g = globalThis as unknown as Record<string, unknown>;
+const LINK = "upi://pay?pa=a@b&am=1.00";
+const IOS_LINKS = [
+  { app: "Google Pay", href: "gpay://upi/pay?x" },
+  { app: "PhonePe", href: "phonepe://pay?x" },
+  { app: "Paytm", href: "paytmmp://pay?x" },
+];
+
+function fakeDevice(calls: Calls, shared: Array<{ data: string | null; mimeType?: string; name?: string }> = []) {
+  const listeners: Array<() => void> = [];
+  return {
+    listeners,
+    haptic: async (o: { style: string }) => void calls.push(`haptic ${o.style}`),
+    canOpen: async (o: { urls: string[] }) => ({ open: o.urls.map((u) => u !== "phonepe://") }),
+    upiApps: async () => ({ apps: [{ packageName: "com.google.pay", label: "Google Pay" }, { packageName: "in.bhim", label: "BHIM" }] }),
+    openUpi: async (o: { url: string; packageName?: string }) => void calls.push(`openUpi ${o.packageName ?? "chooser"}`),
+    pickContact: async () => ({ name: "  Asha K ", phone: "+91 98" }),
+    takeSharedImage: async () => shared.shift() ?? { data: null },
+    addListener: async (_e: string, cb: () => void) => {
+      listeners.push(cb);
+      return { remove: async () => void listeners.splice(listeners.indexOf(cb), 1) };
+    },
+  };
+}
+
+/** platform null = a browser; withDevice false = an app built before MB-4. */
+function setEnv(platform: "ios" | "android" | null, device: unknown, calls: Calls) {
+  Object.defineProperty(g, "navigator", {
+    value: { vibrate: (p: unknown) => calls.push(`vibrate ${JSON.stringify(p)}`) },
+    configurable: true,
+  });
+  const win: Record<string, unknown> = { location: { assign: (u: string) => calls.push(`assign ${u}`) } };
+  if (platform) {
+    win.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => platform,
+      Plugins: device ? { NativeDevice: device } : {},
+    };
+  }
+  g.window = win;
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+afterEach(() => {
+  delete g.window;
+});
+
+describe("without the plugin (a browser, or an app from before MB-4)", () => {
+  it.each([null, "android"] as const)("keeps navigator.vibrate and the old UPI sheet (%s)", async (platform) => {
+    const calls: Calls = [];
+    setEnv(platform, null, calls);
+    haptic("success");
+    expect(calls).toEqual(["vibrate [12,60,24]"]);
+    expect(await installedUpiApps(LINK, IOS_LINKS)).toBeNull();
+    expect(openUpiChooser(LINK)).toBe(false);
+    expect(canPickContact()).toBe(false);
+    expect(await pickContact()).toBeNull();
+    const got: File[] = [];
+    onSharedImage((f) => got.push(f))();
+    expect(got).toEqual([]);
+  });
+});
+
+describe("Android app", () => {
+  it("plays native haptics instead of vibrate", async () => {
+    const calls: Calls = [];
+    setEnv("android", fakeDevice(calls), calls);
+    haptic("tap");
+    haptic("partial");
+    await tick();
+    expect(calls).toEqual(["haptic tap", "haptic partial"]);
+  });
+
+  it("lists only installed UPI apps, opens one directly, keeps the system chooser", async () => {
+    const calls: Calls = [];
+    setEnv("android", fakeDevice(calls), calls);
+    const apps = await installedUpiApps(LINK, IOS_LINKS);
+    expect(apps?.map((a) => a.label)).toEqual(["Google Pay", "BHIM"]);
+    apps![1]!.open();
+    expect(openUpiChooser(LINK)).toBe(true);
+    await tick();
+    expect(calls).toEqual(["openUpi in.bhim", "openUpi chooser"]);
+  });
+
+  it("fills a trimmed name from the contacts picker", async () => {
+    const calls: Calls = [];
+    setEnv("android", fakeDevice(calls), calls);
+    expect(canPickContact()).toBe(true);
+    expect(await pickContact()).toEqual({ name: "Asha K", phone: "+91 98" });
+  });
+
+  it("hands a shared image to the page at launch and again when the plugin fires", async () => {
+    const calls: Calls = [];
+    const png = btoa("\x89PNG\r\n");
+    const device = fakeDevice(calls, [{ data: png, mimeType: "image/png", name: "receipt.png" }]);
+    setEnv("android", device, calls);
+    const got: File[] = [];
+    const off = onSharedImage((f) => got.push(f));
+    await tick();
+    await tick();
+    expect(got).toHaveLength(1);
+    expect(got[0]!.name).toBe("receipt.png");
+    expect(got[0]!.type).toBe("image/png");
+    expect(got[0]!.size).toBe(6);
+
+    // Shared again while the page is open.
+    (device as unknown as { takeSharedImage: () => Promise<unknown> }).takeSharedImage = async () => ({ data: btoa("abc"), name: "two.jpg" });
+    device.listeners.forEach((cb) => cb());
+    await tick();
+    expect(got.map((f) => f.name)).toEqual(["receipt.png", "two.jpg"]);
+    expect(got[1]!.type).toBe("image/jpeg");
+
+    off();
+    expect(device.listeners).toHaveLength(0);
+  });
+});
+
+describe("iOS app", () => {
+  it("offers only the UPI apps that canOpenURL finds", async () => {
+    const calls: Calls = [];
+    setEnv("ios", fakeDevice(calls), calls);
+    const apps = await installedUpiApps(LINK, IOS_LINKS);
+    expect(apps?.map((a) => a.label)).toEqual(["Google Pay", "Paytm"]);
+    apps![0]!.open();
+    expect(calls).toEqual(["assign gpay://upi/pay?x"]);
+    expect(openUpiChooser(LINK)).toBe(false);
+  });
+});

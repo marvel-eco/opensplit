@@ -7,7 +7,7 @@
 | MB2 | Sign-in | Google done (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | #52 |
 | MB3 | Device features | Done | #98 |
 | MB4 | Push | Not started | |
-| MB5 | Share a bill in | Not started | |
+| MB5 | Share a bill in | Done | MB6_PR |
 | MB6 | Balance widget | Not started | |
 | MB7 | Release | Not started | |
 
@@ -19,3 +19,6 @@
 - MB3: device features live in a second shell plugin, `apps/mobile/plugins/native-device` (`NativeDevice`), beside `native-auth`, so sign-in and device code stay apart. Neither platform asks for the Contacts permission: both use the system picker, which hands back only the contact chosen.
 - MB3: an app built before MB-4 loads the same live site without the plugin; `lib/native.ts` then keeps today's behaviour (`navigator.vibrate`, the old UPI buttons, no contacts button). Chrome on Android also gets the contacts button through the browser's Contact Picker API.
 - MB3: on iOS the UPI sheet can only ask about schemes declared in `LSApplicationQueriesSchemes`: Google Pay, PhonePe and Paytm. Android lists every installed app that answers `upi://pay`, plus its own chooser as "Other UPI app".
+- MB5: the page takes a shared image through `onSharedImage()` in `lib/native.ts`, which feeds the same `sharedFile` state the browser share target fills from the `spliteco-share` cache. One small effect in `opensplit-app.tsx` subscribes to it (the contract named only `native.ts`); the scanner is unchanged.
+- MB5: iOS uses a Share Extension target (`ios/App/ShareExtension`) and the App Group `group.eco.marvel.spliteco`, added to both targets' entitlements. A device build needs that App Group registered on the Apple Developer account (MB-9 / MB-8); the simulator runs without it. If iOS will not open the app from the extension, the image waits and the scanner opens the next time SplitEco comes to the front.
+- MB5: `tests/web-console-next/src/native-bridge.test.ts` now covers the MB-4 and MB-5 bridge (fallbacks, UPI lists, contacts, share-in).
