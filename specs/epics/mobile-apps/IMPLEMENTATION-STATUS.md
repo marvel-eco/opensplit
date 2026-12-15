@@ -10,7 +10,7 @@
 | MB5 | Share a bill in | Done | #99 |
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
-| MB8 | Native chrome | Done (needs a new iOS build to show) | #PR |
+| MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
