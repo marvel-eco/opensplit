@@ -16,8 +16,8 @@ spec:
     - specs/epics/mobile-apps/**
     - tasks/MB-10.TaskContract.yaml
   doneWhen:
-    - an MB-10 iOS build shows Home, Groups, Add, Activity and Account in a system UITabBar (Liquid Glass on iOS 26+), with the page's own bar hidden
-    - tapping a tab switches the page's tab; Add opens Add expense and leaves the current tab selected
+    - an MB-10 iOS build shows Home, Groups, Activity and Account in a system UITabBar (Liquid Glass on iOS 26+) with Add as a separate round glass button beside it, and the page's own bar hidden
+    - tapping a tab switches the page's tab; Add opens Add expense and is never the selected tab
     - the bar hides while a sheet covers the bottom edge and returns when it closes
     - browsers, the Android app and iOS builds without the bar keep the web bar; in the iOS app the round header buttons get a glass look that respects Increase Contrast and Reduce Motion
   gates: []

@@ -334,8 +334,8 @@ describe("native tab bar (MB-10, iOS)", () => {
     const listeners: Array<(e: { id?: string }) => void> = [];
     const device = {
       ...fakeDevice(calls),
-      showTabBar: async (o: { tabs: unknown[]; selected?: string; actions?: string[] }) => {
-        calls.push(`show ${o.tabs.length} ${o.selected} ${o.actions?.join(",")}`);
+      showTabBar: async (o: { tabs: unknown[]; selected?: string; action?: { id: string } }) => {
+        calls.push(`show ${o.tabs.length} ${o.selected} ${o.action?.id}`);
         return { height: 83 };
       },
       setTabBar: async (o: { selected?: string; hidden?: boolean }) => void calls.push(`set ${JSON.stringify(o)}`),
@@ -361,8 +361,8 @@ describe("native tab bar (MB-10, iOS)", () => {
 
   it("shows the tabs, follows the page, and hears taps", async () => {
     const { calls, listeners } = withBar("ios");
-    const tabs = [{ id: "friends", title: "Home", icon: "house" }, { id: "add", title: "Add", icon: "plus.circle.fill" }];
-    expect(await showNativeTabBar(tabs, "friends", ["add"])).toBe(83);
+    const tabs = [{ id: "friends", title: "Home", icon: "house" }, { id: "groups", title: "Groups", icon: "person.2" }];
+    expect(await showNativeTabBar(tabs, "friends", { id: "add", title: "Add", icon: "plus" })).toBe(83);
     setNativeTabBar({ selected: "groups" });
     setNativeTabBar({ hidden: true });
     const taps: string[] = [];

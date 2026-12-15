@@ -139,7 +139,7 @@ interface NativeDevicePlugin {
   /** MB-7: what the home-screen widget shows, and where it refreshes from. */
   updateWidget(opts: WidgetSnapshot | { signedOut: true }): Promise<void>;
   /** MB-10 (iOS): the native tab bar. Missing in builds from before MB-10. */
-  showTabBar?(opts: { tabs: NativeTab[]; selected?: string; actions?: string[] }): Promise<{ height: number }>;
+  showTabBar?(opts: { tabs: NativeTab[]; selected?: string; action?: NativeTab }): Promise<{ height: number }>;
   setTabBar?(opts: { selected?: string; hidden?: boolean }): Promise<void>;
   hideTabBar?(): Promise<void>;
   /** MB-5 (Android): the path of the notification that launched the app, once. */
@@ -501,12 +501,16 @@ export function hasNativeTabBar(): boolean {
   return platform() === "ios" && typeof nativeDevice()?.showTabBar === "function";
 }
 
-/** Show the bar; resolves its height in points, or null when there is none. */
-export async function showNativeTabBar(tabs: NativeTab[], selected?: string, actions: string[] = []): Promise<number | null> {
+/**
+ * Show the bar: `tabs` are places and hold the selection; `action` (Add) is a
+ * separate round glass button beside them that never does. Resolves the bar's
+ * height in points, or null when there is none.
+ */
+export async function showNativeTabBar(tabs: NativeTab[], selected?: string, action?: NativeTab): Promise<number | null> {
   const device = nativeDevice();
   if (!device?.showTabBar || platform() !== "ios") return null;
   try {
-    const r = await device.showTabBar({ tabs, ...(selected ? { selected } : {}), actions });
+    const r = await device.showTabBar({ tabs, ...(selected ? { selected } : {}), ...(action ? { action } : {}) });
     return typeof r?.height === "number" ? r.height : 0;
   } catch {
     return null;

@@ -1369,13 +1369,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const tabs: NativeTab[] = [
       { id: "friends", title: "Home", icon: "house", selectedIcon: "house.fill" },
       { id: "groups", title: "Groups", icon: "person.2", selectedIcon: "person.2.fill" },
-      { id: "add", title: "Add", icon: "plus.circle.fill", label: "Add expense" },
       { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
       { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
     ];
+    // Add is a separate round button beside the bar, never a selected tab.
+    const add: NativeTab = { id: "add", title: "Add", icon: "plus", label: "Add expense" };
     let live = true;
     const stop = onNativeTab((id) => nativeTabTap.current(id));
-    void showNativeTabBar(tabs, navTab ?? undefined, ["add"]).then((h) => {
+    void showNativeTabBar(tabs, navTab ?? undefined, add).then((h) => {
       if (live && h !== null) setNativeTabs(true);
     });
     return () => {
