@@ -30,7 +30,8 @@ public class NativeDevicePlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDel
         CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showTabBar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTabBar", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "hideTabBar", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "hideTabBar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readContacts", returnType: CAPPluginReturnPromise)
     ]
 
     /// Shared with the Share Extension (both targets' entitlements).
@@ -369,6 +370,48 @@ extension NativeDevicePlugin {
         DispatchQueue.main.async {
             self.tabBarController.remove()
             call.resolve()
+        }
+    }
+}
+
+// MARK: - MB-12: reading contacts
+
+extension NativeDevicePlugin {
+    /// Every contact's name and phone numbers, after asking for Contacts
+    /// access: `{ permission: "granted" | "limited" | "denied", contacts: [{ name, phones }] }`.
+    /// With limited access (iOS 18+) only the contacts the person chose come back.
+    /// The page hashes the numbers before anything leaves the phone.
+    @objc func readContacts(_ call: CAPPluginCall) {
+        let store = CNContactStore()
+        store.requestAccess(for: .contacts) { granted, _ in
+            let status = CNContactStore.authorizationStatus(for: .contacts)
+            var permission = granted ? "granted" : "denied"
+            if #available(iOS 18.0, *), status == .limited { permission = "limited" }
+            guard granted else {
+                call.resolve(["permission": permission, "contacts": []])
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let keys = [
+                    CNContactGivenNameKey, CNContactFamilyNameKey, CNContactOrganizationNameKey, CNContactPhoneNumbersKey
+                ] as [CNKeyDescriptor]
+                let request = CNContactFetchRequest(keysToFetch: keys)
+                request.sortOrder = .userDefault
+                var contacts: [[String: Any]] = []
+                do {
+                    try store.enumerateContacts(with: request) { contact, _ in
+                        let phones = contact.phoneNumbers.map { $0.value.stringValue }.filter { !$0.isEmpty }
+                        guard !phones.isEmpty else { return }
+                        var name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                        if name.isEmpty { name = contact.organizationName }
+                        contacts.append(["name": name, "phones": phones])
+                    }
+                } catch {
+                    call.reject("Couldn't read contacts")
+                    return
+                }
+                call.resolve(["permission": permission, "contacts": contacts])
+            }
         }
     }
 }

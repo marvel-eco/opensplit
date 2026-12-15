@@ -142,6 +142,8 @@ interface NativeDevicePlugin {
   showTabBar?(opts: { tabs: NativeTab[]; selected?: string; action?: NativeTab }): Promise<{ height: number }>;
   setTabBar?(opts: { selected?: string; hidden?: boolean }): Promise<void>;
   hideTabBar?(): Promise<void>;
+  /** MB-12: every contact's name and numbers, after asking for Contacts access. Missing before MB-12. */
+  readContacts?(): Promise<{ permission: "granted" | "limited" | "denied"; contacts: Array<{ name: string; phones: string[] }> }>;
   /** MB-5 (Android): the path of the notification that launched the app, once. */
   takePushUrl?(): Promise<{ url: string | null }>;
 }
@@ -568,4 +570,33 @@ export function isCovered(el: Element): boolean {
     return !hit || !el.contains(hit);
   }).length;
   return hidden >= 2;
+}
+
+// ── Contacts (MB-12) ────────────────────────────────────────────────────────
+
+export interface PhoneContact {
+  name: string;
+  phones: string[];
+}
+
+/** Whether this app build can read the phone's contacts (an MB-12 build). */
+export function canReadContacts(): boolean {
+  return typeof nativeDevice()?.readContacts === "function";
+}
+
+/**
+ * The phone's contacts, asking for access the first time. null when this
+ * isn't an app build that can, or when the person says no.
+ */
+export async function readPhoneContacts(): Promise<{ contacts: PhoneContact[]; limited: boolean } | null> {
+  const device = nativeDevice();
+  if (!device?.readContacts) return null;
+  try {
+    const r = await device.readContacts();
+    if (r.permission === "denied") return null;
+    const contacts = (r.contacts ?? []).filter((c) => Array.isArray(c.phones) && c.phones.length > 0);
+    return { contacts, limited: r.permission === "limited" };
+  } catch {
+    return null;
+  }
 }

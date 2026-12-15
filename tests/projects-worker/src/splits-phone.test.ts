@@ -189,3 +189,48 @@ describe("SplitEco: phone numbers over WhatsApp (MB-11)", () => {
     expect(sqlite.prepare(`SELECT user_id FROM split_phone_numbers`).all()).toEqual([{ user_id: BOB }]);
   });
 });
+
+describe("SplitEco: contact matching (MB-12)", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const hash = async (e164: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e164))).toString("hex");
+
+  async function verify(db: D1Database, user: string, phone: string) {
+    const wa = fakeEvolution();
+    await call(db, true, "POST", "/phone/start", { phone }, user);
+    await call(db, true, "POST", "/phone/verify", { code: wa.code() }, user);
+  }
+
+  it("finds contacts by hashed number, only when they let friends find them, never yourself", async () => {
+    const { db } = d1();
+    await verify(db, BOB, "9876543210");
+    await verify(db, "usr_carol", "9123456780");
+    await verify(db, ME, "9000000001");
+    await call(db, true, "PATCH", "/phone", { findable: false }, "usr_carol");
+
+    const hashes = [await hash("+919876543210"), await hash("+919123456780"), await hash("+919000000001"), await hash("+919999999999"), "not-a-hash"];
+    const r = await call(db, true, "POST", "/contacts/match", { hashes });
+    expect(r.status).toBe(200);
+    expect(r.data.matches).toHaveLength(1);
+    expect(r.data.matches[0]).toMatchObject({ hash: hashes[0], userId: BOB });
+    expect(typeof r.data.matches[0].avatarColor).toBe("string");
+    expect(JSON.stringify(r.data)).not.toContain("9876543210");
+  });
+
+  it("refuses an oversized or missing list", async () => {
+    const { db } = d1();
+    expect((await call(db, true, "POST", "/contacts/match", {})).status).toBe(422);
+    expect((await call(db, true, "POST", "/contacts/match", { hashes: Array(3001).fill("a".repeat(64)) })).status).toBe(422);
+    expect((await call(db, true, "POST", "/contacts/match", { hashes: [] })).data).toEqual({ matches: [] });
+  });
+
+  it("matches across more hashes than one query can bind", async () => {
+    const { db } = d1();
+    await verify(db, BOB, "9876543210");
+    const many = await Promise.all(Array.from({ length: 250 }, (_, i) => hash(`+9190000${String(i).padStart(5, "0")}`)));
+    many.push(await hash("+919876543210"));
+    expect((await call(db, true, "POST", "/contacts/match", { hashes: many })).data.matches.map((m: { userId: string }) => m.userId)).toEqual([BOB]);
+  });
+});

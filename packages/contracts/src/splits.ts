@@ -880,3 +880,25 @@ export function maskPhone(e164: string): string {
   const rest = d.slice(cc.length);
   return `+${cc}${cc ? " " : ""}${rest.slice(0, 2)}${"•".repeat(Math.max(rest.length - 5, 0))}${rest.slice(-3)}`;
 }
+
+// ── Contact matching (epic mobile-apps, MB-12) ─────────────────────────────
+
+export interface MatchSplitContactsRequest {
+  /** SHA-256 (hex) of each contact's E.164 number; at most 3000. */
+  hashes: string[];
+}
+
+/** A contact of yours who is on SplitEco and lets friends find them. */
+export interface SplitContactMatch {
+  /** Which of your hashes matched, so the app can show your own name for them. */
+  hash: string;
+  userId: string;
+  /** Their profile name; null when they haven't set one (use your contact's name). */
+  displayName: string | null;
+  avatarUrl: string | null;
+  avatarColor: string;
+}
+
+export interface MatchSplitContactsResponse {
+  matches: SplitContactMatch[];
+}

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- MB-12: find which contacts are on SplitEco (numbers are hashed on the phone). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- MB-4: Android 11+ hides other apps unless the app says what it looks
          for. These let the UPI sheet list the installed apps that answer
          upi://pay, and nothing else. -->

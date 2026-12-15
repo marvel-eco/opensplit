@@ -4,6 +4,8 @@
 <dict>
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
+	<key>NSContactsUsageDescription</key>
+	<string>SplitEco looks for your contacts who are already on SplitEco, so you can add them to expenses. Numbers are scrambled on your phone before they're checked.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SplitEco uses the camera to scan receipts and bills.</string>
 	<key>CFBundleDevelopmentRegion</key>

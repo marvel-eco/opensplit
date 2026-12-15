@@ -10,6 +10,7 @@ import {
   maskPhone,
   normalizePhone,
   type GetSplitPhoneResponse,
+  type SplitContactMatch,
   type SplitPhoneNumber,
   type StartSplitPhoneVerificationResponse,
 } from "@saas/contracts/splits";
@@ -200,4 +201,61 @@ export async function deletePhone(db: D1Database, actor: ActorContext, requestId
     db.prepare(`DELETE FROM split_phone_codes WHERE user_id = ?`).bind(actor.subjectId),
   ]);
   return successResponse({ phone: null }, requestId);
+}
+
+// ── Contact matching (MB-12) ───────────────────────────────────────────────
+
+const MAX_HASHES = 3000;
+const CHUNK = 90; // D1 allows 100 bound parameters a statement
+
+export type ProfileLookup = (ids: Iterable<string>) => Promise<Map<string, { name: string | null; avatarUrl: string | null }>>;
+
+/**
+ * Which of your phone's contacts are on SplitEco. The app sends SHA-256
+ * hashes of the contacts' E.164 numbers, never the numbers; the answer names
+ * only people who verified that number and left "Let friends find me" on,
+ * never you, and never their number.
+ */
+export async function matchContacts(
+  request: Request,
+  db: D1Database,
+  actor: ActorContext,
+  requestId: string,
+  profiles: ProfileLookup,
+  colorFor: (seed: string) => string,
+): Promise<Response> {
+  if (!isPerson(actor)) return errorResponse("forbidden", "Only a person can do this", 403, requestId);
+  const input = await body<{ hashes?: unknown }>(request);
+  const raw = Array.isArray(input?.hashes) ? input.hashes : null;
+  if (!raw || raw.length > MAX_HASHES) {
+    return validationError(requestId, { hashes: [`Send up to ${MAX_HASHES} contact hashes`] });
+  }
+  const hashes = [...new Set(raw.filter((h): h is string => typeof h === "string" && /^[0-9a-f]{64}$/.test(h)))];
+  const rows: Array<{ user_id: string; phone_hash: string }> = [];
+  for (let i = 0; i < hashes.length; i += CHUNK) {
+    const part = hashes.slice(i, i + CHUNK);
+    const res = await db
+      .prepare(
+        `SELECT user_id, phone_hash FROM split_phone_numbers
+         WHERE findable = 1 AND user_id != ? AND phone_hash IN (${part.map(() => "?").join(",")})`,
+      )
+      .bind(actor.subjectId, ...part)
+      .all<{ user_id: string; phone_hash: string }>();
+    rows.push(...(res.results ?? []));
+  }
+  const named = new Map<string, { name: string | null; avatarUrl: string | null }>();
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    for (const [id, p] of await profiles(rows.slice(i, i + CHUNK).map((r) => r.user_id))) named.set(id, p);
+  }
+  const matches: SplitContactMatch[] = rows.map((r) => {
+    const p = named.get(r.user_id);
+    return {
+      hash: r.phone_hash,
+      userId: r.user_id,
+      displayName: p?.name ?? null,
+      avatarUrl: p?.avatarUrl ?? null,
+      avatarColor: colorFor(r.user_id),
+    };
+  });
+  return successResponse({ matches }, requestId);
 }
