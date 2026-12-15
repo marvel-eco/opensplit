@@ -5,6 +5,7 @@ import * as React from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  BookUser,
   Activity as ActivityIcon,
   Calendar,
   Check,
@@ -85,6 +86,7 @@ import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
+import { canPickContact, haptic, pickContact } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, PersonalRow } from "./home-insights";
 import { EventPage, EventsListPage } from "./event-pages";
@@ -137,6 +139,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [detailExpense, setDetailExpense] = React.useState<SplitExpense | null>(null);
   const [addMemberName, setAddMemberName] = React.useState("");
   const [showAddMember, setShowAddMember] = React.useState(false);
+  // MB-4: the phone's contacts picker fills the add-person name, where there is one.
+  const [canContacts, setCanContacts] = React.useState(false);
+  React.useEffect(() => setCanContacts(canPickContact()), []);
   const [inviteCodeInput, setInviteCodeInput] = React.useState("");
   const [showJoinInvite, setShowJoinInvite] = React.useState(false);
   const [inviteGroupId, setInviteGroupId] = React.useState<string | null>(null);
@@ -764,11 +769,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     if (pendingAdds.current.has(sig)) return; // a double tap: already saving this one
     const pending = optimisticExpense(payload, `pending-${Date.now().toString(36)}`);
     showExpenseNow(pending);
-    try {
-      navigator.vibrate?.(10);
-    } catch {
-      // vibration unsupported
-    }
+    haptic("tap");
     saveNewExpense(pending.id, onceArgs);
   };
 
@@ -4042,6 +4043,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       aria-label="Name of person to add"
                       className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-4 py-2 text-[17px] focus:border-[var(--sw-teal)]"
                     />
+                    {canContacts && (
+                      <button
+                        type="button"
+                        aria-label="Pick from contacts"
+                        title="Pick from contacts"
+                        onClick={() => {
+                          void pickContact().then((c) => {
+                            if (c) setAddMemberName(c.name);
+                          });
+                        }}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+                      >
+                        <BookUser className="h-5 w-5" />
+                      </button>
+                    )}
                     <button type="submit" disabled={!addMemberName.trim()} className="rounded-full bg-[var(--sw-teal)] px-4 text-[17px] font-bold text-white disabled:opacity-50">
                       Add
                     </button>

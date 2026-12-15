@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import { BookUser, Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import { canPickContact, pickContact } from "@/lib/native";
 import { GroupTypeArt } from "./group-type-art";
 import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
 import { SwAvatar } from "./sw-ui";
@@ -105,6 +106,9 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
 
   const ready = name.trim().length > 0 && !saving;
 
+  // MB-4: the phone's contacts picker, where there is one (the app, Chrome on Android).
+  const [canContacts, setCanContacts] = React.useState(false);
+  React.useEffect(() => setCanContacts(canPickContact()), []);
   const addNewPerson = (displayName: string) => {
     keyRef.current += 1;
     setMembers((prev) => [...prev, { key: keyRef.current, displayName, email: "" }]);
@@ -414,6 +418,21 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                   {friendQuery && (
                     <button type="button" aria-label="Clear search" onClick={() => setFriendQuery("")} className="text-[var(--sw-muted)]">
                       <X className="h-4 w-4" />
+                    </button>
+                  )}
+                  {canContacts && (
+                    <button
+                      type="button"
+                      aria-label="Pick from contacts"
+                      title="Pick from contacts"
+                      onClick={() => {
+                        void pickContact().then((c) => {
+                          if (c) setFriendQuery(c.name);
+                        });
+                      }}
+                      className="-mr-1 flex h-8 w-8 items-center justify-center text-[var(--sw-pos)]"
+                    >
+                      <BookUser className="h-5 w-5" />
                     </button>
                   )}
                 </label>

@@ -4,8 +4,8 @@
 |---|---|---|---|
 | MB0 | Spec | Done | #42 |
 | MB1 | Shell | Done | #46 |
-| MB2 | Sign-in | Google in review (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | |
-| MB3 | Device features | Not started | |
+| MB2 | Sign-in | Google done (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | #52 |
+| MB3 | Device features | Done | MB4_PR |
 | MB4 | Push | Not started | |
 | MB5 | Share a bill in | Not started | |
 | MB6 | Balance widget | Not started | |
@@ -15,3 +15,7 @@
 - MB1: Universal Links / App Links files moved out of MB-2; they need the Apple Team ID and the signing fingerprint.
 - MB2: Sign in with Apple split into its own task, MB-9. It cannot be built or tested without the owner's Apple Developer account, while Google sign-in can ship now.
 - MB2: Android "Clear data" erases the encrypted session copy, so the mirror covers lost web view storage only (design §3).
+- MB3: the contacts picker fills the person's **name** only. SplitEco has no phone field for a person (none in `packages/contracts`), and adding one is a schema change outside MB-4. The picked number is returned by `pickContact()` for when a phone field exists.
+- MB3: device features live in a second shell plugin, `apps/mobile/plugins/native-device` (`NativeDevice`), beside `native-auth`, so sign-in and device code stay apart. Neither platform asks for the Contacts permission: both use the system picker, which hands back only the contact chosen.
+- MB3: an app built before MB-4 loads the same live site without the plugin; `lib/native.ts` then keeps today's behaviour (`navigator.vibrate`, the old UPI buttons, no contacts button). Chrome on Android also gets the contacts button through the browser's Contact Picker API.
+- MB3: on iOS the UPI sheet can only ask about schemes declared in `LSApplicationQueriesSchemes`: Google Pay, PhonePe and Paytm. Android lists every installed app that answers `upi://pay`, plus its own chooser as "Other UPI app".

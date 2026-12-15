@@ -1,0 +1,12 @@
+{
+  "name": "@spliteco/native-device",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SplitEco's device-features plugin: native haptics, which UPI apps are installed, and the system contacts picker (epic mobile-apps, MB-4).",
+  "capacitor": {
+    "ios": { "src": "ios" },
+    "android": { "src": "android" }
+  },
+  "files": ["ios", "android", "Package.swift"],
+  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+}

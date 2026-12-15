@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- MB-4: Android 11+ hides other apps unless the app says what it looks
+         for. These let the UPI sheet list the installed apps that answer
+         upi://pay, and nothing else. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" android:host="pay" />
+        </intent>
+    </queries>
+</manifest>
