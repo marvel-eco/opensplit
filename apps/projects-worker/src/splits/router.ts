@@ -69,6 +69,7 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
+import { deletePhone, getPhone, startPhoneVerification, updatePhone, verifyPhone } from "./phone.js";
 import {
   deleteAllBillImages,
   deleteBill,
@@ -851,6 +852,8 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   // MB-5's table, outside the batch: a worker that deploys before migration 370
   // has applied must still forget the rest.
   await db.prepare(`DELETE FROM split_native_push_tokens WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  await db.prepare(`DELETE FROM split_phone_numbers WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  await db.prepare(`DELETE FROM split_phone_codes WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
 }
 
@@ -1070,6 +1073,21 @@ async function routeSplits(
   if (subPath === "/push/subscriptions") {
     if (request.method === "POST") return savePushSubscription(request, db, actor, requestId);
     if (request.method === "DELETE") return deletePushSubscription(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  // MB-11: your phone number, verified over WhatsApp.
+  if (subPath === "/phone") {
+    if (request.method === "GET") return getPhone(db, env, actor, requestId);
+    if (request.method === "PATCH") return updatePhone(request, db, actor, requestId);
+    if (request.method === "DELETE") return deletePhone(db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/phone/start") {
+    if (request.method === "POST") return startPhoneVerification(request, db, env, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/phone/verify") {
+    if (request.method === "POST") return verifyPhone(request, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/push/native") {

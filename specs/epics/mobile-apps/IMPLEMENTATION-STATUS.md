@@ -11,6 +11,7 @@
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
 | MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
+| MB9 | Find friends by phone | Phone numbers done (MB-11); contact matching (MB-12) and the new people picker (MB-13) next | #PR |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
@@ -37,3 +38,6 @@
 - MB8: the iPhone app's tab bar is a native `UITabBar` (`NativeTabBarController` in the NativeDevice plugin), so iOS draws it with its own Liquid Glass and follows Clear/Tinted, Reduce Transparency, Increase Contrast and Dynamic Type. The page keeps its own bar laid out but invisible (`opacity: 0`) and checks with `isCovered()` whether a sheet is drawn over it; while one is, the native bar hides. Add is not a tab: it is a separate round glass button (`UIButton.Configuration.prominentGlass`, teal) floating just above the bar's trailing end, so the bar keeps its full width for the four places and Add can never hold the selection. The page's list ends higher in this mode so the button doesn't cover its last row.
 - MB8: the round header buttons and pill buttons (`ROUND_BTN`, `PILL_BTN`) stay web but get a CSS glass look inside the iOS app only (`html[data-shell="ios"]`), solid again under Increase Contrast or Reduce Transparency. iOS builds without the native bar get the same CSS glass on the web bar.
 - MB8: it needs a new iOS build. Until one is installed, the live site sees no `showTabBar` and keeps the web bar.
+- MB9 (MB-11): numbers are verified with a 6-digit code sent on WhatsApp through `WhatsAppGateway` (`splits/whatsapp.ts`). The one adapter today is Evolution API (self-hosted; sends from an ordinary WhatsApp number at no per-message cost). Evolution drives WhatsApp the way WhatsApp Web does, which WhatsApp's terms don't allow, so its number may be banned: use a dedicated one. Codes: 10-minute expiry, 5 wrong tries, 30 s between sends, 5 sends an hour per person and 5 an hour per number across accounts.
+- MB9 (MB-11): to switch it on, run Evolution API, connect the sending WhatsApp number to an instance, and set `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` and `EVOLUTION_INSTANCE` as projects-worker runtime secrets (add them to `apps/projects-worker/component.yaml`'s `secrets` and `runtimeSecrets` when they exist). Until then the Phone number page says numbers can't be verified yet.
+- MB9 (MB-11): only the owner ever sees their number. The table keeps a SHA-256 of the E.164 number for MB-12's contact matching, which compares hashes only and skips people who turned "Let friends find me" off.

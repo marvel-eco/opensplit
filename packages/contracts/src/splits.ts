@@ -815,3 +815,68 @@ export interface CreateSplitEventRequest {
 }
 
 export type UpdateSplitEventRequest = Partial<CreateSplitEventRequest>;
+
+// ── Phone numbers (epic mobile-apps, MB-11) ────────────────────────────────
+
+/** Your verified number, as only you see it. */
+export interface SplitPhoneNumber {
+  /** E.164, e.g. +919876543210. */
+  e164: string;
+  /** Whether friends can find you from their contacts by this number. */
+  findable: boolean;
+  verifiedAt: string;
+}
+
+export interface GetSplitPhoneResponse {
+  phone: SplitPhoneNumber | null;
+  /** False while the server has no WhatsApp gateway: numbers can't be verified yet. */
+  available: boolean;
+}
+
+export interface StartSplitPhoneVerificationRequest {
+  /** As typed; a 10-digit number is taken as Indian (+91). */
+  phone: string;
+}
+
+export interface StartSplitPhoneVerificationResponse {
+  /** The number the code went to, partly hidden: +91 98•••••210. */
+  sentTo: string;
+  expiresInSeconds: number;
+  /** Seconds before another code can be sent. */
+  resendInSeconds: number;
+}
+
+export interface VerifySplitPhoneRequest {
+  code: string;
+}
+
+export interface UpdateSplitPhoneRequest {
+  findable: boolean;
+}
+
+/**
+ * A phone number in E.164 form, or null when it can't be one. Spaces, dashes,
+ * dots and brackets are ignored; "00" counts as "+"; a bare 10-digit number
+ * (or one with a leading 0) gets `defaultCountry`'s code.
+ */
+export function normalizePhone(input: string, defaultCountry = "91"): string | null {
+  let s = input.trim().replace(/[\s\-().]/g, "");
+  if (s.startsWith("00")) s = `+${s.slice(2)}`;
+  if (s.startsWith("+")) {
+    const digits = s.slice(1);
+    return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : null;
+  }
+  if (!/^\d+$/.test(s)) return null;
+  if (s.length === 11 && s.startsWith("0")) s = s.slice(1);
+  if (s.length === 10) return `+${defaultCountry}${s}`;
+  if (s.length === 12 && s.startsWith(defaultCountry)) return `+${s}`;
+  return null;
+}
+
+/** "+91 98•••••210": enough to recognise your own number, not to read someone else's. */
+export function maskPhone(e164: string): string {
+  const d = e164.replace(/^\+/, "");
+  const cc = d.length > 10 ? d.slice(0, d.length - 10) : "";
+  const rest = d.slice(cc.length);
+  return `+${cc}${cc ? " " : ""}${rest.slice(0, 2)}${"•".repeat(Math.max(rest.length - 5, 0))}${rest.slice(-3)}`;
+}

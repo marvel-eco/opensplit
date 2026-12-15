@@ -17,6 +17,10 @@ export interface Env {
   PUSH_SUBJECT?: string;
   /** Runtime secret (MB-5): the Firebase service-account JSON for FCM. Unset → no phone-app push. */
   FCM_SERVICE_ACCOUNT?: string;
+  /** MB-11: the Evolution API (WhatsApp) gateway that sends phone codes. Any unset → numbers can't be verified. */
+  EVOLUTION_API_URL?: string;
+  EVOLUTION_API_KEY?: string;
+  EVOLUTION_INSTANCE?: string;
   /** Receipt photos (RS epic), bills/{owner}/{billId}. Unbound → photos stay in D1. */
   RECEIPTS?: R2Bucket;
 }

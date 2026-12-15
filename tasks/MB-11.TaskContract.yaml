@@ -1,0 +1,25 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-11
+  title: "Phone numbers on accounts, verified with a WhatsApp code (Evolution API adapter)"
+spec:
+  goal: People can add a phone number to their SplitEco account, prove it with a 6-digit code sent on WhatsApp, and choose whether friends can find them by it.
+  affects:
+    - packages/db/src/migrations/380_*/**
+    - packages/db/src/manifest.ts
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/projects-worker/src/env.ts
+    - apps/projects-worker/src/splits/**
+    - apps/web-console-next/src/components/splits/**
+    - tests/projects-worker/**
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-11.TaskContract.yaml
+  doneWhen:
+    - migration 380 adds split_phone_numbers (E.164, SHA-256 hash, findable) and split_phone_codes (hashed codes, expiry, attempts, send limits)
+    - Account → Phone number sends a 6-digit code on WhatsApp through the WhatsAppGateway's Evolution API adapter and verifies it; a number moves to whoever verifies it last
+    - "the 'Let friends find me by this number' switch is on by default and can be turned off; the number can be removed"
+    - with EVOLUTION_API_URL / EVOLUTION_API_KEY / EVOLUTION_INSTANCE unset, the page says numbers can't be verified yet and nothing is sent
+  gates: []
