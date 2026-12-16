@@ -1314,6 +1314,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     };
   }, [appReady, nativeTabs]);
 
+  // phone-sign-in PS-5: every account has a verified phone. One without (a new
+  // Google account, an older email account) verifies one before the app opens.
+  // Only when a way to verify is switched on; any failure lets you in.
+  const [phoneGate, setPhoneGate] = React.useState<"checking" | "needed" | "ok">("checking");
+  React.useEffect(() => {
+    if (!appReady) return;
+    let live = true;
+    client.splits.getPhone(orgId).then(
+      (r) => live && setPhoneGate(r.available && r.methods.length > 0 && !r.phone ? "needed" : "ok"),
+      () => live && setPhoneGate("ok"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [appReady, client, orgId]);
+
   // Below every hook: a cold open (a shared group link, a notification) renders
   // this first and the page after, and both must call the same hooks.
   if (orgLoading || !org) return <LaunchScreen />;
@@ -1730,6 +1746,49 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
       <StatusBarFill color={barColor} />
       <OfflineBanner />
+      {phoneGate === "needed" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="phone-gate-title"
+          className="fixed inset-0 z-[80] flex flex-col overflow-y-auto bg-[var(--sw-bg)] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]"
+        >
+          <div className="mx-auto w-full max-w-[420px]">
+            <h1 id="phone-gate-title" className="pt-6 text-[28px] font-bold leading-tight">
+              Verify your phone
+            </h1>
+            <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
+              SplitEco accounts have a verified phone number, so friends can find you and you can sign in with a code.
+              It only takes a minute.
+            </p>
+            <div className="mt-6">
+              <PhoneSettings
+                client={client}
+                orgId={orgId}
+                onToast={showToast}
+                confirm={askConfirm}
+                onChange={(p) => p && setPhoneGate("ok")}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await forgetPushOnSignOut(client, orgId);
+                try {
+                  await client.auth.logout();
+                } catch {
+                  // already signed out on the server; clear locally anyway
+                }
+                setToken(null);
+                window.location.href = "/login";
+              }}
+              className="mt-8 h-11 w-full text-[15px] text-[var(--sw-muted)]"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
       <header className="shrink-0 border-b border-[var(--sw-teal)] bg-[var(--sw-teal)] pt-safe max-md:hidden text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
