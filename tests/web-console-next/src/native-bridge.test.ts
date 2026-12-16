@@ -350,12 +350,16 @@ describe("native tab bar (MB-10, iOS)", () => {
     return { calls, listeners };
   }
 
-  it("is only there in an iOS build that has it", () => {
-    withBar("android");
+  it("is only there in a phone app build that has it (iOS MB-10, Android MB-21)", () => {
+    setEnv(null, fakeDevice([]), []);
     expect(hasNativeTabBar()).toBe(false);
     setEnv("ios", fakeDevice([]), []);
     expect(hasNativeTabBar()).toBe(false);
+    setEnv("android", fakeDevice([]), []);
+    expect(hasNativeTabBar()).toBe(false);
     withBar("ios");
+    expect(hasNativeTabBar()).toBe(true);
+    withBar("android");
     expect(hasNativeTabBar()).toBe(true);
   });
 
@@ -380,7 +384,8 @@ describe("native tab bar (MB-10, iOS)", () => {
   it("reports null when the bar can't be shown", async () => {
     withBar("ios", { showTabBar: async () => { throw new Error("No view"); } });
     expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
-    withBar("android");
+    // Android draws it too (MB-21); a build without the method has none.
+    setEnv("android", fakeDevice([]), []);
     expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
   });
 

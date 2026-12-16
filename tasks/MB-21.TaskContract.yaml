@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-21
+  title: "Android: a native Material bottom navigation bar"
+spec:
+  goal: "The Android app's main navigation is a native Material 3 bottom bar with a floating Add button, like the iPhone's native tab bar."
+  affects:
+    - apps/mobile/plugins/native-device/android/**
+    - apps/web-console-next/src/lib/native.ts
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-21.TaskContract.yaml
+  doneWhen:
+    - "the Android plugin implements showTabBar, setTabBar and hideTabBar and sends tabSelected"
+    - "hasNativeTabBar is true in an Android build that has it, and the page hides its own bar there"
+  gates: []
