@@ -26,4 +26,4 @@ spec:
       exitCriteria:
         - "an account without email can add one in Account, proven by an email code"
         - "an account can link Google in Account, and then sign in with it"
-      tasks: [PS-6, PS-7]
+      tasks: [PS-6, PS-7, PS-8]

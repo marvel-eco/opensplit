@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-8
+  title: "Google sits on the Email page"
+spec:
+  goal: "Account shows one Email and Google row; its page holds both adding an email and linking Google."
+  affects:
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-8.TaskContract.yaml
+  doneWhen:
+    - "Account has an Email and Google row and no separate Google row"
+    - "its page shows the email settings and, below them, Google linking"
+  gates: []
