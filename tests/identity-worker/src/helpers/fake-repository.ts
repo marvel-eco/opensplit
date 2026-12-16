@@ -159,9 +159,45 @@ export function createFakeRepository(): IdentityRepository & {
       if (!c) return { ok: false, error: { kind: "not_found" } };
       if (c.consumedAt !== null) return { ok: false, error: { kind: "already_consumed" } };
       if (c.expiresAt.getTime() <= consumedAt.getTime()) return { ok: false, error: { kind: "expired" } };
-      if (c.codeHash !== codeHash) return { ok: false, error: { kind: "not_found" } };
+      if (c.codeHash !== codeHash) return { ok: false, error: { kind: "wrong_code" } };
       c.consumedAt = consumedAt;
       return { ok: true, value: c };
+    },
+
+    async countFailedLoginAttempts(challengeId: string, since: Date): Promise<IdentityResult<number>> {
+      const n = securityEvents.filter(
+        (e) =>
+          e.eventType === "login.complete.failed" &&
+          e.outcome === "wrong_code" &&
+          e.challengeId === challengeId &&
+          e.occurredAt.getTime() >= since.getTime(),
+      ).length;
+      return { ok: true, value: n };
+    },
+
+    async loginChallengeActivity(userId: string, since: Date) {
+      const mine = [...challenges.values()]
+        .filter((c) => c.userId === userId && c.createdAt.getTime() > since.getTime())
+        .map((c) => c.createdAt.getTime());
+      return {
+        ok: true as const,
+        value: {
+          count: mine.length,
+          oldest: mine.length ? new Date(Math.min(...mine)) : null,
+          latest: mine.length ? new Date(Math.max(...mine)) : null,
+        },
+      };
+    },
+
+    async retireLoginChallenges(userId: string, at: Date): Promise<IdentityResult<number>> {
+      let n = 0;
+      for (const c of challenges.values()) {
+        if (c.userId === userId && c.consumedAt === null && c.expiresAt.getTime() > at.getTime()) {
+          c.consumedAt = at;
+          n++;
+        }
+      }
+      return { ok: true, value: n };
     },
 
     async createSession(input: CreateSessionInput): Promise<IdentityResult<Session>> {

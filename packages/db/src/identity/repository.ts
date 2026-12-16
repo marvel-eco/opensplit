@@ -301,16 +301,76 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
         const result = await executor.execute<Record<string, unknown>>(
           `UPDATE identity_login_challenges
            SET consumed_at = $3
-           WHERE id = $1 AND code_hash = $2 AND consumed_at IS NULL
+           WHERE id = $1 AND code_hash = $2 AND consumed_at IS NULL AND expires_at > $3
            RETURNING *`,
           [id, codeHash, consumedAt.toISOString()],
         );
-        if (result.rowCount === 0) {
-          return { ok: false, error: { kind: "already_consumed" } };
+        if (result.rowCount > 0) {
+          return { ok: true, value: mapLoginChallenge(result.rows[0]!) };
         }
-        return { ok: true, value: mapLoginChallenge(result.rows[0]!) };
+        // Nothing changed: say why, so the person knows whether to retype or send a new code.
+        const found = await executor.execute<Record<string, unknown>>(
+          `SELECT id, consumed_at, expires_at FROM identity_login_challenges WHERE id = $1`,
+          [id],
+        );
+        const row = found.rows[0];
+        if (!row) return { ok: false, error: { kind: "not_found" } };
+        if (row.consumed_at) return { ok: false, error: { kind: "already_consumed" } };
+        if (new Date(row.expires_at as string).getTime() <= consumedAt.getTime()) {
+          return { ok: false, error: { kind: "expired" } };
+        }
+        return { ok: false, error: { kind: "wrong_code" } };
       } catch {
         return safeError("Failed to consume login challenge");
+      }
+    },
+
+    async countFailedLoginAttempts(challengeId: string, since: Date): Promise<IdentityResult<number>> {
+      try {
+        // (event_type, occurred_at) is indexed; the window is the challenge's life.
+        const result = await executor.execute<Record<string, unknown>>(
+          `SELECT COUNT(*) AS n FROM identity_security_events
+           WHERE event_type = 'login.complete.failed' AND occurred_at >= $2
+             AND challenge_id = $1 AND outcome = 'wrong_code'`,
+          [challengeId, since.toISOString()],
+        );
+        return { ok: true, value: Number(result.rows[0]?.n ?? 0) };
+      } catch {
+        return safeError("Failed to count login attempts");
+      }
+    },
+
+    async loginChallengeActivity(userId: string, since: Date) {
+      try {
+        const result = await executor.execute<Record<string, unknown>>(
+          `SELECT COUNT(*) AS n, MIN(created_at) AS oldest, MAX(created_at) AS latest
+           FROM identity_login_challenges WHERE user_id = $1 AND created_at > $2`,
+          [userId, since.toISOString()],
+        );
+        const row = result.rows[0] ?? {};
+        return {
+          ok: true as const,
+          value: {
+            count: Number(row.n ?? 0),
+            oldest: row.oldest ? new Date(row.oldest as string) : null,
+            latest: row.latest ? new Date(row.latest as string) : null,
+          },
+        };
+      } catch {
+        return safeError("Failed to read login activity");
+      }
+    },
+
+    async retireLoginChallenges(userId: string, at: Date): Promise<IdentityResult<number>> {
+      try {
+        const result = await executor.execute(
+          `UPDATE identity_login_challenges SET consumed_at = $2
+           WHERE user_id = $1 AND consumed_at IS NULL AND expires_at > $2`,
+          [userId, at.toISOString()],
+        );
+        return { ok: true, value: result.rowCount };
+      } catch {
+        return safeError("Failed to retire login challenges");
       }
     },
 

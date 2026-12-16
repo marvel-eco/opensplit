@@ -6,6 +6,7 @@ export type IdentityRepositoryError =
   | { kind: "conflict"; entity: string }
   | { kind: "expired" }
   | { kind: "already_consumed" }
+  | { kind: "wrong_code" }
   | { kind: "internal"; message: string };
 
 export type IdentityResult<T> =
@@ -231,6 +232,15 @@ export interface IdentityRepository {
   createLoginChallenge(input: CreateLoginChallengeInput): Promise<IdentityResult<LoginChallenge>>;
   getLoginChallengeById(id: string): Promise<IdentityResult<LoginChallenge>>;
   consumeLoginChallenge(id: string, codeHash: string, consumedAt: Date): Promise<IdentityResult<LoginChallenge>>;
+  /** Wrong codes typed for one challenge since `since` (its creation), from the security log. */
+  countFailedLoginAttempts(challengeId: string, since: Date): Promise<IdentityResult<number>>;
+  /** Codes sent to a user since `since`: how many, the oldest and the newest. */
+  loginChallengeActivity(
+    userId: string,
+    since: Date,
+  ): Promise<IdentityResult<{ count: number; oldest: Date | null; latest: Date | null }>>;
+  /** Retire a user's unused codes, so only the newest one works. */
+  retireLoginChallenges(userId: string, at: Date): Promise<IdentityResult<number>>;
 
   createSession(input: CreateSessionInput): Promise<IdentityResult<Session>>;
   getSessionByTokenHash(tokenHash: string): Promise<IdentityResult<Session>>;

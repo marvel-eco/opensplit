@@ -28,6 +28,8 @@ export interface AuthUser {
 export interface LoginStartResponse {
   challengeId: string;
   expiresAt: string;
+  /** Seconds before another code can be sent (absent from older servers). */
+  resendInSeconds?: number;
   delivery: {
     mode: "local_debug" | "email";
     emailHint: string;

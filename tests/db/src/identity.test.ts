@@ -382,14 +382,81 @@ describe("IdentityRepository", () => {
       expect(queries[0]!.params).toEqual(["ch-001", "sha256-hashed-code", NOW.toISOString()]);
     });
 
-    it("returns already_consumed when no rows affected", async () => {
-      const { executor } = createFakeExecutor({ rows: [], rowCount: 0 });
+    it("only consumes a challenge that has not expired", async () => {
+      const { executor, queries } = createFakeExecutor({
+        rows: [{ ...SAMPLE_CHALLENGE_ROW, consumed_at: NOW.toISOString() }],
+      });
+      const repo = createIdentityRepository(executor);
+
+      await repo.consumeLoginChallenge("ch-001", "sha256-hashed-code", NOW);
+
+      expect(queries[0]!.text).toContain("expires_at > $3");
+    });
+
+    /** An executor that answers each query in turn, so the follow-up lookup can differ. */
+    function scripted(...answers: Record<string, unknown>[][]): { executor: SqlExecutor; queries: QueryRecord[] } {
+      const queries: QueryRecord[] = [];
+      const executor: SqlExecutor = {
+        async execute<T extends SqlRow = SqlRow>(text: string, params?: unknown[]): Promise<SqlExecutorResult<T>> {
+          queries.push({ text, params: params ?? [] });
+          const rows = (answers.shift() ?? []) as unknown as T[];
+          return { rows, rowCount: rows.length };
+        },
+      };
+      return { executor, queries };
+    }
+
+    it.each([
+      ["not_found", []],
+      ["already_consumed", [{ id: "ch-001", consumed_at: PAST.toISOString(), expires_at: FUTURE.toISOString() }]],
+      ["expired", [{ id: "ch-001", consumed_at: null, expires_at: PAST.toISOString() }]],
+      ["wrong_code", [{ id: "ch-001", consumed_at: null, expires_at: FUTURE.toISOString() }]],
+    ] as const)("says why nothing was consumed: %s", async (kind, row) => {
+      const { executor, queries } = scripted([], [...row]);
       const repo = createIdentityRepository(executor);
 
       const result = await repo.consumeLoginChallenge("ch-001", "sha256-hashed-code", NOW);
 
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.kind).toBe("already_consumed");
+      if (!result.ok) expect(result.error.kind).toBe(kind);
+      expect(queries[1]!.text).toContain("SELECT id, consumed_at, expires_at");
+      expect(queries[1]!.params).toEqual(["ch-001"]);
+    });
+  });
+
+  describe("login code limits", () => {
+    it("counts wrong codes for one challenge from the security log", async () => {
+      const { executor, queries } = createFakeExecutor({ rows: [{ n: 3 }] });
+      const repo = createIdentityRepository(executor);
+
+      const result = await repo.countFailedLoginAttempts("ch-001", PAST);
+
+      expect(result).toEqual({ ok: true, value: 3 });
+      expect(queries[0]!.text).toContain("event_type = 'login.complete.failed'");
+      expect(queries[0]!.text).toContain("outcome = 'wrong_code'");
+      expect(queries[0]!.params).toEqual(["ch-001", PAST.toISOString()]);
+    });
+
+    it("reads how many codes a user was sent, and when", async () => {
+      const { executor, queries } = createFakeExecutor({
+        rows: [{ n: 2, oldest: PAST.toISOString(), latest: NOW.toISOString() }],
+      });
+      const repo = createIdentityRepository(executor);
+
+      const result = await repo.loginChallengeActivity("usr-1", PAST);
+
+      expect(result).toEqual({ ok: true, value: { count: 2, oldest: PAST, latest: NOW } });
+      expect(queries[0]!.params).toEqual(["usr-1", PAST.toISOString()]);
+    });
+
+    it("retires only unused, unexpired codes", async () => {
+      const { executor, queries } = createFakeExecutor({ rows: [], rowCount: 2 });
+      const repo = createIdentityRepository(executor);
+
+      const result = await repo.retireLoginChallenges("usr-1", NOW);
+
+      expect(result).toEqual({ ok: true, value: 2 });
+      expect(queries[0]!.text).toContain("consumed_at IS NULL AND expires_at > $2");
     });
 
     it("does not expose codeHash in returned challenge", async () => {

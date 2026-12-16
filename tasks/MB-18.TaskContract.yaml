@@ -1,0 +1,25 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-18
+  title: "Limits on email sign-in codes: resend wait, hourly cap, tries per code, expiry"
+spec:
+  goal: "Email sign-in codes can't be sent without limit or guessed: a wait between codes, a cap per hour, a cap on wrong tries, expiry enforced, and the sign-in page shows each state plainly."
+  affects:
+    - apps/identity-worker/src/services/auth.ts
+    - apps/identity-worker/src/handlers/login-start.ts
+    - apps/identity-worker/src/handlers/login-complete.ts
+    - packages/db/src/identity/repository.ts
+    - packages/db/src/identity/types.ts
+    - packages/contracts/src/auth.ts
+    - apps/web-console-next/src/app/login/page.tsx
+    - tests/identity-worker/**
+    - tests/db/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-18.TaskContract.yaml
+  doneWhen:
+    - "a second code for the same address within 30 s, or a sixth within an hour, answers 429 rate_limited with Retry-After"
+    - "a code stops working after 5 wrong tries, after 10 minutes, or once a newer code is sent"
+    - "a wrong code says how many tries are left"
+    - "the sign-in page counts down to the next allowed send and clears a code that can no longer work"
+  gates: []

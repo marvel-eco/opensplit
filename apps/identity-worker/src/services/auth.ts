@@ -41,11 +41,15 @@ export interface StartLoginResult {
   expiresAt: Date;
   emailHint: string;
   rawCode: string;
+  /** Seconds before another code can be sent to this address. */
+  resendInSeconds: number;
 }
 
 export interface StartLoginError {
-  error: "internal_error";
+  error: "internal_error" | "rate_limited";
   message: string;
+  /** With rate_limited: seconds until a code can be sent again. */
+  retryAfterSeconds?: number;
 }
 
 export interface CompleteLoginResult {
@@ -55,8 +59,17 @@ export interface CompleteLoginResult {
 }
 
 export interface CompleteLoginError {
-  error: "not_found" | "precondition_failed" | "internal_error";
+  error:
+    | "not_found"
+    | "precondition_failed"
+    | "internal_error"
+    | "invalid_code"
+    | "too_many_attempts"
+    | "code_expired"
+    | "code_used";
   message: string;
+  /** With invalid_code: wrong codes still allowed before this code stops working. */
+  attemptsLeft?: number;
 }
 
 export interface LoginWithOAuthInput {
@@ -129,6 +142,11 @@ export interface UpdateProfileError {
 }
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+/** Email sign-in codes: a wait between sends, a cap per hour, and wrong tries per code. */
+export const LOGIN_RESEND_AFTER_S = 30;
+export const LOGIN_MAX_CODES_PER_HOUR = 5;
+export const LOGIN_CODE_MAX_ATTEMPTS = 5;
+const HOUR_MS = 60 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function emailHint(email: string): string {
@@ -221,10 +239,45 @@ export function createAuthService(deps: AuthServiceDeps) {
         return { error: "internal_error", message: "Failed to resolve user" };
       }
 
+      const currentTime = now();
+      const userId = userResult.value.id;
+
+      // Limits: one code every LOGIN_RESEND_AFTER_S, at most LOGIN_MAX_CODES_PER_HOUR an hour.
+      // Read failures don't block sign-in.
+      const activity = await repo.loginChallengeActivity(userId, new Date(currentTime.getTime() - HOUR_MS));
+      if (activity.ok) {
+        const { count, oldest, latest } = activity.value;
+        let waitMs = 0;
+        if (latest) waitMs = Math.max(waitMs, latest.getTime() + LOGIN_RESEND_AFTER_S * 1000 - currentTime.getTime());
+        if (count >= LOGIN_MAX_CODES_PER_HOUR && oldest) {
+          waitMs = Math.max(waitMs, oldest.getTime() + HOUR_MS - currentTime.getTime());
+        }
+        if (waitMs > 0) {
+          const retryAfterSeconds = Math.ceil(waitMs / 1000);
+          await repo.recordSecurityEvent({
+            ...eventBase(),
+            eventType: "login.challenge.throttled",
+            outcome: count >= LOGIN_MAX_CODES_PER_HOUR ? "hourly_limit" : "resend_wait",
+            userId,
+            metadata: { method: "email_code", retryAfterSeconds },
+          });
+          return {
+            error: "rate_limited",
+            message:
+              count >= LOGIN_MAX_CODES_PER_HOUR
+                ? "Too many codes sent to this email. Please wait before asking for another."
+                : "A code was just sent. Please wait before asking for another.",
+            retryAfterSeconds,
+          };
+        }
+      }
+
+      // Only the newest code works.
+      await repo.retireLoginChallenges(userId, currentTime);
+
       const code = generateCode();
       const codeHash = await hashSha256(code);
       const challengeUuid = generateChallengeId();
-      const currentTime = now();
       const expiresAt = new Date(currentTime.getTime() + CHALLENGE_TTL_MS);
 
       const challengeResult = await repo.createLoginChallenge({
@@ -258,6 +311,7 @@ export function createAuthService(deps: AuthServiceDeps) {
         expiresAt,
         emailHint: emailHint(emailLower),
         rawCode: code,
+        resendInSeconds: LOGIN_RESEND_AFTER_S,
       };
     },
 
@@ -273,6 +327,30 @@ export function createAuthService(deps: AuthServiceDeps) {
         return { error: "not_found", message: "Challenge not found or code is invalid" };
       }
 
+      const failEvent = (outcome: string) =>
+        repo.recordSecurityEvent({
+          ...eventBase(),
+          eventType: "login.complete.failed",
+          outcome,
+          challengeId: challengeUuid,
+          metadata: { method: "email_code" },
+        });
+      const tooMany: CompleteLoginError = {
+        error: "too_many_attempts",
+        message: "Too many wrong codes. Please send a new code.",
+      };
+
+      // A code stops working after LOGIN_CODE_MAX_ATTEMPTS wrong tries.
+      const challengeRow = await repo.getLoginChallengeById(challengeUuid);
+      if (challengeRow.ok) {
+        const failed = await repo.countFailedLoginAttempts(challengeUuid, challengeRow.value.createdAt);
+        if (!failed.ok) return { error: "internal_error", message: "Failed to complete login" };
+        if (failed.value >= LOGIN_CODE_MAX_ATTEMPTS) {
+          await failEvent("too_many_attempts");
+          return tooMany;
+        }
+      }
+
       const codeHash = await hashSha256(code);
       const consumeResult = await repo.consumeLoginChallenge(challengeUuid, codeHash, now());
 
@@ -281,22 +359,32 @@ export function createAuthService(deps: AuthServiceDeps) {
           not_found: "invalid_code_or_challenge",
           expired: "expired_challenge",
           already_consumed: "already_consumed",
+          wrong_code: "wrong_code",
         };
-        await repo.recordSecurityEvent({
-          ...eventBase(),
-          eventType: "login.complete.failed",
-          outcome: outcomeMap[consumeResult.error.kind] ?? "internal_error",
-          challengeId: challengeUuid,
-          metadata: { method: "email_code" },
-        });
+        await failEvent(outcomeMap[consumeResult.error.kind] ?? "internal_error");
 
         switch (consumeResult.error.kind) {
           case "not_found":
-            return { error: "not_found", message: "Challenge not found or code is invalid" };
+            return { error: "not_found", message: "This sign-in code isn't valid. Please send a new code." };
           case "expired":
-            return { error: "precondition_failed", message: "Challenge has expired" };
+            return { error: "code_expired", message: "This code has expired. Please send a new code." };
           case "already_consumed":
-            return { error: "precondition_failed", message: "Challenge has already been used" };
+            return {
+              error: "code_used",
+              message: "This code was already used or replaced by a newer one. Use the newest email, or send a new code.",
+            };
+          case "wrong_code": {
+            const failed = challengeRow.ok
+              ? await repo.countFailedLoginAttempts(challengeUuid, challengeRow.value.createdAt)
+              : null;
+            const attemptsLeft = Math.max(0, LOGIN_CODE_MAX_ATTEMPTS - (failed?.ok ? failed.value : 1));
+            if (attemptsLeft === 0) return tooMany;
+            return {
+              error: "invalid_code",
+              message: `That code isn't right. ${attemptsLeft} ${attemptsLeft === 1 ? "try" : "tries"} left.`,
+              attemptsLeft,
+            };
+          }
           default:
             return { error: "internal_error", message: "Failed to complete login" };
         }
