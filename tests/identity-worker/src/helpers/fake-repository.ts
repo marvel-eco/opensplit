@@ -101,6 +101,19 @@ export function createFakeRepository(): IdentityRepository & {
       return { ok: false, error: { kind: "not_found" } };
     },
 
+    async setUserEmail(userId: string, email: string, at: Date): Promise<IdentityResult<User>> {
+      const user = users.get(userId);
+      if (!user) return { ok: false, error: { kind: "not_found" } };
+      const lower = email.toLowerCase();
+      for (const u of users.values()) {
+        if (u.id !== userId && u.emailLower === lower) return { ok: false, error: { kind: "conflict", entity: "user" } };
+      }
+      user.email = email;
+      user.emailLower = lower;
+      user.updatedAt = at;
+      return { ok: true, value: user };
+    },
+
     async updateUserProfile(userId: string, input: UpdateUserProfileInput): Promise<IdentityResult<User>> {
       const user = users.get(userId);
       if (!user) return { ok: false, error: { kind: "not_found" } };
@@ -162,6 +175,18 @@ export function createFakeRepository(): IdentityRepository & {
       if (c.codeHash !== codeHash) return { ok: false, error: { kind: "wrong_code" } };
       c.consumedAt = consumedAt;
       return { ok: true, value: c };
+    },
+
+    async countSecurityEvents(q: { eventType: string; since: Date; userId?: string; challengeId?: string; outcome?: string }) {
+      const n = securityEvents.filter(
+        (e) =>
+          e.eventType === q.eventType &&
+          e.occurredAt.getTime() >= q.since.getTime() &&
+          (q.userId === undefined || e.userId === q.userId) &&
+          (q.challengeId === undefined || e.challengeId === q.challengeId) &&
+          (q.outcome === undefined || e.outcome === q.outcome),
+      ).length;
+      return { ok: true as const, value: n };
     },
 
     async countFailedLoginAttempts(challengeId: string, since: Date): Promise<IdentityResult<number>> {

@@ -173,3 +173,28 @@ export type PhoneSignInResponse =
       expiresAt: string;
       user: { id: string; displayName: string | null };
     };
+
+// ── Add or change your email, proved by a code (phone-sign-in PS-6) ─────────
+
+/** POST /v1/auth/email/start */
+export interface EmailVerifyStartRequest {
+  email: string;
+}
+
+export interface EmailVerifyStartResponse {
+  /** Signed; send it back with the code. */
+  ticket: string;
+  expiresAt: string;
+  resendInSeconds: number;
+  delivery: { mode: "local_debug" | "email"; emailHint: string; code?: string };
+}
+
+/** POST /v1/auth/email/complete */
+export interface EmailVerifyCompleteRequest {
+  ticket: string;
+  code: string;
+}
+
+export interface EmailVerifyCompleteResponse {
+  user: AuthUser;
+}

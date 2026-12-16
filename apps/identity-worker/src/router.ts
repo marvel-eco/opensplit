@@ -13,6 +13,7 @@ import { handleOAuthStart } from "./handlers/oauth-start.js";
 import { handleOAuthCallback } from "./handlers/oauth-callback.js";
 import { handleNativeExchange } from "./handlers/native-exchange.js";
 import { handlePhoneMethods, handlePhoneSms } from "./handlers/phone.js";
+import { handleEmailComplete, handleEmailStart } from "./handlers/email.js";
 import { handleGoogleIdToken } from "./handlers/google-id-token.js";
 import { handleCreateApiKey, handleListApiKeys, handleRevokeApiKey } from "./handlers/api-key-admin.js";
 import {
@@ -107,6 +108,16 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (OAUTH_CALLBACK_RE.test(url.pathname)) {
       if (request.method !== "GET") return methodNotAllowed(requestId);
       return handleOAuthCallback(request, env, requestId);
+    }
+
+    // phone-sign-in PS-6: add or change your email, proved by a code.
+    if (url.pathname === "/v1/auth/email/start") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleEmailStart(request, env, requestId);
+    }
+    if (url.pathname === "/v1/auth/email/complete") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleEmailComplete(request, env, requestId);
     }
 
     // phone-sign-in PS-2: sign in or sign up with a phone number.

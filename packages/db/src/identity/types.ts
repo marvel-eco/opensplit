@@ -225,6 +225,8 @@ export interface IdentityRepository {
   getUserById(id: string): Promise<IdentityResult<User>>;
   getUserByEmail(emailLower: string): Promise<IdentityResult<User>>;
   updateUserProfile(userId: string, input: UpdateUserProfileInput): Promise<IdentityResult<User>>;
+  /** Set a proved email (phone-sign-in PS-6). `conflict` when another account has it. */
+  setUserEmail(userId: string, email: string, at: Date): Promise<IdentityResult<User>>;
 
   createAuthIdentity(input: CreateAuthIdentityInput): Promise<IdentityResult<AuthIdentity>>;
   getAuthIdentityByProviderSubject(provider: string, subject: string): Promise<IdentityResult<AuthIdentity>>;
@@ -232,6 +234,14 @@ export interface IdentityRepository {
   createLoginChallenge(input: CreateLoginChallengeInput): Promise<IdentityResult<LoginChallenge>>;
   getLoginChallengeById(id: string): Promise<IdentityResult<LoginChallenge>>;
   consumeLoginChallenge(id: string, codeHash: string, consumedAt: Date): Promise<IdentityResult<LoginChallenge>>;
+  /** Security events of one type since `since`, for one user and/or one challenge (limits without a table). */
+  countSecurityEvents(q: {
+    eventType: string;
+    since: Date;
+    userId?: string;
+    challengeId?: string;
+    outcome?: string;
+  }): Promise<IdentityResult<number>>;
   /** Wrong codes typed for one challenge since `since` (its creation), from the security log. */
   countFailedLoginAttempts(challengeId: string, since: Date): Promise<IdentityResult<number>>;
   /** Codes sent to a user since `since`: how many, the oldest and the newest. */

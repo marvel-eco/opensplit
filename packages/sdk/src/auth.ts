@@ -4,6 +4,10 @@ import type {
   LoginStartRequest,
   LoginStartResponse,
   LogoutResponse,
+  EmailVerifyCompleteRequest,
+  EmailVerifyCompleteResponse,
+  EmailVerifyStartRequest,
+  EmailVerifyStartResponse,
   OAuthProvidersResponse,
   PhoneMethodsResponse,
   PhoneSignInResponse,
@@ -133,6 +137,16 @@ export class AuthClient {
       { method: "POST", path: "/v1/auth/phone/sms", body: input },
       opts,
     );
+  }
+
+  /** POST /v1/auth/email/start: email a code to the address you want on your account. */
+  startEmailVerification(input: EmailVerifyStartRequest, opts: RequestOptions = {}): Promise<EmailVerifyStartResponse> {
+    return this.transport.request<EmailVerifyStartResponse>({ method: "POST", path: "/v1/auth/email/start", body: input }, opts);
+  }
+
+  /** POST /v1/auth/email/complete: the code is right, so the email becomes yours. */
+  completeEmailVerification(input: EmailVerifyCompleteRequest, opts: RequestOptions = {}): Promise<EmailVerifyCompleteResponse> {
+    return this.transport.request<EmailVerifyCompleteResponse>({ method: "POST", path: "/v1/auth/email/complete", body: input }, opts);
   }
 
   /** GET /v1/auth/session */
