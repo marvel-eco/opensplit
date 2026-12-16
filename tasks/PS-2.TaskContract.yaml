@@ -1,0 +1,26 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-2
+  title: "Sign in or sign up with a Firebase SMS token; accounts without email"
+spec:
+  goal: "POST /v1/auth/phone/sms signs in the account that owns a Firebase-verified number, or creates one (name, no email) when none does; email codes only sign in existing accounts."
+  affects:
+    - apps/identity-worker/src/**
+    - apps/identity-worker/wrangler.template.jsonc
+    - apps/identity-worker/component.yaml
+    - packages/db/src/identity/**
+    - packages/contracts/src/auth.ts
+    - packages/sdk/src/auth.ts
+    - apps/notifications-worker/src/**
+    - tests/identity-worker/**
+    - tests/db/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-2.TaskContract.yaml
+  doneWhen:
+    - "GET /v1/auth/phone/methods lists sms when Firebase is configured"
+    - "POST /v1/auth/phone/sms with a valid token signs in the owner of a verified number in split_phone_numbers"
+    - "with no owner and a name it creates the account with a placeholder email, writes the number to split_phone_numbers and returns a session; without a name it answers needsName"
+    - "POST /v1/auth/login/start answers no_account for an unknown email and sends nothing"
+    - "the profile reports hasEmail false and email null for a placeholder email; notifications never send to one"
+  gates: []

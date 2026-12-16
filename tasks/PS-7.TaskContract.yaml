@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-7
+  title: "Link Google in Account"
+spec:
+  goal: "An account can link Google in Account and then sign in with it."
+  affects:
+    - apps/identity-worker/src/**
+    - packages/db/src/**
+    - packages/contracts/src/auth.ts
+    - packages/sdk/src/auth.ts
+    - apps/web-console-next/src/**
+    - tests/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-7.TaskContract.yaml
+  doneWhen:
+    - "Account → Google links the signed-in account to a Google identity"
+    - "Continue with Google then signs in to that account"
+  gates: []
