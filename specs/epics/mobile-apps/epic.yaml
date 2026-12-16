@@ -16,7 +16,7 @@ spec:
       exitCriteria:
         - "the iOS simulator and an Android emulator open the prod site as SplitEco, full screen, with its icon and splash"
         - "a UPI button opens GPay/PhonePe/Paytm outside the app instead of a blank page"
-      tasks: [MB-2]
+      tasks: [MB-2, MB-19]
     - name: "MB2 — sign-in"
       exitCriteria:
         - "Google and GitHub sign-in work in both apps through the system browser sheet"
