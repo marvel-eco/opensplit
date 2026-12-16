@@ -7,9 +7,13 @@ spec:
   goal: "The projects worker receives the Firebase service account stored in orun secrets, so FCM push to the phone apps (and Firebase SMS's project id) work once the key is seeded."
   affects:
     - apps/projects-worker/component.yaml
+    - apps/mobile/ios/App/App.xcodeproj/project.pbxproj
+    - apps/mobile/ios/.gitignore
+    - apps/mobile/android/.gitignore
     - specs/epics/mobile-apps/**
     - tasks/MB-15.TaskContract.yaml
   doneWhen:
     - "apps/projects-worker/component.yaml lists FCM_SERVICE_ACCOUNT under optionalSecretEnv and runtimeSecrets"
     - "after the deploy, the prod projects worker has FCM_SERVICE_ACCOUNT as a secret binding"
+    - "the Firebase config files are ignored by git, and an iOS build bundles GoogleService-Info.plist when it is present"
   gates: []
