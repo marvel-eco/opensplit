@@ -4660,6 +4660,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           once("importSplitwise", args, (idempotencyKey) => client.splits.importSplitwise(orgId, args, { idempotencyKey }))
         }
         onInvitePerson={handleInvitePerson}
+        onLinkFriend={async (groupId, personId, friendUserId) => {
+          await client.splits.linkPersonToFriend(orgId, groupId, personId, { friendUserId });
+          await invalidateAll();
+        }}
+        onBindPhone={async (groupId, personId, phone) => {
+          const r = await client.splits.bindPersonPhone(orgId, groupId, personId, { phone });
+          if (r.status === "joined") await invalidateAll();
+          return r;
+        }}
         onDone={async (r) => {
           await invalidateAll();
           goGroup(r.group.id);
@@ -4723,6 +4732,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
         onInvitePerson={handleInvitePerson}
+        friends={allParticipants
+          .filter((p) => p.userId.startsWith("usr_") && p.userId !== actorUserId)
+          .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
+        onLinkFriend={async (groupId, personId, friendUserId) => {
+          await client.splits.linkPersonToFriend(orgId, groupId, personId, { friendUserId });
+          await invalidateAll();
+        }}
+        onBindPhone={async (groupId, personId, phone) => {
+          const r = await client.splits.bindPersonPhone(orgId, groupId, personId, { phone });
+          if (r.status === "joined") await invalidateAll();
+          return r;
+        }}
         {...(settingsGroup
           ? {
               settleBy: settleBy[settingsGroup.id] ?? null,

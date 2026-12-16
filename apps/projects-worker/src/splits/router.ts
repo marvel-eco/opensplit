@@ -1,3 +1,11 @@
+import {
+  bindPersonPhone,
+  joinWaitingPeople,
+  linkPersonToFriend,
+  listUnjoinedPeople,
+  unbindPersonPhone,
+  type ImportedPeopleDeps,
+} from "./imported-people.js";
 import type { Env } from "../env.js";
 import type { ActorContext } from "../router.js";
 import type {
@@ -1077,7 +1085,11 @@ async function routeSplits(
   }
   // MB-11: your phone number, verified over WhatsApp.
   if (subPath === "/phone") {
-    if (request.method === "GET") return getPhone(db, env, actor, requestId);
+    if (request.method === "GET") {
+      // PS-9: people waiting for this number become you (covers a phone sign-up too).
+      await joinWaitingPeople(db, actor.subjectId, importedPeopleDeps);
+      return getPhone(db, env, actor, requestId);
+    }
     if (request.method === "PATCH") return updatePhone(request, db, actor, requestId);
     if (request.method === "DELETE") return deletePhone(db, actor, requestId);
     return methodNotAllowed(requestId);
@@ -1093,11 +1105,19 @@ async function routeSplits(
   }
   // MB-14: a Firebase SMS sign-in proves the number.
   if (subPath === "/phone/verify-sms") {
-    if (request.method === "POST") return verifyPhoneSms(request, db, env, actor, requestId);
+    if (request.method === "POST") {
+      const res = await verifyPhoneSms(request, db, env, actor, requestId);
+      if (res.ok) await joinWaitingPeople(db, actor.subjectId, importedPeopleDeps);
+      return res;
+    }
     return methodNotAllowed(requestId);
   }
   if (subPath === "/phone/verify") {
-    if (request.method === "POST") return verifyPhone(request, db, actor, requestId);
+    if (request.method === "POST") {
+      const res = await verifyPhone(request, db, actor, requestId);
+      if (res.ok) await joinWaitingPeople(db, actor.subjectId, importedPeopleDeps);
+      return res;
+    }
     return methodNotAllowed(requestId);
   }
   if (subPath === "/push/native") {
@@ -1298,6 +1318,25 @@ async function routeSplits(
   const invitePreviewMatch = subPath.match(/^\/invites\/([^/]+)$/);
   if (invitePreviewMatch) {
     if (request.method === "GET") return previewInvite(db, orgUuid, invitePreviewMatch[1]!, actor, actorEmail, requestId);
+    return methodNotAllowed(requestId);
+  }
+
+  // PS-9: people with no account yet — link a friend, or bind a number they'll join with.
+  const peopleMatch = subPath.match(/^\/groups\/([^/]+)\/people$/);
+  if (peopleMatch) {
+    if (request.method === "GET") return listUnjoinedPeople(db, orgUuid, decodeURIComponent(peopleMatch[1]!), actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const personMatch = subPath.match(/^\/groups\/([^/]+)\/people\/([^/]+)\/(friend|phone)$/);
+  if (personMatch) {
+    const [, gid, pid, what] = personMatch.map((x) => decodeURIComponent(x)) as [string, string, string, string];
+    if (what === "friend" && request.method === "POST") {
+      return linkPersonToFriend(request, db, orgUuid, gid, pid, actor, importedPeopleDeps, requestId);
+    }
+    if (what === "phone" && request.method === "PUT") {
+      return bindPersonPhone(request, db, orgUuid, gid, pid, actor, importedPeopleDeps, requestId);
+    }
+    if (what === "phone" && request.method === "DELETE") return unbindPersonPhone(db, orgUuid, gid, pid, actor, requestId);
     return methodNotAllowed(requestId);
   }
 
@@ -3922,6 +3961,13 @@ async function exportSplitwise(
 }
 
 // ── Claiming a placeholder person ───────────────────────────────────────────
+
+/** PS-9: imported people take the existing claim and name lookup. */
+const importedPeopleDeps: ImportedPeopleDeps = {
+  claim: (db, orgUuid, groupId, placeholderId, actor, name, email, viaInvite) =>
+    claimPlaceholder(db, orgUuid, groupId, placeholderId, actor, name, email, viaInvite),
+  names: (db, ids) => accountNames(db, ids),
+};
 
 /** Placeholders are people with no account: ids minted for names, imports and friends. */
 function isPlaceholderId(userId: string): boolean {

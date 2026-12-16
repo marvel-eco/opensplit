@@ -510,6 +510,37 @@ export interface SplitwiseImportResult {
 
 // ── Claiming a placeholder person ───────────────────────────────────────────
 
+// ── People with no account yet: link a friend or bind a number (PS-9) ──────
+
+/** Someone in a group with no account, and the number waiting for them, if any (masked). */
+export interface SplitUnjoinedPerson {
+  userId: string;
+  displayName: string;
+  avatarColor: string;
+  phone: string | null;
+}
+
+export interface ListSplitUnjoinedPeopleResponse {
+  people: SplitUnjoinedPerson[];
+}
+
+/** POST /groups/{id}/people/{person}/friend */
+export interface LinkSplitPersonFriendRequest {
+  friendUserId: string;
+}
+
+/** PUT /groups/{id}/people/{person}/phone */
+export interface BindSplitPersonPhoneRequest {
+  phone: string;
+}
+
+/** `joined`: someone already had the number verified and is now this person; `waiting`: they join when someone verifies it. */
+export interface BindSplitPersonPhoneResponse {
+  status: "joined" | "waiting";
+  phone: string | null;
+  userId: string | null;
+}
+
 /** A person in a group with no account behind them (added by name, imported, or a friend). */
 export interface SplitClaimablePerson {
   userId: string;

@@ -363,5 +363,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco phone numbers — split_phone_numbers (verified, hashed for contact matching, findable switch) and split_phone_codes (WhatsApp codes)",
     },
+    {
+      id: "390_opensplit_placeholder_phones",
+      context: "projects",
+      path: "390_opensplit_placeholder_phones/up.sql",
+      checksum:
+        "1216bd0e3a67bcd199806c975fadbab2a77638ebaf8a637615326c885f8286f0",
+      description:
+        "SplitEco placeholder phones — split_placeholder_phones: a number for a person with no account, so whoever verifies it joins as them",
+    },
   ],
 };

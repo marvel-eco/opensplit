@@ -65,6 +65,10 @@ import type {
   UpdateSplitPhoneRequest,
   VerifySplitPhoneRequest,
   VerifySplitPhoneSmsRequest,
+  BindSplitPersonPhoneRequest,
+  BindSplitPersonPhoneResponse,
+  LinkSplitPersonFriendRequest,
+  ListSplitUnjoinedPeopleResponse,
 } from "@saas/contracts/splits";
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -687,6 +691,37 @@ export class SplitsClient {
   }
 
   /** Already in a group: say you are one of its placeholder people. */
+  /** PS-9: who in a group has no account yet, and any number waiting for them. */
+  listUnjoinedPeople(orgId: string, groupId: string, opts: RequestOptions = {}): Promise<ListSplitUnjoinedPeopleResponse> {
+    return this.transport.request<ListSplitUnjoinedPeopleResponse>(
+      { method: "GET", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/people` },
+      opts,
+    );
+  }
+
+  /** PS-9: a friend with an account becomes this person. */
+  linkPersonToFriend(orgId: string, groupId: string, personId: string, body: LinkSplitPersonFriendRequest, opts: RequestOptions = {}): Promise<{ userId: string }> {
+    return this.transport.request<{ userId: string }>(
+      { method: "POST", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/people/${encodeURIComponent(personId)}/friend`, body },
+      opts,
+    );
+  }
+
+  /** PS-9: whoever verifies this number becomes this person (now, if someone already has). */
+  bindPersonPhone(orgId: string, groupId: string, personId: string, body: BindSplitPersonPhoneRequest, opts: RequestOptions = {}): Promise<BindSplitPersonPhoneResponse> {
+    return this.transport.request<BindSplitPersonPhoneResponse>(
+      { method: "PUT", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/people/${encodeURIComponent(personId)}/phone`, body },
+      opts,
+    );
+  }
+
+  unbindPersonPhone(orgId: string, groupId: string, personId: string, opts: RequestOptions = {}): Promise<{ phone: null }> {
+    return this.transport.request<{ phone: null }>(
+      { method: "DELETE", path: `${this.base(orgId)}/groups/${encodeURIComponent(groupId)}/people/${encodeURIComponent(personId)}/phone` },
+      opts,
+    );
+  }
+
   claimGroupMember(
     orgId: string,
     groupId: string,

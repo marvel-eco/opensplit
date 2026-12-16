@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-9
+  title: "Invite imported people by friend or contact; they join when they verify their number"
+spec:
+  goal: "A person with no account (imported from Splitwise or added by name) can be matched to a friend, or given a phone number so whoever verifies it becomes that person in the group."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/db/src/migrations/390_opensplit_placeholder_phones/**
+    - packages/db/src/manifest.ts
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - tests/projects-worker/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-9.TaskContract.yaml
+  doneWhen:
+    - "GET /groups/{id}/people lists people with no account and any number waiting for them"
+    - "PUT /groups/{id}/people/{person}/phone binds a number, or makes its verified owner that person at once"
+    - "POST /groups/{id}/people/{person}/friend makes a friend you know that person"
+    - "verifying or reading your phone makes you every person your number waits for"
+    - "the Splitwise import's Invite step and group settings offer Friend, Contact and Invite link for each"
+  gates: []

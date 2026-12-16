@@ -1,5 +1,7 @@
 "use client";
 
+import type { BindSplitPersonPhoneResponse } from "@saas/contracts/splits";
+import { UnjoinedPersonRow, type FriendOption } from "./unjoined-person-row";
 import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -30,6 +32,9 @@ export function GroupSettingsSheet({
   onDelete,
   onLeave,
   onInvitePerson,
+  friends = [],
+  onLinkFriend,
+  onBindPhone,
   actions = [],
   settleBy = null,
   onSettleBy,
@@ -41,6 +46,10 @@ export function GroupSettingsSheet({
   onLeave: (groupId: string) => Promise<void>;
   /** Share the personal invite for someone who hasn't joined. */
   onInvitePerson: (groupId: string, userId: string, name: string) => Promise<void>;
+  /** PS-9: friends with an account a not-joined person can be matched to. */
+  friends?: FriendOption[];
+  onLinkFriend?: (groupId: string, personId: string, friendUserId: string) => Promise<void>;
+  onBindPhone?: (groupId: string, personId: string, phone: string) => Promise<BindSplitPersonPhoneResponse>;
   /** The group page's quick actions, repeated here. Each closes settings first. */
   actions?: Array<{ id: string; label: string; icon: React.ReactNode; color?: string; detail?: string; onClick: () => void }>;
   /** "Settle up by" date for this group (local only), and its setter. */
@@ -230,6 +239,20 @@ export function GroupSettingsSheet({
             <div className={CARD}>
               {members.map((m) => {
                 const placeholder = m.userId.startsWith("frn_");
+                // PS-9: someone who hasn't joined can be matched to a friend or given a number.
+                if (placeholder && onLinkFriend && onBindPhone) {
+                  return (
+                    <UnjoinedPersonRow
+                      key={m.userId}
+                      name={m.displayName}
+                      avatarColor={m.avatarColor ?? "#5bc5a7"}
+                      friends={friends.filter((f) => !members.some((x) => x.userId === f.userId))}
+                      onLinkFriend={(friendUserId) => onLinkFriend(group.id, m.userId, friendUserId)}
+                      onBindPhone={(phone) => onBindPhone(group.id, m.userId, phone)}
+                      onShareInvite={() => onInvitePerson(group.id, m.userId, m.displayName)}
+                    />
+                  );
+                }
                 return (
                   <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0">
                     <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
@@ -255,7 +278,7 @@ export function GroupSettingsSheet({
             </div>
             {placeholders.length > 0 && (
               <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
-                People marked Not joined were added by name. Send each one their invite: opening it makes them that person, with everything they paid and owe.
+                People marked Not joined were added by name or imported. Match each to a friend, give them a number from your contacts (they join as that person when they sign up or verify it), or send their own invite link.
               </p>
             )}
 
