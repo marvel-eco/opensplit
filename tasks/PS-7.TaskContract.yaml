@@ -11,10 +11,13 @@ spec:
     - packages/contracts/src/auth.ts
     - packages/sdk/src/auth.ts
     - apps/web-console-next/src/**
+    - apps/api-edge/src/auth-facade.ts
     - tests/**
     - specs/epics/phone-sign-in/**
     - tasks/PS-7.TaskContract.yaml
   doneWhen:
     - "Account → Google links the signed-in account to a Google identity"
     - "Continue with Google then signs in to that account"
+    - "linking Google gives an account with no email Google's verified email, when no other account has it"
+    - "a Google account that signs in to someone else can't be linked; Google can be unlinked"
   gates: []

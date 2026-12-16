@@ -14,6 +14,7 @@ import { handleOAuthCallback } from "./handlers/oauth-callback.js";
 import { handleNativeExchange } from "./handlers/native-exchange.js";
 import { handlePhoneMethods, handlePhoneSms } from "./handlers/phone.js";
 import { handleEmailComplete, handleEmailStart } from "./handlers/email.js";
+import { handleGoogleLink, handleGoogleUnlink, handleLinkedIdentities } from "./handlers/google-link.js";
 import { handleGoogleIdToken } from "./handlers/google-id-token.js";
 import { handleCreateApiKey, handleListApiKeys, handleRevokeApiKey } from "./handlers/api-key-admin.js";
 import {
@@ -108,6 +109,17 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (OAUTH_CALLBACK_RE.test(url.pathname)) {
       if (request.method !== "GET") return methodNotAllowed(requestId);
       return handleOAuthCallback(request, env, requestId);
+    }
+
+    // phone-sign-in PS-7: link Google to your account.
+    if (url.pathname === "/v1/auth/identities") {
+      if (request.method !== "GET") return methodNotAllowed(requestId);
+      return handleLinkedIdentities(request, env, requestId);
+    }
+    if (url.pathname === "/v1/auth/oauth/google/link") {
+      if (request.method === "POST") return handleGoogleLink(request, env, requestId);
+      if (request.method === "DELETE") return handleGoogleUnlink(request, env, requestId);
+      return methodNotAllowed(requestId);
     }
 
     // phone-sign-in PS-6: add or change your email, proved by a code.

@@ -339,6 +339,30 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
       }
     },
 
+    async listAuthIdentitiesByUser(userId: string): Promise<IdentityResult<AuthIdentity[]>> {
+      try {
+        const result = await executor.execute<Record<string, unknown>>(
+          "SELECT * FROM identity_auth_identities WHERE user_id = $1 ORDER BY created_at",
+          [userId],
+        );
+        return { ok: true, value: result.rows.map(mapAuthIdentity) };
+      } catch {
+        return safeError("Failed to list auth identities");
+      }
+    },
+
+    async deleteAuthIdentities(userId: string, provider: string): Promise<IdentityResult<number>> {
+      try {
+        const result = await executor.execute(
+          "DELETE FROM identity_auth_identities WHERE user_id = $1 AND provider = $2",
+          [userId, provider],
+        );
+        return { ok: true, value: result.rowCount };
+      } catch {
+        return safeError("Failed to unlink auth identity");
+      }
+    },
+
     async countSecurityEvents(q) {
       try {
         const where = ["event_type = $1", "occurred_at >= $2"];
