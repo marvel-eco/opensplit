@@ -36,6 +36,10 @@
     "dev": {
       "vars": {
         "ENVIRONMENT": "dev",
+        // phone-sign-in PS-2: Firebase SMS, the web app's public config (as the projects worker).
+        "FIREBASE_PROJECT_ID": "eyetracker-2131e",
+        "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
+        "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
         "DEBUG_DELIVERY": "true",
         "GITHUB_OAUTH_CLIENT_ID": "",
         "GOOGLE_OAUTH_CLIENT_ID": "",
@@ -47,6 +51,10 @@
     "stage": {
       "vars": {
         "ENVIRONMENT": "stage",
+        // phone-sign-in PS-2: Firebase SMS, the web app's public config (as the projects worker).
+        "FIREBASE_PROJECT_ID": "eyetracker-2131e",
+        "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
+        "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
         "DEBUG_DELIVERY": "true",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23liKBsjAqJJsmBavV",
         "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",
@@ -80,6 +88,10 @@
     "prod": {
       "vars": {
         "ENVIRONMENT": "prod",
+        // phone-sign-in PS-2: Firebase SMS, the web app's public config (as the projects worker).
+        "FIREBASE_PROJECT_ID": "eyetracker-2131e",
+        "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
+        "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
         "DEBUG_DELIVERY": "false",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23lilp2aoyeBDVU8Vc",
         "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",

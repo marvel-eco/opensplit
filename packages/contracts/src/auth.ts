@@ -11,7 +11,10 @@ export interface LoginCompleteRequest {
 
 export interface AuthUser {
   id: string;
-  email: string;
+  /** null for an account with no email (signed up by phone, phone-sign-in). */
+  email: string | null;
+  /** False for an account with no email. Absent from older servers. */
+  hasEmail?: boolean;
   displayName: string | null;
   /**
    * Slug of the org the user last worked in — a cross-device default-landing
@@ -139,3 +142,34 @@ export interface ApiErrorEnvelope {
     requestId: string;
   };
 }
+
+// ── Sign in or sign up with a phone number (epic phone-sign-in) ─────────────
+
+/** GET /v1/auth/phone/methods: the ways a phone can be proved right now. */
+export interface PhoneMethodsResponse {
+  /** Firebase web config for SMS codes, or null when SMS is off. */
+  sms: { projectId: string; apiKey: string; authDomain: string; appId?: string } | null;
+  /** WhatsApp codes (PS-3). */
+  whatsapp: boolean;
+}
+
+/** POST /v1/auth/phone/sms */
+export interface PhoneSmsSignInRequest {
+  /** The Firebase ID token for the proved number. */
+  idToken: string;
+  /** Only when signing up: the new account's name. */
+  name?: string;
+}
+
+/**
+ * The answer to a phone sign-in: a session, or `needs_name` when the number has
+ * no account yet (send the same proof again with a name to sign up).
+ */
+export type PhoneSignInResponse =
+  | { status: "needs_name" }
+  | {
+      status: "signed_in" | "created";
+      token: string;
+      expiresAt: string;
+      user: { id: string; displayName: string | null };
+    };

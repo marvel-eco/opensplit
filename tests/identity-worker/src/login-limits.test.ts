@@ -15,6 +15,10 @@ const START = new Date("2026-01-15T10:00:00.000Z").getTime();
 
 function setup() {
   const repo = createFakeRepository();
+  // Email codes only sign in existing accounts (phone-sign-in PS-2).
+  for (const [i, email] of ["ana@example.com", "ben@example.com"].entries()) {
+    void repo.createUser({ id: `00000000-0000-4000-8000-00000000000${i}`, email, emailLower: email, displayName: email, createdAt: new Date(START) });
+  }
   let t = START;
   const auth = createAuthService({ repo, now: () => new Date(t) });
   const advance = (seconds: number) => {

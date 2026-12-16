@@ -16,6 +16,9 @@ const AUTH_ROUTES: Record<string, string> = {
   "/v1/auth/native/exchange": "POST",
   // In-page Google sign-in: the page posts Google's ID token.
   "/v1/auth/oauth/google/id-token": "POST",
+  // phone-sign-in PS-2: sign in or sign up with a phone number.
+  "/v1/auth/phone/methods": "GET",
+  "/v1/auth/phone/sms": "POST",
 };
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {

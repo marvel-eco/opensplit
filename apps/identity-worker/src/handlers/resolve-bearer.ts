@@ -1,7 +1,7 @@
 import type { Env } from "../env.js";
 import { createSqlExecutor } from "@saas/db/d1";
 import { createDelegationsRepository, createIdentityRepository } from "@saas/db/identity";
-import { createAuthService } from "../services/auth.js";
+import { createAuthService, isPlaceholderEmail } from "../services/auth.js";
 import { successResponse, errorResponse, extractBearerToken, withTimings } from "../http.js";
 import { createTimings } from "@saas/contracts/timing";
 
@@ -39,7 +39,8 @@ export async function handleResolveBearer(request: Request, env: Env, requestId:
           ...(result.orgId !== undefined && { orgId: result.orgId }),
           ...(result.projectId !== undefined && { projectId: result.projectId }),
           ...(result.displayName !== undefined && { displayName: result.displayName }),
-          ...(result.email !== undefined && { email: result.email }),
+          // A phone account's placeholder email never leaves identity (phone-sign-in design §4).
+          ...(result.email !== undefined && { email: isPlaceholderEmail(result.email) ? "" : result.email }),
           // A delegated token's id, scopes and client name.
           ...(result.delegation !== undefined && { delegation: result.delegation }),
         },
@@ -50,7 +51,9 @@ export async function handleResolveBearer(request: Request, env: Env, requestId:
             createdAt: result.session.createdAt.toISOString(),
           },
         }),
-        ...(result.user && { user: result.user }),
+        ...(result.user && {
+          user: isPlaceholderEmail(result.user.email) ? { ...result.user, email: "" } : result.user,
+        }),
       },
       requestId,
       200,

@@ -5,6 +5,9 @@ import type {
   LoginStartResponse,
   LogoutResponse,
   OAuthProvidersResponse,
+  PhoneMethodsResponse,
+  PhoneSignInResponse,
+  PhoneSmsSignInRequest,
   ProfileResponse,
   SessionResponse,
   UpdateProfileRequest,
@@ -112,6 +115,22 @@ export class AuthClient {
   ): Promise<{ token: string; token_type: "bearer"; expires_at: string }> {
     return this.transport.request(
       { method: "POST", path: "/v1/auth/oauth/google/id-token", body: { credential } },
+      opts,
+    );
+  }
+
+  /** GET /v1/auth/phone/methods: the ways a phone number can be proved (phone-sign-in). */
+  phoneMethods(opts: RequestOptions = {}): Promise<PhoneMethodsResponse> {
+    return this.transport.request<PhoneMethodsResponse>({ method: "GET", path: "/v1/auth/phone/methods" }, opts);
+  }
+
+  /**
+   * POST /v1/auth/phone/sms: sign in with a Firebase-proved phone number, or
+   * sign up by sending the same token again with a name after `needs_name`.
+   */
+  phoneSmsSignIn(input: PhoneSmsSignInRequest, opts: RequestOptions = {}): Promise<PhoneSignInResponse> {
+    return this.transport.request<PhoneSignInResponse>(
+      { method: "POST", path: "/v1/auth/phone/sms", body: input },
       opts,
     );
   }

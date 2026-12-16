@@ -55,6 +55,9 @@ export function validateEnqueueRequest(body: unknown): ValidatedEnqueue {
     }
     if (typeof recipient.address !== "string" || !EMAIL_RE.test(recipient.address)) {
       errors["recipient.address"] = ["Must be a valid email address"];
+    } else if (/\.invalid$/i.test(recipient.address.trim())) {
+      // RFC 2606: never deliverable. Phone accounts carry such a placeholder (phone-sign-in design §4).
+      errors["recipient.address"] = ["Not a deliverable address"];
     }
     if (recipient.subjectKind !== undefined && recipient.subjectKind !== "user" && recipient.subjectKind !== "organization") {
       errors["recipient.subjectKind"] = ['Must be "user" or "organization"'];

@@ -13,7 +13,10 @@ spec:
     - packages/contracts/src/auth.ts
     - packages/sdk/src/auth.ts
     - apps/notifications-worker/src/**
+    - apps/api-edge/src/auth-facade.ts
+    - apps/web-console-next/src/lib/personal-workspace.ts
     - tests/identity-worker/**
+    - tests/notifications-worker/**
     - tests/db/**
     - specs/epics/phone-sign-in/**
     - tasks/PS-2.TaskContract.yaml
