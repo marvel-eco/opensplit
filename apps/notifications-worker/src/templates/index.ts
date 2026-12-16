@@ -107,6 +107,31 @@ const renderMagicLink: TemplateRenderer = (data, opts) => {
   return { subject, html, text };
 };
 
+/** phone-sign-in PS-6: a code that proves you own the email you're adding. */
+const renderVerifyEmail: TemplateRenderer = (data, opts) => {
+  const code = str(data, "code");
+  const expires = formatTimestamp(str(data, "expiresAt"));
+  const brand = opts.brandName ?? "";
+  const subject = brand ? `Confirm your email for ${brand}` : "Confirm your email";
+  const expiryLineText = expires ? `This code expires at ${expires}.` : "This code expires shortly.";
+  const ignore = "If you didn't add this email to an account, you can safely ignore this message.";
+
+  const text = ["Use this code to confirm this email address:", "", code, "", expiryLineText, ignore].join("\n");
+
+  const html = htmlShell(
+    "Confirm your email",
+    [
+      '<p style="margin:0 0 16px;font-size:14px;">Use this code to confirm this email address:</p>',
+      `<p style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(code)}</p>`,
+      `<p style="margin:0 0 8px;font-size:13px;color:#6b6b80;">${escapeHtml(expiryLineText)}</p>`,
+      `<p style="margin:0;font-size:13px;color:#6b6b80;">${escapeHtml(ignore)}</p>`,
+    ].join(""),
+    escapeHtml(brand ? `Sent by ${brand}` : "This is an automated security email."),
+  );
+
+  return { subject, html, text };
+};
+
 const renderInvitationCreated: TemplateRenderer = (data, opts) => {
   const role = str(data, "role");
   const expires = formatTimestamp(str(data, "expiresAt"));
@@ -171,6 +196,7 @@ const renderInvitationAccepted: TemplateRenderer = (data, opts) => {
 
 const TEMPLATES: Record<string, TemplateRenderer> = {
   "auth.magic_link": renderMagicLink,
+  "auth.verify_email": renderVerifyEmail,
   "invitation.created": renderInvitationCreated,
   "invitation.accepted": renderInvitationAccepted,
 };

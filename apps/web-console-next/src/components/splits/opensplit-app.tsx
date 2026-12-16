@@ -48,6 +48,7 @@ import {
   BarChart3,
   LogOut,
   Phone,
+  Mail,
 } from "lucide-react";
 import type {
   CreateSplitExpenseRequest,
@@ -124,6 +125,7 @@ import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
 import { PhoneSettings } from "./phone-settings";
+import { EmailSettings } from "./email-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
 import { OfflineBanner } from "./offline-banner";
@@ -238,7 +240,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "phone" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "phone" | "email" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -2809,6 +2811,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     label="Phone number"
                     onClick={() => setAccountPage("phone")}
                   />
+                  <AccountRow
+                    icon={<IconTile color="#64748b"><Mail className="h-5 w-5" /></IconTile>}
+                    label="Email"
+                    detail={profileQuery.data?.email ?? "Not added"}
+                    onClick={() => setAccountPage("email")}
+                  />
                 </AccountSection>
                 <AccountSection title="Payments">
                   <AccountRow
@@ -3902,6 +3910,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   code: "Your code",
                   payments: "Payments",
                   phone: "Phone number",
+                  email: "Email",
                   join: "Join a group",
                   appearance: "Appearance",
                   currency: "Default currency",
@@ -4220,6 +4229,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
+              {accountPage === "email" && (
+                <EmailSettings
+                  client={client}
+                  current={profileQuery.data?.email ?? null}
+                  onToast={showToast}
+                  onSaved={() => profileQuery.reload()}
+                />
+              )}
               {accountPage === "phone" && <PhoneSettings client={client} orgId={orgId} onToast={showToast} confirm={askConfirm} />}
 
               {accountPage === "about" && (

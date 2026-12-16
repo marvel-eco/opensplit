@@ -11,6 +11,8 @@ spec:
     - packages/contracts/src/auth.ts
     - packages/sdk/src/auth.ts
     - apps/web-console-next/src/**
+    - apps/api-edge/src/auth-facade.ts
+    - apps/notifications-worker/src/templates/**
     - tests/**
     - specs/epics/phone-sign-in/**
     - tasks/PS-6.TaskContract.yaml

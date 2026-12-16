@@ -194,6 +194,13 @@ describe("email templates", () => {
   test("returns null for unknown template keys", () => {
     expect(renderEmailTemplate("nope.unknown", {})).toBeNull();
   });
+
+  it("renders the confirm-your-email code (phone-sign-in PS-6)", () => {
+    const rendered = renderEmailTemplate("auth.verify_email", { code: "482913" });
+    expect(rendered?.subject).toContain("Confirm your email");
+    expect(rendered?.text).toContain("482913");
+    expect(rendered?.text).not.toMatch(/sign(ing)? in/i);
+  });
 });
 
 describe("resolveProvider cloudflare-email wiring", () => {

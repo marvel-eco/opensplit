@@ -182,6 +182,20 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
       }
     },
 
+    async setUserEmail(userId: string, email: string, at: Date): Promise<IdentityResult<User>> {
+      try {
+        const result = await executor.execute<Record<string, unknown>>(
+          `UPDATE identity_users SET email = $2, email_lower = $3, updated_at = $4 WHERE id = $1 RETURNING *`,
+          [userId, email, email.toLowerCase(), at.toISOString()],
+        );
+        if (result.rowCount === 0) return { ok: false, error: { kind: "not_found" } };
+        return { ok: true, value: mapUser(result.rows[0]!) };
+      } catch (err: unknown) {
+        if (isUniqueViolation(err)) return { ok: false, error: { kind: "conflict", entity: "user" } };
+        return safeError("Failed to set email");
+      }
+    },
+
     async updateUserProfile(userId: string, input: UpdateUserProfileInput): Promise<IdentityResult<User>> {
       try {
         // Partial update: only set the columns the caller provided. `updated_at`
@@ -322,6 +336,30 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
         return { ok: false, error: { kind: "wrong_code" } };
       } catch {
         return safeError("Failed to consume login challenge");
+      }
+    },
+
+    async countSecurityEvents(q) {
+      try {
+        const where = ["event_type = $1", "occurred_at >= $2"];
+        const params: unknown[] = [q.eventType, q.since.toISOString()];
+        const optional: Array<[string, string | undefined]> = [
+          ["user_id", q.userId],
+          ["challenge_id", q.challengeId],
+          ["outcome", q.outcome],
+        ];
+        for (const [col, v] of optional) {
+          if (v === undefined) continue;
+          params.push(v);
+          where.push(col + " = $" + String(params.length));
+        }
+        const result = await executor.execute<Record<string, unknown>>(
+          "SELECT COUNT(*) AS n FROM identity_security_events WHERE " + where.join(" AND "),
+          params,
+        );
+        return { ok: true as const, value: Number(result.rows[0]?.n ?? 0) };
+      } catch {
+        return safeError("Failed to count security events");
       }
     },
 
