@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-17
+  title: "Switch on Firebase SMS with the web app's config"
+spec:
+  goal: "The projects worker has the Firebase web app's public config, so the Phone number page offers verification by SMS before WhatsApp."
+  affects:
+    - apps/projects-worker/wrangler.template.jsonc
+    - specs/epics/mobile-apps/**
+    - tasks/MB-17.TaskContract.yaml
+  doneWhen:
+    - "FIREBASE_PROJECT_ID, FIREBASE_WEB_API_KEY and FIREBASE_WEB_APP_ID are set for the projects worker in every environment"
+    - "after the deploy, GET /splits/phone offers SMS"
+  gates: []
