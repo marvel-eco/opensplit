@@ -84,6 +84,68 @@ public class NativeDevicePlugin extends Plugin {
     private String pendingPushUrl;
 
     /** MB-5: the in-app path of the notification that launched the app, once. */
+    // ── MB-21: the native bottom navigation bar (the iPhone's is MB-10) ────────
+
+    private NativeTabBar tabBar;
+
+    private NativeTabBar.Tab tabFrom(JSObject o) {
+        if (o == null) return null;
+        String id = o.getString("id");
+        if (id == null) return null;
+        String title = o.getString("title", id);
+        return new NativeTabBar.Tab(id, title, o.getString("label", title));
+    }
+
+    @PluginMethod
+    public void showTabBar(PluginCall call) {
+        JSArray raw = call.getArray("tabs", new JSArray());
+        java.util.List<NativeTabBar.Tab> tabs = new java.util.ArrayList<>();
+        for (int i = 0; i < raw.length(); i++) {
+            try {
+                NativeTabBar.Tab t = tabFrom(JSObject.fromJSONObject(raw.getJSONObject(i)));
+                if (t != null) tabs.add(t);
+            } catch (Exception ignored) {
+                // skip a malformed tab
+            }
+        }
+        String selected = call.getString("selected");
+        NativeTabBar.Tab action = tabFrom(call.getObject("action"));
+        getActivity().runOnUiThread(() -> {
+            if (tabBar == null) {
+                tabBar = new NativeTabBar(getActivity(), id -> {
+                    JSObject e = new JSObject();
+                    e.put("id", id);
+                    notifyListeners("tabSelected", e);
+                });
+            }
+            int height = tabBar.show(tabs, selected, action);
+            JSObject r = new JSObject();
+            r.put("height", height);
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void setTabBar(PluginCall call) {
+        String selected = call.getString("selected");
+        Boolean hidden = call.getBoolean("hidden");
+        getActivity().runOnUiThread(() -> {
+            if (tabBar != null) {
+                if (selected != null) tabBar.select(selected);
+                if (hidden != null) tabBar.setHidden(hidden);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void hideTabBar(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (tabBar != null) tabBar.remove();
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void takePushUrl(PluginCall call) {
         JSObject out = new JSObject();

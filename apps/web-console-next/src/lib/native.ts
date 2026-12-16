@@ -484,9 +484,10 @@ export function onPushOpened(cb: (path: string) => void): () => void {
   };
 }
 
-// ── Native tab bar (MB-10, iOS) ─────────────────────────────────────────────
-// The iPhone app draws the main navigation as a system UITabBar (Liquid Glass,
-// following iOS's own settings). The page tells it the tabs and the selected
+// ── Native tab bar (MB-10 iOS, MB-21 Android) ───────────────────────────────
+// The phone apps draw the main navigation natively: a system UITabBar on iPhone
+// (Liquid Glass, following iOS's own settings), a Material bottom navigation bar
+// with a floating Add button on Android. The page tells it the tabs and the selected
 // one, hides it while a sheet covers the bottom edge, and hears each tap.
 
 export interface NativeTab {
@@ -498,9 +499,10 @@ export interface NativeTab {
   label?: string;
 }
 
-/** Whether this is the iOS app with a native tab bar (an MB-10 build). */
+/** Whether this is a phone app with a native tab bar (iOS from MB-10, Android from MB-21). */
 export function hasNativeTabBar(): boolean {
-  return platform() === "ios" && typeof nativeDevice()?.showTabBar === "function";
+  const p = platform();
+  return (p === "ios" || p === "android") && typeof nativeDevice()?.showTabBar === "function";
 }
 
 /**
@@ -510,7 +512,7 @@ export function hasNativeTabBar(): boolean {
  */
 export async function showNativeTabBar(tabs: NativeTab[], selected?: string, action?: NativeTab): Promise<number | null> {
   const device = nativeDevice();
-  if (!device?.showTabBar || platform() !== "ios") return null;
+  if (!device?.showTabBar || !hasNativeTabBar()) return null;
   try {
     const r = await device.showTabBar({ tabs, ...(selected ? { selected } : {}), ...(action ? { action } : {}) });
     return typeof r?.height === "number" ? r.height : 0;

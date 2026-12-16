@@ -50,7 +50,7 @@ spec:
       exitCriteria:
         - "the iPhone app's main navigation is a system tab bar with Liquid Glass, following iOS's own glass and accessibility settings"
         - "the bar steps aside while a sheet covers the bottom of the screen; app builds without it keep the web bar"
-      tasks: [MB-10]
+      tasks: [MB-10, MB-21]
     - name: "MB9 — find friends by phone"
       exitCriteria:
         - "you can add your phone number in Account and verify it with a code sent by SMS (Firebase) or, as the backup, on WhatsApp"
