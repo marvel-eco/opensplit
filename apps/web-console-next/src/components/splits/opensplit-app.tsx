@@ -241,7 +241,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "phone" | "email" | "google" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "phone" | "email" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -2814,14 +2814,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   />
                   <AccountRow
                     icon={<IconTile color="#64748b"><Mail className="h-5 w-5" /></IconTile>}
-                    label="Email"
+                    label="Email and Google"
                     detail={profileQuery.data?.email ?? "Not added"}
                     onClick={() => setAccountPage("email")}
-                  />
-                  <AccountRow
-                    icon={<IconTile color="#4285f4"><KeyRound className="h-5 w-5" /></IconTile>}
-                    label="Google"
-                    onClick={() => setAccountPage("google")}
                   />
                 </AccountSection>
                 <AccountSection title="Payments">
@@ -3916,8 +3911,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   code: "Your code",
                   payments: "Payments",
                   phone: "Phone number",
-                  email: "Email",
-                  google: "Google",
+                  email: "Email and Google",
                   join: "Join a group",
                   appearance: "Appearance",
                   currency: "Default currency",
@@ -4236,16 +4230,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
-              {accountPage === "google" && (
-                <GoogleSettings client={client} onToast={showToast} confirm={askConfirm} onChanged={() => profileQuery.reload()} />
-              )}
               {accountPage === "email" && (
-                <EmailSettings
-                  client={client}
-                  current={profileQuery.data?.email ?? null}
-                  onToast={showToast}
-                  onSaved={() => profileQuery.reload()}
-                />
+                <div className="space-y-8">
+                  <EmailSettings
+                    client={client}
+                    current={profileQuery.data?.email ?? null}
+                    onToast={showToast}
+                    onSaved={() => profileQuery.reload()}
+                  />
+                  {/* PS-8: Google sits with your email; linking it can add Google's email too. */}
+                  <GoogleSettings client={client} onToast={showToast} confirm={askConfirm} onChanged={() => profileQuery.reload()} />
+                </div>
               )}
               {accountPage === "phone" && <PhoneSettings client={client} orgId={orgId} onToast={showToast} confirm={askConfirm} />}
 
