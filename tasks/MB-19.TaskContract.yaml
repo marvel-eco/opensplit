@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-19
+  title: "The phone apps load spliteco.app"
+spec:
+  goal: "The iOS and Android apps load https://spliteco.app, the domain Firebase authorizes, so SMS codes can be sent from them."
+  affects:
+    - apps/mobile/capacitor.config.json
+    - apps/mobile/ios/App/App/Info.plist
+    - specs/epics/mobile-apps/**
+    - tasks/MB-19.TaskContract.yaml
+  doneWhen:
+    - "capacitor.config.json server.url is https://spliteco.app"
+    - "iOS WKAppBoundDomains lists spliteco.app and www.spliteco.app"
+  gates: []

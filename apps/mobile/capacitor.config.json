@@ -3,7 +3,7 @@
   "appName": "SplitEco",
   "webDir": "www",
   "server": {
-    "url": "https://opensplit-web-console-next-prod.cookpool.workers.dev",
+    "url": "https://spliteco.app",
     "cleartext": false
   },
   "ios": {
