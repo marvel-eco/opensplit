@@ -50,6 +50,9 @@ spec:
     WIRING_CLOUDFLARE_D1_PROD: "secret://ws_CHJ34A13/opensplit/prod/WIRING_CLOUDFLARE_D1"
 
   optionalSecretEnv:
+    # The preview wiring, optional: it exists once the preview environment's
+    # infrastructure has applied, and stage and prod deploys never need it.
+    WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
     SECRET_ENCRYPTION_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/SECRET_ENCRYPTION_KEY"
 
   subscribe:
@@ -78,6 +81,21 @@ spec:
           - profile: deploy
             when:
               triggerRef: github-push-main
+      - name: preview
+        # The shared PR preview (intent.yaml `preview`): it verifies, and
+        # deploys only when a PR labelled `preview` is planned under the
+        # github-pull-request-preview trigger (.github/workflows/preview.yml).
+        dependencyMode: advisory
+        profile: verify
+        profileRules:
+          - profile: deploy
+            when:
+              triggerRef: github-pull-request-preview
+        # Render only the preview wiring: stage and prod sections stay unwired
+        # (tooling/wire/render.mjs), and their deploys never read preview's.
+        parameters:
+          wiringEnvs: preview
+
   parameters:
     nodeVersion: "22"
     pnpmVersion: "10.12.1"

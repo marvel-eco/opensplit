@@ -57,11 +57,12 @@ describe("derivations follow the runtime config", () => {
     expect(consoleTitle(cfg)).toBe("Acme Cloud");
   });
 
-  it("offers both targets when no deploy env is set", () => {
+  it("offers every target when no deploy env is set", () => {
     const unlocked = { ...cfg, deployEnv: undefined };
     expect(apiTargets(unlocked).map((t) => t.url)).toEqual([
       "https://acme-cloud-api-edge-stage.acme-inc.workers.dev",
       "https://acme-cloud-api-edge-prod.acme-inc.workers.dev",
+      "https://acme-cloud-api-edge-preview.acme-inc.workers.dev",
     ]);
     expect(isLocked(unlocked)).toBe(false);
   });
@@ -80,6 +81,7 @@ describe("environmentFromHost", () => {
   it("reads the -<env> suffix of a console Worker's workers.dev host", () => {
     expect(environmentFromHost("opensplit-web-console-next-stage.cookpool.workers.dev")).toBe("stage");
     expect(environmentFromHost("acme-cloud-web-console-next-prod.acme-inc.workers.dev:443")).toBe("prod");
+    expect(environmentFromHost("opensplit-web-console-next-preview.cookpool.workers.dev")).toBe("preview");
   });
 
   it("reads a custom domain whose first label is the environment", () => {

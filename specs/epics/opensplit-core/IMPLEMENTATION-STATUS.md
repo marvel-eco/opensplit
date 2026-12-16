@@ -10,6 +10,15 @@ the code departed from `design.md`.
 | OS2 — Native-feeling mobile & web Splitwise UI | ✅ Done | (this PR) |
 | OS3 — Invites, recurring expenses, reminders & export | | |
 
+## Outside the milestones
+
+| Task | What | State | PR |
+|---|---|---|---|
+| OS-5 | A shared `preview` environment that pull requests labelled `preview` deploy into (ai/context/operations.md, "The PR preview") | In review | (this PR) |
+
 ## Departures from the design
 
-*(None yet.)*
+- OS-5 adds a fourth environment, `preview`, that `design.md` does not
+  describe: one shared copy of the product for trying a pull request before
+  it merges. It is deployed only by `.github/workflows/preview.yml` and never
+  by a merge.

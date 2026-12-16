@@ -59,6 +59,9 @@ spec:
   # POST /splits/scan reads photos with; until it is stored the route answers
   # 503 ai_unavailable.
   optionalSecretEnv:
+    # The preview wiring, optional: it exists once the preview environment's
+    # infrastructure has applied, and stage and prod deploys never need it.
+    WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
     ANTHROPIC_API_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/ANTHROPIC_API_KEY"
     # Web Push VAPID key pair (P-256 JWK). Unset → no phone notifications, inbox only.
     VAPID_PRIVATE_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/VAPID_PRIVATE_KEY"
@@ -92,6 +95,21 @@ spec:
           - profile: deploy
             when:
               triggerRef: github-push-main
+      - name: preview
+        # The shared PR preview (intent.yaml `preview`): it verifies, and
+        # deploys only when a PR labelled `preview` is planned under the
+        # github-pull-request-preview trigger (.github/workflows/preview.yml).
+        dependencyMode: advisory
+        profile: verify
+        profileRules:
+          - profile: deploy
+            when:
+              triggerRef: github-pull-request-preview
+        # Render only the preview wiring: stage and prod sections stay unwired
+        # (tooling/wire/render.mjs), and their deploys never read preview's.
+        parameters:
+          wiringEnvs: preview
+
   parameters:
     nodeVersion: "22"
     pnpmVersion: "10.12.1"

@@ -61,8 +61,33 @@ function payloadFor(component, env) {
   return payload;
 }
 
+// --secrets-dir mode: the environments this render was given wiring for (the
+// composition's `wiringEnvs`, one <component>__<env>.json per pair). A token
+// for an environment with no file at all belongs to an environment this deploy
+// does not serve — the preview environment's tokens in a stage render, or
+// stage's in a preview render — and wrangler deploys one `--env` only. It is
+// rendered as an inert `unwired:` placeholder, which no API accepts as an id,
+// so a deploy that reached one would still fail rather than bind to nothing.
+// A token for a LOADED environment with a missing key still fails below.
+const loadedEnvs = new Set();
+if (secretsDir) {
+  for (const f of fs.readdirSync(secretsDir)) {
+    const m = /^[a-z0-9-]+__([a-z0-9-]+)\.json$/.exec(f);
+    if (m) loadedEnvs.add(m[1]);
+  }
+  if (loadedEnvs.size === 0) {
+    console.error(`wire: ${secretsDir} holds no wiring documents`);
+    process.exit(1);
+  }
+}
+
 const unresolved = [];
+const placeholders = new Set();
 const rendered = template.replace(TOKEN_RE, (token, component, env, key) => {
+  if (secretsDir && !loadedEnvs.has(env)) {
+    placeholders.add(env);
+    return `unwired:${component}/${env}:${key}`;
+  }
   const payload = payloadFor(component, env);
   const value = payload?.[key];
   if (typeof value !== "string" || value.length === 0) {
@@ -84,6 +109,10 @@ if (unresolved.length > 0) {
 if (/@@wiring\([a-z0-9-]+\/[a-z0-9-]+:[a-zA-Z0-9_]+\)@@/.test(rendered)) {
   console.error("wire: rendered output still contains wiring tokens");
   process.exit(1);
+}
+
+if (placeholders.size > 0) {
+  console.log(`wire: no wiring given for ${[...placeholders].sort().join(", ")}; those sections are left unwired`);
 }
 
 fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });

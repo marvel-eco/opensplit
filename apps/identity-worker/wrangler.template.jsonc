@@ -109,6 +109,38 @@
           "service": "opensplit-notifications-worker-prod"
         }
       ]
+    },
+    "preview": {
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "DEBUG_DELIVERY": "true",
+        "GITHUB_OAUTH_CLIENT_ID": "",
+        "GOOGLE_OAUTH_CLIENT_ID": "",
+        "OAUTH_REDIRECT_BASE_URL": "https://opensplit-api-edge-preview.cookpool.workers.dev",
+        "OAUTH_ALLOWED_CONSOLE_ORIGINS": "https://opensplit-web-console-next-preview.cookpool.workers.dev",
+        "SOLO_MODE": "true"
+      },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "MEMBERSHIP_WORKER",
+          "service": "opensplit-membership-worker-preview"
+        },
+        {
+          "binding": "POLICY_WORKER",
+          "service": "opensplit-policy-worker-preview"
+        },
+        {
+          "binding": "NOTIFICATIONS_WORKER",
+          "service": "opensplit-notifications-worker-preview"
+        }
+      ]
     }
   }
 }

@@ -12,7 +12,8 @@ config, metering, billing, notifications, webhooks, integrations, admin)
 over service bindings. `apps/web-console-next` is the console, and it talks
 only to the edge. The data plane is a D1 database per environment and a KV
 namespace for the edge's idempotency store. `stage` and `prod` deploy; `dev`
-only verifies.
+only verifies; `preview` is the shared PR environment, deployed by labelling a
+pull request `preview` (operations.md, "The PR preview").
 
 ## Read first, in this order
 

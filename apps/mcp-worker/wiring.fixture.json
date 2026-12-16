@@ -4,5 +4,8 @@
   },
   "cloudflare-kv/prod": {
     "mcp_oauth_kv_id": "00000000000000000000000000000006"
+  },
+  "cloudflare-kv/preview": {
+    "mcp_oauth_kv_id": "00000000000000000000000000000100"
   }
 }

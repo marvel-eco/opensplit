@@ -180,6 +180,76 @@
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["RateLimiterDO"] }
       ]
+    },
+    "preview": {
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "CONSOLE_CUSTOM_DOMAIN": "",
+        "SOLO_MODE": "true"
+      },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "IDEMPOTENCY_KV",
+          "id": "@@wiring(cloudflare-kv/preview:api_edge_idempotency_kv_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "IDENTITY_WORKER",
+          "service": "opensplit-identity-worker-preview"
+        },
+        {
+          "binding": "MEMBERSHIP_WORKER",
+          "service": "opensplit-membership-worker-preview"
+        },
+        {
+          "binding": "PROJECTS_WORKER",
+          "service": "opensplit-projects-worker-preview"
+        },
+        {
+          "binding": "EVENTS_WORKER",
+          "service": "opensplit-events-worker-preview"
+        },
+        {
+          "binding": "CONFIG_WORKER",
+          "service": "opensplit-config-worker-preview"
+        },
+        {
+          "binding": "WEBHOOKS_WORKER",
+          "service": "opensplit-webhooks-worker-preview"
+        },
+        {
+          "binding": "METERING_WORKER",
+          "service": "opensplit-metering-worker-preview"
+        },
+        {
+          "binding": "BILLING_WORKER",
+          "service": "opensplit-billing-worker-preview"
+        },
+        {
+          "binding": "NOTIFICATIONS_WORKER",
+          "service": "opensplit-notifications-worker-preview"
+        },
+        {
+          "binding": "INTEGRATIONS_WORKER",
+          "service": "opensplit-integrations-worker-preview"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "RATE_LIMITER_DO", "class_name": "RateLimiterDO" }
+        ]
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["RateLimiterDO"] }
+      ]
     }
   }
 }
