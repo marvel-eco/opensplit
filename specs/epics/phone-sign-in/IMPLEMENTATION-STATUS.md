@@ -5,8 +5,8 @@
 | PS0 | The spec | Done | PS-1 |
 | PS1 | Sign up and sign in with your phone | Server by SMS (PS-2, #116); sign-in page (PS-4); WhatsApp (PS-3) to come | #116 |
 | PS2 | Every account has a verified phone | Phone gate (PS-5) | |
-| PS4 | People you imported join as themselves | PS-9 | |
 | PS3 | Email and Google are optional extras | Done: add a verified email (PS-6), link Google (PS-7) | |
+| PS4 | People you imported join as themselves | PS-9 | |
 
 ## Departures from the design
 
