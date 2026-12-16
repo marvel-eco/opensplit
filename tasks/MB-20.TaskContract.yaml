@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-20
+  title: "Let Firebase SMS run: allow reCAPTCHA in the CSP, show Firebase's error"
+spec:
+  goal: "The console's Content-Security-Policy lets Firebase's reCAPTCHA and auth frames load, so SMS codes can be sent, and a failed send says why."
+  affects:
+    - apps/web-console-next/next.config.mjs
+    - apps/web-console-next/src/lib/firebase-sms.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-20.TaskContract.yaml
+  doneWhen:
+    - "script-src allows www.google.com/recaptcha/, www.gstatic.com/recaptcha/ and apis.google.com; frame-src allows reCAPTCHA and *.firebaseapp.com"
+    - "a failed SMS send logs Firebase's error and shows its code"
+  gates: []

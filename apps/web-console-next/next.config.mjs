@@ -39,6 +39,18 @@ const nextConfig = {
   // Security headers on every page, including a CSP that limits where the app
   // may load from and connect to.
   async headers() {
+    const GOOGLE_SCRIPTS = [
+      "https://accounts.google.com/gsi/client",
+      "https://www.google.com/recaptcha/",
+      "https://www.gstatic.com/recaptcha/",
+      "https://apis.google.com",
+    ].join(" ");
+    const GOOGLE_FRAMES = [
+      "https://accounts.google.com/gsi/",
+      "https://www.google.com/recaptcha/",
+      "https://recaptcha.google.com/recaptcha/",
+      "https://*.firebaseapp.com",
+    ].join(" ");
     return [
       {
         source: "/:path*",
@@ -51,8 +63,9 @@ const nextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              // Next and next-themes inline their bootstrap scripts.
-              process.env.NODE_ENV === "development" ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com/gsi/client" : "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client",
+              // Next and next-themes inline their bootstrap scripts. Firebase SMS codes
+              // (MB-14, phone-sign-in) need Google's reCAPTCHA before Firebase sends one.
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} ${GOOGLE_SCRIPTS}`,
               // Google's in-page sign-in (button, One Tap sheet) styles itself from here.
               "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
               // Receipts, QR codes and photos are data:/blob: URLs; profile photos may be https.
@@ -63,8 +76,9 @@ const nextConfig = {
               "media-src 'self' blob:",
               "worker-src 'self'",
               "manifest-src 'self'",
-              // Google's sign-in button and One Tap sheet render in its own iframe.
-              "frame-src https://accounts.google.com/gsi/",
+              // Google's sign-in button and One Tap sheet render in its own iframe; so do
+              // reCAPTCHA and Firebase Auth's helper page (on the project's firebaseapp.com).
+              `frame-src ${GOOGLE_FRAMES}`,
               "frame-ancestors 'none'",
               "form-action 'self'",
               "base-uri 'self'",
