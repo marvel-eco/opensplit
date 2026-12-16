@@ -49,6 +49,8 @@ async function auth(config: SplitFirebaseWebConfig): Promise<FirebaseAuth> {
 /** Firebase's error codes, in words; `serviceFault` says WhatsApp may still work. */
 export function smsError(err: unknown): SmsError {
   const code = (err as { code?: unknown } | null)?.code;
+  // The reason is otherwise invisible: keep it in the console for whoever debugs.
+  console.warn("[sms] Firebase refused:", typeof code === "string" ? code : "", err);
   switch (code) {
     case "auth/invalid-phone-number":
     case "auth/missing-phone-number":
@@ -66,7 +68,11 @@ export function smsError(err: unknown): SmsError {
       return new SmsError("Couldn't reach the SMS service. Check your connection.", true, code);
     default:
       // Unauthorized domain, SMS region not allowed, captcha failure, phone sign-in off…
-      return new SmsError("Couldn't send an SMS right now.", true, typeof code === "string" ? code : undefined);
+      return new SmsError(
+        typeof code === "string" ? `Couldn't send an SMS right now (${code.replace(/^auth\//, "")}).` : "Couldn't send an SMS right now.",
+        true,
+        typeof code === "string" ? code : undefined,
+      );
   }
 }
 
