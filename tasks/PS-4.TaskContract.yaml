@@ -9,6 +9,7 @@ spec:
     - apps/web-console-next/src/app/login/**
     - apps/web-console-next/src/lib/**
     - apps/web-console-next/src/components/splits/**
+    - apps/identity-worker/wrangler.template.jsonc
     - tests/web-console-next/**
     - specs/epics/phone-sign-in/**
     - tasks/PS-4.TaskContract.yaml
@@ -16,4 +17,5 @@ spec:
     - "Create account asks for a phone number, sends a code by SMS or WhatsApp, then a name"
     - "Sign in offers phone, Google and email"
     - "an unknown email points to sign-up by phone"
+    - "EMAIL_SIGNUP is off: an email code only signs in an existing account"
   gates: []
