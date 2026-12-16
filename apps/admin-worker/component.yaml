@@ -39,11 +39,6 @@ spec:
     WIRING_CLOUDFLARE_D1_STAGE: "secret://ws_CHJ34A13/opensplit/stage/WIRING_CLOUDFLARE_D1"
     WIRING_CLOUDFLARE_D1_PROD: "secret://ws_CHJ34A13/opensplit/prod/WIRING_CLOUDFLARE_D1"
 
-  optionalSecretEnv:
-    # The preview wiring, optional: it exists once the preview environment's
-    # infrastructure has applied, and stage and prod deploys never need it.
-    WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
-
   subscribe:
     environments:
       - name: dev
@@ -86,6 +81,10 @@ spec:
         # (tooling/wire/render.mjs), and their deploys never read preview's.
         parameters:
           wiringEnvs: preview
+        # The preview wiring, on the preview subscription only: stage, prod
+        # and dev jobs never reference the preview environment.
+        secretEnv:
+          WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
 
   parameters:
     nodeVersion: "22"

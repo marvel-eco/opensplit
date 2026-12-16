@@ -51,9 +51,6 @@ spec:
     WIRING_CLOUDFLARE_D1_PROD: "secret://ws_CHJ34A13/opensplit/prod/WIRING_CLOUDFLARE_D1"
 
   optionalSecretEnv:
-    # The preview wiring, optional: it exists once the preview environment's
-    # infrastructure has applied, and stage and prod deploys never need it.
-    WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
     GITHUB_OAUTH_CLIENT_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/GITHUB_OAUTH_CLIENT_SECRET"
     GOOGLE_OAUTH_CLIENT_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/GOOGLE_OAUTH_CLIENT_SECRET"
     OAUTH_STATE_SECRET: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/OAUTH_STATE_SECRET"
@@ -101,6 +98,10 @@ spec:
         # (tooling/wire/render.mjs), and their deploys never read preview's.
         parameters:
           wiringEnvs: preview
+        # The preview wiring, on the preview subscription only: stage, prod
+        # and dev jobs never reference the preview environment.
+        secretEnv:
+          WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
 
   parameters:
     nodeVersion: "22"

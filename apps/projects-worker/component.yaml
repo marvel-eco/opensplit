@@ -59,9 +59,6 @@ spec:
   # POST /splits/scan reads photos with; until it is stored the route answers
   # 503 ai_unavailable.
   optionalSecretEnv:
-    # The preview wiring, optional: it exists once the preview environment's
-    # infrastructure has applied, and stage and prod deploys never need it.
-    WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
     ANTHROPIC_API_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/ANTHROPIC_API_KEY"
     # Web Push VAPID key pair (P-256 JWK). Unset → no phone notifications, inbox only.
     VAPID_PRIVATE_KEY: "secret://ws_CHJ34A13/opensplit/{{ .environment }}/VAPID_PRIVATE_KEY"
@@ -109,6 +106,10 @@ spec:
         # (tooling/wire/render.mjs), and their deploys never read preview's.
         parameters:
           wiringEnvs: preview
+        # The preview wiring, on the preview subscription only: stage, prod
+        # and dev jobs never reference the preview environment.
+        secretEnv:
+          WIRING_CLOUDFLARE_D1_PREVIEW: "secret://ws_CHJ34A13/opensplit/preview/WIRING_CLOUDFLARE_D1"
 
   parameters:
     nodeVersion: "22"
