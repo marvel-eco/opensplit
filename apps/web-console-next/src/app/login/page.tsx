@@ -15,15 +15,19 @@ import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
 import { BrandMark } from "@/components/splits/brand-mark";
 import { GoogleSheetButton } from "@/components/splits/google-sheet-button";
-import type { OAuthProviderInfo } from "@saas/contracts/auth";
+import type { OAuthProviderInfo, PhoneMethodsResponse } from "@saas/contracts/auth";
+import { maskPhone, normalizePhone } from "@saas/contracts/splits";
+import { sendSmsCode, SmsError, type SmsCode } from "@/lib/firebase-sms";
 
 /**
- * SplitEco sign in / create account. Email codes double as sign-up (no
- * passwords); Google goes through the server's OAuth start. A new account gets
- * two light steps after the code: your name, then an optional UPI ID.
+ * SplitEco sign in / create account (epic phone-sign-in, PS-4). Every account
+ * has a verified phone: you sign up with a code to your phone, or with Google
+ * and then a phone (PS-5). You sign in with a phone code, Google, or an email
+ * code for an account that has an email. A new account gets two light steps
+ * after: your name, then an optional UPI ID.
  */
 
-type Step = "start" | "email" | "code" | "name" | "upi";
+type Step = "start" | "phone" | "phoneCode" | "email" | "code" | "name" | "upi";
 type Mode = "signin" | "signup";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
@@ -70,6 +74,13 @@ export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [providers, setProviders] = React.useState<OAuthProviderInfo[]>([]);
   const [token, setLocalToken] = React.useState<string | null>(null);
+  // Phone sign-in (PS-4): the number, the SMS on its way, and a proof waiting for a name.
+  const [phone, setPhone] = React.useState("");
+  const [phoneHint, setPhoneHint] = React.useState("");
+  const [phoneMethods, setPhoneMethods] = React.useState<PhoneMethodsResponse | null>(null);
+  const smsRef = React.useRef<SmsCode | null>(null);
+  const [phoneProof, setPhoneProof] = React.useState<string | null>(null);
+  const [noAccount, setNoAccount] = React.useState(false);
   // When another email code may be sent (ms), and a clock that ticks while we wait.
   const [resendAt, setResendAt] = React.useState(0);
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -94,6 +105,9 @@ export default function LoginPage() {
     wrap(() => client.auth.listOAuthProviders()).then((r) => {
       if (!cancelled && r.ok) setProviders(r.data.providers);
     });
+    wrap(() => client.auth.phoneMethods()).then((r) => {
+      if (!cancelled) setPhoneMethods(r.ok ? r.data : { sms: null, whatsapp: false });
+    });
     return () => {
       cancelled = true;
     };
@@ -101,7 +115,61 @@ export default function LoginPage() {
 
   const go = (s: Step) => {
     setError(null);
+    setNoAccount(false);
     setStep(s);
+  };
+
+  const sendPhoneCode = async () => {
+    const e164 = normalizePhone(phone);
+    if (!e164) return setError("Enter a mobile number, like 98765 43210 or +44 7700 900123.");
+    if (!phoneMethods?.sms) return setError("Phone codes aren't available right now. Please try again later.");
+    setBusy(true);
+    setError(null);
+    try {
+      smsRef.current?.cancel();
+      smsRef.current = await sendSmsCode(phoneMethods.sms, e164);
+      setPhoneHint(maskPhone(e164));
+      setNowMs(Date.now());
+      setResendAt(Date.now() + 30_000);
+      setCode("");
+      go("phoneCode");
+    } catch (err) {
+      setError(err instanceof SmsError ? err.message : "Couldn't send the code. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Trade a proved number for a session, or for the name step when it has no account. */
+  const phoneSignIn = async (idToken: string, withName?: string) => {
+    const r = await wrap(() => client.auth.phoneSmsSignIn(withName ? { idToken, name: withName } : { idToken }));
+    if (!r.ok) return setError(friendlyLoginError(r.error.code, r.error.message));
+    if (r.data.status === "needs_name") {
+      setPhoneProof(idToken);
+      setMode("signup");
+      go("name");
+      return;
+    }
+    setPhoneProof(null);
+    setToken(r.data.token);
+    setLocalToken(r.data.token);
+    if (r.data.status === "created") go("upi");
+    else await finish(r.data.token);
+  };
+
+  const verifyPhoneCode = async () => {
+    if (!smsRef.current) return go("phone");
+    setBusy(true);
+    setError(null);
+    try {
+      const idToken = await smsRef.current.confirm(code.trim());
+      smsRef.current = null;
+      await phoneSignIn(idToken);
+    } catch (err) {
+      setError(err instanceof SmsError ? err.message : "Couldn't check the code. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const google = providers.find((p) => p.id === "google");
@@ -172,6 +240,7 @@ export default function LoginPage() {
         setNowMs(Date.now());
         setResendAt(Date.now() + secs * 1000);
       }
+      if (r.error.code === "no_account") setNoAccount(true);
       return setError(friendlyLoginError(r.error.code, r.error.message));
     }
     setNowMs(Date.now());
@@ -210,6 +279,14 @@ export default function LoginPage() {
   };
 
   const saveName = async () => {
+    // Signing up by phone: the proof waits for the name, and the account is made now.
+    if (phoneProof && !token) {
+      setBusy(true);
+      setError(null);
+      await phoneSignIn(phoneProof, name.trim());
+      setBusy(false);
+      return;
+    }
     if (!token) return;
     setBusy(true);
     const authed = createClient(target, token);
@@ -239,7 +316,9 @@ export default function LoginPage() {
 
   const title: Record<Step, string> = {
     start: "",
-    email: mode === "signup" ? "Create your account" : "Welcome back",
+    phone: mode === "signup" ? "Create your account" : "Welcome back",
+    phoneCode: "Enter the code",
+    email: "Sign in with email",
     code: "Check your email",
     name: "What should friends call you?",
     upi: "Get paid back faster",
@@ -258,7 +337,7 @@ export default function LoginPage() {
             <button
               type="button"
               aria-label="Back"
-              onClick={() => go(step === "code" ? "email" : "start")}
+              onClick={() => go(step === "code" ? "email" : step === "phoneCode" || step === "email" ? "phone" : "start")}
               className={ROUND_BTN}
             >
               <ChevronLeft className="h-6 w-6" />
@@ -313,7 +392,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => {
                       setMode("signup");
-                      go("email");
+                      go("phone");
                     }}
                     className={PRIMARY}
                   >
@@ -323,7 +402,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => {
                       setMode("signin");
-                      go("email");
+                      go("phone");
                     }}
                     className="h-11 w-full text-[17px] font-bold text-[var(--sw-pos)]"
                   >
@@ -343,7 +422,9 @@ export default function LoginPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (busy) return;
-                  if (step === "email") void sendCode();
+                  if (step === "phone") void sendPhoneCode();
+                  else if (step === "phoneCode") void verifyPhoneCode();
+                  else if (step === "email") void sendCode();
                   else if (step === "code") void verify();
                   else if (step === "name") void saveName();
                   else void saveUpi();
@@ -351,20 +432,62 @@ export default function LoginPage() {
               >
                 <h1 className="pt-6 text-[28px] font-bold leading-tight">{title[step]}</h1>
 
+                {step === "phone" && (
+                  <div className="mt-6 space-y-3">
+                    <input
+                      autoFocus
+                      type="tel"
+                      inputMode="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Mobile number, like 98765 43210"
+                      autoComplete="tel"
+                      className={INPUT}
+                    />
+                    <p className="text-[13px] text-[var(--sw-muted)]">
+                      {mode === "signup"
+                        ? "We'll text you a code to check it's yours. Friends find you by this number."
+                        : "We'll text you a code. No password to remember."}
+                    </p>
+                    {phoneMethods && !phoneMethods.sms && (
+                      <p className="rounded-xl bg-[var(--sw-note-bg)] px-4 py-3 text-[15px] text-[var(--sw-note-fg)]">
+                        Phone codes aren&apos;t available right now.{" "}
+                        {mode === "signup" ? "Try Continue with Google instead." : "Sign in with Google or your email instead."}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {step === "phoneCode" && (
+                  <div className="mt-2">
+                    <p className="text-[15px] text-[var(--sw-muted)]">
+                      We texted a code to <span className="font-bold text-[var(--sw-fg)]">{phoneHint}</span>
+                    </p>
+                    <input
+                      autoFocus
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))}
+                      placeholder="123456"
+                      maxLength={6}
+                      className={`${INPUT} mt-6 h-14 text-center text-[28px] font-bold tracking-[0.4em]`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void sendPhoneCode()}
+                      disabled={busy || resendWait > 0}
+                      className="mt-4 text-[15px] font-bold text-[var(--sw-pos)] disabled:text-[var(--sw-muted)]"
+                    >
+                      {resendWait > 0 ? `Send a new code in ${resendWait}s` : "Send a new code"}
+                    </button>
+                  </div>
+                )}
+
                 {step === "email" && (
                   <div className="mt-6 space-y-3">
-                    {mode === "signup" && (
-                      <input
-                        autoFocus
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Your name"
-                        autoComplete="name"
-                        className={INPUT}
-                      />
-                    )}
                     <input
-                      autoFocus={mode === "signin"}
+                      autoFocus
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -436,20 +559,34 @@ export default function LoginPage() {
                 )}
 
                 {error && <p className="mt-3 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
+                {noAccount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signup");
+                      go("phone");
+                    }}
+                    className="mt-2 text-left text-[15px] font-bold text-[var(--sw-pos)]"
+                  >
+                    Create an account with your phone
+                  </button>
+                )}
 
                 <div className="mt-auto space-y-2 pt-8">
                   <button
                     type="submit"
                     disabled={
                       busy ||
-                      (step === "email" && (!/^\S+@\S+\.\S+$/.test(email.trim()) || (mode === "signup" && !name.trim()) || resendWait > 0)) ||
+                      (step === "phone" && (!phone.trim() || !phoneMethods?.sms)) ||
+                      (step === "phoneCode" && code.length < 6) ||
+                      (step === "email" && (!/^\S+@\S+\.\S+$/.test(email.trim()) || resendWait > 0)) ||
                       (step === "code" && code.length < 4) ||
                       (step === "name" && !name.trim()) ||
                       (step === "upi" && !upi.trim())
                     }
                     className={PRIMARY}
                   >
-                    {busy ? <Spinner /> : step === "email" ? (resendWait > 0 ? `Send code in ${resendWait}s` : "Send code") : step === "code" ? "Continue" : step === "name" ? "Next" : "Save UPI ID"}
+                    {busy ? <Spinner /> : step === "phone" ? "Send code" : step === "email" ? (resendWait > 0 ? `Send code in ${resendWait}s` : "Send code") : step === "code" || step === "phoneCode" ? "Continue" : step === "name" ? "Next" : "Save UPI ID"}
                   </button>
                   {step === "upi" && (
                     <button
@@ -460,7 +597,12 @@ export default function LoginPage() {
                       Skip for now
                     </button>
                   )}
-                  {step === "email" && (
+                  {step === "phone" && mode === "signin" && (
+                    <button type="button" onClick={() => go("email")} className="h-11 w-full text-[15px] font-bold text-[var(--sw-pos)]">
+                      Sign in with email instead
+                    </button>
+                  )}
+                  {step === "phone" && (
                     <button
                       type="button"
                       onClick={() => {

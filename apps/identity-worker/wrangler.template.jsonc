@@ -40,6 +40,8 @@
         "FIREBASE_PROJECT_ID": "eyetracker-2131e",
         "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
         "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
+        // phone-sign-in PS-4: sign-up is by phone; an email code only signs in an existing account.
+        "EMAIL_SIGNUP": "off",
         "DEBUG_DELIVERY": "true",
         "GITHUB_OAUTH_CLIENT_ID": "",
         "GOOGLE_OAUTH_CLIENT_ID": "",
@@ -55,6 +57,8 @@
         "FIREBASE_PROJECT_ID": "eyetracker-2131e",
         "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
         "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
+        // phone-sign-in PS-4: sign-up is by phone; an email code only signs in an existing account.
+        "EMAIL_SIGNUP": "off",
         "DEBUG_DELIVERY": "true",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23liKBsjAqJJsmBavV",
         "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",
@@ -92,6 +96,8 @@
         "FIREBASE_PROJECT_ID": "eyetracker-2131e",
         "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
         "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a",
+        // phone-sign-in PS-4: sign-up is by phone; an email code only signs in an existing account.
+        "EMAIL_SIGNUP": "off",
         "DEBUG_DELIVERY": "false",
         "GITHUB_OAUTH_CLIENT_ID": "Ov23lilp2aoyeBDVU8Vc",
         "GOOGLE_OAUTH_CLIENT_ID": "437655333636-4bqlkklet6p1qvp9qs8titumihnt1a1j.apps.googleusercontent.com",
