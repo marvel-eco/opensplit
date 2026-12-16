@@ -49,9 +49,14 @@ export async function handleLoginComplete(request: Request, env: Env, requestId:
       const statusMap: Record<string, number> = {
         not_found: 404,
         precondition_failed: 422,
+        invalid_code: 400,
+        too_many_attempts: 429,
+        code_expired: 422,
+        code_used: 422,
         internal_error: 500,
       };
-      return errorResponse(result.error, result.message, statusMap[result.error] ?? 500, requestId);
+      const details = result.attemptsLeft !== undefined ? { attemptsLeft: result.attemptsLeft } : undefined;
+      return errorResponse(result.error, result.message, statusMap[result.error] ?? 500, requestId, details);
     }
 
     // M0 / Solo profile: ensure the user's one invisible personal workspace

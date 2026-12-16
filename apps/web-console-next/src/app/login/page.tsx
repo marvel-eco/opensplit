@@ -47,6 +47,13 @@ function Spinner() {
   return <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />;
 }
 
+/** Sign-in errors in plain words; the server's own message when it is already one. */
+function friendlyLoginError(code: string, message: string): string {
+  if (code === "network_error") return "Couldn't reach SplitEco. Check your connection and try again.";
+  if (code === "internal_error") return "Something went wrong on our side. Please try again in a moment.";
+  return message;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { client, target, setToken } = useSession();
@@ -63,6 +70,19 @@ export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [providers, setProviders] = React.useState<OAuthProviderInfo[]>([]);
   const [token, setLocalToken] = React.useState<string | null>(null);
+  // When another email code may be sent (ms), and a clock that ticks while we wait.
+  const [resendAt, setResendAt] = React.useState(0);
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    if (resendAt <= Date.now()) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      if (t >= resendAt) window.clearInterval(id);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [resendAt]);
+  const resendWait = Math.max(0, Math.ceil((resendAt - nowMs) / 1000));
 
   // `/login?next=/connect?req=…`: come back there after signing in.
   React.useEffect(() => {
@@ -146,7 +166,16 @@ export default function LoginPage() {
     setError(null);
     const r = await wrap(() => client.auth.loginStart({ email: email.trim() }));
     setBusy(false);
-    if (!r.ok) return setError(r.error.message);
+    if (!r.ok) {
+      if (r.error.code === "rate_limited") {
+        const secs = Number(r.error.details?.["retryAfterSeconds"]) || 30;
+        setNowMs(Date.now());
+        setResendAt(Date.now() + secs * 1000);
+      }
+      return setError(friendlyLoginError(r.error.code, r.error.message));
+    }
+    setNowMs(Date.now());
+    setResendAt(Date.now() + (r.data.resendInSeconds ?? 30) * 1000);
     setChallengeId(r.data.challengeId);
     setEmailHint(r.data.delivery.emailHint);
     setDebugCode(r.data.delivery.code ?? null);
@@ -161,7 +190,9 @@ export default function LoginPage() {
     const r = await wrap(() => client.auth.loginComplete({ challengeId, code: code.trim() }));
     if (!r.ok) {
       setBusy(false);
-      return setError(r.error.message);
+      // A code that can no longer work: clear it, so the next step is "Send a new code".
+      if (["too_many_attempts", "code_expired", "code_used", "not_found"].includes(r.error.code)) setCode("");
+      return setError(friendlyLoginError(r.error.code, r.error.message));
     }
     setToken(r.data.token);
     setLocalToken(r.data.token);
@@ -361,8 +392,14 @@ export default function LoginPage() {
                       className={`${INPUT} mt-6 h-14 text-center text-[28px] font-bold tracking-[0.4em]`}
                     />
                     {debugCode && <p className="mt-2 text-center text-[13px] text-[var(--sw-muted)]">Test code: {debugCode}</p>}
-                    <button type="button" onClick={() => void sendCode()} className="mt-4 text-[15px] font-bold text-[var(--sw-pos)]">
-                      Send a new code
+                    <p className="mt-2 text-[13px] text-[var(--sw-muted)]">The code works for 10 minutes. Only the newest code works.</p>
+                    <button
+                      type="button"
+                      onClick={() => void sendCode()}
+                      disabled={busy || resendWait > 0}
+                      className="mt-4 text-[15px] font-bold text-[var(--sw-pos)] disabled:text-[var(--sw-muted)]"
+                    >
+                      {resendWait > 0 ? `Send a new code in ${resendWait}s` : "Send a new code"}
                     </button>
                   </div>
                 )}
@@ -405,14 +442,14 @@ export default function LoginPage() {
                     type="submit"
                     disabled={
                       busy ||
-                      (step === "email" && (!/^\S+@\S+\.\S+$/.test(email.trim()) || (mode === "signup" && !name.trim()))) ||
+                      (step === "email" && (!/^\S+@\S+\.\S+$/.test(email.trim()) || (mode === "signup" && !name.trim()) || resendWait > 0)) ||
                       (step === "code" && code.length < 4) ||
                       (step === "name" && !name.trim()) ||
                       (step === "upi" && !upi.trim())
                     }
                     className={PRIMARY}
                   >
-                    {busy ? <Spinner /> : step === "email" ? "Send code" : step === "code" ? "Continue" : step === "name" ? "Next" : "Save UPI ID"}
+                    {busy ? <Spinner /> : step === "email" ? (resendWait > 0 ? `Send code in ${resendWait}s` : "Send code") : step === "code" ? "Continue" : step === "name" ? "Next" : "Save UPI ID"}
                   </button>
                   {step === "upi" && (
                     <button

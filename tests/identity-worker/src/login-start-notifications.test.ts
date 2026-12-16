@@ -21,7 +21,7 @@ import type { EnqueueNotificationRequest } from "@saas/contracts/notifications";
 interface GlobalCryptoLike {
   crypto?: { subtle?: unknown; randomUUID?: () => string };
 }
-const g: GlobalCryptoLike = globalThis;
+const g = globalThis as unknown as GlobalCryptoLike;
 if (!g.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", { value: crypto.webcrypto });
 }
@@ -126,8 +126,9 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
       "req_login_3a",
       { repo, enqueueNotification: recorder.fn },
     );
+    // A second address: the same one would have to wait LOGIN_RESEND_AFTER_S (MB-18).
     const r2 = await handleLoginStart(
-      makeRequest("carol@example.com"),
+      makeRequest("dave@example.com"),
       makeEnv(),
       "req_login_3b",
       { repo, enqueueNotification: recorder.fn },
@@ -157,5 +158,35 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
     );
     expect(response.status).toBe(200);
     expect(recorder.calls).toHaveLength(0);
+  });
+});
+
+describe("handleLoginStart — send limits (MB-18)", () => {
+  it("tells the console when it can send again", async () => {
+    const repo = createFakeRepository();
+    const recorder = makeRecorder();
+    const response = await handleLoginStart(makeRequest("erin@example.com"), makeEnv(), "req_limit_1", {
+      repo,
+      enqueueNotification: recorder.fn,
+    });
+    const body = (await response.json()) as { data: LoginStartResponse };
+    expect(body.data.resendInSeconds).toBe(30);
+  });
+
+  it("answers 429 with Retry-After for a code asked for too soon, and sends nothing", async () => {
+    const repo = createFakeRepository();
+    const recorder = makeRecorder();
+    const deps = { repo, enqueueNotification: recorder.fn };
+    await handleLoginStart(makeRequest("erin@example.com"), makeEnv(), "req_limit_2a", deps);
+    const again = await handleLoginStart(makeRequest("erin@example.com"), makeEnv(), "req_limit_2b", deps);
+
+    expect(again.status).toBe(429);
+    const wait = Number(again.headers.get("retry-after"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(30);
+    const body = (await again.json()) as { error: { code: string; details: { retryAfterSeconds: number } } };
+    expect(body.error.code).toBe("rate_limited");
+    expect(body.error.details.retryAfterSeconds).toBe(wait);
+    expect(recorder.calls).toHaveLength(1);
   });
 });

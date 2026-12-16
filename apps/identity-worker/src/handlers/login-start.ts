@@ -75,6 +75,12 @@ export async function handleLoginStart(
     const result = await auth.startLogin(email);
 
     if ("error" in result) {
+      if (result.error === "rate_limited") {
+        const retryAfterSeconds = result.retryAfterSeconds ?? 30;
+        const res = errorResponse("rate_limited", result.message, 429, requestId, { retryAfterSeconds });
+        res.headers.set("retry-after", String(retryAfterSeconds));
+        return res;
+      }
       return errorResponse(result.error, result.message, 500, requestId);
     }
 
@@ -139,6 +145,7 @@ export async function handleLoginStart(
     const response: LoginStartResponse = {
       challengeId: result.challengeId,
       expiresAt: result.expiresAt.toISOString(),
+      resendInSeconds: result.resendInSeconds,
       delivery: {
         mode: isDebug ? "local_debug" : "email",
         emailHint: result.emailHint,
