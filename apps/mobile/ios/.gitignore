@@ -11,3 +11,6 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Firebase config, kept on the build machine only (a build phase bundles it)
+App/App/GoogleService-Info.plist

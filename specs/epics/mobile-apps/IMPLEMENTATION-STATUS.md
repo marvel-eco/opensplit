@@ -6,7 +6,7 @@
 | MB1 | Shell | Done | #46 |
 | MB2 | Sign-in | Google done (MB-3); Sign in with Apple waits on the Apple Developer account (MB-9) | #52 |
 | MB3 | Device features | Done | #98 |
-| MB4 | Push | Built; off until the Firebase project and FCM_SERVICE_ACCOUNT exist | #101 |
+| MB4 | Push | Built; Firebase project `eyetracker-2131e` and `FCM_SERVICE_ACCOUNT` set (stage, prod) and wired (MB-15). iOS push still needs the APNs key | #101, MB-15 |
 | MB5 | Share a bill in | Done | #99 |
 | MB6 | Balance widget | Done (silent-push refresh comes with MB4) | #100 |
 | MB7 | Release | Not started | |
@@ -31,6 +31,7 @@
 - MB6: iOS adds a WidgetKit target (`ios/App/BalanceWidget`, small and medium) in the same App Group, and NativeAuth now writes the session to the App Group's keychain so the widget can read it. A phone signed in before MB-7 keeps its old keychain item until the next sign-in; until then the widget shows the last lines the app gave it instead of refetching. Android reads the session NativeAuth already keeps in EncryptedSharedPreferences.
 - MB4: the migration is 370 (`370_opensplit_native_push`), because 340 was taken by `340_opensplit_bills_r2` by the time MB-5 started.
 - MB4: phones get an FCM token from `@capacitor-firebase/messaging` 8.7. iOS needs the Firebase SDK because Workers can't open the HTTP/2 connection APNs requires, so FCM relays to APNs for us. The server signs in to FCM HTTP v1 with the `FCM_SERVICE_ACCOUNT` secret, the Firebase service-account JSON. Without it nothing is sent, and the app's switch says phone notifications aren't switched on yet.
+- MB4 (MB-15): `FCM_SERVICE_ACCOUNT` is stored in orun secrets for stage and prod and listed under `optionalSecretEnv` and `runtimeSecrets` in `apps/projects-worker/component.yaml`. The app config files stay out of git and are copied into place on the build machine. Left: the APNs key for iOS.
 - MB4: switching it on means: create the Firebase project; put `google-services.json` in `apps/mobile/android/app/` and `GoogleService-Info.plist` in `apps/mobile/ios/App/App/` (both currently absent, so neither build starts Firebase); upload the APNs key (Apple Developer account); set `FCM_SERVICE_ACCOUNT` and add it to `runtimeSecrets` and `secrets` in `apps/projects-worker/component.yaml`.
 - MB4: the app reuses the "Notifications on this device" switch (`lib/push.ts` has a phone-app branch). Signing in registers the token and asks for permission once; Log out removes it. A tap opens `/orgs?group=…&expense=…`, and the deep link now opens the expense. Browser pushes use the same link.
 - MB4: account deletion removes the phone tokens outside its atomic batch, so a worker deployed before migration 370 runs still deletes the rest.

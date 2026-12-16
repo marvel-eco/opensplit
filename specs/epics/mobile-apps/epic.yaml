@@ -33,7 +33,7 @@ spec:
       exitCriteria:
         - "adding an expense in a shared group notifies the other member's phone app"
         - "tapping it opens that expense"
-      tasks: [MB-5]
+      tasks: [MB-5, MB-15]
     - name: "MB5 — share a bill in"
       exitCriteria:
         - "sharing a photo from Photos/WhatsApp to SplitEco opens the scanner with that photo on both phones"
