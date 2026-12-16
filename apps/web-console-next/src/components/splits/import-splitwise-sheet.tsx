@@ -3,8 +3,9 @@
 import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, FileSpreadsheet, RefreshCw, Share2, Upload, UserPlus, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, FileSpreadsheet, RefreshCw, Upload, UserPlus, UserRound, Users } from "lucide-react";
 import type {
+  BindSplitPersonPhoneResponse,
   SplitGroupType,
   SplitwiseImportMapping,
   SplitwiseImportPreview,
@@ -14,6 +15,7 @@ import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
+import { UnjoinedPersonRow } from "./unjoined-person-row";
 
 interface Person {
   userId: string;
@@ -56,6 +58,8 @@ export function ImportSplitwiseSheet({
   onImport,
   onDone,
   onInvitePerson,
+  onLinkFriend,
+  onBindPhone,
 }: {
   open: boolean;
   onClose: () => void;
@@ -72,6 +76,10 @@ export function ImportSplitwiseSheet({
   onDone: (result: SplitwiseImportResult) => void;
   /** Share the personal invite for someone brought in by name. */
   onInvitePerson: (groupId: string, userId: string, name: string) => Promise<void>;
+  /** PS-9: a friend with an account becomes this person. */
+  onLinkFriend: (groupId: string, personId: string, friendUserId: string) => Promise<void>;
+  /** PS-9: whoever verifies this number becomes this person. */
+  onBindPhone: (groupId: string, personId: string, phone: string) => Promise<BindSplitPersonPhoneResponse>;
 }) {
   const [csv, setCsv] = React.useState("");
   const [fileName, setFileName] = React.useState("");
@@ -85,7 +93,6 @@ export function ImportSplitwiseSheet({
   const [showSkipped, setShowSkipped] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [done, setDone] = React.useState<SplitwiseImportResult | null>(null);
-  const [shared, setShared] = React.useState<Set<string>>(new Set());
 
   React.useEffect(() => {
     if (!open) return;
@@ -99,7 +106,6 @@ export function ImportSplitwiseSheet({
     setShowSkipped(false);
     setError(null);
     setDone(null);
-    setShared(new Set());
   }, [open]);
 
   const readFile = async (file: File) => {
@@ -206,7 +212,8 @@ export function ImportSplitwiseSheet({
                   </span>
                   <h3 className="mt-4 text-[26px] font-bold leading-tight">Imported. Now invite everyone</h3>
                   <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
-                    Each person gets their own link. Opening it makes them that person here, with everything they paid and owe.
+                    Match each person to a friend, or give them a number from your contacts: when they sign up or verify
+                    that number, they become that person here, with everything they paid and owe. Or share their own link.
                   </p>
                 </div>
                 <p className="px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Not joined yet</p>
@@ -214,24 +221,17 @@ export function ImportSplitwiseSheet({
                   {done.group.members
                     .filter((m) => m.userId.startsWith("frn_"))
                     .map((m) => (
-                      <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
-                        <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
-                        <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await onInvitePerson(done.group.id, m.userId, m.displayName);
-                            setShared((prev) => new Set(prev).add(m.userId));
-                          }}
-                          className={cn(
-                            "flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold",
-                            shared.has(m.userId) ? "bg-[var(--sw-bg)] text-[var(--sw-muted)]" : "bg-[var(--sw-teal)] text-white",
-                          )}
-                        >
-                          <Share2 className="h-4 w-4" />
-                          {shared.has(m.userId) ? "Share again" : "Share invite"}
-                        </button>
-                      </div>
+                      <UnjoinedPersonRow
+                        key={m.userId}
+                        name={m.displayName}
+                        avatarColor={m.avatarColor ?? "#5bc5a7"}
+                        friends={people
+                          .filter((p) => p.userId.startsWith("usr_") && !done.group.members.some((x) => x.userId === p.userId))
+                          .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
+                        onLinkFriend={(friendUserId) => onLinkFriend(done.group.id, m.userId, friendUserId)}
+                        onBindPhone={(phone) => onBindPhone(done.group.id, m.userId, phone)}
+                        onShareInvite={() => onInvitePerson(done.group.id, m.userId, m.displayName)}
+                      />
                     ))}
                 </div>
                 <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">

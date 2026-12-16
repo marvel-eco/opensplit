@@ -27,3 +27,8 @@ spec:
         - "an account without email can add one in Account, proven by an email code"
         - "an account can link Google in Account, and then sign in with it"
       tasks: [PS-6, PS-7, PS-8]
+    - name: "PS4 — people you imported join as themselves"
+      exitCriteria:
+        - "after a Splitwise import (and in group settings), each person without an account can be matched to a friend, given a number from your contacts, or sent their invite link"
+        - "whoever signs up with, or verifies, that number becomes that person in the group, with everything they paid and owe"
+      tasks: [PS-9]
