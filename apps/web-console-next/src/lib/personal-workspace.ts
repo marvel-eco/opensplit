@@ -23,7 +23,8 @@ const SLUG_MAX = 63;
 
 export interface WorkspaceUser {
   id: string;
-  email: string;
+  /** null for an account signed up by phone, with no email. */
+  email: string | null;
   displayName?: string | null;
 }
 
@@ -35,7 +36,7 @@ export interface WorkspaceUser {
 export function personalWorkspaceName(user: WorkspaceUser): string {
   const display = user.displayName?.trim();
   if (display) return display.slice(0, NAME_MAX);
-  const local = user.email.split("@")[0]?.trim();
+  const local = user.email?.split("@")[0]?.trim();
   if (local) return local.slice(0, NAME_MAX);
   return "Personal";
 }

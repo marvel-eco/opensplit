@@ -1,7 +1,7 @@
 import type { Env } from "../env.js";
 import { createSqlExecutor } from "@saas/db/d1";
 import { createIdentityRepository } from "@saas/db/identity";
-import { createAuthService } from "../services/auth.js";
+import { createAuthService, publicUser } from "../services/auth.js";
 import { successResponse, errorResponse, extractBearerToken, withTimings } from "../http.js";
 import { createTimings } from "@saas/contracts/timing";
 
@@ -38,7 +38,7 @@ export async function handleSession(request: Request, env: Env, requestId: strin
           expiresAt: result.session.expiresAt.toISOString(),
           createdAt: result.session.createdAt.toISOString(),
         },
-        user: result.user,
+        user: publicUser(result.user),
       },
       requestId,
       200,

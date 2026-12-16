@@ -223,6 +223,12 @@ describe("validateEnqueueRequest", () => {
     expect(r.errors["recipient.address"]).toBeDefined();
   });
 
+  it("refuses a never-deliverable .invalid address (phone accounts' placeholder)", () => {
+    const r = validateEnqueueRequest({ ...baseRequest, recipient: { channel: "email", address: "usr_1@phone.spliteco.invalid" } });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors["recipient.address"]).toEqual(["Not a deliverable address"]);
+  });
+
   it("rejects templateData containing non-scalar values", () => {
     const r = validateEnqueueRequest({ ...baseRequest, templateData: { obj: { nested: "x" } } });
     expect(r.ok).toBe(false);

@@ -2,6 +2,7 @@ import type { DelegationsRepository, IdentityRepository, IdentityResult, User } 
 import type { DelegationActor } from "@saas/contracts/delegations";
 import { resolveDelegatedToken } from "./delegations.js";
 import { hashSha256 } from "../crypto.js";
+import type { PhoneOwners } from "../phone/numbers.js";
 import {
   generateUserId,
   generateSessionId,
@@ -34,6 +35,11 @@ export interface AuthServiceDeps {
    * token resolves as nothing — only /v1/auth/resolve needs to pass it.
    */
   delegations?: DelegationsRepository;
+  /**
+   * Whether an email code may still create an account. On until the phone
+   * sign-up screens ship (phone-sign-in PS-4), which set EMAIL_SIGNUP=off.
+   */
+  allowEmailSignup?: boolean;
 }
 
 export interface StartLoginResult {
@@ -46,7 +52,7 @@ export interface StartLoginResult {
 }
 
 export interface StartLoginError {
-  error: "internal_error" | "rate_limited";
+  error: "internal_error" | "rate_limited" | "no_account";
   message: string;
   /** With rate_limited: seconds until a code can be sent again. */
   retryAfterSeconds?: number;
@@ -147,6 +153,44 @@ export const LOGIN_RESEND_AFTER_S = 30;
 export const LOGIN_MAX_CODES_PER_HOUR = 5;
 export const LOGIN_CODE_MAX_ATTEMPTS = 5;
 const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Phone accounts have no email (phone-sign-in design §4). `identity_users.email`
+ * is NOT NULL and unique, so they get an undeliverable placeholder (RFC 2606
+ * `.invalid`) that is never shown or mailed.
+ */
+export const PHONE_EMAIL_DOMAIN = "phone.spliteco.invalid";
+export function isPlaceholderEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${PHONE_EMAIL_DOMAIN}`);
+}
+
+/** The account as the page sees it: a placeholder email reads as no email. */
+export function publicUser<U extends { email: string }>(user: U): Omit<U, "email"> & { email: string | null; hasEmail: boolean } {
+  const hasEmail = !isPlaceholderEmail(user.email);
+  return { ...user, email: hasEmail ? user.email : null, hasEmail };
+}
+
+export interface PhoneSignInInput {
+  /** A number already proved (Firebase SMS or a WhatsApp code), in E.164. */
+  e164: string;
+  /** Needed only to create an account. */
+  name?: string | null;
+  method: "sms" | "whatsapp";
+}
+
+export type PhoneSignInResult =
+  | { status: "needs_name" }
+  | {
+      status: "signed_in" | "created";
+      token: string;
+      expiresAt: Date;
+      user: { id: string; email: string; displayName: string | null };
+    };
+
+export interface PhoneSignInError {
+  error: "internal_error" | "account_unavailable";
+  message: string;
+}
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function emailHint(email: string): string {
@@ -157,6 +201,7 @@ function emailHint(email: string): string {
 
 export function createAuthService(deps: AuthServiceDeps) {
   const { repo, now, ctx, delegations } = deps;
+  const allowEmailSignup = deps.allowEmailSignup ?? true;
 
   function eventBase() {
     return {
@@ -166,35 +211,6 @@ export function createAuthService(deps: AuthServiceDeps) {
       userAgent: ctx?.userAgent ?? null,
       occurredAt: now(),
     };
-  }
-
-  async function resolveOrCreateUser(email: string, emailLower: string): Promise<IdentityResult<User>> {
-    const existing = await repo.getUserByEmail(emailLower);
-    if (existing.ok) return existing;
-
-    const userId = generateUserId();
-    const createResult = await repo.createUser({
-      id: userId,
-      email,
-      emailLower,
-      createdAt: now(),
-    });
-
-    if (!createResult.ok && createResult.error.kind === "conflict") {
-      return repo.getUserByEmail(emailLower);
-    }
-
-    if (createResult.ok) {
-      await repo.createAuthIdentity({
-        id: generateAuthIdentityId(),
-        userId,
-        provider: "email",
-        subject: emailLower,
-        createdAt: now(),
-      });
-    }
-
-    return createResult;
   }
 
   async function getSession(token: string): Promise<GetSessionResult | GetSessionError> {
@@ -231,12 +247,66 @@ export function createAuthService(deps: AuthServiceDeps) {
     };
   }
 
+  async function resolveOrCreateUser(email: string, emailLower: string): Promise<IdentityResult<User>> {
+    const existing = await repo.getUserByEmail(emailLower);
+    if (existing.ok) return existing;
+
+    const userId = generateUserId();
+    const createResult = await repo.createUser({
+      id: userId,
+      email,
+      emailLower,
+      createdAt: now(),
+    });
+
+    if (!createResult.ok && createResult.error.kind === "conflict") {
+      return repo.getUserByEmail(emailLower);
+    }
+
+    if (createResult.ok) {
+      await repo.createAuthIdentity({
+        id: generateAuthIdentityId(),
+        userId,
+        provider: "email",
+        subject: emailLower,
+        createdAt: now(),
+      });
+    }
+
+    return createResult;
+  }
+
+  /** A new session for `userId`; the token is shown to the caller once. */
+  async function openSession(userId: string, metadata: Record<string, unknown>) {
+    const sessionUuid = generateSessionId();
+    const secret = generateTokenSecret();
+    const tokenHash = await hashSha256(secret);
+    const currentTime = now();
+    const expiresAt = new Date(currentTime.getTime() + SESSION_TTL_MS);
+    const created = await repo.createSession({ id: sessionUuid, userId, tokenHash, expiresAt, createdAt: currentTime });
+    if (!created.ok) return null;
+    await repo.recordSecurityEvent({
+      ...eventBase(),
+      eventType: "session.created",
+      outcome: "success",
+      userId,
+      sessionId: sessionUuid,
+      metadata,
+    });
+    return { token: buildSessionToken(sessionUuid, secret), expiresAt };
+  }
+
   return {
     async startLogin(email: string): Promise<StartLoginResult | StartLoginError> {
       const emailLower = email.trim().toLowerCase();
-      const userResult = await resolveOrCreateUser(email.trim(), emailLower);
+      // Sign-up is by phone now (phone-sign-in): an email code only signs in an account that exists.
+      const userResult = isPlaceholderEmail(emailLower)
+        ? ({ ok: false } as const)
+        : allowEmailSignup
+          ? await resolveOrCreateUser(email.trim(), emailLower)
+          : await repo.getUserByEmail(emailLower);
       if (!userResult.ok) {
-        return { error: "internal_error", message: "Failed to resolve user" };
+        return { error: "no_account", message: "No SplitEco account uses this email. Sign up with your phone number." };
       }
 
       const currentTime = now();
@@ -434,6 +504,52 @@ export function createAuthService(deps: AuthServiceDeps) {
         expiresAt,
         user: { id: userPublicId(user.id), email: user.email, displayName: user.displayName },
       };
+    },
+
+    /**
+     * Sign in, or sign up, with a phone number already proved (phone-sign-in
+     * PS-2/PS-3). The owner of the number in `split_phone_numbers` is signed in;
+     * with no owner, a name creates the account (no email) and claims the number.
+     */
+    async signInWithPhone(
+      input: PhoneSignInInput,
+      phones: PhoneOwners,
+    ): Promise<PhoneSignInResult | PhoneSignInError> {
+      const owner = await phones.ownerOf(input.e164);
+      if (owner) {
+        const uuid = parseUserPublicId(owner);
+        const user = uuid ? await repo.getUserById(uuid) : null;
+        if (!user?.ok || user.value.status !== "active") {
+          return { error: "account_unavailable", message: "This number's account can't be signed in to." };
+        }
+        const session = await openSession(user.value.id, { method: "phone", via: input.method });
+        if (!session) return { error: "internal_error", message: "Failed to create session" };
+        return {
+          status: "signed_in",
+          ...session,
+          user: { id: owner, email: user.value.email, displayName: user.value.displayName },
+        };
+      }
+
+      const name = input.name?.trim();
+      if (!name) return { status: "needs_name" };
+
+      const userId = generateUserId();
+      const publicId = userPublicId(userId);
+      const email = `${publicId}@${PHONE_EMAIL_DOMAIN}`;
+      const created = await repo.createUser({ id: userId, email, emailLower: email, displayName: name.slice(0, 80), createdAt: now() });
+      if (!created.ok) return { error: "internal_error", message: "Failed to create user" };
+      await phones.claim(publicId, input.e164);
+      await repo.recordSecurityEvent({
+        ...eventBase(),
+        eventType: "user.created",
+        outcome: "success",
+        userId,
+        metadata: { method: "phone", via: input.method },
+      });
+      const session = await openSession(userId, { method: "phone", via: input.method });
+      if (!session) return { error: "internal_error", message: "Failed to create session" };
+      return { status: "created", ...session, user: { id: publicId, email, displayName: created.value.displayName } };
     },
 
     async loginWithOAuth(

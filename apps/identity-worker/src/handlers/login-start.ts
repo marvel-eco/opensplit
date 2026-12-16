@@ -71,10 +71,13 @@ export async function handleLoginStart(
   try {
     const repo = deps?.repo ?? createIdentityRepository(executor!);
     const ctx = extractRequestContext(request, requestId);
-    const auth = createAuthService({ repo, now: () => new Date(), ctx });
+    const auth = createAuthService({ repo, now: () => new Date(), ctx, allowEmailSignup: env.EMAIL_SIGNUP !== "off" });
     const result = await auth.startLogin(email);
 
     if ("error" in result) {
+      if (result.error === "no_account") {
+        return errorResponse("no_account", result.message, 404, requestId);
+      }
       if (result.error === "rate_limited") {
         const retryAfterSeconds = result.retryAfterSeconds ?? 30;
         const res = errorResponse("rate_limited", result.message, 429, requestId, { retryAfterSeconds });

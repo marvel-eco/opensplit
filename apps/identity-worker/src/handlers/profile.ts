@@ -2,7 +2,7 @@ import type { Env } from "../env.js";
 import type { IdentityRepository } from "@saas/db/identity";
 import { createSqlExecutor } from "@saas/db/d1";
 import { createIdentityRepository } from "@saas/db/identity";
-import { createAuthService } from "../services/auth.js";
+import { createAuthService, publicUser } from "../services/auth.js";
 import { successResponse, errorResponse, extractBearerToken, validationError, withTimings } from "../http.js";
 import { createTimings } from "@saas/contracts/timing";
 import { parseSessionToken } from "../ids.js";
@@ -74,7 +74,7 @@ export async function handleProfile(
       if ("error" in result) {
         return withTimings(errorResponse(result.error, result.message, 401, requestId), requestId, route, timings);
       }
-      return withTimings(successResponse({ user: result.user }, requestId, 200), requestId, route, timings);
+      return withTimings(successResponse({ user: publicUser(result.user) }, requestId, 200), requestId, route, timings);
     }
 
     // PATCH
@@ -173,7 +173,7 @@ export async function handleProfile(
       return errorResponse("internal_error", result.message, 500, requestId);
     }
 
-    return successResponse({ user: result.user }, requestId, 200);
+    return successResponse({ user: publicUser(result.user) }, requestId, 200);
   } catch {
     return errorResponse("internal_error", "An unexpected error occurred", 500, requestId);
   } finally {

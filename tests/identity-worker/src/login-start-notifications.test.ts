@@ -50,6 +50,23 @@ function makeRecorder() {
   return { calls, fn };
 }
 
+/** Email codes only sign in existing accounts (phone-sign-in PS-2): seed them. */
+async function seededRepo() {
+  const repo = createFakeRepository();
+  const people = ["alice", "bob", "carol", "dave", "erin"];
+  for (const [i, name] of people.entries()) {
+    const email = `${name}@example.com`;
+    await repo.createUser({
+      id: `00000000-0000-4000-8000-00000000000${i}`,
+      email,
+      emailLower: email,
+      displayName: name,
+      createdAt: new Date(),
+    });
+  }
+  return repo;
+}
+
 function makeEnv(extras: Partial<Env> = {}): Env {
   return {
     PLATFORM_DB: {} as D1Database,
@@ -69,7 +86,7 @@ function makeRequest(email: string) {
 
 describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
   it("populates a deterministic, template-scoped idempotencyKey derived from challengeId", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
 
     const response = await handleLoginStart(
@@ -94,7 +111,7 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
   });
 
   it("never leaks the raw 6-digit code or its hash into idempotencyKey", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
 
     await handleLoginStart(
@@ -117,7 +134,7 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
   });
 
   it("yields different keys for two distinct login attempts (different challenges)", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
 
     const r1 = await handleLoginStart(
@@ -147,7 +164,7 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
   });
 
   it("skips enqueue entirely in DEBUG_DELIVERY mode (no idempotencyKey path)", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
 
     const response = await handleLoginStart(
@@ -163,7 +180,7 @@ describe("handleLoginStart — idempotencyKey (Task 0090)", () => {
 
 describe("handleLoginStart — send limits (MB-18)", () => {
   it("tells the console when it can send again", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
     const response = await handleLoginStart(makeRequest("erin@example.com"), makeEnv(), "req_limit_1", {
       repo,
@@ -174,7 +191,7 @@ describe("handleLoginStart — send limits (MB-18)", () => {
   });
 
   it("answers 429 with Retry-After for a code asked for too soon, and sends nothing", async () => {
-    const repo = createFakeRepository();
+    const repo = await seededRepo();
     const recorder = makeRecorder();
     const deps = { repo, enqueueNotification: recorder.fn };
     await handleLoginStart(makeRequest("erin@example.com"), makeEnv(), "req_limit_2a", deps);
