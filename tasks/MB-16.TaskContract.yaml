@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-16
+  title: "Privacy policy covers phone numbers, contacts, Firebase and WhatsApp"
+spec:
+  goal: "The privacy policy says what SplitEco does with phone numbers, phone contacts, device tokens, Firebase and WhatsApp, as the phone features and the store listings need."
+  affects:
+    - apps/web-console-next/src/app/privacy/page.tsx
+    - specs/epics/mobile-apps/**
+    - tasks/MB-16.TaskContract.yaml
+  doneWhen:
+    - "/privacy lists phone numbers and device tokens among what is kept"
+    - "/privacy explains contact matching: only on request, hashed on the phone, nothing kept"
+    - "/privacy names Firebase and WhatsApp among the services that help run SplitEco"
+    - "/privacy says how to remove a phone number, stop being findable, and withdraw contact access"
+  gates: []

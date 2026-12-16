@@ -55,4 +55,4 @@ spec:
       exitCriteria:
         - "you can add your phone number in Account and verify it with a code sent by SMS (Firebase) or, as the backup, on WhatsApp"
         - "Add expense finds your phone contacts who are on SplitEco, and offers the rest as new people"
-      tasks: [MB-11, MB-12, MB-13, MB-14]
+      tasks: [MB-11, MB-12, MB-13, MB-14, MB-16]
