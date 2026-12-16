@@ -230,6 +230,10 @@ export interface IdentityRepository {
 
   createAuthIdentity(input: CreateAuthIdentityInput): Promise<IdentityResult<AuthIdentity>>;
   getAuthIdentityByProviderSubject(provider: string, subject: string): Promise<IdentityResult<AuthIdentity>>;
+  /** Every sign-in provider linked to a user (phone-sign-in PS-7). */
+  listAuthIdentitiesByUser(userId: string): Promise<IdentityResult<AuthIdentity[]>>;
+  /** Unlink a provider from a user; the number of links removed. */
+  deleteAuthIdentities(userId: string, provider: string): Promise<IdentityResult<number>>;
 
   createLoginChallenge(input: CreateLoginChallengeInput): Promise<IdentityResult<LoginChallenge>>;
   getLoginChallengeById(id: string): Promise<IdentityResult<LoginChallenge>>;

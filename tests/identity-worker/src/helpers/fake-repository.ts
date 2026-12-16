@@ -138,6 +138,21 @@ export function createFakeRepository(): IdentityRepository & {
       return { ok: true, value: identity };
     },
 
+    async listAuthIdentitiesByUser(userId: string): Promise<IdentityResult<AuthIdentity[]>> {
+      return { ok: true, value: [...authIdentities.values()].filter((ai) => ai.userId === userId) };
+    },
+
+    async deleteAuthIdentities(userId: string, provider: string): Promise<IdentityResult<number>> {
+      let n = 0;
+      for (const [id, ai] of authIdentities) {
+        if (ai.userId === userId && ai.provider === provider) {
+          authIdentities.delete(id);
+          n++;
+        }
+      }
+      return { ok: true, value: n };
+    },
+
     async getAuthIdentityByProviderSubject(provider: string, subject: string): Promise<IdentityResult<AuthIdentity>> {
       for (const ai of authIdentities.values()) {
         if (ai.provider === provider && ai.subject === subject) {

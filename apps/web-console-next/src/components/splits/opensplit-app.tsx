@@ -126,6 +126,7 @@ import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
 import { PhoneSettings } from "./phone-settings";
 import { EmailSettings } from "./email-settings";
+import { GoogleSettings } from "./google-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
 import { OfflineBanner } from "./offline-banner";
@@ -240,7 +241,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "phone" | "email" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "phone" | "email" | "google" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -2817,6 +2818,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     detail={profileQuery.data?.email ?? "Not added"}
                     onClick={() => setAccountPage("email")}
                   />
+                  <AccountRow
+                    icon={<IconTile color="#4285f4"><KeyRound className="h-5 w-5" /></IconTile>}
+                    label="Google"
+                    onClick={() => setAccountPage("google")}
+                  />
                 </AccountSection>
                 <AccountSection title="Payments">
                   <AccountRow
@@ -3911,6 +3917,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   payments: "Payments",
                   phone: "Phone number",
                   email: "Email",
+                  google: "Google",
                   join: "Join a group",
                   appearance: "Appearance",
                   currency: "Default currency",
@@ -4229,6 +4236,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "install" && <InstallSteps platform={installApp.platform} />}
+              {accountPage === "google" && (
+                <GoogleSettings client={client} onToast={showToast} confirm={askConfirm} onChanged={() => profileQuery.reload()} />
+              )}
               {accountPage === "email" && (
                 <EmailSettings
                   client={client}

@@ -198,3 +198,22 @@ export interface EmailVerifyCompleteRequest {
 export interface EmailVerifyCompleteResponse {
   user: AuthUser;
 }
+
+// ── Link Google to your account (phone-sign-in PS-7) ───────────────────────
+
+/** GET /v1/auth/identities: the sign-in providers linked to you, like ["google"]. */
+export interface LinkedIdentitiesResponse {
+  providers: string[];
+}
+
+/** POST /v1/auth/oauth/google/link */
+export interface GoogleLinkRequest {
+  /** A Google ID token from Google's sign-in button. */
+  credential: string;
+}
+
+export interface GoogleLinkResponse extends LinkedIdentitiesResponse {
+  /** True when your account had no email and took Google's verified one. */
+  emailAdded: boolean;
+  user: AuthUser;
+}

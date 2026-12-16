@@ -22,10 +22,14 @@ const AUTH_ROUTES: Record<string, string> = {
   // phone-sign-in PS-6: add or change your email, proved by a code.
   "/v1/auth/email/start": "POST",
   "/v1/auth/email/complete": "POST",
+  // phone-sign-in PS-7: linked sign-in providers.
+  "/v1/auth/identities": "GET",
 };
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {
   "/v1/auth/profile": new Set(["GET", "PATCH", "DELETE"]),
+  // phone-sign-in PS-7: link (POST) or unlink (DELETE) Google.
+  "/v1/auth/oauth/google/link": new Set(["POST", "DELETE"]),
   // Delegated tokens for assistants: a signed-in session only. The edge
   // refuses a delegated token on every /v1/auth/ route (index.ts).
   "/v1/auth/delegations": new Set(["GET", "POST"]),

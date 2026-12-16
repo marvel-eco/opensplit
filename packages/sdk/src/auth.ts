@@ -5,6 +5,9 @@ import type {
   LoginStartResponse,
   LogoutResponse,
   EmailVerifyCompleteRequest,
+  GoogleLinkRequest,
+  GoogleLinkResponse,
+  LinkedIdentitiesResponse,
   EmailVerifyCompleteResponse,
   EmailVerifyStartRequest,
   EmailVerifyStartResponse,
@@ -137,6 +140,21 @@ export class AuthClient {
       { method: "POST", path: "/v1/auth/phone/sms", body: input },
       opts,
     );
+  }
+
+  /** GET /v1/auth/identities: the sign-in providers linked to you. */
+  linkedIdentities(opts: RequestOptions = {}): Promise<LinkedIdentitiesResponse> {
+    return this.transport.request<LinkedIdentitiesResponse>({ method: "GET", path: "/v1/auth/identities" }, opts);
+  }
+
+  /** POST /v1/auth/oauth/google/link: link the Google account in this ID token. */
+  linkGoogle(input: GoogleLinkRequest, opts: RequestOptions = {}): Promise<GoogleLinkResponse> {
+    return this.transport.request<GoogleLinkResponse>({ method: "POST", path: "/v1/auth/oauth/google/link", body: input }, opts);
+  }
+
+  /** DELETE /v1/auth/oauth/google/link: unlink Google. */
+  unlinkGoogle(opts: RequestOptions = {}): Promise<LinkedIdentitiesResponse> {
+    return this.transport.request<LinkedIdentitiesResponse>({ method: "DELETE", path: "/v1/auth/oauth/google/link" }, opts);
   }
 
   /** POST /v1/auth/email/start: email a code to the address you want on your account. */
