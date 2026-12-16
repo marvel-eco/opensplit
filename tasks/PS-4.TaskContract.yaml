@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-4
+  title: "Console: phone-first sign-in and sign-up"
+spec:
+  goal: "The sign-in page leads with the phone: a code by SMS (WhatsApp as backup), a name for new accounts, Google, and email codes for existing accounts."
+  affects:
+    - apps/web-console-next/src/app/login/**
+    - apps/web-console-next/src/lib/**
+    - apps/web-console-next/src/components/splits/**
+    - tests/web-console-next/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-4.TaskContract.yaml
+  doneWhen:
+    - "Create account asks for a phone number, sends a code by SMS or WhatsApp, then a name"
+    - "Sign in offers phone, Google and email"
+    - "an unknown email points to sign-up by phone"
+  gates: []

@@ -1,0 +1,29 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-phone-sign-in
+  key: PS
+spec:
+  title: "Sign up with your phone"
+  summary: "Every SplitEco account has a verified phone number. You sign up with a phone code (Firebase SMS, WhatsApp as the backup) or with Google followed by a phone code, and sign in with a phone code, Google, or an email code. Email is optional and, when added, verified."
+  state: in_progress
+  milestones:
+    - name: "PS0 — the spec"
+      exitCriteria:
+        - "this doc set and the PS task contracts are on main"
+      tasks: [PS-1]
+    - name: "PS1 — sign up and sign in with your phone"
+      exitCriteria:
+        - "a new person signs up with a phone code and a name, with no email"
+        - "anyone whose number is verified signs in with a phone code, by SMS or WhatsApp"
+        - "an email code signs in an existing account and no longer creates one"
+      tasks: [PS-2, PS-3, PS-4]
+    - name: "PS2 — every account has a verified phone"
+      exitCriteria:
+        - "after signing in, an account without a verified phone verifies one before the app opens (new Google accounts and older email accounts alike)"
+      tasks: [PS-5]
+    - name: "PS3 — email and Google are optional extras"
+      exitCriteria:
+        - "an account without email can add one in Account, proven by an email code"
+        - "an account can link Google in Account, and then sign in with it"
+      tasks: [PS-6, PS-7]

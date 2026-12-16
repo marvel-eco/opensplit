@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-6
+  title: "Add a verified email in Account"
+spec:
+  goal: "An account can add or change its email in Account, proven by an email code."
+  affects:
+    - apps/identity-worker/src/**
+    - packages/db/src/**
+    - packages/contracts/src/auth.ts
+    - packages/sdk/src/auth.ts
+    - apps/web-console-next/src/**
+    - tests/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-6.TaskContract.yaml
+  doneWhen:
+    - "Account → Email sends a code to the new address and sets it once the code is right"
+    - "an email already used by another account is refused"
+  gates: []

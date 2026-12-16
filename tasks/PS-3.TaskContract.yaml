@@ -1,0 +1,25 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-3
+  title: "Sign in or sign up with a WhatsApp code"
+spec:
+  goal: "Phone sign-in and sign-up also work with a code sent on WhatsApp, with the same limits as email codes."
+  affects:
+    - apps/identity-worker/src/**
+    - apps/identity-worker/component.yaml
+    - apps/identity-worker/wrangler.template.jsonc
+    - packages/db/src/migrations/**
+    - packages/db/src/manifest.ts
+    - packages/db/src/identity/**
+    - packages/contracts/src/auth.ts
+    - packages/sdk/src/auth.ts
+    - tests/identity-worker/**
+    - tests/db/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-3.TaskContract.yaml
+  doneWhen:
+    - "POST /v1/auth/phone/start sends a WhatsApp code when Evolution is configured, one per 30 s and 5 an hour per number"
+    - "POST /v1/auth/phone/complete signs in or signs up like phone/sms, with 5 wrong tries and 10 minutes per code"
+    - "GET /v1/auth/phone/methods lists whatsapp when Evolution is configured"
+  gates: []

@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-1
+  title: "The phone sign-in epic: docs and task contracts"
+spec:
+  goal: "The phone-sign-in epic, its doc set and the PS task contracts are on main."
+  affects:
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-*.TaskContract.yaml
+  doneWhen:
+    - "specs/epics/phone-sign-in has epic.yaml, README, design, plan, risks and status"
+    - "tasks/PS-1..PS-7 contracts exist"
+  gates: []
