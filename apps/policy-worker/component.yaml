@@ -34,6 +34,17 @@ spec:
           - profile: deploy
             when:
               triggerRef: github-push-main
+      - name: preview
+        # The shared PR preview (intent.yaml `preview`): it verifies, and
+        # deploys only when a PR labelled `preview` is planned under the
+        # github-pull-request-preview trigger (.github/workflows/preview.yml).
+        dependencyMode: advisory
+        profile: verify
+        profileRules:
+          - profile: deploy
+            when:
+              triggerRef: github-pull-request-preview
+
   parameters:
     nodeVersion: "22"
     pnpmVersion: "10.12.1"

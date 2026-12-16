@@ -93,6 +93,34 @@
           "service": "opensplit-identity-worker-prod"
         }
       ]
+    },
+    "preview": {
+      // Public on purpose: assistants reach it here. No custom domain in
+      // preview: the connector URL is the workers.dev host + /mcp.
+      "workers_dev": true,
+      "vars": {
+        "ENVIRONMENT": "preview",
+        // First is where people consent; all may call /connect/*.
+        "CONSOLE_ORIGIN": "https://opensplit-web-console-next-preview.cookpool.workers.dev",
+        "MCP_PUBLIC_ORIGIN": "https://opensplit-mcp-worker-preview.cookpool.workers.dev"
+      },
+      "kv_namespaces": [
+        {
+          "binding": "MCP_OAUTH_KV",
+          "id": "@@wiring(cloudflare-kv/preview:mcp_oauth_kv_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "API_EDGE",
+          "service": "opensplit-api-edge-preview"
+        },
+        {
+          // Only for POST /v1/internal/delegations/refresh, which api-edge never routes.
+          "binding": "IDENTITY_WORKER",
+          "service": "opensplit-identity-worker-preview"
+        }
+      ]
     }
   }
 }

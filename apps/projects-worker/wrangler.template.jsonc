@@ -117,6 +117,45 @@
           "service": "opensplit-billing-worker-prod"
         }
       ]
+    },
+    "preview": {
+      "workers_dev": false,
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "ADMIN_EMAILS": "marvelvarghese18@gmail.com",
+        "PUSH_SUBJECT": "mailto:no-reply@mail.spliteco.app",
+        // Firebase SMS phone verification (MB-14): the web app's public config, not secrets.
+        "FIREBASE_PROJECT_ID": "eyetracker-2131e",
+        "FIREBASE_WEB_API_KEY": "AIzaSyCqvIrCjfXwH_sP74QL0ssNSQRvMvvZDuw",
+        "FIREBASE_WEB_APP_ID": "1:182632590815:web:1841f4e85d0a4cde78a86a"
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "REALTIME_HUB", "class_name": "RealtimeHub" }]
+      },
+      "migrations": [{ "tag": "rt1", "new_sqlite_classes": ["RealtimeHub"] }],
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ],
+      // Receipt photos (RS epic). The bucket is made by infra/terraform/cloudflare-kv.
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "opensplit-receipts-preview" }],
+      "services": [
+        {
+          "binding": "MEMBERSHIP_WORKER",
+          "service": "opensplit-membership-worker-preview"
+        },
+        {
+          "binding": "POLICY_WORKER",
+          "service": "opensplit-policy-worker-preview"
+        },
+        {
+          "binding": "BILLING_WORKER",
+          "service": "opensplit-billing-worker-preview"
+        }
+      ]
     }
   }
 }

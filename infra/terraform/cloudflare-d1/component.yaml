@@ -59,4 +59,13 @@ spec:
           - profile: apply
             when:
               triggerRef: github-push-main
+      - name: preview
+        # The shared PR preview (intent.yaml `preview`): applied only when a
+        # PR labelled `preview` is planned under github-pull-request-preview.
+        profile: plan-only
+        profileRules:
+          - profile: apply
+            when:
+              triggerRef: github-pull-request-preview
+
 # orun: redeploy 01-product 20261128T131659Z

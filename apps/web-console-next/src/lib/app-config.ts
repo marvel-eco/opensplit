@@ -70,8 +70,12 @@ export const RUNTIME_KEYS: Record<keyof AppConfig, string> = {
   deployEnv: "CONSOLE_DEPLOY_ENV",
 };
 
-/** The environments a console deploy can be locked to: the API targets. */
-export const DEPLOY_ENVIRONMENTS = ["stage", "prod"] as const;
+/**
+ * The environments a console deploy can be locked to: the API targets.
+ * `preview` is the shared PR preview (intent.yaml); a console on its
+ * workers.dev host (`…-preview.<subdomain>.workers.dev`) locks to it.
+ */
+export const DEPLOY_ENVIRONMENTS = ["stage", "prod", "preview"] as const;
 
 /**
  * The environment a request's host names, by the Worker naming every console

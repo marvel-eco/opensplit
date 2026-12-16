@@ -1,0 +1,32 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OS-5
+  title: "A shared preview environment that pull requests labelled `preview` deploy into"
+spec:
+  goal: "A pull request labelled `preview` deploys its whole tree (D1, KV, migrations, every Worker and the console) into one shared `preview` environment on workers.dev, and no other pull request or merge ever touches it."
+  affects:
+    - intent.yaml
+    - .github/workflows/preview.yml
+    - tooling/wire/render.mjs
+    - apps/*/component.yaml
+    - apps/*/wrangler.template.jsonc
+    - apps/*/wiring.fixture.json
+    - apps/policy-worker/wrangler.jsonc
+    - apps/api-edge/src/cors.ts
+    - apps/web-console-next/src/lib/app-config.ts
+    - infra/terraform/cloudflare-d1/component.yaml
+    - infra/terraform/cloudflare-kv/component.yaml
+    - infra/db-migrate/component.yaml
+    - tests/api-edge/src/cors.test.ts
+    - tests/web-console-next/src/app-config.test.ts
+    - ai/context/operations.md
+    - AGENTS.md
+    - specs/epics/opensplit-core/**
+    - tasks/OS-5.TaskContract.yaml
+  doneWhen:
+    - "intent.yaml declares a `preview` environment activated only by the github-pull-request-preview trigger, whose event no GitHub run sends"
+    - "an ordinary pull request's plan and a merge's plan contain no preview job"
+    - "`orun plan --trigger github-pull-request-preview --env preview` applies cloudflare-d1, cloudflare-kv and db-migrate and deploys every Worker and the console"
+    - "labelling a pull request `preview` runs .github/workflows/preview.yml, and the preview api-edge /health answers"
+  gates: []

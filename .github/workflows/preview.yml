@@ -1,0 +1,152 @@
+name: Preview
+
+# THE SHARED PR PREVIEW (intent.yaml `preview`). A pull request labelled
+# `preview` deploys its whole tree into the preview environment: its own D1
+# database and KV namespaces, the migrations, every Worker and the console,
+# named `-preview` and served on workers.dev only.
+#
+# - Adding the label deploys; every later push to a labelled PR redeploys.
+#   Removing the label stops that; nothing is torn down.
+# - It is ONE environment, shared: the latest labelled push wins. Runs queue
+#   one at a time (concurrency below), and a newer one replaces any that is
+#   still waiting, so the preview ends up at the newest push.
+# - "Run workflow" on main puts main back into the preview.
+#
+# This workflow plans under the github-pull-request-preview trigger, which no
+# GitHub event matches by itself; ci.yml's own PR plan never includes the
+# preview environment. Fork PRs get no OIDC token and fail closed, and the
+# jobs below skip them anyway. Only people who can label PRs can deploy.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    branches: [main]
+  workflow_dispatch: {}
+
+# One preview, so one deploy at a time across every PR. Not cancelled in
+# flight (a half-applied terraform or migration is worse than a late one);
+# GitHub keeps only the newest pending run in the group.
+concurrency:
+  group: preview-environment
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  checks: write
+
+jobs:
+  plan:
+    # A PR deploys while it carries the `preview` label; a `labeled` event
+    # for any other label does not redeploy it. A manual run deploys main.
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+          || (github.event_name == 'pull_request'
+              && github.event.pull_request.head.repo.full_name == github.repository
+              && contains(github.event.pull_request.labels.*.name, 'preview')
+              && (github.event.action != 'labeled' || github.event.label.name == 'preview')) }}
+    runs-on: ubuntu-latest
+    outputs:
+      lane-matrix: ${{ steps.matrix.outputs.lane-matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: sourceplane/orun-action@v1.2.0
+        with:
+          version: v2.78.4
+      # The whole tree, not --changed: the preview is shared, so whatever
+      # the last PR left there has to be replaced by this one's.
+      - env:
+          ORUN_VERBOSE: "1"
+        run: |
+          set -euo pipefail
+          orun plan \
+            --trigger github-pull-request-preview \
+            --env preview \
+            --intent intent.yaml \
+            --output plan.json
+      - id: matrix
+        run: |
+         echo "lane-matrix=$(jq -c 'if ((.lanes // []) | length) > 0
+           then [.lanes[] | {"lane": .id, "name": .name}]
+           else [.jobs[] | {"lane": .id, "name": .checkName}] end' plan.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orun-preview-plan
+          path: plan.json
+
+  run:
+    needs: plan
+    if: ${{ needs.plan.outputs.lane-matrix != '[]' && needs.plan.outputs.lane-matrix != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.lane-matrix) }}
+    name: ${{ matrix.name }}
+    env:
+      npm_config_store_dir: /home/runner/.pnpm-store
+      PNPM_STORE_DIR: /home/runner/.pnpm-store
+    steps:
+      - uses: actions/checkout@v6
+      - name: pnpm store cache
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.pnpm-store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+      - uses: actions/download-artifact@v8
+        with:
+          name: orun-preview-plan
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sourceplane/orun-action@v1.2.0
+        with:
+          version: v2.78.4
+      # As ci.yml: the run id is the execution id, so `gh run rerun --failed`
+      # resumes it, and --retry re-opens this lane's failed jobs on a re-run.
+      - run: |
+          retry_flag=""
+          if [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then retry_flag="--retry"; fi
+          orun run \
+            --plan plan.json \
+            --runner github-actions \
+            --remote-state \
+            --lane "${{ matrix.lane }}" \
+            --exec-id "${{ github.run_id }}" \
+            $retry_flag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_CONFIG: /home/runner/.docker
+
+  # The deployment the PR shows ("deployed to preview", with the link). Kept
+  # in its own job: a job with `environment:` gets an OIDC token whose subject
+  # names the environment, and the lanes above need the pull-request one.
+  report:
+    needs: run
+    runs-on: ubuntu-latest
+    environment:
+      name: preview
+      url: https://opensplit-web-console-next-preview.cookpool.workers.dev
+    steps:
+      - run: |
+          set -euo pipefail
+          health="https://opensplit-api-edge-preview.cookpool.workers.dev/health"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors "$health" || true)
+          echo "preview api-edge /health → ${code}"
+          {
+            echo "### Preview deployed"
+            echo ""
+            echo "- Console: https://opensplit-web-console-next-preview.cookpool.workers.dev"
+            echo "- API health: ${health} → \`${code}\`"
+            echo "- From: ${{ github.event_name == 'pull_request' && format('PR #{0} @ {1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.sha }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in 2*|401|403) ;; *) echo "::error title=Preview::api-edge /health answered ${code}"; exit 1 ;; esac

@@ -72,6 +72,17 @@ spec:
   # The token-free pages (the landing page, /login, /demo's mock gallery)
   # show in full. Pages behind sign-in show the sign-in prompt: stage's
   # sign-in does not return to a preview host.
+      - name: preview
+        # The shared PR preview (intent.yaml `preview`): it verifies, and
+        # deploys only when a PR labelled `preview` is planned under the
+        # github-pull-request-preview trigger (.github/workflows/preview.yml).
+        dependencyMode: advisory
+        profile: verify
+        profileRules:
+          - profile: deploy
+            when:
+              triggerRef: github-pull-request-preview
+
   preview:
     run:
       - sh

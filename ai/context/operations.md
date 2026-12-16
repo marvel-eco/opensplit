@@ -31,7 +31,9 @@ consent to grant.
 - **`packages/*`** — shared contracts/SDK packages the apps build on.
 
 Environments: **`stage`** and **`prod`** are fully provisioned and
-deployed; **`dev` is verify-only by design** — lanes run, nothing deploys.
+deployed; **`dev` is verify-only by design** — lanes run, nothing deploys;
+**`preview`** is one shared environment that pull requests labelled
+`preview` deploy into (see "The PR preview" below).
 
 ## Identity and tenancy
 
@@ -141,6 +143,41 @@ this product's identity as its build recorded it — `reponame`,
 blueprint validates before anything runs. `--run-hooks` is what makes a phase land and verify rather than just
 place files. Every phase is idempotent — re-running a completed one is a
 no-op that re-verifies.
+
+## The PR preview
+
+`preview` is a full copy of the product for trying a pull request before it
+merges: its own D1 database, KV namespaces and R2
+bucket, the migrations, every Worker and the console, all named `-preview`
+and served on workers.dev only.
+
+- **Deploy a PR:** add the `preview` label. `.github/workflows/preview.yml`
+  plans the whole tree with
+  `orun plan --trigger github-pull-request-preview --env preview` and runs
+  it; every later push to a labelled PR redeploys. The run's summary and the
+  PR's "deployed to preview" link point at
+  `https://opensplit-web-console-next-preview.<subdomain>.workers.dev`.
+- **It is shared.** The latest labelled push wins; runs queue one at a time.
+  "Run workflow" on main (Actions → Preview) puts main back.
+- **Its data is throwaway.** A PR's migrations are applied to the preview
+  database as they stand on the branch. If a later PR changes a migration
+  that an earlier preview already applied, db-migrate refuses the checksum:
+  delete the preview D1 database (its name ends `-preview`) and redeploy
+  to start clean.
+- **No custom domain, no OAuth apps, no partner clients:** sign in by email.
+  Runtime secrets are wire-now-seed-later as everywhere
+  (`orun secrets set <KEY> --org <ws> --env preview`).
+- **Why it never runs by accident:** the trigger binding's event
+  (`preview_deploy`) is one GitHub never sends, so neither a pull request's
+  own plan nor a merge's includes `preview`; every component's preview
+  subscription verifies unless that trigger is named; and
+  `tooling/wire/render.mjs` leaves the sections of environments it was not
+  given wiring for unwired, so stage and prod never need preview's wiring.
+- **First run needs the workspace ready for `preview`:** the project's
+  `preview` environment with the brokered Cloudflare secrets
+  (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_D1_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
+  resolvable there, and the repository link's CI settings allowing
+  `preview` for pull-request runs.
 
 ## Setting the domain later
 

@@ -14,7 +14,12 @@ const WORKERS_ORIGINS: Record<string, string> = {
   dev: consoleWorkersDevOrigin("dev"),
   stage: consoleWorkersDevOrigin("stage"),
   prod: consoleWorkersDevOrigin("prod"),
+  // The shared PR preview (intent.yaml `preview`): workers.dev only.
+  preview: consoleWorkersDevOrigin("preview"),
 };
+
+// Deployed environments accept only their own console, never another's.
+const LOCKED_ENVIRONMENTS = new Set(["stage", "prod", "preview"]);
 
 const LOCALHOST_RE = /^https?:\/\/localhost(:\d+)?$/;
 const VITE_DEV_RE = /^https?:\/\/127\.0\.0\.1(:\d+)?$/;
@@ -55,7 +60,7 @@ export function isAllowedOrigin(origin: string | null, env: Env): boolean {
     .filter(Boolean);
   const isCustom = customDomains.some((d) => origin === `https://${d}`);
 
-  if (environment === "stage" || environment === "prod") {
+  if (environment && LOCKED_ENVIRONMENTS.has(environment)) {
     if (isCustom) return true;
     if (origin === WORKERS_ORIGINS[environment]) return true;
     return false;

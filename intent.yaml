@@ -105,6 +105,19 @@ automation:
         branches:
           - main
 
+    # A pull request labelled `preview`, deployed to the shared preview
+    # environment by .github/workflows/preview.yml, which names it outright:
+    # `orun plan --trigger github-pull-request-preview --env preview`.
+    # `preview_deploy` is not an event GitHub sends, ON PURPOSE: a binding
+    # that matched pull_request would put the preview environment, deploying,
+    # into every pull request's own plan (orun does not filter bindings by
+    # label). Only a plan that names this trigger ever runs the preview.
+    github-pull-request-preview:
+      description: A pull request labelled `preview`, deployed to the shared preview environment
+      on:
+        provider: github
+        event: preview_deploy
+
     local-development:
       description: Local testing with full Terraform execution
       on:
@@ -178,6 +191,34 @@ environments:
         owner: sourceplane
         repo: opensplit
         CONSOLE_CUSTOM_DOMAIN: spliteco.app
+    policies:
+      requireApproval: "false"
+    env:
+      BASE_DOMAIN: spliteco.app
+
+  # ONE SHARED PREVIEW for pull requests. A PR labelled `preview` deploys its
+  # whole tree here (.github/workflows/preview.yml): its own D1 database, KV
+  # namespaces and every Worker, named `-preview`, on workers.dev only. It is
+  # shared: the latest labelled push wins. Its data is throwaway. Every
+  # component's preview subscription verifies by default and deploys or
+  # applies only under the github-pull-request-preview trigger.
+  preview:
+    description: Shared preview for pull requests labelled `preview`. The latest labelled push wins; its data is throwaway.
+    url: https://opensplit-web-console-next-preview.cookpool.workers.dev
+    links:
+      - { title: API, url: https://opensplit-api-edge-preview.cookpool.workers.dev }
+      - { title: Health, url: https://opensplit-api-edge-preview.cookpool.workers.dev/health }
+    activation:
+      triggerRefs:
+        - github-pull-request-preview
+    parameterDefaults:
+      terraform:
+        lane: verify
+        namespace: sourceplane
+        namespacePrefix: prv-
+        owner: sourceplane
+        repo: opensplit
+        CONSOLE_CUSTOM_DOMAIN: ""
     policies:
       requireApproval: "false"
     env:

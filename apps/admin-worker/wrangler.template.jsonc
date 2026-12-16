@@ -38,6 +38,17 @@
           "database_id": "@@wiring(cloudflare-d1/prod:d1_database_id)@@"
         }
       ]
+    },
+    "preview": {
+      "workers_dev": false,
+      "vars": { "ENVIRONMENT": "preview" },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ]
     }
   }
 }

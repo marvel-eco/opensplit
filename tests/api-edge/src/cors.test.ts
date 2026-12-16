@@ -4,6 +4,7 @@ import type { Env } from "@api-edge/env";
 
 const stageEnv: Env = { ENVIRONMENT: "stage", CONSOLE_CUSTOM_DOMAIN: "stage.opensplit.app" };
 const prodEnv: Env = { ENVIRONMENT: "prod", CONSOLE_CUSTOM_DOMAIN: "prod.opensplit.app" };
+const previewEnv: Env = { ENVIRONMENT: "preview", CONSOLE_CUSTOM_DOMAIN: "" };
 const testEnv: Env = { ENVIRONMENT: "test" };
 
 // Post Task 0083: legacy `apps/web-console` (Pages) was decommissioned. The CORS
@@ -14,6 +15,7 @@ const testEnv: Env = { ENVIRONMENT: "test" };
 const STAGE_WORKER_ORIGIN = consoleWorkersDevOrigin("stage");
 const PROD_WORKER_ORIGIN = consoleWorkersDevOrigin("prod");
 const DEV_WORKER_ORIGIN = consoleWorkersDevOrigin("dev");
+const PREVIEW_WORKER_ORIGIN = consoleWorkersDevOrigin("preview");
 
 describe("api-edge cors", () => {
   describe("isAllowedOrigin — stage environment", () => {
@@ -80,6 +82,23 @@ describe("api-edge cors", () => {
 
     it("allows 127.0.0.1 origins", () => {
       expect(isAllowedOrigin("http://127.0.0.1:5173", prodEnv)).toBe(true);
+    });
+  });
+
+  describe("isAllowedOrigin — preview environment", () => {
+    it("allows the preview workers.dev origin", () => {
+      expect(isAllowedOrigin(PREVIEW_WORKER_ORIGIN, previewEnv)).toBe(true);
+    });
+
+    it("rejects the stage and prod consoles", () => {
+      expect(isAllowedOrigin(STAGE_WORKER_ORIGIN, previewEnv)).toBe(false);
+      expect(isAllowedOrigin(PROD_WORKER_ORIGIN, previewEnv)).toBe(false);
+      expect(isAllowedOrigin("https://stage.opensplit.app", previewEnv)).toBe(false);
+    });
+
+    it("rejects the preview console in stage and prod", () => {
+      expect(isAllowedOrigin(PREVIEW_WORKER_ORIGIN, stageEnv)).toBe(false);
+      expect(isAllowedOrigin(PREVIEW_WORKER_ORIGIN, prodEnv)).toBe(false);
     });
   });
 

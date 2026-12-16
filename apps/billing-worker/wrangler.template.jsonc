@@ -87,6 +87,33 @@
           "service": "opensplit-policy-worker-prod"
         }
       ]
+    },
+    "preview": {
+      "workers_dev": false,
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "BILLING_PROVIDER": "polar",
+        "POLAR_SERVER": "sandbox",
+        "POLAR_PRODUCT_MAP": "{\"pro\":\"c3e33c12-1ec6-4843-aed1-10b21c6fcb4f\",\"business\":\"aefd7468-6f9f-4ebc-b373-31c852b9842a\"}",
+        "POLAR_SUCCESS_URL": "https://opensplit-web-console-next-preview.cookpool.workers.dev/"
+      },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "MEMBERSHIP_WORKER",
+          "service": "opensplit-membership-worker-preview"
+        },
+        {
+          "binding": "POLICY_WORKER",
+          "service": "opensplit-policy-worker-preview"
+        }
+      ]
     }
   }
 }

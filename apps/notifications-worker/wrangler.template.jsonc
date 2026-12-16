@@ -83,6 +83,39 @@
           "service": "opensplit-events-worker-prod"
         }
       ]
+    },
+    "preview": {
+      "workers_dev": false,
+      // cloudflare-email sends through the Email Service `send_email` binding.
+      // One-time account prerequisites before real delivery works: Workers
+      // Paid plan, sending domain verified in Email Service (DKIM/SPF), and
+      // EMAIL_FROM_ADDRESS on that verified domain. Until then the worker
+      // still deploys; failed sends surface as notification.failed events.
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "NOTIFICATIONS_PROVIDER": "cloudflare-email",
+        "DEBUG_DELIVERY": "true",
+        "EMAIL_FROM_ADDRESS": "no-reply@mail.spliteco.app",
+        "EMAIL_FROM_NAME": "SplitEco"
+      },
+      "send_email": [
+        {
+          "name": "EMAIL"
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "opensplit-preview",
+          "database_id": "@@wiring(cloudflare-d1/preview:d1_database_id)@@"
+        }
+      ],
+      "services": [
+        {
+          "binding": "EVENTS_WORKER",
+          "service": "opensplit-events-worker-preview"
+        }
+      ]
     }
   }
 }
