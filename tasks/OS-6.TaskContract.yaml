@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OS-6
+  title: "The identity worker answers only over service bindings"
+spec:
+  goal: "The identity worker is internal like the rest of the fleet, so nobody can reach its routes without the edge."
+  affects:
+    - apps/identity-worker/wrangler.template.jsonc
+    - tests/config-worker/src/internal-workers.test.ts
+    - tasks/OS-6.TaskContract.yaml
+  doneWhen:
+    - "identity-worker sets workers_dev false in stage, prod and preview"
+    - "a test fails if any internal worker has a public workers.dev address"
+    - "after the deploy the identity worker's workers.dev URL no longer answers on stage and prod"
+    - "the edge still reaches sign-in on stage and prod"
+  gates: []
