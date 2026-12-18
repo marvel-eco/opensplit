@@ -51,6 +51,10 @@
       }
     },
     "stage": {
+      // Internal like every other fleet worker: reached only over service
+      // bindings. Its API-key admin routes take the actor from x-actor-*
+      // headers, which only the edge may set.
+      "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "stage",
         // phone-sign-in PS-2: Firebase SMS, the web app's public config (as the projects worker).
@@ -90,6 +94,10 @@
       ]
     },
     "prod": {
+      // Internal like every other fleet worker: reached only over service
+      // bindings. Its API-key admin routes take the actor from x-actor-*
+      // headers, which only the edge may set.
+      "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "prod",
         // phone-sign-in PS-2: Firebase SMS, the web app's public config (as the projects worker).
@@ -129,6 +137,10 @@
       ]
     },
     "preview": {
+      // Internal like every other fleet worker: reached only over service
+      // bindings. Its API-key admin routes take the actor from x-actor-*
+      // headers, which only the edge may set.
+      "workers_dev": false,
       "vars": {
         "ENVIRONMENT": "preview",
         "DEBUG_DELIVERY": "true",
