@@ -4,6 +4,7 @@
 |---|---|---|---|---|
 | BG0 | Spec | BG-1 | Done | #129 |
 | BG1 | Budgets on Insights | BG-2 | In review | #132 |
+| BG1 | Budgets move to Account | CH-7 | In review | |
 | BG2 | Budget alerts | | Not planned yet | |
 
 ## BG1 as built
@@ -76,3 +77,19 @@ consequences:
 - Alerts (BG2).
 - The 250-expense cap still applies until CH-6: a month with more than 250
   expenses undercounts a budget (risks-and-open-questions.md).
+
+## CH-7: budgets move to Account
+The owner sees budgets as a setting, so they are set from **Account → Budgets**
+and Insights no longer shows them. This replaces design.md section 3, "On the
+Insights page". The meters, the sheet, the routes and the sums are unchanged.
+
+- **Currency.** The page has no charts to follow, so it opens in your default
+  currency and offers a picker when you have shares or budgets in another.
+- **Include Personal** still applies, from the setting on Home and Insights.
+  When it is off the page says Personal is left out.
+- **Before the first expense** a budget can now be set.
+- **Not ready or failed.** The page says budgets can't be loaded and offers to
+  try again, where Insights hid the section.
+- **Back** closes the add or change sheet first, then the page.
+- Budgets and the newest 250 expenses load only while the page is open. The
+  250-expense limit under "After CH-6" still applies.

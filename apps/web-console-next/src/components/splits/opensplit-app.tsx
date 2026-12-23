@@ -46,6 +46,7 @@ import {
   HandCoins,
   Scale,
   BarChart3,
+  Gauge,
   LogOut,
   Phone,
   Mail,
@@ -110,6 +111,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, InsightsRow, PersonalRow } from "./home-insights";
 import { InsightsPage } from "./insights-page";
+import { BudgetsPage } from "./budgets-section";
 import { useBackLayers } from "@/lib/use-back-layers";
 import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
@@ -244,7 +246,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [theme]);
   const [myQr, setMyQr] = React.useState<string | null>(null);
   const [accountPage, setAccountPage] = React.useState<
-    "profile" | "code" | "payments" | "phone" | "email" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | null
+    "profile" | "code" | "payments" | "phone" | "email" | "join" | "appearance" | "currency" | "about" | "ai" | "apps" | "install" | "notifications" | "bills" | "budgets" | null
   >(null);
   const [nameDraft, setNameDraft] = React.useState("");
   const [savingName, setSavingName] = React.useState(false);
@@ -576,17 +578,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   // CH-2: Insights reads as far back as one request allows (the server's cap),
   // only while the page is open. Since CH-6 the page's totals come from
-  // GET /splits/insights; this list is what it falls back to.
+  // GET /splits/insights; this list is what it falls back to. Budgets are
+  // worked out from this month's expenses in it.
   const insightsQuery = useApiQuery(
     ["splitExpenses", orgId, "insights"] as const,
     () => wrap(async () => (await client.splits.listExpenses(orgId, { limit: INSIGHTS_LIMIT })).expenses),
-    { enabled: !!orgId && insightsOpen },
+    { enabled: !!orgId && (insightsOpen || accountPage === "budgets") },
   );
-  // BG-2: your monthly budgets, shown on Insights. They are yours, whichever org is open.
+  // BG-2: your monthly budgets, set from Account (CH-7). They are yours, whichever org is open.
   const budgetsQuery = useApiQuery(
     ["splitBudgets", orgId] as const,
     () => wrap(async () => await client.splits.listBudgets(orgId)),
-    { enabled: !!orgId && insightsOpen },
+    { enabled: !!orgId && accountPage === "budgets" },
   );
 
   const settlementsQuery = useApiQuery(
@@ -2939,6 +2942,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </AccountSection>
                 <AccountSection title="Your money">
                   <AccountRow icon={<IconTile color="#f59e0b"><Receipt className="h-5 w-5" /></IconTile>} label="All expenses" onClick={() => goTab("all")} />
+                  <AccountRow icon={<IconTile color="#6366f1"><Gauge className="h-5 w-5" /></IconTile>} label="Budgets" onClick={() => setAccountPage("budgets")} />
                   <AccountRow icon={<IconTile color="#ec4899"><Repeat className="h-5 w-5" /></IconTile>} label="Recurring expenses" onClick={() => goTab("recurring")} />
                   <AccountRow icon={<IconTile color="#64748b"><Upload className="h-5 w-5" /></IconTile>} label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
                   <AccountRow
@@ -3919,15 +3923,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             loadExpenses={async (f) => (await client.splits.listExpenses(orgId, f)).expenses}
             onBack={() => setInsightsOpen(false)}
             onExpense={(e) => setDetailExpense(e)}
-            budgets={budgetsQuery.data?.ready ? budgetsQuery.data.budgets : null}
-            onSaveBudget={async (budget) => {
-              await client.splits.setBudget(orgId, budget);
-              await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
-            }}
-            onRemoveBudget={async (budget) => {
-              await client.splits.deleteBudget(orgId, budget);
-              await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
-            }}
           />
         )}
       </AnimatePresence>
@@ -4053,6 +4048,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   install: "Install SplitEco",
                   notifications: "Notifications",
                   bills: "Bills",
+                  budgets: "Budgets",
                 } as const)[accountPage]}
               </h2>
             </header>
@@ -4282,6 +4278,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               {accountPage === "ai" && <AiConnectorsPage />}
 
               {accountPage === "apps" && <ConnectedAppsPage askConfirm={askConfirm} />}
+
+              {accountPage === "budgets" && (
+                <BudgetsPage
+                  me={actorUserId}
+                  expenses={insightsQuery.data}
+                  budgets={budgetsQuery.data?.ready ? budgetsQuery.data.budgets : null}
+                  loading={budgetsQuery.loading || insightsQuery.loading}
+                  onRetry={() => {
+                    budgetsQuery.reload();
+                    insightsQuery.reload();
+                  }}
+                  primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
+                  personalGroupId={personalGroup?.id ?? null}
+                  onSave={async (budget) => {
+                    await client.splits.setBudget(orgId, budget);
+                    await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
+                  }}
+                  onRemove={async (budget) => {
+                    await client.splits.deleteBudget(orgId, budget);
+                    await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
+                  }}
+                />
+              )}
 
               {accountPage === "bills" && (
                 <BillsList

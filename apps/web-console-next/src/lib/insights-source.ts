@@ -6,24 +6,19 @@
  * Dependency-free so it is tested on its own
  * (tests/web-console-next/src/insights-source.test.ts).
  */
-import type { SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsQuery } from "@saas/contracts/splits";
+import type { SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsBasis, SplitInsightsQuery } from "@saas/contracts/splits";
 import {
   categoryTotals,
   dayTotals,
-  fromYmd,
   inWindow,
-  monthPace,
+  previousWindow,
   rangeWindow,
   shareRows,
   topTitles,
-  weekdayHour,
-  ymd,
   type CategoryTotal,
   type DayTotal,
   type DayWindow,
-  type HourPattern,
   type InsightRange,
-  type MonthPace,
   type ShareRow,
 } from "./insights";
 
@@ -39,22 +34,30 @@ export interface TitleFigure {
   lastDay: string;
 }
 
+/** The days before the range, added up under the same filters. */
+export interface PreviousFigure {
+  start: string;
+  end: string;
+  total: number;
+}
+
 /** Everything the page draws, whoever added it up. */
 export interface InsightFigures {
   source: "server" | "phone";
   window: DayWindow;
-  /** Your shares in this currency, whatever the range. */
+  /** Expenses that count in this currency, whatever the range, group and category. */
   allCount: number;
   /** The range's total and how many expenses are in it. */
   total: number;
   count: number;
   /** The earliest expense day in the range. */
   firstDay: string | null;
+  /** The range by category. The category filter does not narrow this one: it is what you choose from. */
   cats: CategoryTotal[];
   byDay: Map<string, DayTotal>;
-  pattern: HourPattern;
   tops: TitleFigure[];
-  pace: MonthPace;
+  /** Null when there is no earlier period to compare with. */
+  previous: PreviousFigure | null;
 }
 
 /** The phone's figures also keep the rows behind them, for the lists under a chart. */
@@ -67,21 +70,39 @@ export interface FigureQuery {
   range: InsightRange;
   currency: string;
   personal: boolean;
+  groupId?: string;
+  category?: SplitExpenseCategory;
+  basis?: SplitInsightsBasis;
 }
 
 const foldTitle = (description: string) => description.trim().replace(/\s+/g, " ").toLowerCase();
 
-/** The sums made on the phone, from the expenses the app loaded. */
+/**
+ * The sums made on the phone, from the expenses the app loaded. When that list
+ * was cut short, `loadedFrom` is its oldest day: a period that starts before
+ * it is not compared with, because part of it is missing.
+ */
 export function phoneFigures(
   expenses: readonly SplitExpense[],
   me: string,
   query: FigureQuery,
   isPersonal: (e: SplitExpense) => boolean,
   now: Date,
+  opts: { personalGroupId?: string | null; loadedFrom?: string | null } = {},
 ): PhoneFigures {
-  const all = shareRows(expenses, me, query.currency, query.personal ? undefined : isPersonal);
+  const all = shareRows(expenses, me, query.currency, query.personal ? undefined : isPersonal, query.basis);
+  const { groupId, category } = query;
+  // Choosing Personal shows what "Include Personal" switches: solo expenses in no group count too.
+  const grouped = !groupId ? all : all.filter((r) => (groupId === opts.personalGroupId ? isPersonal(r.expense) : r.expense.groupId === groupId));
+  const filtered = !category ? grouped : grouped.filter((r) => r.expense.category === category);
   const window = rangeWindow(query.range, now);
-  const rows = all.filter((r) => inWindow(r.day, window));
+  const rows = filtered.filter((r) => inWindow(r.day, window));
+  const before = previousWindow(query.range, now);
+  const whole = !before || !opts.loadedFrom || opts.loadedFrom < before.start;
+  const previous =
+    before && whole && filtered.some((r) => r.day <= before.end)
+      ? { ...before, total: filtered.reduce((a, r) => (inWindow(r.day, before) ? a + r.cents : a), 0) }
+      : null;
   return {
     source: "phone",
     window,
@@ -89,9 +110,8 @@ export function phoneFigures(
     total: rows.reduce((a, r) => a + r.cents, 0),
     count: rows.length,
     firstDay: rows.length ? rows.reduce((m, r) => (r.day < m ? r.day : m), rows[0]!.day) : null,
-    cats: categoryTotals(rows),
+    cats: categoryTotals(category ? grouped.filter((r) => inWindow(r.day, window)) : rows),
     byDay: dayTotals(rows),
-    pattern: weekdayHour(rows),
     tops: topTitles(rows, 5).map((t) => ({
       title: t.title,
       key: foldTitle(t.rows[0]!.expense.description),
@@ -99,21 +119,13 @@ export function phoneFigures(
       count: t.rows.length,
       lastDay: t.rows[0]!.day,
     })),
-    pace: monthPace(all, now),
+    previous,
     rows,
   };
 }
 
 /** The server's totals, in the shape the page draws. */
 export function serverFigures(i: SplitInsights): InsightFigures {
-  const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ cents: 0, count: 0 })));
-  for (const c of i.hours.cells) {
-    const cell = cells[c.weekday]?.[c.hour];
-    if (cell) {
-      cell.cents += c.cents;
-      cell.count += c.count;
-    }
-  }
   return {
     source: "server",
     window: i.window,
@@ -123,18 +135,9 @@ export function serverFigures(i: SplitInsights): InsightFigures {
     firstDay: i.firstDay,
     cats: i.categories.map((c) => ({ category: c.category, cents: c.cents, count: c.count })),
     byDay: new Map(i.days.map((d) => [d.day, { cents: d.cents, count: d.count }])),
-    pattern: { cells, used: i.hours.used, total: i.count },
     tops: i.titles.map((t) => ({ title: t.title, key: t.key, cents: t.cents, count: t.count, lastDay: t.lastDay })),
-    pace: { soFar: i.pace.soFarCents, projected: i.pace.projectedCents, lastMonth: i.pace.lastMonthCents },
+    previous: i.previous ? { start: i.previous.start, end: i.previous.end, total: i.previous.totalCents } : null,
   };
-}
-
-/** How many days a range spans: from its start (or its first expense, for All) to its end (or today). */
-export function spanDays(window: DayWindow, firstDay: string | null, now: Date): number {
-  const end = window.end ?? ymd(now);
-  const first = firstDay !== null && firstDay < end ? firstDay : end;
-  const start = window.start ?? first;
-  return Math.max(1, Math.round((fromYmd(end).getTime() - fromYmd(start).getTime()) / 86_400_000) + 1);
 }
 
 /** The phone's clock, in minutes ahead of UTC, as the route wants it. */
@@ -151,16 +154,19 @@ export function isInsights(v: unknown): v is SplitInsights {
   return (
     lists &&
     isObject(v.window) &&
-    isObject(v.pace) &&
-    isObject(v.hours) &&
-    Array.isArray(v.hours.cells) &&
+    (v.previous === null || isObject(v.previous)) &&
     typeof v.totalCents === "number" &&
     typeof v.count === "number" &&
     typeof v.allCount === "number"
   );
 }
 
-export const queryKey = (q: SplitInsightsQuery) => `${q.range}|${q.currency}|${q.tz}|${q.personal ? 1 : 0}`;
+/** Whether an answer was made with the filters asked for: an older worker leaves out the ones it doesn't know. */
+const madeWith = (i: SplitInsights, q: SplitInsightsQuery) =>
+  i.groupId === (q.groupId ?? null) && i.category === (q.category ?? null) && i.basis === (q.basis ?? "share");
+
+export const queryKey = (q: SplitInsightsQuery) =>
+  [q.range, q.currency, q.tz, q.personal ? 1 : 0, q.basis ?? "share", q.category ?? "", q.groupId ?? ""].join("|");
 
 export interface InsightsSource {
   /** True once the route failed or was never there: the page stays on the phone's sums. */
@@ -172,8 +178,8 @@ export interface InsightsSource {
 }
 
 /**
- * Asks the route once per range, currency and Personal setting. A missing
- * route (an older worker), an error or an answer that is not totals turns it
+ * Asks the route once per range, currency and set of filters. A missing or
+ * older route, an error or an answer that is not these totals turns it
  * off until the page is opened again, so the page settles on one source
  * rather than flipping between two.
  */
@@ -197,7 +203,7 @@ export function createInsightsSource(load?: (q: SplitInsightsQuery) => Promise<u
         ask = (async () => {
           try {
             const answer = await load(q);
-            if (!isInsights(answer)) throw new Error("not insights");
+            if (!isInsights(answer) || !madeWith(answer, q)) throw new Error("not insights");
             answers.set(key, answer);
             return down ? null : answer;
           } catch {
@@ -215,28 +221,28 @@ export function createInsightsSource(load?: (q: SplitInsightsQuery) => Promise<u
 }
 
 /** What was tapped in a chart. */
-export type Drill = { kind: "category"; category: SplitExpenseCategory } | { kind: "day"; day: string } | { kind: "title"; key: string };
+export type Drill = { kind: "span"; from: string; to: string } | { kind: "title"; key: string };
 
-export const drillKey = (d: Drill) => (d.kind === "category" ? `c:${d.category}` : d.kind === "day" ? `d:${d.day}` : `t:${d.key}`);
+export const drillKey = (d: Drill) => (d.kind === "span" ? `s:${d.from}:${d.to}` : `t:${d.key}`);
 
-/** The expense list filters for what was tapped, inside the range the figures cover. */
+/** The expense list filters for what was tapped, inside the range and filters the figures cover. */
 export function drillFilters(d: Drill, window: DayWindow, query: FigureQuery): SplitExpenseFilters {
   const base: SplitExpenseFilters = {
-    mine: true,
+    ...(query.basis === "total" ? {} : { mine: true }),
     currency: query.currency,
     ...(query.personal ? {} : { personal: false }),
+    ...(query.groupId ? { group: query.groupId } : {}),
+    ...(query.category ? { category: query.category } : {}),
     ...(window.start ? { from: window.start } : {}),
     ...(window.end ? { to: window.end } : {}),
   };
-  if (d.kind === "category") return { ...base, category: d.category, sort: "share" };
-  if (d.kind === "day") return { ...base, from: d.day, to: d.day, sort: "share" };
+  if (d.kind === "span") return { ...base, from: d.from, to: d.to, sort: query.basis === "total" ? "amount" : "share" };
   return { ...base, title: d.key };
 }
 
 /** The same list from the rows the phone has, for when it is the source. */
 export function drillRows(d: Drill, rows: readonly ShareRow[]): ShareRow[] {
-  if (d.kind === "category") return rows.filter((r) => r.expense.category === d.category);
-  if (d.kind === "day") return rows.filter((r) => r.day === d.day);
+  if (d.kind === "span") return rows.filter((r) => r.day >= d.from && r.day <= d.to);
   return rows
     .filter((r) => foldTitle(r.expense.description) === d.key)
     .sort((a, b) => b.day.localeCompare(a.day) || b.expense.createdAt.localeCompare(a.expense.createdAt));

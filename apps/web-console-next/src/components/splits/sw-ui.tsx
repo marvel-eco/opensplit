@@ -54,9 +54,8 @@ export const SW_GLOBAL_CSS = `
   --sw-glass-hi: rgba(255, 255, 255, 0.95);
   --sw-glass-shadow: rgba(0, 0, 0, 0.14);
   --sw-glass-pill: rgba(0, 0, 0, 0.065);
-  /* CH-2 charts. Heat: one hue, more is darker. Categories: a fixed colour per
+  /* CH-2 charts. A fixed colour per
      category in ring order, checked for colour-blind separation between neighbours. */
-  --sw-heat-1: #c5eadf; --sw-heat-2: #7fd0b8; --sw-heat-3: #2fa482; --sw-heat-4: #14634e;
   --sw-cat-transport: #257de0; --sw-cat-food: #f47230; --sw-cat-groceries: #00b894;
   --sw-cat-utilities: #f2a600; --sw-cat-entertainment: #ee7fac; --sw-cat-lodging: #008a17;
   --sw-cat-general: #8a8f94;
@@ -90,7 +89,6 @@ export const SW_GLOBAL_CSS = `
     --sw-glass-hi: rgba(255, 255, 255, 0.16);
     --sw-glass-shadow: rgba(0, 0, 0, 0.55);
     --sw-glass-pill: rgba(255, 255, 255, 0.11);
-    --sw-heat-1: #235c4b; --sw-heat-2: #1f7a60; --sw-heat-3: #35b18c; --sw-heat-4: #8be6c8;
     --sw-cat-transport: #338ced; --sw-cat-food: #e76624; --sw-cat-groceries: #00a888;
     --sw-cat-utilities: #d28e05; --sw-cat-entertainment: #e24d8b; --sw-cat-lodging: #0aac23;
     --sw-cat-general: #8a8f94;
@@ -121,7 +119,6 @@ export const SW_GLOBAL_CSS = `
     --sw-glass-hi: rgba(255, 255, 255, 0.16);
     --sw-glass-shadow: rgba(0, 0, 0, 0.55);
     --sw-glass-pill: rgba(255, 255, 255, 0.11);
-    --sw-heat-1: #235c4b; --sw-heat-2: #1f7a60; --sw-heat-3: #35b18c; --sw-heat-4: #8be6c8;
     --sw-cat-transport: #338ced; --sw-cat-food: #e76624; --sw-cat-groceries: #00a888;
     --sw-cat-utilities: #d28e05; --sw-cat-entertainment: #e24d8b; --sw-cat-lodging: #0aac23;
     --sw-cat-general: #8a8f94;

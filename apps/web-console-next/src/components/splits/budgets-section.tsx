@@ -3,26 +3,125 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Plus } from "lucide-react";
-import type { SplitBudget, SplitBudgetCategory } from "@saas/contracts/splits";
+import type { SplitBudget, SplitBudgetCategory, SplitExpense } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { BUDGET_CATEGORIES, budgetLimitFromInput, budgetProgress, budgetsFor } from "@/lib/budgets";
-import type { ShareRow } from "@/lib/insights";
+import { isPersonalExpense, shareCurrencies, shareRows, type ShareRow } from "@/lib/insights";
+import { useBackLayers } from "@/lib/use-back-layers";
 import { CATEGORY_META, CURRENCIES, formatCents } from "@/lib/splits-format";
+import { useStoredFlag } from "./home-insights";
 
 /**
- * Budgets on Insights (epic budgets, BG-2): a monthly limit on your share,
- * for one category or for everything, in the currency being shown. Each is a
- * meter for this calendar month, whatever range the page is on, with a line
- * saying where the month's pace lands. The figures are always printed beside
+ * Budgets (epic budgets, BG-2), set from Account since CH-7: a monthly limit
+ * on your share, for one category or for everything, in the currency being
+ * shown. Each is a meter for this calendar month, with a line saying where the
+ * month's pace lands. The figures are always printed beside
  * the bar; colour only repeats what the words say.
  */
 
-const SECTION = "px-5 pb-2 pt-7 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
+const SECTION = "px-4 pb-2 pt-7 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const LABEL = "pb-2 pt-4 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 
 const budgetName = (c: SplitBudgetCategory) => (c === "all" ? "Everything" : (CATEGORY_META[c] ?? CATEGORY_META.general).label);
 
-export function BudgetsSection({
+/** Account → Budgets: the budgets in one currency, over the page's own padding. */
+export function BudgetsPage({
+  me,
+  expenses,
+  budgets,
+  loading,
+  onRetry,
+  primaryCurrency,
+  personalGroupId,
+  onSave,
+  onRemove,
+}: {
+  me: string;
+  /** The newest expenses across every group; null when they could not be loaded. */
+  expenses: readonly SplitExpense[] | null;
+  /** Your budgets, in any currency; null when they could not be loaded. */
+  budgets: readonly SplitBudget[] | null;
+  loading: boolean;
+  onRetry: () => void;
+  primaryCurrency: string;
+  personalGroupId: string | null;
+  onSave: (budget: { category: SplitBudgetCategory; currency: string; limitCents: number }) => Promise<void>;
+  onRemove: (budget: { category: SplitBudgetCategory; currency: string }) => Promise<void>;
+}) {
+  const [now] = React.useState(() => new Date());
+  // The same setting as Home's and Insights'.
+  const [withPersonal] = useStoredFlag("opensplit.curveIncludesPersonal", true);
+  const used = React.useMemo(
+    () => [...new Set([...shareCurrencies(expenses ?? [], me), ...(budgets ?? []).map((b) => b.currency)])],
+    [expenses, me, budgets],
+  );
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const currency = picked ?? (used.includes(primaryCurrency) ? primaryCurrency : (used[0] ?? primaryCurrency));
+  const currencies = used.includes(primaryCurrency) ? used : [primaryCurrency, ...used];
+  const rows = React.useMemo(
+    () => shareRows(expenses ?? [], me, currency, withPersonal ? undefined : (e) => isPersonalExpense(e, me, personalGroupId)),
+    [expenses, me, currency, withPersonal, personalGroupId],
+  );
+
+  if (loading) {
+    return (
+      <div aria-busy="true" aria-label="Loading budgets" className="animate-pulse space-y-6 motion-reduce:animate-none">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="space-y-2">
+            <div className="h-4 w-2/3 rounded bg-[var(--sw-bg-2)]" />
+            <div className="h-1.5 rounded-full bg-[var(--sw-bg-2)]" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (!budgets || !expenses) {
+    return (
+      <div className="pt-8 text-center">
+        <p className="text-[15px] text-[var(--sw-muted)]">Budgets can&apos;t be loaded right now.</p>
+        <button type="button" onClick={onRetry} className="mt-2 px-3 py-2 text-[15px] font-bold text-[var(--sw-link)]">
+          Try again
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="text-[15px] text-[var(--sw-muted)]">
+        A monthly limit on your share, for everything or for one category.
+        {withPersonal ? "" : " Personal is left out, as you chose on Insights."}
+      </p>
+      {currencies.length > 1 && (
+        <label className="mt-3 flex items-center gap-1.5 text-[13px] text-[var(--sw-muted)]">
+          Currency
+          <select
+            value={currency}
+            onChange={(e) => setPicked(e.target.value)}
+            className="h-9 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2.5 text-[13px] font-bold text-[var(--sw-fg)]"
+          >
+            {currencies.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="-mx-4">
+        <BudgetsSection
+          budgets={budgets}
+          rows={rows}
+          currency={currency}
+          now={now}
+          onSave={(category, limitCents) => onSave({ category, currency, limitCents })}
+          onRemove={(category) => onRemove({ category, currency })}
+        />
+      </div>
+    </>
+  );
+}
+
+function BudgetsSection({
   budgets,
   rows,
   currency,
@@ -45,6 +144,8 @@ export function BudgetsSection({
   const free = BUDGET_CATEGORIES.filter((c) => !shown.some((b) => b.category === c));
   // The sheet: closed, adding a new budget, or changing the one for a category.
   const [sheet, setSheet] = React.useState<{ editing: SplitBudgetCategory | null } | null>(null);
+  // Back closes the sheet before the page under it.
+  useBackLayers([[!!sheet, () => setSheet(null)]]);
   const editing = sheet?.editing ? (shown.find((b) => b.category === sheet.editing) ?? null) : null;
 
   return (
@@ -53,7 +154,7 @@ export function BudgetsSection({
         <button
           type="button"
           onClick={() => setSheet({ editing: null })}
-          className="mt-5 flex w-full items-center gap-3 border-y border-[var(--sw-line)] px-5 py-3 text-left text-[15px] text-[var(--sw-muted)] transition-colors hover:bg-[var(--sw-bg-2)]"
+          className="mt-5 flex w-full items-center gap-3 border-y border-[var(--sw-line)] px-4 py-3 text-left text-[15px] text-[var(--sw-muted)] transition-colors hover:bg-[var(--sw-bg-2)]"
         >
           <Plus className="h-4 w-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">Set a monthly budget</span>
@@ -61,7 +162,7 @@ export function BudgetsSection({
         </button>
       ) : (
         <>
-          <h3 className={SECTION}>Budgets · this month</h3>
+          <h3 className={SECTION}>This month</h3>
           <ul className="border-t border-[var(--sw-line)]">
             {shown.map((b) => (
               <li key={b.category} className="border-b border-[var(--sw-line)]">
@@ -73,7 +174,7 @@ export function BudgetsSection({
             <button
               type="button"
               onClick={() => setSheet({ editing: null })}
-              className="flex w-full items-center gap-2 px-5 py-3 text-left text-[15px] font-bold text-[var(--sw-link)]"
+              className="flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-bold text-[var(--sw-link)]"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden />
               Add a budget
@@ -104,7 +205,7 @@ function BudgetMeter({ budget, rows, now, onOpen }: { budget: SplitBudget; rows:
     <button
       type="button"
       onClick={onOpen}
-      className="block w-full px-5 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
+      className="block w-full px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-[15px] font-bold">

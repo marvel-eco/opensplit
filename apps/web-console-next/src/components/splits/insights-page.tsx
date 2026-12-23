@@ -2,16 +2,18 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import type { SplitBudget, SplitBudgetCategory, SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsQuery } from "@saas/contracts/splits";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Equal, X } from "lucide-react";
+import type { SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsBasis, SplitInsightsQuery } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import {
+  MAX_COLUMNS,
+  columnUnit,
   fromYmd,
-  heatWeeks,
-  quantileLevels,
+  isPersonalExpense,
+  previousWords,
   shareCurrencies,
   shareRows,
-  weekdayIndex,
+  spendColumns,
   ymd,
   type InsightRange,
   type ShareRow,
@@ -24,24 +26,23 @@ import {
   phoneFigures,
   queryKey,
   serverFigures,
-  spanDays,
   tzMinutes,
   type Drill as DrillTarget,
   type TitleFigure,
 } from "@/lib/insights-source";
-import { CATEGORY_META, formatCents } from "@/lib/splits-format";
+import { CATEGORY_META, formatCents, formatShort } from "@/lib/splits-format";
 import { ChartSkeleton, Segmented } from "./charts/area-chart";
-import { BudgetsSection } from "./budgets-section";
+import { Columns } from "./charts/columns";
 import { Donut } from "./charts/donut";
-import { HeatGrid, HeatLegend, type HeatCell } from "./charts/heat-grid";
 import { useStoredFlag } from "./home-insights";
 import { CategoryTile, ROUND_BTN } from "./kit";
 
 /**
- * Insights (epic insights, CH-2): where your share goes. A page that slides
- * in from Home, flat on the page background like the rest of SplitEco. One
- * currency at a time, never converted; every figure is your share, not the
- * bill's total.
+ * Insights (epic insights, CH-2 and CH-7): where the money goes. A page that
+ * slides in from Home, flat on the page background like the rest of SplitEco.
+ * One row of filters sits above everything and every figure follows it. One
+ * currency at a time, never converted; figures are your share unless "Total
+ * spend" is chosen.
  */
 
 const PAGE = "fixed inset-0 z-[58] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]";
@@ -72,23 +73,21 @@ const RING: SplitExpenseCategory[] = ["transport", "food", "groceries", "utiliti
 const catColor = (c: SplitExpenseCategory) => `var(--sw-cat-${RING.includes(c) ? c : "general"})`;
 const catMeta = (c: SplitExpenseCategory) => CATEGORY_META[c] ?? CATEGORY_META.general;
 
-const MAX_WEEKS = 26;
-/** Up to this many weeks, the day grid is laid out as a calendar. */
-const CALENDAR_WEEKS = 6;
 const LIST_STEP = 6;
 /** The most expenses one tap lists: the expense list's own cap. */
 const DRILL_LIMIT = 250;
 
-const dayLong = (day: string) => fromYmd(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 const dayShort = (day: string) => fromYmd(day).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-const hourWord = (h: number) => new Date(2024, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" });
-const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" }));
+const monthShort = (day: string) => fromYmd(day).toLocaleDateString(undefined, { month: "short" });
+const monthLong = (day: string) => fromYmd(day).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 const times = (n: number) => `${n} expense${n === 1 ? "" : "s"}`;
 /** A share as a whole percent; a sliver reads "<1%", never "0%". */
 const percent = (part: number, whole: number) => {
   const p = whole > 0 ? Math.round((part / whole) * 100) : 0;
   return part > 0 && p === 0 ? "<1%" : `${p}%`;
 };
+/** On a grey panel the muted grey falls under 4.5:1, so the darker one stands in. */
+const ON_GREY = "bg-[var(--sw-bg-2)] [--sw-muted:var(--sw-fg-2)]";
 
 export function InsightsPage({
   me,
@@ -102,9 +101,6 @@ export function InsightsPage({
   loadExpenses,
   onBack,
   onExpense,
-  budgets = null,
-  onSaveBudget,
-  onRemoveBudget,
 }: {
   me: string;
   /**
@@ -123,10 +119,6 @@ export function InsightsPage({
   groupNames: ReadonlyMap<string, string>;
   onBack: () => void;
   onExpense: (e: SplitExpense) => void;
-  /** BG-2: your monthly budgets, in any currency; null while they can't be loaded, which hides the section. */
-  budgets?: readonly SplitBudget[] | null;
-  onSaveBudget?: (budget: { category: SplitBudgetCategory; currency: string; limitCents: number }) => Promise<void>;
-  onRemoveBudget?: (budget: { category: SplitBudgetCategory; currency: string }) => Promise<void>;
 }) {
   const [now] = React.useState(() => new Date());
   const [range, setRange] = React.useState<InsightRange>("6M");
@@ -137,7 +129,12 @@ export function InsightsPage({
   const [answer, setAnswer] = React.useState<{ key: string; data: SplitInsights } | null>(null);
   const [serverDown, setServerDown] = React.useState(() => source.down);
 
-  const loadedCurrencies = React.useMemo(() => shareCurrencies(expenses, me), [expenses, me]);
+  // The filters. Choosing Personal as the group overrides "Include Personal".
+  const [groupId, setGroupId] = React.useState<string | null>(null);
+  const [category, setCategory] = React.useState<SplitExpenseCategory | null>(null);
+  const [basis, setBasis] = React.useState<SplitInsightsBasis>("share");
+
+  const loadedCurrencies = React.useMemo(() => shareCurrencies(expenses, me, basis), [expenses, me, basis]);
   const currencies = !serverDown && answer ? answer.data.currencies : loadedCurrencies;
   const [pickedCurrency, setPickedCurrency] = React.useState<string | null>(null);
   const currency =
@@ -147,16 +144,21 @@ export function InsightsPage({
         ? primaryCurrency
         : currencies[0]!;
 
-  const isPersonal = React.useCallback(
-    (e: SplitExpense) => (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((s) => s.userId === me)),
-    [personalGroupId, me],
-  );
+  const isPersonal = React.useCallback((e: SplitExpense) => isPersonalExpense(e, me, personalGroupId), [personalGroupId, me]);
   const loadedPersonal = React.useMemo(() => expenses.some((e) => !e.deletedAt && isPersonal(e)), [expenses, isPersonal]);
   const hasPersonal = loadedPersonal || (!serverDown && !!answer?.data.hasPersonal);
 
   const query = React.useMemo<SplitInsightsQuery>(
-    () => ({ range, currency, tz: tzMinutes(now), personal: withPersonal }),
-    [range, currency, now, withPersonal],
+    () => ({
+      range,
+      currency,
+      tz: tzMinutes(now),
+      personal: !!groupId || withPersonal,
+      basis,
+      ...(groupId ? { groupId } : {}),
+      ...(category ? { category } : {}),
+    }),
+    [range, currency, now, withPersonal, basis, groupId, category],
   );
   const key = queryKey(query);
   React.useEffect(() => {
@@ -176,101 +178,56 @@ export function InsightsPage({
   const pending = !serverDown && !server;
 
   // The same figures from the loaded expenses: shown while the server is asked, and when it cannot answer.
-  const phone = React.useMemo(() => phoneFigures(expenses, me, query, isPersonal, now), [expenses, me, query, isPersonal, now]);
-  const fig = React.useMemo(() => (server ? serverFigures(server) : phone), [server, phone]);
-  const window_ = fig.window;
-  const total = fig.total;
-  const days = spanDays(window_, fig.firstDay, now);
-  const pace = fig.pace;
-  // BG-2: budgets are worked out on the phone, from the loaded expenses, whichever figures the charts use.
-  const budgetRows = React.useMemo(
-    () => shareRows(expenses, me, currency, withPersonal ? undefined : isPersonal),
-    [expenses, me, currency, withPersonal, isPersonal],
+  // The app loads only the newest `limit` of them.
+  const loadedFrom = React.useMemo(
+    () => (expenses.length >= limit ? expenses.reduce((m, e) => (e.expenseDate.slice(0, 10) < m ? e.expenseDate.slice(0, 10) : m), ymd(now)) : null),
+    [expenses, limit, now],
   );
+  const phone = React.useMemo(
+    () => phoneFigures(expenses, me, query, isPersonal, now, { personalGroupId, loadedFrom }),
+    [expenses, me, query, isPersonal, now, personalGroupId, loadedFrom],
+  );
+  const fig = React.useMemo(() => (server ? serverFigures(server) : phone), [server, phone]);
+  const { total, cats, tops, previous } = fig;
+  const topMax = tops[0]?.cents ?? 1;
+  // Whether the loaded list misses part of the range: the server's totals have no such limit.
+  const partial = loadedFrom !== null && (fig.window.start === null || fig.window.start < loadedFrom);
+  const cutShort = serverDown && partial;
 
-  // What is selected, one thing at a time per chart; a new range or currency clears it.
-  const [category, setCategory] = React.useState<SplitExpenseCategory | null>(null);
-  const [day, setDay] = React.useState<string | null>(null);
+  // What is open under a chart; new filters close it.
+  const [span, setSpan] = React.useState<string | null>(null);
   const [title, setTitle] = React.useState<string | null>(null);
   React.useEffect(() => {
-    setCategory(null);
-    setDay(null);
+    setSpan(null);
     setTitle(null);
-  }, [range, currency, withPersonal]);
+  }, [key]);
 
   // ── Categories ────────────────────────────────────────────────────────────
-  const cats = fig.cats;
   const slices = RING.map((c) => ({ id: c, label: catMeta(c).label, value: cats.find((t) => t.category === c)?.cents ?? 0, color: catColor(c) }));
-  const pickedCat = category ? (cats.find((t) => t.category === category) ?? null) : null;
+  const inRing = formatShort(total, currency, 12);
+  const catsTotal = cats.reduce((a, t) => a + t.cents, 0);
+  const pickCategory = (c: string | null) => setCategory(c as SplitExpenseCategory | null);
 
-  // ── Day by day ────────────────────────────────────────────────────────────
-  const byDay = fig.byDay;
-  const today = ymd(now);
-  const firstDay = window_.start ?? (fig.firstDay !== null && fig.firstDay < today ? fig.firstDay : today);
-  const weeksWanted = Math.ceil((weekdayIndex(fromYmd(firstDay)) + Math.round((fromYmd(today).getTime() - fromYmd(firstDay).getTime()) / 86_400_000) + 1) / 7);
-  const weeks = Math.min(MAX_WEEKS, Math.max(5, weeksWanted));
-  const grid = React.useMemo(() => {
-    const cols = heatWeeks(now, weeks).map((col) => col.map((d) => (d && d >= firstDay ? d : null)));
-    const shownDays = cols.flat().filter((d): d is string => !!d);
-    const level = quantileLevels(shownDays.map((d) => byDay.get(d)?.cents ?? 0));
-    const columns: Array<Array<HeatCell | null>> = cols.map((col) =>
-      col.map((d) => {
-        if (!d) return null;
-        const t = byDay.get(d);
-        return { id: d, level: level(t?.cents ?? 0), tip: t ? `${dayLong(d)} · ${formatCents(t.cents, currency)} · ${times(t.count)}` : `${dayLong(d)} · nothing spent` };
-      }),
-    );
-    // A month's name over the first week that starts in it.
-    const starts: Array<{ at: number; text: string }> = [];
-    cols.forEach((col, i) => {
-      const first = col.find((d): d is string => !!d);
-      if (!first) return;
-      const prev = i > 0 ? cols[i - 1]!.find((d): d is string => !!d) : undefined;
-      if (!prev || prev.slice(0, 7) !== first.slice(0, 7)) starts.push({ at: i, text: fromYmd(first).toLocaleDateString(undefined, { month: "short" }) });
-    });
-    const monthLabels = starts
-      .map((s, i) => ({ ...s, span: (starts[i + 1]?.at ?? cols.length) - s.at }))
-      .filter((s) => s.span >= 3);
-    // A few weeks read better as a calendar: a row per week, a column per weekday.
-    const calendar = weeks <= CALENDAR_WEEKS;
-    const layout = calendar
-      ? {
-          columns: Array.from({ length: 7 }, (_, d) => columns.map((week) => week[d] ?? null)),
-          colLabels: WEEKDAYS.map((text, at) => ({ at, span: 1, text })),
-          rowLabels: cols.map((col) => dayShort(col.find((d): d is string => !!d) ?? today)),
-        }
-      : { columns, colLabels: monthLabels, rowLabels: [WEEKDAYS[0]!, null, WEEKDAYS[2]!, null, WEEKDAYS[4]!, null, null] };
-    const spent = shownDays.filter((d) => byDay.has(d));
-    const busiest = spent.reduce<string | null>((m, d) => (!m || byDay.get(d)!.cents > byDay.get(m)!.cents ? d : m), null);
-    const biggest = [...spent].sort((a, b) => byDay.get(b)!.cents - byDay.get(a)!.cents).slice(0, 3);
-    return { ...layout, calendar, shown: shownDays.length, spent: spent.length, busiest, biggest };
-  }, [now, weeks, firstDay, byDay, currency, today]);
-  const clipped = weeksWanted > MAX_WEEKS;
+  // ── Over time ─────────────────────────────────────────────────────────────
+  const unit = columnUnit(range);
+  const over = React.useMemo(() => spendColumns(fig.byDay, unit, fig.window, now), [fig, unit, now]);
+  const columns = over.columns.map((c) => ({
+    id: c.from,
+    label: unit === "week" ? dayShort(c.from) : monthShort(c.from),
+    title: unit === "month" ? monthLong(c.from) : c.from === c.to ? dayShort(c.from) : `${dayShort(c.from)} – ${dayShort(c.to)}`,
+    value: c.cents,
+  }));
+  const openSpan = over.columns.find((c) => c.from === span) ?? null;
 
-  // ── Weekday × hour ────────────────────────────────────────────────────────
-  const pattern = fig.pattern;
-  const hourGrid = React.useMemo(() => {
-    const level = quantileLevels(pattern.cells.flat().map((c) => c.cents));
-    const columns: Array<Array<HeatCell | null>> = Array.from({ length: 24 }, (_, h) =>
-      pattern.cells.map((week, d) => {
-        const c = week[h]!;
-        const when = `${WEEKDAYS[d]} ${hourWord(h)}`;
-        return { id: `${d}-${h}`, level: level(c.cents), tip: c.count ? `${when} · ${formatCents(c.cents, currency)} · ${times(c.count)}` : `${when} · nothing` };
-      }),
-    );
-    let peak: { d: number; h: number; cents: number } | null = null;
-    pattern.cells.forEach((week, d) => week.forEach((c, h) => { if (c.cents > (peak?.cents ?? 0)) peak = { d, h, cents: c.cents }; }));
-    return { columns, peak: peak as { d: number; h: number; cents: number } | null };
-  }, [pattern, currency]);
-
-  // ── Top expenses ──────────────────────────────────────────────────────────
-  const tops = fig.tops;
-  const topMax = tops[0]?.cents ?? 1;
-
-  // The app loads only the newest `limit` expenses; when the page is adding those up
-  // itself, say so if the range reaches past them. The server's totals have no such limit.
-  const oldestLoaded = expenses.length >= limit ? expenses.reduce((m, e) => (e.expenseDate.slice(0, 10) < m ? e.expenseDate.slice(0, 10) : m), today) : null;
-  const cutShort = serverDown && oldestLoaded !== null && (window_.start === null || window_.start < oldestLoaded);
+  // ── In words ──────────────────────────────────────────────────────────────
+  const groupName = groupId ? (groupNames.get(groupId) ?? "this group") : null;
+  const scope = `${category ? ` on ${catMeta(category).label}` : ""}${groupName ? ` in ${groupName}` : ""}`;
+  const filtered = !!groupId || !!category || basis !== "share";
+  const clearFilters = () => {
+    setGroupId(null);
+    setCategory(null);
+    setBasis("share");
+  };
 
   // ── The expenses behind what was tapped ───────────────────────────────────
   // With the server's totals they are fetched on tap (they may be older than
@@ -279,17 +236,16 @@ export function InsightsPage({
     async (d: DrillTarget): Promise<ShareRow[]> => {
       if (!server || !loadExpenses) return drillRows(d, phone.rows);
       try {
-        return shareRows(await loadExpenses({ ...drillFilters(d, server.window, query), limit: DRILL_LIMIT }), me, query.currency);
+        return shareRows(await loadExpenses({ ...drillFilters(d, server.window, query), limit: DRILL_LIMIT }), me, query.currency, undefined, query.basis);
       } catch {
         return drillRows(d, phone.rows);
       }
     },
     [server, loadExpenses, phone, query, me],
   );
-  // Lists are re-read when the range changes, and when the figures change hands.
+  // Lists are re-read when the filters change, and when the figures change hands.
   const drillScope = `${key}|${server ? "server" : `phone:${expenses.length}`}`;
-  const categoryRows = useDrillRows(category ? { kind: "category", category } : null, drillScope, fetchDrill);
-  const dayRows = useDrillRows(day ? { kind: "day", day } : null, drillScope, fetchDrill);
+  const spanRows = useDrillRows(openSpan ? { kind: "span", from: openSpan.from, to: openSpan.to } : null, drillScope, fetchDrill);
   const titleRows = useDrillRows(title !== null ? { kind: "title", key: title } : null, drillScope, fetchDrill);
   /** A title used once opens its expense; one used more opens its list. */
   const openTitle = (t: TitleFigure) => {
@@ -326,7 +282,6 @@ export function InsightsPage({
         </button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[20px] font-bold">Insights</h2>
-          <p className="truncate text-[15px] text-[var(--sw-muted)]">Your share of every expense</p>
         </div>
       </header>
 
@@ -352,13 +307,35 @@ export function InsightsPage({
               </label>
             )}
           </div>
-          {hasPersonal && (
+          <div className="flex gap-1.5 px-4 pt-3 min-[360px]:px-5">
+            <FilterChip shrinks label="Group" on={!!groupId} value={groupId ?? ""} onChange={(v) => setGroupId(v || null)}>
+              <option value="">All groups</option>
+              {[...groupNames].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </FilterChip>
+            <FilterChip label="Category" on={!!category} value={category ?? ""} onChange={(v) => pickCategory(v || null)} shown={category ? catMeta(category).label : "Category"}>
+              <option value="">All categories</option>
+              {RING.map((c) => (
+                <option key={c} value={c}>
+                  {catMeta(c).label}
+                </option>
+              ))}
+            </FilterChip>
+            <FilterChip label="Amounts" on={basis === "total"} value={basis} onChange={(v) => setBasis(v as SplitInsightsBasis)}>
+              <option value="share">My share</option>
+              <option value="total">Total spend</option>
+            </FilterChip>
+          </div>
+          {hasPersonal && !groupId && (
             <button
               type="button"
               role="switch"
               aria-checked={withPersonal}
               onClick={() => setWithPersonal(!withPersonal)}
-              className="mx-5 mt-2 flex items-center gap-1.5 py-1 text-[13px] text-[var(--sw-muted)]"
+              className="mx-5 mt-2 flex min-h-6 items-center gap-1.5 py-1 text-[13px] text-[var(--sw-muted)]"
             >
               <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-teal)] bg-[var(--sw-teal)]" : "border-[var(--sw-line-strong)]")} />
               Include Personal
@@ -368,74 +345,39 @@ export function InsightsPage({
           {!server && ((loading && expenses.length === 0) || (pending && fig.allCount === 0)) ? (
             <div className="px-5 pt-6">
               <ChartSkeleton height={168} />
-              <ChartSkeleton height={110} />
+              <ChartSkeleton height={132} />
             </div>
           ) : fig.allCount === 0 ? (
             <div className="px-8 pt-16 text-center">
               <p className="text-[40px]" aria-hidden>📊</p>
               <p className="mt-2 text-[17px] font-bold">Nothing to chart yet</p>
-              <p className="mt-1 text-[15px] text-[var(--sw-muted)]">Add an expense and this page shows where your share goes.</p>
+              <p className="mt-1 text-[15px] text-[var(--sw-muted)]">Add an expense and this page shows where your money goes.</p>
             </div>
           ) : (
-            <>
-              {/* Headline: the range's total, then this month's pace. */}
+            // While the server is asked, sums from a list that doesn't reach back far enough are only a placeholder.
+            <div aria-busy={pending} className={cn("transition-opacity motion-reduce:transition-none", pending && partial && "opacity-50")}>
               <div className="px-5 pt-6">
-                <p className="text-[13px] text-[var(--sw-muted)]">Your share, {RANGE_WORDS[range]}</p>
-                <p className="mt-1 text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums">{formatCents(total, currency)}</p>
-                <p className="mt-1.5 text-[13px] text-[var(--sw-muted)]">
-                  {fig.count === 0 ? "No expenses in this range" : `${times(fig.count)} · ${formatCents(Math.round(total / days), currency)} a day`}
+                <p className="text-[13px] text-[var(--sw-muted)]">
+                  {basis === "total" ? "Total spend" : "Your share"}
+                  {scope}, {RANGE_WORDS[range]}
                 </p>
+                <p className="mt-1 text-[34px] font-bold leading-none tracking-[-0.02em]">{formatCents(total, currency)}</p>
+                {previous && <Comparison total={total} previous={previous.total} words={previousWords(range, previous, now)} currency={currency} />}
               </div>
-              {(pace.soFar > 0 || pace.lastMonth > 0) && (
-                <div className="mx-5 mt-5 rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3">
-                  <p className="text-[15px]">
-                    {pace.projected !== null ? (
-                      <>
-                        On pace for <b className="tabular-nums">{formatCents(pace.projected, currency)}</b> this month
-                      </>
-                    ) : (
-                      <>
-                        <b className="tabular-nums">{formatCents(pace.soFar, currency)}</b> so far this month
-                      </>
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-[var(--sw-muted)]">
-                    {pace.projected !== null && `${formatCents(pace.soFar, currency)} so far · `}
-                    {pace.lastMonth > 0 ? `${formatCents(pace.lastMonth, currency)} last month` : "nothing last month"}
-                  </p>
-                </div>
-              )}
-              {cutShort && oldestLoaded && (
+              {cutShort && loadedFrom && (
                 <p className="px-5 pt-3 text-[13px] text-[var(--sw-muted)]">
-                  Counts your newest {limit} expenses, back to {dayShort(oldestLoaded)}. Older ones aren&apos;t in these figures yet.
+                  Counts your newest {limit} expenses, back to {dayShort(loadedFrom)}. Older ones aren&apos;t in these figures yet.
                 </p>
-              )}
-              {/* Budgets: this calendar month, whatever the range above says. */}
-              {budgets && onSaveBudget && onRemoveBudget && !(loading && expenses.length === 0) && (
-                <BudgetsSection
-                  budgets={budgets}
-                  rows={budgetRows}
-                  currency={currency}
-                  now={now}
-                  onSave={(category, limitCents) => onSaveBudget({ category, currency, limitCents })}
-                  onRemove={(category) => onRemoveBudget({ category, currency })}
-                />
               )}
 
-              {fig.count === 0 ? (
-                <p className="px-5 pt-10 text-center text-[15px] text-[var(--sw-muted)]">Pick a longer range to see more.</p>
-              ) : (
-                <>
-                  {/* Where it goes */}
-                  <h3 className={SECTION}>Where it goes</h3>
-                  <div className="flex justify-center px-5 pt-1">
-                    <Donut slices={slices} selected={category} onSelect={(id) => setCategory(id as SplitExpenseCategory | null)}>
-                      <p className="max-w-full truncate text-[13px] text-[var(--sw-muted)]">{pickedCat ? catMeta(pickedCat.category).label : "Total"}</p>
-                      <p className="max-w-full truncate text-[17px] font-bold tabular-nums">{formatCents(pickedCat ? pickedCat.cents : total, currency)}</p>
-                      {pickedCat && <p className="text-[13px] text-[var(--sw-muted)]">{percent(pickedCat.cents, total)}</p>}
-                    </Donut>
-                  </div>
-                  <ul className="mt-4 border-t border-[var(--sw-line)]">
+              {/* Where it goes: the ring, and the same figures as a list. Every category stays, so another can be tapped. */}
+              {cats.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-4 px-5 pt-6">
+                  <Donut slices={slices} selected={category} onSelect={pickCategory} size={148}>
+                    <p className="max-w-full truncate text-[13px] text-[var(--sw-muted)]">{category ? catMeta(category).label : "Total"}</p>
+                    <p className={cn("whitespace-nowrap font-bold", inRing.length > 9 ? "text-[13px]" : "text-[15px]")}>{inRing}</p>
+                  </Donut>
+                  <ul aria-label="By category" className="min-w-fit flex-1">
                     {cats.map((t) => {
                       const on = category === t.category;
                       return (
@@ -443,115 +385,61 @@ export function InsightsPage({
                           <button
                             type="button"
                             aria-pressed={on}
-                            onClick={() => setCategory(on ? null : t.category)}
-                            className={cn(
-                              "flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-5 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)]",
-                              on && "bg-[var(--sw-bg-2)]",
-                              category && !on && "opacity-60",
-                            )}
+                            aria-label={`${catMeta(t.category).label}: ${formatCents(t.cents, currency)}, ${percent(t.cents, catsTotal)}`}
+                            onClick={() => pickCategory(on ? null : t.category)}
+                            className={cn("flex min-h-8 w-full items-center gap-2 rounded-lg px-1.5 text-left text-[13px] transition-colors", on && ON_GREY)}
                           >
-                            <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ background: catColor(t.category) }} aria-hidden />
-                            <span className="min-w-0 flex-1 truncate text-[15px]">
-                              <span className={on ? "font-bold" : ""}>{catMeta(t.category).label}</span>
-                              <span className="text-[var(--sw-muted)]"> · {times(t.count)}</span>
-                            </span>
-                            <span className="shrink-0 text-[15px] font-bold tabular-nums">{formatCents(t.cents, currency)}</span>
-                            <span className="w-10 shrink-0 text-right text-[13px] tabular-nums text-[var(--sw-muted)]">{percent(t.cents, total)}</span>
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: catColor(t.category) }} aria-hidden />
+                            <span className={cn("flex-1 whitespace-nowrap", on && "font-bold")}>{catMeta(t.category).label}</span>
+                            <span className="whitespace-nowrap text-right font-bold">{formatShort(t.cents, currency)}</span>
+                            <span className="w-8 shrink-0 text-right text-[var(--sw-muted)]">{percent(t.cents, catsTotal)}</span>
                           </button>
                         </li>
                       );
                     })}
                   </ul>
-                  {pickedCat && (
+                </div>
+              )}
+
+              {fig.count === 0 ? (
+                <div className="px-5 pt-10 text-center">
+                  <p className="text-[15px] text-[var(--sw-muted)]">
+                    No {currency} expenses{filtered ? " match these filters" : ""}
+                    {range === "All" ? "." : ` in ${RANGE_WORDS[range]}. Try a longer range.`}
+                  </p>
+                  {filtered && (
+                    <button type="button" onClick={clearFilters} className="mt-2 px-3 py-2 text-[15px] font-bold text-[var(--sw-link)]">
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <h3 className={SECTION}>
+                    {unit === "week" ? "By week" : "By month"}
+                    {over.clipped ? ` · last ${MAX_COLUMNS / 12} years` : ""}
+                  </h3>
+                  <div className="px-5">
+                    <Columns
+                      data={columns}
+                      average={over.average}
+                      selected={span}
+                      onSelect={setSpan}
+                      format={(v) => formatCents(v, currency)}
+                      formatShort={(v) => formatShort(v, currency)}
+                      label={`${basis === "total" ? "Total spend" : "Your share"} by ${unit}, ${formatCents(over.average, currency)} on average`}
+                    />
+                  </div>
+                  {openSpan && (
                     <Drill
-                      heading={`${catMeta(pickedCat.category).label} · ${times(pickedCat.count)}`}
-                      rows={categoryRows}
-                      onClear={() => setCategory(null)}
+                      heading={`${columns.find((c) => c.id === span)!.title} · ${times(openSpan.count)}`}
+                      rows={spanRows}
+                      onClear={() => setSpan(null)}
                       row={expenseRow}
                     />
                   )}
 
-                  {/* Day by day */}
-                  <h3 className={SECTION}>Day by day{clipped ? ` · last ${MAX_WEEKS} weeks` : ""}</h3>
-                  <div className="px-5 pt-1">
-                    <HeatGrid
-                      columns={grid.columns}
-                      rowLabels={grid.rowLabels}
-                      colLabels={grid.colLabels}
-                      selected={day}
-                      onSelect={(id) => setDay(id === day ? null : id)}
-                      maxCell={grid.calendar ? 40 : 22}
-                      label={`Your share day by day: you spent on ${grid.spent} of ${grid.shown} days${grid.busiest ? `, most on ${dayLong(grid.busiest)}` : ""}.`}
-                    />
-                    <div className="mt-2 flex items-start justify-between gap-3">
-                      <p className="text-[13px] text-[var(--sw-muted)]">
-                        Spent on {grid.spent} of {grid.shown} days
-                      </p>
-                      <HeatLegend />
-                    </div>
-                  </div>
-                  {grid.biggest.length > 0 && (
-                    <div className="flex flex-wrap gap-2 px-5 pt-3">
-                      {grid.biggest.map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          aria-pressed={day === d}
-                          onClick={() => setDay(day === d ? null : d)}
-                          className={cn(
-                            "rounded-full border px-3 py-1.5 text-[13px] tabular-nums",
-                            day === d ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold" : "border-[var(--sw-line-strong)]",
-                          )}
-                        >
-                          {dayShort(d)} · {formatCents(byDay.get(d)!.cents, currency)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {day && (
-                    <Drill
-                      heading={`${dayLong(day)} · ${byDay.get(day) ? formatCents(byDay.get(day)!.cents, currency) : "nothing spent"}`}
-                      rows={dayRows}
-                      onClear={() => setDay(null)}
-                      row={expenseRow}
-                    />
-                  )}
-
-                  {/* When you spend */}
-                  <h3 className={SECTION}>When you spend</h3>
-                  <div className="px-5 pt-1">
-                    {pattern.used === 0 ? (
-                      <p className="text-[15px] text-[var(--sw-muted)]">
-                        Add expenses on the day they happen and this shows which days and hours you spend most.
-                      </p>
-                    ) : (
-                      <>
-                        <HeatGrid
-                          columns={hourGrid.columns}
-                          rowLabels={[WEEKDAYS[0]!, null, WEEKDAYS[2]!, null, WEEKDAYS[4]!, null, WEEKDAYS[6]!]}
-                          colLabels={[0, 6, 12, 18].map((h) => ({ at: h, span: 6, text: hourWord(h) }))}
-                          maxCell={18}
-                          label={
-                            hourGrid.peak
-                              ? `Your share by weekday and hour: most around ${WEEKDAYS[hourGrid.peak.d]} ${hourWord(hourGrid.peak.h)}.`
-                              : "Your share by weekday and hour."
-                          }
-                        />
-                        <div className="mt-2 flex items-start justify-between gap-3">
-                          <p className="text-[13px] text-[var(--sw-muted)]">
-                            {hourGrid.peak ? `Most around ${WEEKDAYS[hourGrid.peak.d]} ${hourWord(hourGrid.peak.h)}` : ""}
-                          </p>
-                          <HeatLegend />
-                        </div>
-                        <p className="mt-1 text-[13px] text-[var(--sw-muted)]">
-                          From {pattern.used} of {times(pattern.total)}: the ones added on the day they happened.
-                        </p>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Top expenses */}
-                  <h3 className={SECTION}>Top expenses</h3>
+                  <h3 className={SECTION}>Biggest expenses</h3>
                   <ul className="border-t border-[var(--sw-line)]">
                     {tops.map((t) => {
                       const open = title === t.key;
@@ -576,9 +464,9 @@ export function InsightsPage({
                           </button>
                           {open &&
                             (titleRows ? (
-                              <ul className="border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)]">{titleRows.map(expenseRow)}</ul>
+                              <ul className={cn("border-t border-[var(--sw-line)]", ON_GREY)}>{titleRows.map(expenseRow)}</ul>
                             ) : (
-                              <p className="border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-5 py-3 text-[15px] text-[var(--sw-muted)]">Loading…</p>
+                              <p className={cn("border-t border-[var(--sw-line)] px-5 py-3 text-[15px] text-[var(--sw-muted)]", ON_GREY)}>Loading…</p>
                             ))}
                         </li>
                       );
@@ -586,7 +474,7 @@ export function InsightsPage({
                   </ul>
                 </>
               )}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -595,8 +483,66 @@ export function InsightsPage({
 }
 
 /**
+ * One filter: a chip that shows the choice, with the phone's own picker
+ * (a select) over it.
+ */
+function FilterChip({
+  label,
+  on,
+  value,
+  onChange,
+  shown,
+  shrinks = false,
+  children,
+}: {
+  /** Its name to a screen reader. */
+  label: string;
+  /** Whether it narrows anything. */
+  on: boolean;
+  value: string;
+  onChange: (v: string) => void;
+  /** What the chip reads, when not the chosen option's own words. */
+  shown?: string;
+  /** Gives up its width, cutting its words short, when the row is full. */
+  shrinks?: boolean;
+  children: React.ReactNode;
+}) {
+  const options = React.Children.toArray(children) as Array<React.ReactElement<{ value: string; children: React.ReactNode }>>;
+  const text = shown ?? options.find((o) => o.props.value === value)?.props.children;
+  return (
+    <span
+      className={cn(
+        "relative flex h-9 items-center gap-0.5 rounded-full border pl-2.5 pr-1.5 text-[13px] font-bold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--sw-teal)]",
+        shrinks ? "min-w-0" : "shrink-0",
+        on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)]" : "border-[var(--sw-line-strong)]",
+      )}
+    >
+      <span className="min-w-0 truncate" aria-hidden>
+        {text}
+      </span>
+      <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full cursor-pointer appearance-none text-[16px] opacity-0">
+        {children}
+      </select>
+    </span>
+  );
+}
+
+/** "↓ ₹2,100.00 less than the 30 days before". The words and the arrow carry the direction. */
+function Comparison({ total, previous, words, currency }: { total: number; previous: number; words: string; currency: string }) {
+  const diff = total - previous;
+  const Icon = diff > 0 ? ArrowUp : diff < 0 ? ArrowDown : Equal;
+  return (
+    <p className="mt-2 flex items-start gap-1 text-[15px] leading-5">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <span>{diff === 0 ? `The same as ${words}` : `${formatCents(Math.abs(diff), currency)} ${diff > 0 ? "more" : "less"} than ${words}`}</span>
+    </p>
+  );
+}
+
+/**
  * The rows behind what was tapped: null while they load. `scope` is the
- * range, currency and Personal setting they belong to.
+ * range, currency and filters they belong to.
  */
 function useDrillRows(target: DrillTarget | null, scope: string, fetch: (d: DrillTarget) => Promise<ShareRow[]>): ShareRow[] | null {
   const id = target ? `${scope}|${drillKey(target)}` : null;
@@ -634,7 +580,7 @@ function Drill({
   React.useEffect(() => setShown(LIST_STEP), [heading]);
   const sorted = [...(rows ?? [])].sort((a, b) => b.cents - a.cents);
   return (
-    <div className="mt-3 border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)]">
+    <div className={cn("mt-3 border-t border-[var(--sw-line)]", ON_GREY)}>
       <div className="flex items-center justify-between gap-3 py-1 pl-5 pr-3">
         <p className="min-w-0 truncate text-[13px] font-bold">{heading}</p>
         <button type="button" aria-label="Clear" onClick={onClear} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--sw-muted)]">

@@ -6,21 +6,17 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SplitExpense, SplitExpenseCategory, SplitInsights, SplitInsightsRange } from "@saas/contracts/splits";
+import type { SplitExpense, SplitExpenseCategory, SplitInsights, SplitInsightsBasis, SplitInsightsRange } from "@saas/contracts/splits";
 import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
 import { orgPublicId } from "../../../apps/projects-worker/src/ids.js";
 import {
-  categoryTotals,
-  dayTotals,
-  inWindow,
-  monthPace,
-  rangeWindow,
+  isPersonalExpense,
   shareCurrencies,
   shareRows,
   topTitles,
-  weekdayHour,
   ymd,
 } from "../../../apps/web-console-next/src/lib/insights.js";
+import { phoneFigures } from "../../../apps/web-console-next/src/lib/insights-source.js";
 
 // node:sqlite (Node 22.5+) — typed locally because this package pins @types/node 20.
 interface SqliteStatement {
@@ -243,55 +239,37 @@ function makeSeeds(n: number): Seed[] {
 
 // ── The reference: lib/insights.ts on the same expenses ────────────────────
 
-const isPersonal = (e: SplitExpense) => e.groupId === PERSONAL || (!e.groupId && e.shares.every((s) => s.userId === ME));
+const isPersonal = (e: SplitExpense) => isPersonalExpense(e, ME, PERSONAL);
+
+interface Filters {
+  groupId?: string;
+  category?: SplitExpenseCategory;
+  basis?: SplitInsightsBasis;
+}
 
 /** What the page works out on the phone, in the shape the route answers with. */
-function onPhone(expenses: SplitExpense[], range: SplitInsightsRange, currency: string, personal: boolean, now: Date) {
-  const all = shareRows(expenses, ME, currency, personal ? undefined : isPersonal);
-  const window = rangeWindow(range, now);
-  const rows = all.filter((r) => inWindow(r.day, window));
-  const pattern = weekdayHour(rows);
-  const pace = monthPace(all, now);
+function onPhone(expenses: SplitExpense[], range: SplitInsightsRange, currency: string, personal: boolean, now: Date, filters: Filters = {}) {
+  const fig = phoneFigures(expenses, ME, { range, currency, personal, ...filters }, isPersonal, now, { personalGroupId: PERSONAL });
   return {
     today: ymd(now),
-    window,
-    currencies: shareCurrencies(expenses, ME),
+    window: fig.window,
+    currencies: shareCurrencies(expenses, ME, filters.basis),
     hasPersonal: expenses.some((e) => !e.deletedAt && isPersonal(e)),
-    allCount: all.length,
-    totalCents: rows.reduce((a, r) => a + r.cents, 0),
-    count: rows.length,
-    firstDay: rows.length ? rows.reduce((m, r) => (r.day < m ? r.day : m), rows[0]!.day) : null,
-    categories: categoryTotals(rows),
-    days: [...dayTotals(rows).entries()].map(([day, t]) => ({ day, ...t })).sort((a, b) => a.day.localeCompare(b.day)),
-    hourCells: pattern.cells,
-    hoursUsed: pattern.used,
-    titles: topTitles(rows, 5).map((t) => ({ title: t.title, cents: t.cents, count: t.rows.length, lastDay: t.rows[0]!.day })),
-    pace: { soFarCents: pace.soFar, projectedCents: pace.projected, lastMonthCents: pace.lastMonth },
-    rows,
+    allCount: fig.allCount,
+    totalCents: fig.total,
+    count: fig.count,
+    firstDay: fig.firstDay,
+    categories: fig.cats,
+    days: [...fig.byDay.entries()].map(([day, t]) => ({ day, ...t })).sort((a, b) => a.day.localeCompare(b.day)),
+    titles: fig.tops,
+    previous: fig.previous ? { start: fig.previous.start, end: fig.previous.end, totalCents: fig.previous.total } : null,
+    rows: fig.rows,
   };
 }
 
-/** The route's answer, with the hour grid filled out to 7 × 24 like the phone's. */
-function fromServer(i: SplitInsights) {
-  const hourCells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ cents: 0, count: 0 })));
-  for (const c of i.hours.cells) hourCells[c.weekday]![c.hour] = { cents: c.cents, count: c.count };
-  return {
-    today: i.today,
-    window: i.window,
-    currencies: i.currencies,
-    hasPersonal: i.hasPersonal,
-    allCount: i.allCount,
-    totalCents: i.totalCents,
-    count: i.count,
-    firstDay: i.firstDay,
-    categories: i.categories,
-    days: i.days,
-    hourCells,
-    hoursUsed: i.hours.used,
-    titles: i.titles.map(({ title, cents, count, lastDay }) => ({ title, cents, count, lastDay })),
-    pace: i.pace,
-  };
-}
+const ECHOED = new Set(["range", "currency", "tz", "personal", "groupId", "category", "basis"]);
+/** The route's figures, without the question it echoes. */
+const fromServer = (i: SplitInsights) => Object.fromEntries(Object.entries(i).filter(([k]) => !ECHOED.has(k)));
 
 const RANGES: SplitInsightsRange[] = ["1M", "3M", "6M", "1Y", "All"];
 /** Zones with no daylight saving, so one offset holds all year: the route takes minutes, not a zone name. */
@@ -327,8 +305,9 @@ afterEach(() => {
   else realEnv.TZ = realTz;
 });
 
-const insightsPath = (range: string, currency: string, tz: number, personal: boolean) =>
-  `/insights?range=${range}&currency=${currency}&tz=${tz}&personal=${personal ? 1 : 0}`;
+const insightsPath = (range: string, currency: string, tz: number, personal: boolean, f: Filters = {}) =>
+  `/insights?range=${range}&currency=${currency}&tz=${tz}&personal=${personal ? 1 : 0}` +
+  `${f.groupId ? `&group=${f.groupId}` : ""}${f.category ? `&category=${f.category}` : ""}${f.basis ? `&basis=${f.basis}` : ""}`;
 
 describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
   const seeds = makeSeeds(900);
@@ -366,20 +345,55 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
     });
   }
 
+  it("matches with every group, category and basis filter", async () => {
+    let compared = 0;
+    let previous = 0;
+    for (const [iso, zone, tz] of [[NOWS[0]!, "Asia/Kolkata", 330], [NOWS[3]!, "America/Bogota", -300]] as const) {
+      const now = standAt(iso, zone);
+      for (const range of ["1M", "3M", "All"] as const) {
+        for (const groupId of [undefined, HOME_GROUP, SHARED_GROUP, PERSONAL]) {
+          for (const category of [undefined, "food", "general"] as const) {
+            for (const basis of ["share", "total"] as const) {
+              for (const personal of [true, false]) {
+                const f: Filters = { ...(groupId ? { groupId } : {}), ...(category ? { category } : {}), basis };
+                const { rows, ...want } = onPhone(expenses, range, "INR", personal, now, f);
+                const got = (await get(db, insightsPath(range, "INR", tz, personal, f))).data.insights as SplitInsights;
+                expect({ range, personal, ...f, ...fromServer(got) }).toEqual({ range, personal, ...f, ...want });
+                expect(got).toMatchObject({ groupId: groupId ?? null, category: category ?? null, basis });
+                if (rows.length > 0) compared++;
+                if (want.previous?.totalCents) previous++;
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(200);
+    expect(previous).toBeGreaterThan(100);
+  });
+
+  it("shows nothing of a group you cannot see", async () => {
+    standAt(NOWS[0]!, "UTC");
+    for (const basis of ["share", "total"] as const) {
+      const got = (await get(db, insightsPath("All", "INR", 0, true, { groupId: STRANGERS, basis }))).data.insights as SplitInsights;
+      expect(got).toMatchObject({ totalCents: 0, count: 0, categories: [], days: [], titles: [], previous: null });
+      const list = await get(db, `/expenses?currency=INR&group=${STRANGERS}${basis === "share" ? "&mine=1" : ""}`);
+      expect(list.data.expenses).toEqual([]);
+    }
+  });
+
   it("covers each rule with real data", () => {
     const now = standAt(NOWS[0]!, "Asia/Kolkata");
     const all = onPhone(expenses, "All", "INR", true, now);
     const without = onPhone(expenses, "All", "INR", false, now);
     expect(all.hasPersonal).toBe(true);
     expect(without.totalCents).toBeLessThan(all.totalCents);
-    expect(all.hoursUsed).toBeGreaterThan(50);
-    expect(all.hoursUsed).toBeLessThan(all.count);
     expect(all.categories).toHaveLength(7);
     expect(all.currencies).toEqual(["INR", "USD"]);
     // Titles that differ only by case or spacing are one row.
     expect(new Set(all.titles.map((t) => t.title.toLowerCase())).size).toBe(all.titles.length);
     expect(all.titles.some((t) => t.count > 3)).toBe(true);
-    expect(onPhone(expenses, "6M", "INR", true, now).pace.projectedCents).not.toBeNull();
+    expect(onPhone(expenses, "6M", "INR", true, now).previous!.totalCents).toBeGreaterThan(0);
     expect(seeds.some((s) => s.deletedAt && visible(s) && s.shares.some((sh) => sh.userId === ME && sh.owedCents > 0))).toBe(true);
   });
 
@@ -418,10 +432,12 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
       expect(plan).toMatch(/SEARCH e USING INDEX idx_split_expenses_\w+ \(org_id=\?/);
     }
     // The statements over a range read only its days: the caller's org, then each shared group.
-    for (const plan of plans.slice(3)) {
+    for (const plan of plans.slice(3, 5)) {
       expect(plan).toMatch(/SEARCH e USING INDEX idx_split_expenses_org_date \(org_id=\? AND expense_date>\? AND expense_date<\?\)/);
       expect(plan).toMatch(/SEARCH e USING INDEX idx_split_expenses_group \(org_id=\? AND group_id=\? AND expense_date>\? AND expense_date<\?\)/);
     }
+    // The one for the time before it reads nothing newer.
+    expect(plans[5]).toMatch(/SEARCH e USING INDEX idx_split_expenses_org_date \(org_id=\? AND expense_date<\?\)/);
     // Every statement that needs your share finds it by the share index.
     expect(plans.filter((p) => /SEARCH s USING INDEX idx_split_expense_shares_expense/.test(p))).toHaveLength(5);
   });
@@ -474,6 +490,17 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
       expect(res.data.expenses).toHaveLength(top.count);
     });
 
+    it("lists one group's bills, biggest first, for a column of total spend", async () => {
+      const now = standAt(NOWS[0]!, "Asia/Kolkata");
+      for (const groupId of [HOME_GROUP, SHARED_GROUP, PERSONAL]) {
+        const { rows, window } = onPhone(expenses, "3M", "INR", true, now, { groupId, category: "food", basis: "total" });
+        expect(rows.length).toBeGreaterThan(0);
+        const res = await get(db, `/expenses?currency=INR&group=${groupId}&category=food&from=${window.start}&to=${window.end}&sort=amount&limit=250`);
+        expect(new Set(ids(res.data.expenses))).toEqual(new Set(rows.map((r) => r.expense.id)));
+        expect(res.data.expenses.map((e: SplitExpense) => e.amountCents)).toEqual(rows.map((r) => r.cents).sort((a, b) => b - a));
+      }
+    });
+
     it("without mine=1 keeps expenses you have no share in", async () => {
       const day = seeds.find((s) => visible(s) && !s.deletedAt && !s.shares.some((sh) => sh.userId === ME))!.expenseDate.slice(0, 10);
       const want = seeds.filter((s) => visible(s) && !s.deletedAt && s.expenseDate.slice(0, 10) === day).map((s) => s.id);
@@ -514,9 +541,7 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
       expect(friend.count).toBe(friendShares.length);
 
       const stranger = (await get(db, insightsPath("All", "INR", 0, true), "usr_stranger")).data.insights as SplitInsights;
-      expect(stranger).toMatchObject({ totalCents: 0, count: 0, allCount: 0, currencies: [], categories: [], days: [], titles: [], firstDay: null });
-      expect(stranger.hours).toEqual({ cells: [], used: 0 });
-      expect(stranger.pace).toEqual({ soFarCents: 0, projectedCents: null, lastMonthCents: 0 });
+      expect(stranger).toMatchObject({ totalCents: 0, count: 0, allCount: 0, currencies: [], categories: [], days: [], titles: [], firstDay: null, previous: null });
       expect((await get(db, `/expenses?mine=1&limit=250`, "usr_stranger")).data.expenses).toEqual([]);
     });
   });
@@ -540,23 +565,7 @@ describe("GET /splits/insights: time zones and bad input", () => {
     };
   }
 
-  it("puts an expense in the hour it was added on the caller's clock", async () => {
-    const { db, sqlite } = d1();
-    addGroups(sqlite);
-    // Both added at 20:00 UTC on Thursday 10 December: one dated the 10th, one the 11th.
-    addExpenses(sqlite, [one({}), one({ id: "exp_two", expenseDate: "2026-12-11" })]);
-    standAt("2026-12-23T10:00:00.000Z", "UTC");
-    const hours = async (tz: number) => ((await get(db, insightsPath("1M", "INR", tz, true))).data.insights as SplitInsights).hours;
-
-    // UTC: Thursday 20:00, and the one dated the 11th was added the day before it happened.
-    expect(await hours(0)).toEqual({ cells: [{ weekday: 3, hour: 20, cents: 400, count: 1 }], used: 1 });
-    // India, 5½ hours ahead: it is already 01:30 on Friday the 11th.
-    expect(await hours(330)).toEqual({ cells: [{ weekday: 4, hour: 1, cents: 400, count: 1 }], used: 1 });
-    // Bogotá, 5 hours behind: Thursday 15:00.
-    expect(await hours(-300)).toEqual({ cells: [{ weekday: 3, hour: 15, cents: 400, count: 1 }], used: 1 });
-  });
-
-  it("takes today, the range and the month from the caller's clock", async () => {
+  it("takes today and the range from the caller's clock", async () => {
     const { db, sqlite } = d1();
     addGroups(sqlite);
     addExpenses(sqlite, [
@@ -569,11 +578,9 @@ describe("GET /splits/insights: time zones and bad input", () => {
     const bogota = await at(-300);
     expect(bogota.today).toBe("2026-12-31");
     expect(bogota).toMatchObject({ totalCents: 400, count: 1, window: { start: "2026-12-02", end: "2026-12-31" } });
-    expect(bogota.pace).toMatchObject({ soFarCents: 400, lastMonthCents: 0 });
     const india = await at(330);
     expect(india.today).toBe("2027-01-01");
     expect(india).toMatchObject({ totalCents: 800, count: 2, window: { start: "2026-12-03", end: "2027-01-01" } });
-    expect(india.pace).toEqual({ soFarCents: 400, projectedCents: null, lastMonthCents: 400 });
   });
 
   it("leaves a deleted expense out of everything", async () => {
@@ -587,7 +594,7 @@ describe("GET /splits/insights: time zones and bad input", () => {
     expect(usd).toMatchObject({ totalCents: 0, count: 0, allCount: 0 });
   });
 
-  it("rejects a range, currency or time zone it cannot read", async () => {
+  it("rejects a range, currency, time zone or filter it cannot read", async () => {
     const { db } = d1();
     for (const [path, field] of [
       ["/insights?range=2Y&currency=INR&tz=0", "range"],
@@ -595,6 +602,9 @@ describe("GET /splits/insights: time zones and bad input", () => {
       ["/insights?range=1M&tz=0", "currency"],
       ["/insights?range=1M&currency=INR&tz=900", "tz"],
       ["/insights?range=1M&currency=INR&tz=abc", "tz"],
+      ["/insights?range=1M&currency=INR&tz=0&category=fun", "category"],
+      ["/insights?range=1M&currency=INR&tz=0&basis=paid", "basis"],
+      ["/insights?range=1M&currency=INR&tz=0&group=", "group"],
     ] as const) {
       const res = await get(db, path);
       expect(res.status).toBe(400);

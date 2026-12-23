@@ -400,9 +400,24 @@ export interface SplitExpenseFilters {
   mine?: boolean;
   /** `false` leaves out your Personal expenses. */
   personal?: boolean;
-  /** `share` puts your biggest share first (needs `mine`); the default is newest first. */
-  sort?: "date" | "share";
+  /**
+   * CH-7: one group, among the expenses these filters cover. Not `groupId`,
+   * which lists a group on its own and ignores every filter here. Your
+   * Personal group also takes in expenses in no group with nobody else on them.
+   */
+  group?: string;
+  /**
+   * `share` puts your biggest share first (needs `mine`), `amount` the biggest
+   * bill; the default is newest first.
+   */
+  sort?: "date" | "share" | "amount";
 }
+
+/**
+ * What Insights adds up (CH-7): `share` is what you owe of each expense,
+ * `total` the whole amount of every expense you can see, yours or not.
+ */
+export type SplitInsightsBasis = "share" | "total";
 
 export interface SplitInsightsQuery {
   range: SplitInsightsRange;
@@ -411,17 +426,23 @@ export interface SplitInsightsQuery {
   tz: number;
   /** `false` leaves out Personal. */
   personal: boolean;
+  /** CH-7: one group; left out for all of them. Your Personal group is allowed. */
+  groupId?: string;
+  /** CH-7: one category; left out for all of them. */
+  category?: SplitExpenseCategory;
+  /** CH-7: `share` when left out. */
+  basis?: SplitInsightsBasis;
 }
 
-/** A sum of your shares, in cents, and how many expenses made it. */
+/** A sum, in cents, of your shares or of whole bills (the `basis`), and how many expenses made it. */
 export interface SplitInsightsTotal {
   cents: number;
   count: number;
 }
 
 /**
- * Your share (never the bill's total) over every expense you can see, in one
- * currency. Each figure follows the rule of the same name in the web app's
+ * Your share, or with `basis: "total"` the whole bill, over every expense you
+ * can see, in one currency. Each figure follows the rule of the same name in the web app's
  * `lib/insights.ts`.
  */
 export interface SplitInsights {
@@ -429,35 +450,37 @@ export interface SplitInsights {
   currency: string;
   tz: number;
   personal: boolean;
+  /** The filters these figures were made with, so an answer that ignored them can be told apart. */
+  groupId: string | null;
+  category: SplitExpenseCategory | null;
+  basis: SplitInsightsBasis;
   /** The caller's today, `YYYY-MM-DD`. */
   today: string;
   /** The days the range covers, both included; null means no bound. */
   window: { start: string | null; end: string | null };
-  /** Every currency you have a share in, most used first. */
+  /** Every currency there is something to add up in, whatever the group and category; most used first. */
   currencies: string[];
   /** Whether you have any Personal expense, in any currency. */
   hasPersonal: boolean;
-  /** Your shares in this currency, whatever the range. */
+  /** Expenses that count in this currency, whatever the range, group and category. */
   allCount: number;
   /** The range's total and how many expenses are in it. */
   totalCents: number;
   count: number;
   /** The earliest expense day in the range; null when it is empty. */
   firstDay: string | null;
-  /** Biggest first. */
+  /** The range by category, biggest first. The one figure the category filter does not narrow: it is what you choose from. */
   categories: Array<SplitInsightsTotal & { category: SplitExpenseCategory }>;
   /** Oldest first; days with nothing are left out. */
   days: Array<SplitInsightsTotal & { day: string }>;
-  /** Weekday (Monday = 0) by hour, for expenses added on the day they happened. Empty cells are left out. */
-  hours: {
-    cells: Array<SplitInsightsTotal & { weekday: number; hour: number }>;
-    /** Expenses counted. */
-    used: number;
-  };
   /** The titles you spend most on, biggest first. `key` is what `title` filters the expense list by. */
   titles: Array<SplitInsightsTotal & { title: string; key: string; lastDay: string }>;
-  /** This calendar month: so far, where it ends at this rate (null early in the month), and last month. */
-  pace: { soFarCents: number; projectedCents: number | null; lastMonthCents: number };
+  /**
+   * The same stretch of days before the range (`previousWindow` in
+   * `lib/insights.ts`), under the same filters. Null for All, and when nothing
+   * was spent in it or earlier: there is nothing to compare with.
+   */
+  previous: { start: string; end: string; totalCents: number } | null;
 }
 
 export interface SplitInsightsResponse {

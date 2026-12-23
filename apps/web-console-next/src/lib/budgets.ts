@@ -1,5 +1,5 @@
 /**
- * The sums behind the Budgets section of Insights (epic budgets, BG-2). A
+ * The sums behind Account → Budgets (epic budgets, BG-2). A
  * budget is a monthly limit on your own share, for one category or for
  * everything, in one currency. The server stores the limit; everything else is
  * worked out here from the same share rows the Insights charts read, so a
