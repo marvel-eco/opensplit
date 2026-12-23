@@ -376,6 +376,89 @@ export interface ListSplitExpensesResponse {
   expenses: SplitExpense[];
 }
 
+/** The ranges the Insights page offers; the windows are `rangeWindow`'s in the web app's `lib/insights.ts`. */
+export type SplitInsightsRange = "1M" | "3M" | "6M" | "1Y" | "All";
+
+/**
+ * Filters for `GET /splits/expenses` across your own org and shared groups
+ * (CH-6). They are ignored when `groupId`, `friendId` or `eventId` is given.
+ */
+export interface SplitExpenseFilters {
+  /** First and last expense day, `YYYY-MM-DD`, both included. */
+  from?: string;
+  to?: string;
+  category?: SplitExpenseCategory;
+  currency?: string;
+  /** A title, matched ignoring case and spacing. An empty string means untitled. */
+  title?: string;
+  /** Only expenses you have a share in. */
+  mine?: boolean;
+  /** `false` leaves out your Personal expenses. */
+  personal?: boolean;
+  /** `share` puts your biggest share first (needs `mine`); the default is newest first. */
+  sort?: "date" | "share";
+}
+
+export interface SplitInsightsQuery {
+  range: SplitInsightsRange;
+  currency: string;
+  /** The caller's clock, in minutes ahead of UTC (India is 330, New York in winter is -300). */
+  tz: number;
+  /** `false` leaves out Personal. */
+  personal: boolean;
+}
+
+/** A sum of your shares, in cents, and how many expenses made it. */
+export interface SplitInsightsTotal {
+  cents: number;
+  count: number;
+}
+
+/**
+ * Your share (never the bill's total) over every expense you can see, in one
+ * currency. Each figure follows the rule of the same name in the web app's
+ * `lib/insights.ts`.
+ */
+export interface SplitInsights {
+  range: SplitInsightsRange;
+  currency: string;
+  tz: number;
+  personal: boolean;
+  /** The caller's today, `YYYY-MM-DD`. */
+  today: string;
+  /** The days the range covers, both included; null means no bound. */
+  window: { start: string | null; end: string | null };
+  /** Every currency you have a share in, most used first. */
+  currencies: string[];
+  /** Whether you have any Personal expense, in any currency. */
+  hasPersonal: boolean;
+  /** Your shares in this currency, whatever the range. */
+  allCount: number;
+  /** The range's total and how many expenses are in it. */
+  totalCents: number;
+  count: number;
+  /** The earliest expense day in the range; null when it is empty. */
+  firstDay: string | null;
+  /** Biggest first. */
+  categories: Array<SplitInsightsTotal & { category: SplitExpenseCategory }>;
+  /** Oldest first; days with nothing are left out. */
+  days: Array<SplitInsightsTotal & { day: string }>;
+  /** Weekday (Monday = 0) by hour, for expenses added on the day they happened. Empty cells are left out. */
+  hours: {
+    cells: Array<SplitInsightsTotal & { weekday: number; hour: number }>;
+    /** Expenses counted. */
+    used: number;
+  };
+  /** The titles you spend most on, biggest first. `key` is what `title` filters the expense list by. */
+  titles: Array<SplitInsightsTotal & { title: string; key: string; lastDay: string }>;
+  /** This calendar month: so far, where it ends at this rate (null early in the month), and last month. */
+  pace: { soFarCents: number; projectedCents: number | null; lastMonthCents: number };
+}
+
+export interface SplitInsightsResponse {
+  insights: SplitInsights;
+}
+
 export interface SplitSettlementResponse {
   settlement: SplitSettlement;
 }
