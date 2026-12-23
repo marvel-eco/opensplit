@@ -145,7 +145,7 @@ export function PeoplePicker({
               <button
                 type="button"
                 onClick={() => onDone(selected)}
-                className="h-11 rounded-full bg-[var(--sw-teal)] px-4 text-[15px] font-bold text-white active:opacity-80"
+                className="h-11 rounded-full bg-[var(--sw-main)] px-4 text-[15px] font-bold text-[var(--sw-on-main)] active:opacity-80"
               >
                 Done{selected.length ? ` · ${selected.length}` : ""}
               </button>
@@ -265,7 +265,7 @@ export function PeoplePicker({
                     type="button"
                     disabled={contacts.status === "loading"}
                     onClick={() => void loadContacts(true)}
-                    className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[15px] font-bold text-white disabled:opacity-60"
+                    className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[15px] font-bold text-[var(--sw-on-main)] disabled:opacity-60"
                   >
                     {contacts.status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {contacts.status === "loading" ? "Checking contacts…" : contacts.status === "idle" ? "Allow contacts" : "Try again"}
@@ -386,7 +386,7 @@ function Tick({ on }: { on: boolean }) {
       aria-hidden
       className={cn(
         "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-        on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)]",
+        on ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "border-[var(--sw-line-strong)]",
       )}
     >
       {on && <Check className="h-4 w-4" strokeWidth={3} />}

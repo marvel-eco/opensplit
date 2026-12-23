@@ -70,7 +70,7 @@ export function AreaChart({
   onSelect,
   format,
   height = 110,
-  color = "var(--sw-teal)",
+  color = "var(--sw-mark)",
   showLabels = true,
   animate: animateIn = true,
 }: {

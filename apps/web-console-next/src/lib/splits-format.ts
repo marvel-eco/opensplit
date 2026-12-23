@@ -67,7 +67,7 @@ export const GROUP_TYPE_META: Record<
   SplitGroupType,
   { label: string; emoji: string; gradient: string }
 > = {
-  trip: { label: "Trip", emoji: "✈️", gradient: "from-[#1CC29F] to-teal-600" },
+  trip: { label: "Trip", emoji: "✈️", gradient: "from-sky-500 to-blue-700" },
   home: { label: "Home", emoji: "🏠", gradient: "from-emerald-500 to-cyan-600" },
   couple: { label: "Couple", emoji: "💛", gradient: "from-rose-500 to-orange-500" },
   other: { label: "Other", emoji: "✨", gradient: "from-slate-700 to-slate-900" },

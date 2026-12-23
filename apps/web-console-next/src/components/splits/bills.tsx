@@ -101,7 +101,7 @@ export function StorageUsage({ usage }: { usage: SplitBillUsageResponse }) {
       >
         <div
           className="h-full rounded-full"
-          style={{ width: `${Math.max(share * 100, usage.usedBytes > 0 ? 1 : 0)}%`, background: full || near ? "var(--sw-neg)" : "var(--sw-teal)" }}
+          style={{ width: `${Math.max(share * 100, usage.usedBytes > 0 ? 1 : 0)}%`, background: full || near ? "var(--sw-neg)" : "var(--sw-mark)" }}
         />
       </div>
       {(near || full) && (

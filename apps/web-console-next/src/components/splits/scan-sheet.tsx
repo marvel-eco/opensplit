@@ -109,10 +109,10 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(o.id)}
             aria-pressed={on}
-            className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold", on ? "text-white" : "text-[var(--sw-muted)]")}
+            className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold", on ? "text-[var(--sw-on-main)]" : "text-[var(--sw-muted)]")}
           >
             {on && (
-              <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-full bg-[var(--sw-teal)]" />
+              <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-full bg-[var(--sw-main)]" />
             )}
             {o.Icon && <o.Icon className="relative h-4 w-4" />}
             <span className="relative">{o.label}</span>
@@ -429,7 +429,7 @@ export function ScanSheet({
                     <button
                       type="button"
                       onClick={() => camRef.current?.click()}
-                      className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                      className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
                     >
                       <Camera className="h-5 w-5" /> Take photo
                     </button>
@@ -480,7 +480,7 @@ export function ScanSheet({
                       type="button"
                       onClick={() => void analyse()}
                       disabled={saving || developing}
-                      className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
+                      className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
                     >
                       <Sparkles className="h-5 w-5" /> Read with AI
                     </button>
@@ -608,7 +608,7 @@ export function ScanSheet({
                   <button
                     type="button"
                     onClick={() => onReceipt({ itemized: mode === "items", include, receipt: rc, imageDataUrl: image ?? "" })}
-                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
                   >
                     Continue to split
                   </button>
@@ -648,7 +648,7 @@ export function ScanSheet({
                   <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
                     {stage === "error" ? error : result?.summary || "Try a sharper photo of a receipt or an odometer, in good light."}
                   </p>
-                  <button type="button" onClick={retake} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-[var(--sw-teal)] px-6 text-[17px] font-bold text-white">
+                  <button type="button" onClick={retake} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-[var(--sw-main)] px-6 text-[17px] font-bold text-[var(--sw-on-main)]">
                     <RotateCcw className="h-5 w-5" /> Try again
                   </button>
                   {image && (onAttach || true) && (

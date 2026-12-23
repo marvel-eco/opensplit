@@ -337,7 +337,7 @@ export function InsightsPage({
               onClick={() => setWithPersonal(!withPersonal)}
               className="mx-5 mt-2 flex min-h-6 items-center gap-1.5 py-1 text-[13px] text-[var(--sw-muted)]"
             >
-              <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-teal)] bg-[var(--sw-teal)]" : "border-[var(--sw-line-strong)]")} />
+              <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-mark)] bg-[var(--sw-mark)]" : "border-[var(--sw-line-strong)]")} />
               Include Personal
             </button>
           )}
@@ -457,7 +457,7 @@ export function InsightsPage({
                             </span>
                             <span className="mt-1.5 flex items-center gap-3">
                               <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
-                                <span className="block h-full rounded-full bg-[var(--sw-teal)]" style={{ width: `${Math.max(2, (t.cents / topMax) * 100)}%` }} />
+                                <span className="block h-full rounded-full bg-[var(--sw-mark)]" style={{ width: `${Math.max(2, (t.cents / topMax) * 100)}%` }} />
                               </span>
                               <span className="w-16 shrink-0 text-right text-[13px] text-[var(--sw-muted)]">{t.count === 1 ? dayShort(t.lastDay) : `${t.count} times`}</span>
                             </span>
@@ -512,9 +512,9 @@ function FilterChip({
   return (
     <span
       className={cn(
-        "relative flex h-9 items-center gap-0.5 rounded-full border pl-2.5 pr-1.5 text-[13px] font-bold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--sw-teal)]",
+        "relative flex h-9 items-center gap-0.5 rounded-full border pl-2.5 pr-1.5 text-[13px] font-bold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--sw-accent)]",
         shrinks ? "min-w-0" : "shrink-0",
-        on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)]" : "border-[var(--sw-line-strong)]",
+        on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)]" : "border-[var(--sw-line-strong)]",
       )}
     >
       <span className="min-w-0 truncate" aria-hidden>

@@ -103,7 +103,7 @@ export async function listUnjoinedPeople(db: D1Database, orgUuid: string, groupI
       return {
         userId: m.user_id,
         displayName: m.display_name,
-        avatarColor: m.avatar_color ?? "#1CC29F",
+        avatarColor: m.avatar_color ?? "#8A5A00",
         phone: e164 ? maskPhone(e164) : null,
       };
     });

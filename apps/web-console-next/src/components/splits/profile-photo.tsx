@@ -61,7 +61,7 @@ export function ProfilePhotoPicker({
         disabled={busy}
       >
         <MyAvatar url={url} seed={seed} size={96} />
-        <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--sw-bg)] bg-[var(--sw-teal)] text-white">
+        <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--sw-bg)] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
           {busy ? (
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           ) : (

@@ -66,7 +66,7 @@ function DailyBars({ title, days, values }: { title: string; days: string[]; val
               {h > 0 && (
                 <path
                   d={`M${i * step + 1},${H} v${-(h - 2)} q0,-2 2,-2 h${bw - 4} q2,0 2,2 v${h - 2} z`}
-                  fill="var(--sw-teal)"
+                  fill="var(--sw-mark)"
                   opacity={hover === null || hover === i ? 1 : 0.45}
                 />
               )}
@@ -89,7 +89,7 @@ function BarList({ rows }: { rows: Array<{ label: string; n: number }> }) {
         <li key={r.label} className="grid grid-cols-[88px_1fr_44px] items-center gap-3 text-[14px]">
           <span className="truncate capitalize">{r.label}</span>
           <span className="h-2 rounded-full bg-[var(--sw-line)]">
-            <span className="block h-2 rounded-full bg-[var(--sw-teal)]" style={{ width: `${(r.n / max) * 100}%` }} />
+            <span className="block h-2 rounded-full bg-[var(--sw-mark)]" style={{ width: `${(r.n / max) * 100}%` }} />
           </span>
           <span className="text-right tabular-nums text-[var(--sw-muted)]">{r.n}</span>
         </li>
@@ -162,7 +162,7 @@ export function AdminAnalyticsSheet({
                   onClick={() => setDays(r)}
                   className={cn(
                     "h-9 rounded-full px-4 text-[14px] font-bold",
-                    days === r ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg-2)]",
+                    days === r ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg-2)]",
                   )}
                 >
                   {r} days

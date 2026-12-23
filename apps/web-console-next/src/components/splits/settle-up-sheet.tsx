@@ -48,7 +48,7 @@ function FlowLine() {
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
-          className="absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-[var(--sw-teal)]"
+          className="absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-[var(--sw-mark)]"
           initial={{ left: "-8%", opacity: 0 }}
           animate={{ left: ["-8%", "104%"], opacity: [0, 1, 1, 0] }}
           transition={{ duration: 1.6, repeat: Infinity, delay: i * 0.53, ease: "easeInOut" }}
@@ -234,7 +234,7 @@ export function SettleUpSheet({
                         <motion.span
                           key={i}
                           className="absolute left-1/2 top-1/2 h-2 w-2 rounded-full"
-                          style={{ background: ["#1f8a6d", "#ff7a45", "#6d5bd0", "#f5b400"][i % 4] }}
+                          style={{ background: ["#8a5a00", "#c0506e", "#6d5bd0", "#3b6fb6"][i % 4] }}
                           initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
                           animate={{ x: Math.cos(a) * 90, y: Math.sin(a) * 90, opacity: 0, scale: 0.4 }}
                           transition={{ duration: 0.9, delay: 0.25, ease: "easeOut" }}
@@ -245,13 +245,13 @@ export function SettleUpSheet({
                     initial={{ scale: 0.4 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 300, damping: 14 }}
-                    className="flex h-24 w-24 items-center justify-center rounded-full bg-[var(--sw-teal)]"
+                    className="flex h-24 w-24 items-center justify-center rounded-full bg-[var(--sw-main)]"
                   >
                     <svg viewBox="0 0 48 48" className="h-12 w-12" aria-hidden>
                       <motion.path
                         d="M12 25 l8 8 l16 -18"
                         fill="none"
-                        stroke="#fff"
+                        stroke="var(--sw-on-main)"
                         strokeWidth="5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -294,12 +294,12 @@ export function SettleUpSheet({
                 {/* Who pays whom */}
                 <div className="flex items-center px-2">
                   <div className="flex w-20 flex-col items-center gap-1.5">
-                    <SwAvatar name={prefill.fromName} color={fromYou ? "#1f8a6d" : "#ff7a45"} size={56} />
+                    <SwAvatar name={prefill.fromName} color={fromYou ? "#8a5a00" : "#c0506e"} size={56} />
                     <span className="max-w-full truncate text-[15px] font-bold">{prefill.fromName}</span>
                   </div>
                   <FlowLine />
                   <div className="flex w-20 flex-col items-center gap-1.5">
-                    <SwAvatar name={prefill.toName} color={toYou ? "#1f8a6d" : "#6d5bd0"} size={56} />
+                    <SwAvatar name={prefill.toName} color={toYou ? "#8a5a00" : "#6d5bd0"} size={56} />
                     <span className="max-w-full truncate text-[15px] font-bold">{prefill.toName}</span>
                   </div>
                 </div>
@@ -337,7 +337,7 @@ export function SettleUpSheet({
                   {/* How much of the debt this covers */}
                   <div className="mx-auto mt-3 h-1.5 max-w-[240px] overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
                     <motion.div
-                      className="h-full rounded-full bg-[var(--sw-teal)]"
+                      className="h-full rounded-full bg-[var(--sw-mark)]"
                       animate={{ width: `${owed > 0 ? Math.min(100, Math.max(0, (cents / owed) * 100)) : 0}%` }}
                       transition={{ duration: 0.4, ease: EASE }}
                     />
@@ -354,13 +354,13 @@ export function SettleUpSheet({
                         type="button"
                         onClick={() => setMethod(m.id)}
                         aria-pressed={on}
-                        className={cn("relative flex h-10 items-center justify-center gap-2 rounded-full text-[15px] font-bold", on ? "text-white" : "text-[var(--sw-muted)]")}
+                        className={cn("relative flex h-10 items-center justify-center gap-2 rounded-full text-[15px] font-bold", on ? "text-[var(--sw-on-main)]" : "text-[var(--sw-muted)]")}
                       >
                         {on && (
                           <motion.span
                             layoutId="settleMethod"
                             transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                            className="absolute inset-0 rounded-full bg-[var(--sw-teal)]"
+                            className="absolute inset-0 rounded-full bg-[var(--sw-main)]"
                           />
                         )}
                         <m.Icon className="relative h-4 w-4" />
@@ -403,7 +403,7 @@ export function SettleUpSheet({
                             placeholder={`${prefill.toName.toLowerCase().split(" ")[0]}@okhdfcbank`}
                             aria-label={`${prefill.toName}'s UPI ID`}
                             autoCapitalize="none"
-                            className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-3 outline-none focus:border-[var(--sw-teal)]"
+                            className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-3 outline-none focus:border-[var(--sw-accent)]"
                           />
                           <button
                             type="button"
@@ -418,7 +418,7 @@ export function SettleUpSheet({
                                 setUpiErr(err instanceof Error ? err.message : "Could not save");
                               }
                             }}
-                            className="h-11 rounded-full bg-[var(--sw-teal)] px-4 font-bold text-white"
+                            className="h-11 rounded-full bg-[var(--sw-main)] px-4 font-bold text-[var(--sw-on-main)]"
                           >
                             Save
                           </button>
@@ -501,7 +501,7 @@ export function SettleUpSheet({
                     <a
                       href={upiLink(upi)}
                       onClick={() => setOpenedUpi(true)}
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
                     >
                       Pay {formatCents(cents, prefill.currency)} with UPI <ExternalLink className="h-4 w-4" />
                     </a>
@@ -509,7 +509,7 @@ export function SettleUpSheet({
                     <button
                       type="button"
                       onClick={() => setChooseApp((v) => !v)}
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
                     >
                       Pay {formatCents(cents, prefill.currency)} with UPI <ExternalLink className="h-4 w-4" />
                     </button>
@@ -519,7 +519,7 @@ export function SettleUpSheet({
                     type="button"
                     disabled={!ready}
                     onClick={() => void submit()}
-                    className="flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+                    className="flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
                   >
                     {saving ? "Recording…" : `Record ${cents > 0 ? formatCents(cents, prefill.currency) : "payment"}`}
                   </button>

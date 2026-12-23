@@ -55,7 +55,7 @@ export function SwipeRow({
         <motion.div
           aria-hidden
           style={{ opacity: repeatOpacity }}
-          className="absolute inset-y-0 left-0 flex w-1/2 items-center gap-2 bg-[var(--sw-teal)] pl-5 text-[15px] font-bold text-white"
+          className="absolute inset-y-0 left-0 flex w-1/2 items-center gap-2 bg-[var(--sw-main)] pl-5 text-[15px] font-bold text-[var(--sw-on-main)]"
         >
           <Repeat className="h-5 w-5" /> Add again
         </motion.div>

@@ -30,7 +30,7 @@ import { SwitchKnob } from "@/components/splits/kit";
  */
 
 const PRIMARY =
-  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white transition-opacity disabled:opacity-40";
+  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] transition-opacity disabled:opacity-40";
 const SECONDARY =
   "flex h-12 w-full items-center justify-center rounded-full border border-[var(--sw-line-strong)] text-[17px] font-bold disabled:opacity-40";
 
@@ -122,7 +122,7 @@ export default function ConnectPage() {
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
         {view.kind === "loading" && (
           <div className="flex flex-1 items-center justify-center">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--sw-teal)] border-t-transparent" />
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--sw-accent)] border-t-transparent" />
           </div>
         )}
 
@@ -146,7 +146,7 @@ export default function ConnectPage() {
         {view.kind === "ready" && (
           <div className="flex flex-1 flex-col">
             <div className="flex flex-col items-center pt-8 text-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--sw-teal)] text-white">
+              <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
                 <Sparkles className="h-8 w-8" />
               </span>
               <h1 className="mt-5 text-[28px] font-bold leading-tight">Connect {clientNameOf(view.info)} to SplitEco?</h1>
@@ -166,7 +166,7 @@ export default function ConnectPage() {
             </div>
             {view.info.redirectIsLoopback && (
               <p className="mt-3 flex gap-2 rounded-xl bg-[var(--sw-bg-2)] px-4 py-3 text-[15px]">
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sw-orange)]" />
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sw-accent)]" />
                 <span>This sends access to an app running on this computer. Only allow it if you just started the connection yourself.</span>
               </p>
             )}

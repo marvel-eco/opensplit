@@ -95,7 +95,7 @@ export function Columns({
                   initial={reduce ? false : { scaleY: 0 }}
                   animate={{ scaleY: 1 }}
                   transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-                  className={cn("block w-full max-w-6 origin-bottom rounded-t-[4px] bg-[var(--sw-teal)]", active >= 0 && active !== i && "opacity-50")}
+                  className={cn("block w-full max-w-6 origin-bottom rounded-t-[4px] bg-[var(--sw-mark)]", active >= 0 && active !== i && "opacity-50")}
                   style={{ height: Math.max(2, (d.value / max) * height) }}
                 />
               )}

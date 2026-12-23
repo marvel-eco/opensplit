@@ -209,7 +209,7 @@ export function SwitchKnob({ on, disabled }: { on: boolean; disabled?: boolean }
   return (
     <span
       aria-hidden
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-line-strong)]"} ${disabled ? "opacity-60" : ""}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-[var(--sw-mark)]" : "bg-[var(--sw-line-strong)]"} ${disabled ? "opacity-60" : ""}`}
     >
       <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
     </span>

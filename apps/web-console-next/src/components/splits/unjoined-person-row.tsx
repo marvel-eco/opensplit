@@ -99,7 +99,7 @@ export function UnjoinedPersonRow({
               type="button"
               disabled={busy}
               onClick={() => setMode(mode === "friend" ? "none" : "friend")}
-              className={cn(CHIP, mode === "friend" ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
+              className={cn(CHIP, mode === "friend" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
             >
               <UserCheck className="h-4 w-4" /> Friend
             </button>
@@ -108,7 +108,7 @@ export function UnjoinedPersonRow({
             type="button"
             disabled={busy}
             onClick={() => (canPickContact() ? void fromContacts() : setMode(mode === "phone" ? "none" : "phone"))}
-            className={cn(CHIP, mode === "phone" ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
+            className={cn(CHIP, mode === "phone" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
           >
             <Contact className="h-4 w-4" /> Contact
           </button>
@@ -176,7 +176,7 @@ export function UnjoinedPersonRow({
             placeholder="Their mobile number"
             className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-3 text-[16px]"
           />
-          <button type="submit" disabled={busy || !phone.trim()} className={cn(CHIP, "h-11 bg-[var(--sw-teal)] text-white")}>
+          <button type="submit" disabled={busy || !phone.trim()} className={cn(CHIP, "h-11 bg-[var(--sw-main)] text-[var(--sw-on-main)]")}>
             Save
           </button>
         </form>

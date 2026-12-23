@@ -47,12 +47,12 @@ export type NotificationPrefs = Record<NotificationType, boolean>;
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 const META: Record<NotificationType, { Icon: typeof Bell; color: string; label: string; hint: string }> = {
-  expense_added: { Icon: ReceiptText, color: "#1f8a6d", label: "New expenses", hint: "Someone adds an expense you're part of" },
+  expense_added: { Icon: ReceiptText, color: "#3b6fb6", label: "New expenses", hint: "Someone adds an expense you're part of" },
   expense_updated: { Icon: Pencil, color: "#0a6fa3", label: "Edited expenses", hint: "An expense you're in is changed" },
   expense_deleted: { Icon: Trash2, color: "#767676", label: "Deleted expenses", hint: "An expense you're in is removed" },
   comment_added: { Icon: MessageCircle, color: "#6d5bd0", label: "Comments", hint: "New comments on expenses and payments" },
   payment_recorded: { Icon: HandCoins, color: "#f59e0b", label: "Payments", hint: "Someone records a payment with you" },
-  reminder: { Icon: BellRing, color: "#c4441a", label: "Reminders", hint: "A friend reminds you to settle up" },
+  reminder: { Icon: BellRing, color: "#b3261e", label: "Reminders", hint: "A friend reminds you to settle up" },
   member_added: { Icon: UserPlus, color: "#ec4899", label: "Added to a group", hint: "You're added to a new group" },
   bill_expiring: { Icon: Hourglass, color: "#b7791f", label: "Expiring bills", hint: "An unsplit bill is a week from being deleted" },
   monthly_summary: { Icon: ChartPie, color: "#0f766e", label: "Monthly summary", hint: "What you spent last month, on the 1st" },
@@ -138,7 +138,7 @@ export function NotificationsPage({
         className="relative overflow-hidden"
       >
         {/* Behind the row: what a swipe does. */}
-        <span className="absolute inset-0 flex items-center justify-between bg-[var(--sw-neg)] px-5 text-[14px] font-bold text-white" aria-hidden>
+        <span className="absolute inset-0 flex items-center justify-between bg-[var(--sw-neg)] px-5 text-[14px] font-bold text-[var(--sw-bg)]" aria-hidden>
           <span className="flex items-center gap-1.5"><Trash2 className="h-4 w-4" /> Clear</span>
           <span className="flex items-center gap-1.5">Clear <Trash2 className="h-4 w-4" /></span>
         </span>
@@ -157,7 +157,7 @@ export function NotificationsPage({
             onClick={() => onOpen(n)}
             className={cn(
               "flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[var(--sw-bg-2)]",
-              !n.readAt && "bg-[color-mix(in_srgb,var(--sw-teal)_7%,var(--sw-bg))]",
+              !n.readAt && "bg-[color-mix(in_srgb,var(--sw-mark)_7%,var(--sw-bg))]",
             )}
           >
             <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: m.color }}>
@@ -169,7 +169,7 @@ export function NotificationsPage({
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
               <span className="text-[12px] text-[var(--sw-muted)]">{when(n.createdAt)}</span>
-              {!n.readAt && <span className="h-2.5 w-2.5 rounded-full bg-[var(--sw-teal)]" aria-label="Unread" />}
+              {!n.readAt && <span className="h-2.5 w-2.5 rounded-full bg-[var(--sw-mark)]" aria-label="Unread" />}
             </span>
           </button>
         </motion.div>
