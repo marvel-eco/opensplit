@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-9
+  title: "Matte grey, and gold on the main buttons only"
+spec:
+  goal: "Dark mode sits on matte grey, filled main buttons are gold with a sheen, and everything else (small buttons, marks, tints, icon tiles) is plain."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/app/layout.tsx
+    - apps/mobile/android/app/src/main/res/**
+    - apps/mobile/ios/App/App/Assets.xcassets/**
+    - apps/mobile/assets/**
+    - apps/mobile/plugins/native-device/android/**
+    - apps/projects-worker/src/splits/fcm.ts
+    - android/twa-manifest.json
+    - tasks/OL-9.TaskContract.yaml
+  doneWhen:
+    - "the dark page colour is matte grey, and the dark splash and browser theme colour match it"
+    - "filled main buttons are gold with a light-to-dark sheen and dark text, in light and dark"
+    - "progress bars, switches, chart lines, tints and icon tiles carry no gold"
+    - "every text pair in the tokens is at least 4.5:1, shown with numbers"
+    - "the Android app builds with the new bar, button and widget colours"
+  gates: []

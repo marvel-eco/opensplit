@@ -167,7 +167,7 @@ export function JoinGroupSheet({
                   <p className="mt-6 rounded-2xl bg-[var(--sw-tint)] px-4 py-3 text-center text-[15px]">You&rsquo;re already in this group.</p>
                 ) : preview.data.person ? (
                   <div className="mt-6 flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#a855f7] text-white">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]">
                       <UserCheck className="h-[18px] w-[18px]" />
                     </span>
                     <span className="flex-1 text-[15px]">

@@ -25,9 +25,9 @@ import java.util.List;
  * navigation bar, the counterpart of the iPhone's system tab bar (MB-10). The
  * page sends the tabs and the selected one, hides it while a sheet covers the
  * bottom edge, and hears each tap. Add is never a selected tab: it is an
- * extended floating action button above the bar's end, in the tonal style of
- * Google's own apps (icon and label, 16dp corners), that shrinks to its icon
- * while the page scrolls down and opens again on the way back up.
+ * extended floating action button above the bar's end (icon and label, 16dp
+ * corners) in the app's gold, that shrinks to its icon while the page scrolls
+ * down and opens again on the way back up.
  */
 final class NativeTabBar {
     interface Listener {
@@ -46,7 +46,7 @@ final class NativeTabBar {
         }
     }
 
-    private static final int AMBER = Color.parseColor("#F5A524");
+    private static final int GOLD = Color.parseColor("#D9B04A");
 
     private final Activity activity;
     private final Listener listener;
@@ -105,8 +105,8 @@ final class NativeTabBar {
         );
         bar.setItemIconTintList(tint);
         bar.setItemTextColor(tint);
-        bar.setItemActiveIndicatorColor(ColorStateList.valueOf(dark() ? Color.parseColor("#4A3606") : Color.parseColor("#FFE2A8")));
-        bar.setBackgroundColor(dark() ? Color.parseColor("#17191E") : Color.parseColor("#F4F5F7"));
+        bar.setItemActiveIndicatorColor(ColorStateList.valueOf(dark() ? Color.parseColor("#34353A") : Color.parseColor("#E9EBEF")));
+        bar.setBackgroundColor(dark() ? Color.parseColor("#2B2C30") : Color.parseColor("#F4F5F7"));
         bar.setElevation(dp(8));
 
         Menu menu = bar.getMenu();
@@ -139,12 +139,12 @@ final class NativeTabBar {
             fab = new ExtendedFloatingActionButton(ctx);
             fab.setText(label);
             fab.setIconResource(iconFor(action.id));
-            // Tonal, as Material 3 asks of a main action: a tinted container with dark content on it.
-            ColorStateList content = ColorStateList.valueOf(dark() ? Color.parseColor("#FFDFA0") : Color.parseColor("#3D2A00"));
+            // Gold, the app's colour for a main action, with dark content on it.
+            ColorStateList content = ColorStateList.valueOf(Color.parseColor("#14161A"));
             fab.setIconTint(content);
             fab.setTextColor(content);
-            fab.setBackgroundTintList(ColorStateList.valueOf(dark() ? Color.parseColor("#4A3606") : Color.parseColor("#FFE2A8")));
-            fab.setRippleColor(ColorStateList.valueOf((AMBER & 0x00FFFFFF) | 0x33000000));
+            fab.setBackgroundTintList(ColorStateList.valueOf(GOLD));
+            fab.setRippleColor(ColorStateList.valueOf(0x33000000));
             fab.setAllCaps(false);
             fab.setContentDescription(label);
             fab.setOnClickListener(v -> {

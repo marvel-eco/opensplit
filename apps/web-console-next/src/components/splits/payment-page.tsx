@@ -127,25 +127,25 @@ export function PaymentPage({
                   {/* Details */}
                   <div className="mt-8 overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
                     <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#6d5bd0] text-white"><MethodIcon className="h-4 w-4" /></span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]"><MethodIcon className="h-4 w-4" /></span>
                       <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Paid with</span>
                       <span className="text-[17px]">{method}</span>
                     </div>
                     <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#0a6fa3] text-white"><Calendar className="h-4 w-4" /></span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]"><Calendar className="h-4 w-4" /></span>
                       <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Date</span>
                       <span className="text-[17px]">{when.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                     </div>
                     {groupName && (
                       <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3b6fb6] text-white"><Users className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]"><Users className="h-4 w-4" /></span>
                         <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Group</span>
                         <span className="max-w-[55%] truncate text-[17px]">{groupName}</span>
                       </div>
                     )}
                     {pay.note && (
                       <div className="flex items-start gap-3 px-4 py-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#f59e0b] text-white"><MessageSquareText className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]"><MessageSquareText className="h-4 w-4" /></span>
                         <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Note</span>
                         <span className="max-w-[60%] text-right text-[17px]">{pay.note}</span>
                       </div>

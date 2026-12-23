@@ -14,7 +14,7 @@ const ROW = "flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-
 
 function Tile({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: color }}>
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]" data-tint={color}>
       {children}
     </span>
   );

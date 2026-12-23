@@ -217,7 +217,7 @@ export function GroupSettingsSheet({
                 {onSettleBy && (
                   <div className={cn(CARD, "mt-2")}>
                     <label className="flex items-center gap-3 py-3 pl-3 pr-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#64748b] text-white">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]">
                         <CalendarClock className="h-5 w-5" />
                       </span>
                       <span className="flex-1 text-[17px]">Settle up by</span>

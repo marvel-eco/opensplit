@@ -3,7 +3,7 @@
     <color name="widget_bg">#1C1C1E</color>
     <color name="widget_fg">#F2F2F7</color>
     <color name="widget_muted">#9CA3AF</color>
-    <color name="widget_owed">#81C995</color>
-    <color name="widget_owe">#F28B82</color>
-    <color name="widget_brand">#FFC857</color>
+    <color name="widget_owed">#86C49A</color>
+    <color name="widget_owe">#E8908A</color>
+    <color name="widget_brand">#E3C25E</color>
 </resources>

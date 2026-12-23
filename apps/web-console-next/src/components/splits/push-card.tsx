@@ -76,7 +76,7 @@ export function PushCard({
         onClick={() => void toggle()}
         className="flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#ef4444] text-white">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]">
           <BellRing className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">

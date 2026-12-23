@@ -109,10 +109,10 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(o.id)}
             aria-pressed={on}
-            className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold", on ? "text-[var(--sw-on-main)]" : "text-[var(--sw-muted)]")}
+            className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-full text-[15px] font-bold", on ? "text-[var(--sw-bg)]" : "text-[var(--sw-muted)]")}
           >
             {on && (
-              <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-full bg-[var(--sw-main)]" />
+              <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="absolute inset-0 rounded-full bg-[var(--sw-fg)]" />
             )}
             {o.Icon && <o.Icon className="relative h-4 w-4" />}
             <span className="relative">{o.label}</span>
