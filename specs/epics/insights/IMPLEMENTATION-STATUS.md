@@ -9,7 +9,7 @@
 | CH-4 | People | Not started | |
 | CH-5 | Insight lines | Not started | |
 | CH-6 | Server totals | Done | #134 |
-| CH-7 | Filters and clearer charts | In review | |
+| CH-7 | Filters and clearer charts | In review | #142 |
 
 ## CH-1 as built
 - Home's curve is your share over 1M, 3M, 6M, 1Y or All. Drag across it to

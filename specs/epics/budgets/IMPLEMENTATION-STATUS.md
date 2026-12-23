@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | BG0 | Spec | BG-1 | Done | #129 |
 | BG1 | Budgets on Insights | BG-2 | In review | #132 |
-| BG1 | Budgets move to Account | CH-7 | In review | |
+| BG1 | Budgets move to Account | CH-7 | In review | #142 |
 | BG2 | Budget alerts | | Not planned yet | |
 
 ## BG1 as built
