@@ -2,10 +2,10 @@
 
 | # | Milestone | Task | State | PR |
 |---|---|---|---|---|
-| OL0 | Tidy-ups | OL-1 | In review | |
-| OL1 | Icon and colours | OL-2, OL-3 | Waiting for the owner's OK on the demo | |
+| OL0 | Tidy-ups | OL-1 | Done | #138 |
+| OL1 | Icon and colours | OL-2, OL-3 | OL-2: In review; OL-3: Next. The owner approved the demo on 23 Dec 2026 | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | Not started | |
-| OL3 | Words | OL-6, OL-8 | OL-6: In review; OL-8: Not started | |
+| OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
 
 ## OL0 as built
 - **Add expense** (`components/splits/add-expense-sheet.tsx`): the "Notes &
@@ -52,3 +52,28 @@
   Splitwise export", "Rename one in Splitwise and export again", "Attach the
   CSV file exported from Splitwise") tell a person which file to use, and one
   API error names the `splitwise` export format.
+
+## OL-2 as built
+- **The mark changed after a look at the stores.** The owner picked the split
+  coin on black. A check of bill-splitting icons on Play and the App Store
+  found about a dozen circles cut in two, so the coin gained a milled edge
+  (14 notches) and the halves slide further along the cut. design.md section
+  1 describes the first drawing; this is the one that shipped: radius 128 on a
+  512 grid, cut 14 degrees off vertical, halves 32 apart and slid 60.
+- **Master and renders.** `apps/mobile/assets/mark.svg` is the vector master.
+  The five PNGs beside it were rendered from it, and `pnpm assets` produced
+  the Android mipmaps and splash screens, the iOS icon and launch images, and
+  `apps/mobile/icons/*.webp`.
+- **Themed icon.** `ic_launcher.xml` and `ic_launcher_round.xml` carry a
+  `<monochrome>` layer (`mipmap-*/ic_launcher_monochrome.png`). The generator
+  drops that line; `apps/mobile/README.md` says to put it back.
+- **Splash.** White in light mode and `#0E0F12` in dark, with the mark as a
+  rounded tile in the middle: the same picture as the app's own launch screen,
+  so there is no change of colour between the two. (Dark matches the palette
+  OL-3 brings; until then the app's dark background is a shade lighter.)
+- **Site.** `public/icons/*` are the new mark, full bleed. The service
+  worker's cache name moved to `spliteco-v6` so installed copies fetch them.
+- **In the app.** `brand-mark.tsx` draws the same coin; on launch the coin
+  arrives whole and the halves part.
+- **Not seen on a phone.** The Android app builds with the new resources. The
+  launcher, themed icon and splash need a look on a device.

@@ -10,6 +10,10 @@ spec:
     - apps/web-console-next/src/components/splits/brand-mark.tsx
     - apps/mobile/android/app/src/main/res/**
     - apps/mobile/ios/App/App/Assets.xcassets/**
+    - apps/mobile/assets/**
+    - apps/mobile/icons/**
+    - apps/mobile/README.md
+    - apps/web-console-next/public/sw.js
     - specs/epics/own-look/**
   doneWhen:
     - "the owner has approved the icon demo"
