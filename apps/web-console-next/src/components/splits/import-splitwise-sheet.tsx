@@ -118,7 +118,7 @@ export function ImportSplitwiseSheet({
       setCsv(text);
       setFileName(file.name);
       setPreview(p);
-      setGroupName(file.name.replace(/\.csv$/i, "").replace(/[_-]+/g, " ").replace(/\s*\d{4}\s+\d{2}\s+\d{2}.*$/, "").trim() || "Imported from Splitwise");
+      setGroupName(file.name.replace(/\.csv$/i, "").replace(/[_-]+/g, " ").replace(/\s*\d{4}\s+\d{2}\s+\d{2}.*$/, "").trim() || "Imported group");
       // Suggest: a column named like you → me; a known name → that person; else new.
       const norm = (s: string) => s.trim().toLowerCase();
       const guesses: Record<string, string> = {};
@@ -162,7 +162,7 @@ export function ImportSplitwiseSheet({
         mapping[name] =
           c === "me" ? { kind: "me" } : c === "new" ? { kind: "new", email: emails[name]?.trim() || null } : { kind: "user", userId: c };
       }
-      const result = await onImport({ csv, groupName: groupName.trim() || "Imported from Splitwise", groupType, mapping });
+      const result = await onImport({ csv, groupName: groupName.trim() || "Imported group", groupType, mapping });
       onDone(result);
       // Everyone brought in by name gets their own invite link next.
       if (result.group.members.some((m) => m.userId.startsWith("frn_"))) setDone(result);
@@ -188,7 +188,7 @@ export function ImportSplitwiseSheet({
           transition={{ duration: 0.28, ease: EASE }}
           className="fixed inset-0 z-[70] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
           role="dialog"
-          aria-label="Import from Splitwise"
+          aria-label="Import a group (CSV)"
         >
           <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
             <button
@@ -199,7 +199,7 @@ export function ImportSplitwiseSheet({
             >
               <ChevronLeft className="h-6 w-6" />
             </button>
-            <h2 className="flex-1 text-[20px] font-bold">Import from Splitwise</h2>
+            <h2 className="flex-1 text-[20px] font-bold">Import a group (CSV)</h2>
             <span className="text-[13px] font-bold text-[var(--sw-muted)]">{done ? "Invite" : preview ? "2 of 2" : "1 of 2"}</span>
           </header>
 
@@ -263,6 +263,9 @@ export function ImportSplitwiseSheet({
                     </div>
                   ))}
                 </div>
+                <p className="px-1 pt-2 text-[13px] text-[var(--sw-muted)]">
+                  SplitEco is not affiliated with or endorsed by Splitwise.
+                </p>
 
                 <label
                   className={cn(
@@ -343,12 +346,12 @@ export function ImportSplitwiseSheet({
                   </div>
                   {preview.totalsMatch === true && (
                     <p className="mt-3 flex items-center gap-1.5 text-[13px] font-bold text-[var(--sw-pos)]">
-                      <Check className="h-4 w-4" /> Rows add up to Splitwise&rsquo;s totals
+                      <Check className="h-4 w-4" /> Rows add up to the file&rsquo;s totals
                     </p>
                   )}
                   {preview.totalsMatch === false && (
                     <p className="mt-3 flex items-center gap-1.5 text-[13px] font-bold text-[var(--sw-neg)]">
-                      <AlertTriangle className="h-4 w-4" /> Rows don&rsquo;t match Splitwise&rsquo;s totals: some were skipped
+                      <AlertTriangle className="h-4 w-4" /> Rows don&rsquo;t match the file&rsquo;s totals: some were skipped
                     </p>
                   )}
                   {preview.warnings.length > 0 && (

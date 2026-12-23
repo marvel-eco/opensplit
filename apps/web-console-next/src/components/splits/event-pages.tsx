@@ -60,7 +60,7 @@ function NetAmount({ net, currency }: { net: number; currency: string | null }) 
   return (
     <>
       <p className={cn("text-[13px]", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-        {net > 0 ? "you lent" : "you borrowed"}
+        {net > 0 ? "you get" : "your share"}
       </p>
       <p className={cn("text-[17px] font-bold", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
         {formatCents(Math.abs(net), currency)}
@@ -183,7 +183,7 @@ export function EventsListPage({
               </>
             )}
             <p className="px-4 pt-4 text-[13px] text-[var(--sw-muted)]">
-              An event&rsquo;s &ldquo;you lent / borrowed&rdquo; is part of your group balance. Pay back with Settle up on the group.
+              An event&rsquo;s &ldquo;you get&rdquo; or &ldquo;your share&rdquo; is part of your group balance. Pay back with Settle up on the group.
             </p>
           </>
         )}

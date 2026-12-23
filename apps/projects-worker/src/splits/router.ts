@@ -3902,7 +3902,7 @@ async function importSplitwise(
               `INSERT INTO split_settlements (id, org_id, group_id, from_user_id, to_user_id, currency, amount_cents, payment_method, note, settled_at, created_by)
                VALUES (?, ?, ?, ?, ?, ?, ?, 'other', ?, ?, ?)`,
             )
-            .bind(prefixedId("stl"), orgUuid, groupId, p.fromUserId, p.toUserId, currency, p.amountCents, "Imported from Splitwise", `${row.date}T12:00:00.000Z`, actor.subjectId),
+            .bind(prefixedId("stl"), orgUuid, groupId, p.fromUserId, p.toUserId, currency, p.amountCents, "Imported from CSV", `${row.date}T12:00:00.000Z`, actor.subjectId),
         );
         paymentsImported++;
       }
@@ -3922,7 +3922,7 @@ async function importSplitwise(
              created_by, created_at, updated_at
            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'exact', ?, ?, ?, NULL, ?, ?, ?)`,
         )
-        .bind(expenseId, orgUuid, groupId, row.description.slice(0, 200), mapCategory(row.category), currency, rebuilt.amountCents, split.primaryPayerUserId, row.date, row.costCents !== rebuilt.amountCents ? `Imported from Splitwise (cost ${(row.costCents / 100).toFixed(2)})` : null, actor.subjectId, now, now),
+        .bind(expenseId, orgUuid, groupId, row.description.slice(0, 200), mapCategory(row.category), currency, rebuilt.amountCents, split.primaryPayerUserId, row.date, row.costCents !== rebuilt.amountCents ? `Imported from CSV (cost ${(row.costCents / 100).toFixed(2)})` : null, actor.subjectId, now, now),
     );
     for (const p of split.payers) {
       statements.push(
@@ -3947,7 +3947,7 @@ async function importSplitwise(
     new Request("https://internal/import", {
       method: "POST",
       body: JSON.stringify({
-        name: (body.groupName?.trim() || "Imported from Splitwise").slice(0, 100),
+        name: (body.groupName?.trim() || "Imported group").slice(0, 100),
         type: body.groupType ?? "other",
         defaultCurrency: mainCurrency,
         simplifyDebts: true,
@@ -4074,7 +4074,7 @@ async function exportSplitwise(
     status: 200,
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${safeName}_splitwise.csv"`,
+      "content-disposition": `attachment; filename="${safeName}_export.csv"`,
       "x-request-id": requestId,
     },
   });

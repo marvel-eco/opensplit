@@ -14,7 +14,7 @@ import {
 import type { SplitExpenseCategory } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 
-// ── Deterministic geometric patterns (avatars, group covers) ───────────────
+// ── Deterministic geometric patterns (avatars) ─────────────────────────────
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -34,19 +34,6 @@ function shade(hex: string, amt: number): string {
   const g = ch((n >> 8) & 255);
   const b = ch(n & 255);
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-}
-
-/** Three overlapping triangles in shades of one colour, seeded by an id. */
-function patternPolys(seed: string, base: string, w: number, h: number) {
-  const r = hash(seed);
-  const pick = (k: number) => ((r >>> (k * 3)) & 7) / 7;
-  const shades = [shade(base, 0.45), shade(base, -0.35), shade(base, 0.2), shade(base, -0.6)];
-  const pts = [
-    [[0, pick(0) * h], [w, pick(1) * h * 0.6], [w * pick(2), h]],
-    [[w * pick(3), 0], [w, 0], [w, h * (0.4 + pick(4) * 0.6)]],
-    [[0, h], [w * (0.3 + pick(5) * 0.5), h * pick(6)], [w * pick(7) * 0.5, 0]],
-  ];
-  return pts.map((p, i) => ({ d: p.map((xy) => xy.join(",")).join(" "), fill: shades[(i + (r & 3)) % shades.length]! }));
 }
 
 /** Profile photos by user id; PatternAvatar shows one when its seed is in here. */
@@ -137,26 +124,6 @@ function waveBands(seed: string) {
     upper: band(y1, amp1, ((h >>> 24) & 1) === 0),
     lower: band(y2, amp2, ((h >>> 25) & 1) === 0),
   };
-}
-
-/** Full-bleed patterned cover for a group page. */
-export function PatternCover({ seed, color, className }: { seed: string; color: string; className?: string }) {
-  const polys = patternPolys(seed, color, 400, 200);
-  return (
-    <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" className={cn("h-full w-full", className)} aria-hidden>
-      <rect width="400" height="200" fill={shade(color, -0.25)} />
-      {polys.map((p, i) => (
-        <polygon key={i} points={p.d} fill={p.fill} opacity={0.55} />
-      ))}
-      <rect width="400" height="200" fill="url(#coverFade)" />
-      <defs>
-        <linearGradient id="coverFade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.4" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.45" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
 }
 
 // ── Category tiles: tinted square + line icon (Splitwise style) ────────────

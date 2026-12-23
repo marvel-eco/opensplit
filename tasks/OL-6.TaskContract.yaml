@@ -10,6 +10,7 @@ spec:
     - apps/web-console-next/src/lib/app-config.ts
     - apps/projects-worker/src/splits/router.ts
     - apps/projects-worker/src/splits/splitwise-csv.ts
+    - tests/projects-worker/src/splits-membership.test.ts
     - specs/epics/own-look/**
   doneWhen:
     - "menus say 'Import a group (CSV)' and 'Export group (CSV)'"
