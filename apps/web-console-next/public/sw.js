@@ -2,7 +2,7 @@
  * App pages and API calls always go to the network (balances must be fresh);
  * the shell's static files are cached so a reopened app paints straight away,
  * and a page load with no network falls back to the last cached copy. */
-const CACHE = "spliteco-v5";
+const CACHE = "spliteco-v6";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/icons/icon-192.png", "/icons/icon-512.png"])));

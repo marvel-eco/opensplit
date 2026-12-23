@@ -6,4 +6,6 @@
     <foreground>
         <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
     </foreground>
+    <!-- The themed icon (Android 13+): the mark alone, tinted by the phone. `pnpm assets` rewrites this file; put this back after running it. -->
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>

@@ -80,6 +80,27 @@ file base64-encoded in the secret `GOOGLE_SERVICES_JSON_B64`.
 - Links to `spliteco.app` do not open the app yet: `assetlinks.json` on the
   site lists only the TWA's package.
 
+## The icon
+
+The mark is a milled gold coin cut in two, on black (epic own-look, OL-2).
+`assets/mark.svg` is the vector master; the five PNGs beside it are rendered
+from it and are what `pnpm assets` (`capacitor-assets generate`) turns into
+the Android mipmaps and splash screens, the iOS app icon and launch images,
+and the `icons/*.webp` set.
+
+Two things `pnpm assets` does not do, so redo them after running it:
+
+- It rewrites `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+  and `ic_launcher_round.xml` without the `<monochrome>` line that gives
+  Android 13+ its themed icon. Put the line back (see git history). The
+  `ic_launcher_monochrome.png` files it points at are not generated either:
+  they are the mark alone in white on a transparent 108dp canvas.
+- It reformats `AndroidManifest.xml`. Discard that change.
+
+The site's own icons live in `apps/web-console-next/public/icons/`, and the
+mark drawn inside the app is `components/splits/brand-mark.tsx`: keep all of
+them the same drawing.
+
 ## iOS
 
 Open `ios/App/App.xcodeproj` in Xcode on a Mac, after `pnpm exec cap sync ios`.
