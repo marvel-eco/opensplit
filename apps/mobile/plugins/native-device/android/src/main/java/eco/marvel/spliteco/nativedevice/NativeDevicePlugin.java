@@ -160,10 +160,12 @@ public class NativeDevicePlugin extends Plugin {
     public void setTabBar(PluginCall call) {
         String selected = call.getString("selected");
         Boolean hidden = call.getBoolean("hidden");
+        Boolean compact = call.getBoolean("compact");
         getActivity().runOnUiThread(() -> {
             if (tabBar != null) {
                 if (selected != null) tabBar.select(selected);
                 if (hidden != null) tabBar.setHidden(hidden);
+                if (compact != null) tabBar.setCompact(compact);
             }
             call.resolve();
         });

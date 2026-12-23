@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-8
+  title: "The specs describe SplitEco in its own terms"
+spec:
+  goal: "The spec pages for the core app and the mobile apps describe SplitEco by what it does."
+  affects:
+    - specs/epics/opensplit-core/**
+    - specs/epics/mobile-apps/**
+    - specs/epics/own-look/**
+  doneWhen:
+    - "the core and mobile spec pages describe the product by its own features"
+    - "nothing that was decided or built is lost from them"
+  gates: []

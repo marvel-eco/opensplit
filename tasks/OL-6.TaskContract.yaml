@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-6
+  title: "Words: import, export, amounts and the site's description"
+spec:
+  goal: "Import and export are named for the file, activity amounts use the currency's symbol, and the site describes what SplitEco does."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/app-config.ts
+    - apps/projects-worker/src/splits/router.ts
+    - apps/projects-worker/src/splits/splitwise-csv.ts
+    - specs/epics/own-look/**
+  doneWhen:
+    - "menus say 'Import a group (CSV)' and 'Export group (CSV)'"
+    - "the import screen says SplitEco is not affiliated with the apps whose files it reads"
+    - "an imported group is named 'Imported group' unless the file names it"
+    - "activity amounts are formatted by formatCents"
+    - "the site's description is about sharing costs"
+    - "the people picker's cover uses the group art"
+  gates: []

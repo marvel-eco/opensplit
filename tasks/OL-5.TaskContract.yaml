@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-5
+  title: "Group page and groups list"
+spec:
+  goal: "Group pages list expenses under date headings with round icons and plainer wording; the groups list shows one balance per group."
+  affects:
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/components/splits/kit.tsx
+    - apps/web-console-next/src/components/splits/event-pages.tsx
+    - specs/epics/own-look/**
+  doneWhen:
+    - "expenses sit under date headings"
+    - "category icons are round and solid"
+    - "amounts on the right read 'you get' and 'your share'"
+    - "the groups list shows one balance per group on the right"
+  gates: []

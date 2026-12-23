@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-3
+  title: "The black and amber palette"
+spec:
+  goal: "The app's colours are black and amber, with green and red kept for money, and no file carries its own copy of a colour."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/styles/globals.css
+    - apps/mobile/android/app/src/main/res/values/**
+    - apps/mobile/plugins/native-device/**
+    - apps/projects-worker/src/splits/router.ts
+    - specs/epics/own-look/**
+  doneWhen:
+    - "the owner has approved the palette demo"
+    - "the tokens in sw-ui.tsx carry the values in design.md section 2, light and dark"
+    - "a search for the old teal and orange values finds none in the app, the worker's defaults or the Android resources"
+    - "every text and control pair meets 4.5:1, shown with numbers"
+    - "'Settle up' is a main button, not a second colour"
+  gates: []

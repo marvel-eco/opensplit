@@ -15,7 +15,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.navigation.NavigationBarView;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +24,10 @@ import java.util.List;
  * MB-21: the Android app's main navigation as a native Material 3 bottom
  * navigation bar, the counterpart of the iPhone's system tab bar (MB-10). The
  * page sends the tabs and the selected one, hides it while a sheet covers the
- * bottom edge, and hears each tap. Add is a round floating action button above
- * the bar's end, never a selected tab.
+ * bottom edge, and hears each tap. Add is never a selected tab: it is an
+ * extended floating action button above the bar's end, in the tonal style of
+ * Google's own apps (icon and label, 16dp corners), that shrinks to its icon
+ * while the page scrolls down and opens again on the way back up.
  */
 final class NativeTabBar {
     interface Listener {
@@ -50,7 +52,7 @@ final class NativeTabBar {
     private final Listener listener;
     private FrameLayout root;
     private BottomNavigationView bar;
-    private FloatingActionButton fab;
+    private ExtendedFloatingActionButton fab;
     private final List<String> ids = new ArrayList<>();
     private boolean quiet;
 
@@ -133,11 +135,18 @@ final class NativeTabBar {
         root.addView(bar, barParams);
 
         if (action != null) {
-            fab = new FloatingActionButton(ctx);
-            fab.setImageResource(iconFor(action.id));
-            fab.setImageTintList(ColorStateList.valueOf(Color.WHITE));
-            fab.setBackgroundTintList(ColorStateList.valueOf(TEAL));
-            fab.setContentDescription(action.label != null ? action.label : action.title);
+            String label = action.label != null ? action.label : action.title;
+            fab = new ExtendedFloatingActionButton(ctx);
+            fab.setText(label);
+            fab.setIconResource(iconFor(action.id));
+            // Tonal, as Material 3 asks of a main action: a tinted container with dark content on it.
+            ColorStateList content = ColorStateList.valueOf(dark() ? Color.parseColor("#BFE9DA") : Color.parseColor("#0A3D30"));
+            fab.setIconTint(content);
+            fab.setTextColor(content);
+            fab.setBackgroundTintList(ColorStateList.valueOf(dark() ? Color.parseColor("#1F4A3E") : Color.parseColor("#CEE5DE")));
+            fab.setRippleColor(ColorStateList.valueOf((TEAL & 0x00FFFFFF) | 0x33000000));
+            fab.setAllCaps(false);
+            fab.setContentDescription(label);
             fab.setOnClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                 listener.onTab(action.id);
@@ -151,7 +160,7 @@ final class NativeTabBar {
             bar.setPadding(0, 0, 0, nav.bottom);
             if (fab != null) {
                 FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) fab.getLayoutParams();
-                p.setMargins(0, 0, dp(16), nav.bottom + dp(80) + dp(12));
+                p.setMargins(0, 0, dp(16), nav.bottom + dp(80) + dp(16));
                 fab.setLayoutParams(p);
             }
             return insets;
@@ -172,6 +181,13 @@ final class NativeTabBar {
         quiet = true;
         bar.setSelectedItemId(i);
         quiet = false;
+    }
+
+    /** Icon only while the page scrolls down; icon and label again on the way up. */
+    void setCompact(boolean compact) {
+        if (fab == null) return;
+        if (compact) fab.shrink();
+        else fab.extend();
     }
 
     void setHidden(boolean hidden) {

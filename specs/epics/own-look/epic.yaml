@@ -1,0 +1,33 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-own-look
+  key: OL
+spec:
+  title: "Its own look: icon, colours and screens that are SplitEco's"
+  summary: "Before the Play Store listing, SplitEco gets a look nobody would mistake for another app: a split-coin icon on black, a black and amber palette, an amount-first Add expense screen, and its own wording."
+  state: in_progress
+  milestones:
+    - name: "OL0 — tidy-ups the owner asked for"
+      exitCriteria:
+        - "Add expense has notes and no receipt link"
+        - "the Android app's Add button is a Material extended button that shrinks on scroll"
+      tasks: [OL-1]
+    - name: "OL1 — icon and colours"
+      exitCriteria:
+        - "the owner has approved the demo of the icon and the palette"
+        - "every launcher icon, splash and in-app mark is the split coin"
+        - "no screen uses the old teal and orange pair"
+      tasks: [OL-2, OL-3]
+    - name: "OL2 — screens"
+      exitCriteria:
+        - "Add expense leads with the amount and has full-width 'Who paid' and 'How to split' rows"
+        - "group pages list expenses under date headings"
+        - "wide screens use the same header, buttons and rounded pop-ups as phones"
+      tasks: [OL-4, OL-5, OL-7]
+    - name: "OL3 — words"
+      exitCriteria:
+        - "import and export are named for the file, not for another product"
+        - "the site's description is about sharing costs"
+        - "the specs describe SplitEco in its own terms"
+      tasks: [OL-6, OL-8]

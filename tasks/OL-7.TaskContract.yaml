@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-7
+  title: "Wide screens match the phone"
+spec:
+  goal: "On screens 768 px and wider the header, buttons and pop-ups are the same family as the phone's."
+  affects:
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/components/splits/sw-ui.tsx
+    - specs/epics/own-look/**
+  doneWhen:
+    - "the header is white (dark in dark mode) with the split-coin mark"
+    - "there is one main button colour"
+    - "pop-ups have rounded corners and no coloured title bar"
+  gates: []

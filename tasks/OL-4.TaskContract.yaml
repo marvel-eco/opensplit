@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-4
+  title: "Add expense: the amount first"
+spec:
+  goal: "Add expense leads with a large amount, then what it was for, then full-width rows for who paid and how to split."
+  affects:
+    - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
+    - specs/epics/own-look/**
+  doneWhen:
+    - "the amount is the first and largest thing on the screen"
+    - "'Who paid' and 'How to split' are full-width rows that open their own pages"
+    - "people are chosen under 'Split with'"
+    - "every way of adding an expense that worked before still works, with the same result saved"
+  gates: []
