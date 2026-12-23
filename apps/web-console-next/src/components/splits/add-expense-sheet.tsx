@@ -171,6 +171,7 @@ export function AddExpenseSheet({
 
   const [multiPay, setMultiPay] = React.useState(false);
   const [payMap, setPayMap] = React.useState<Record<string, string>>({});
+  // A link saved on an older expense is kept when that expense is edited; there is no field to type one.
   const [receiptUrl, setReceiptUrl] = React.useState("");
   const [pickedPeople, setPickedPeople] = React.useState<ParticipantOption[]>([]);
   // MB-13: the people picker sheet ("With you and:").
@@ -406,11 +407,6 @@ export function AddExpenseSheet({
         return;
       }
     }
-    const trimmedReceipt = receiptUrl.trim();
-    if (trimmedReceipt && !/^https?:\/\//i.test(trimmedReceipt)) {
-      setError("A receipt link must start with http:// or https://");
-      return;
-    }
     if (!saveAsOpen && uiMethod === "items" && itemized.problems > 0) {
       setError(`${itemized.problems} item${itemized.problems === 1 ? " isn't" : "s aren't"} fully assigned yet — open Split options to finish.`);
       return;
@@ -482,7 +478,7 @@ export function AddExpenseSheet({
         ? [...payersPayload].sort((a, b) => b.paidCents - a.paidCents)[0]!.userId
         : paidByUserId,
       ...(payersPayload ? { payers: payersPayload } : {}),
-      receiptUrl: trimmedReceipt || null,
+      receiptUrl: receiptUrl || null,
       participants,
       expenseDate,
       notes: notes.trim() || null,
@@ -886,7 +882,7 @@ export function AddExpenseSheet({
     split: "Split options",
     group: "Choose a group",
     event: "Add to an event",
-    more: "Notes & receipt",
+    more: "Notes",
   };
 
   return (
@@ -1831,7 +1827,7 @@ export function AddExpenseSheet({
                       {view === "more" && (
                         <div className="space-y-5 px-4 py-4 text-[15px]">
                           <label className="block">
-                            <span className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Notes</span>
+                            <span className="sr-only">Notes</span>
                             <textarea
                               value={notes}
                               onChange={(e) => setNotes(e.target.value)}
@@ -1839,17 +1835,6 @@ export function AddExpenseSheet({
                               rows={4}
                               className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
                             />
-                          </label>
-                          <label className="block">
-                            <span className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Receipt link</span>
-                            <input
-                              type="url"
-                              value={receiptUrl}
-                              onChange={(e) => setReceiptUrl(e.target.value)}
-                              placeholder="https://…"
-                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
-                            />
-                            <span className="mt-1 block text-[13px] text-[var(--sw-muted)]">Photo upload isn&rsquo;t available yet — paste a link to the receipt.</span>
                           </label>
                         </div>
                       )}

@@ -93,6 +93,7 @@ import {
   canReadContacts,
   haptic,
   hasNativeTabBar,
+  compactAfterScroll,
   hideNativeTabBar,
   isCovered,
   onNativePushToken,
@@ -1343,7 +1344,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
       { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
     ];
-    // Add is a separate round button beside the bar, never a selected tab.
+    // Add is a separate button beside the bar, never a selected tab.
     const add: NativeTab = { id: "add", title: "Add", icon: "plus", label: "Add expense" };
     let live = true;
     const stop = onNativeTab((id) => nativeTabTap.current(id));
@@ -1357,9 +1358,37 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     };
     // Once the page is up: later tab changes go through setNativeTabBar below.
   }, [appReady]);
+  // The Add button beside the bar shows its label until the page scrolls down, as in Google's apps.
+  const addCompact = React.useRef(false);
   React.useEffect(() => {
-    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab });
+    if (!nativeTabs || !navTab) return;
+    addCompact.current = false;
+    setNativeTabBar({ selected: navTab, compact: false });
   }, [nativeTabs, navTab]);
+  React.useEffect(() => {
+    if (!nativeTabs) return;
+    let scroller: EventTarget | null = null;
+    let from = 0;
+    const onScroll = (e: Event) => {
+      const el = e.target === document ? document.scrollingElement : e.target;
+      if (!(el instanceof Element) || el.scrollHeight <= el.clientHeight) return;
+      const to = el.scrollTop;
+      if (e.target !== scroller) {
+        scroller = e.target;
+        from = to;
+        return;
+      }
+      const next = compactAfterScroll(from, to);
+      if (next === null) return;
+      from = to;
+      if (next !== addCompact.current) {
+        addCompact.current = next;
+        setNativeTabBar({ compact: next });
+      }
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [nativeTabs]);
   React.useEffect(() => {
     const nav = webNavRef.current;
     if (!appReady || !nativeTabs || !nav) return;

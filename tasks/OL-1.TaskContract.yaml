@@ -1,0 +1,22 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-1
+  title: "Notes only on Add expense, and a Material add button on Android"
+spec:
+  goal: "Add expense has a notes page with no receipt link, and the Android app's Add button looks and behaves like the one in Google's own apps."
+  affects:
+    - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/lib/native.ts
+    - apps/mobile/plugins/native-device/android/**
+    - tests/web-console-next/src/native-bridge.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-*.TaskContract.yaml
+  doneWhen:
+    - "the notes page of Add expense holds the notes box and nothing else"
+    - "a receipt link saved on an older expense survives editing that expense"
+    - "the Android Add button is an extended button with the plus and 'Add expense', in tonal colours"
+    - "it shrinks to its icon while the page scrolls down and opens again going up or on a tab change"
+    - "the Android app builds"
+  gates: []

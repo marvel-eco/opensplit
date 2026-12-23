@@ -140,7 +140,7 @@ interface NativeDevicePlugin {
   updateWidget(opts: WidgetSnapshot | { signedOut: true }): Promise<void>;
   /** MB-10 (iOS): the native tab bar. Missing in builds from before MB-10. */
   showTabBar?(opts: { tabs: NativeTab[]; selected?: string; action?: NativeTab }): Promise<{ height: number }>;
-  setTabBar?(opts: { selected?: string; hidden?: boolean }): Promise<void>;
+  setTabBar?(opts: { selected?: string; hidden?: boolean; compact?: boolean }): Promise<void>;
   hideTabBar?(): Promise<void>;
   /** MB-12: every contact's name and numbers, after asking for Contacts access. Missing before MB-12. */
   readContacts?(): Promise<{ permission: "granted" | "limited" | "denied"; contacts: Array<{ name: string; phones: string[] }> }>;
@@ -523,7 +523,20 @@ export async function showNativeTabBar(tabs: NativeTab[], selected?: string, act
   }
 }
 
-export function setNativeTabBar(opts: { selected?: string; hidden?: boolean }): void {
+/**
+ * Whether the Add button beside the native bar should shrink to its icon after
+ * the page scrolled from `from` to `to` (px): true going down, false going up
+ * or back at the top, null for a movement too small to mean either.
+ */
+export function compactAfterScroll(from: number, to: number): boolean | null {
+  if (to <= 24) return false;
+  const moved = to - from;
+  if (Math.abs(moved) < 8) return null;
+  return moved > 0;
+}
+
+/** `compact` shrinks the Add button to its icon (Android; the iPhone bar ignores it). */
+export function setNativeTabBar(opts: { selected?: string; hidden?: boolean; compact?: boolean }): void {
   const device = nativeDevice();
   if (!device?.setTabBar) return;
   void Promise.resolve(device.setTabBar(opts)).catch(() => undefined);

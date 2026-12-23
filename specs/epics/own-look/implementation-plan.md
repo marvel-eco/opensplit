@@ -1,0 +1,21 @@
+# Implementation plan
+
+One task, one pull request. None needs a migration.
+
+| Task | What | Needs first |
+|---|---|---|
+| OL-1 | Notes only on Add expense; a Material add button on Android | nothing |
+| OL-2 | The split-coin icon everywhere an icon or mark appears | owner's OK on the demo |
+| OL-3 | The black and amber palette; hard-coded colours become tokens | owner's OK on the demo |
+| OL-4 | Add expense: amount first, two full-width rows | OL-3 |
+| OL-5 | Group page and groups list: date headings, round icons, wording | OL-3 |
+| OL-6 | Import and export wording, activity amounts, site description, cover art | nothing |
+| OL-7 | Wide screens: header, buttons, pop-ups | OL-3 |
+| OL-8 | The specs describe SplitEco in its own terms | nothing |
+
+## Checking each one
+- Typecheck, lint and the console's tests.
+- Screens are rendered at 390 px and 320 px, light and dark, before and after.
+- OL-2 and OL-3 are checked for contrast with numbers, not by eye.
+- Android changes are built with Gradle; the phone itself is tested by the
+  owner from the CI build.

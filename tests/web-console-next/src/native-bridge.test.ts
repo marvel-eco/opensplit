@@ -15,6 +15,7 @@ import {
   onSharedImage,
   openUpiChooser,
   pickContact,
+  compactAfterScroll,
   hasNativeTabBar,
   isCovered,
   onNativeTab,
@@ -405,6 +406,21 @@ describe("native tab bar (MB-10, iOS)", () => {
     const gone = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }), contains: () => false };
     expect(isCovered(gone as unknown as Element)).toBe(true);
     delete g.document;
+  });
+
+  it("shrinks the Add button going down the page and opens it again going up", () => {
+    expect(compactAfterScroll(0, 10)).toBe(false); // still at the top
+    expect(compactAfterScroll(40, 44)).toBeNull(); // too small to mean anything
+    expect(compactAfterScroll(40, 120)).toBe(true);
+    expect(compactAfterScroll(300, 240)).toBe(false);
+    expect(compactAfterScroll(60, 20)).toBe(false);
+  });
+
+  it("passes the Add button's shape on to the bar", async () => {
+    const { calls } = withBar("android");
+    setNativeTabBar({ compact: true });
+    await Promise.resolve();
+    expect(calls).toContain('set {"compact":true}');
   });
 });
 

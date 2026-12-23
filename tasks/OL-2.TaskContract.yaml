@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-2
+  title: "The split-coin icon"
+spec:
+  goal: "Every launcher icon, splash and in-app mark is the gold coin cut in two on black."
+  affects:
+    - apps/web-console-next/public/icons/**
+    - apps/web-console-next/src/components/splits/brand-mark.tsx
+    - apps/mobile/android/app/src/main/res/**
+    - apps/mobile/ios/App/App/Assets.xcassets/**
+    - specs/epics/own-look/**
+  doneWhen:
+    - "the owner has approved the icon demo"
+    - "Android has adaptive foreground, background and monochrome layers; the mark sits inside the safe zone under every mask"
+    - "the web manifest icons, favicon, iOS icon and splash images are the new mark"
+    - "the in-app mark matches at 24 px and up"
+  gates: []
