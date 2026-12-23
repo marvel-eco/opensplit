@@ -389,6 +389,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [billToSplit, setBillToSplit] = React.useState<{ id: string; scan: ScanResult; imageDataUrl: string | null } | null>(null);
   const [scanOnOpen, setScanOnOpen] = React.useState(false);
   const [sharedFile, setSharedFile] = React.useState<File | null>(null);
+  // AU-4: a tapped monthly-summary push arrives as `?insights=1`.
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("insights") !== "1") return;
+    url.searchParams.delete("insights");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    setInsightsOpen(true);
+  }, []);
   // A photo shared into SplitEco from another app (see sw.js share target).
   React.useEffect(() => {
     const url = new URL(window.location.href);
@@ -4870,6 +4878,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           if (n.type === "bill_expiring") {
             goTab("account");
             setAccountPage("bills");
+            return;
+          }
+          // AU-4: last month's summary opens Insights.
+          if (n.type === "monthly_summary") {
+            setInsightsOpen(true);
             return;
           }
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
