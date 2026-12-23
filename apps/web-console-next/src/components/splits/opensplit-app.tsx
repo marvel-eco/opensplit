@@ -4891,7 +4891,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           }
           // AU-3: the weekly settle-up nudge has no group; it opens Home.
           if (n.type === "reminder" && !n.groupId) {
-            goTab(isPhone ? "groups" : "dashboard");
+            goTab(isPhone ? "friends" : "dashboard");
             return;
           }
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
