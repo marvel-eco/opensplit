@@ -372,5 +372,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco placeholder phones — split_placeholder_phones: a number for a person with no account, so whoever verifies it joins as them",
     },
+    {
+      id: "400_opensplit_bill_limits",
+      context: "projects",
+      path: "400_opensplit_bill_limits/up.sql",
+      checksum:
+        "31c4d986abe0bbe0cc4304d3c4a15dc16d3afaa8da554cca2e9d9bfe394cd26e",
+      description:
+        "SplitEco bill limits — split_scan_counts (100 AI scans a day), split_bill_settings (expire unsplit bills) and split_bills.pending_since / expiry_warned_at",
+    },
   ],
 };

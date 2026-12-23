@@ -5,6 +5,15 @@ spec:
   affects:
     - apps/projects-worker/**
     - apps/web-console-next/src/components/splits/**
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - packages/db/src/migrations/400_opensplit_bill_limits/**
+    - packages/db/src/manifest.ts
+    - tests/projects-worker/**
+    - tests/db/**
+    - tests/web-console-next/**
+    - specs/epics/receipt-storage/**
+    - tasks/RS-5.TaskContract.yaml
   doneWhen:
     - saving over the storage quota returns 413 quota_exceeded, and the 101st scan in a day returns 429
     - Account > Bills shows MB used and MB left of 250 MB, and a daily cron removes orphaned R2 objects

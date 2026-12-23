@@ -201,7 +201,7 @@ describe("SplitEco notifications: preferences", () => {
     const { db } = d1();
     const got = await call(db, "GET", "/notification-preferences", undefined, BOB);
     expect(Object.values(got.data.preferences).every(Boolean)).toBe(true);
-    expect(Object.keys(got.data.preferences)).toHaveLength(7);
+    expect(Object.keys(got.data.preferences)).toHaveLength(8); // RS-5 added bill_expiring
     const put = await call(db, "PUT", "/notification-preferences", { preferences: { expense_added: false } }, BOB);
     expect(put.data.preferences).toMatchObject({ expense_added: false, reminder: true });
     expect((await call(db, "PUT", "/notification-preferences", { preferences: { nope: true } }, BOB)).status).toBe(422);

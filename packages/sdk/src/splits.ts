@@ -4,6 +4,8 @@ import type {
   ListSplitBillsResponse,
   SplitBillImageResponse,
   SplitBillUsageResponse,
+  SetSplitBillSettingsRequest,
+  SplitBillSettingsResponse,
   DeleteSplitBillResponse,
   SplitExpenseReceiptResponse,
   SplitBillStatus,
@@ -297,6 +299,14 @@ export class SplitsClient {
   /** Receipt storage the caller uses, of their allowance (250 MB). */
   getBillUsage(orgId: string, opts: RequestOptions = {}): Promise<SplitBillUsageResponse> {
     return this.transport.request<SplitBillUsageResponse>({ method: "GET", path: `${this.base(orgId)}/bills/usage` }, opts);
+  }
+
+  /** RS-5: turn the 90-day expiry of unsplit bills on or off for the caller. */
+  setBillSettings(orgId: string, body: SetSplitBillSettingsRequest, opts: RequestOptions = {}): Promise<SplitBillSettingsResponse> {
+    return this.transport.request<SplitBillSettingsResponse>(
+      { method: "PUT", path: `${this.base(orgId)}/bills/settings`, body },
+      opts,
+    );
   }
 
   getBillImage(orgId: string, billId: string, opts: RequestOptions = {}): Promise<SplitBillImageResponse> {

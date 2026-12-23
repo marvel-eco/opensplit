@@ -89,6 +89,7 @@ import {
   moveBillImagesToR2,
   releaseExpenseReceipt,
   saveBill,
+  setBillSettings,
 } from "./bills.js";
 import {
   getNotificationPreferences,
@@ -862,6 +863,9 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   await db.prepare(`DELETE FROM split_native_push_tokens WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   await db.prepare(`DELETE FROM split_phone_numbers WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   await db.prepare(`DELETE FROM split_phone_codes WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  // RS-5 (migration 400), outside the batch for the same reason.
+  await db.prepare(`DELETE FROM split_scan_counts WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  await db.prepare(`DELETE FROM split_bill_settings WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
 }
 
@@ -1141,7 +1145,7 @@ async function routeSplits(
 
   // ── Scan and bills (saved scans; the caller's own, across orgs) ─────────
   if (subPath === "/scan") {
-    if (request.method === "POST") return handleScan(request, env, actor, requestId);
+    if (request.method === "POST") return handleScan(request, env, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   if (subPath === "/bills") {
@@ -1151,6 +1155,10 @@ async function routeSplits(
   }
   if (subPath === "/bills/usage") {
     if (request.method === "GET") return getBillUsage(db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/bills/settings") {
+    if (request.method === "PUT") return setBillSettings(request, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   const billImageMatch = subPath.match(/^\/bills\/([^/]+)\/image$/);

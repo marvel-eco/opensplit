@@ -4,6 +4,7 @@ import {
   SPLIT_ODOMETER_FUELS,
   SPLIT_ODOMETER_VEHICLE_TYPES,
   SPLIT_SCAN_CATEGORIES,
+  SPLIT_SCAN_DAILY_LIMIT,
   SPLIT_SCAN_HOURLY_LIMIT,
   SPLIT_SCAN_MAX_BYTES,
   SPLIT_SCAN_MAX_ITEMS,
@@ -22,13 +23,14 @@ import type { ActorContext } from "../router.js";
 import { errorResponse, successResponse, validationError } from "../http.js";
 
 // Scan (POST /v1/organizations/{org}/splits/scan): one photo of a receipt or
-// an odometer → what is printed on it, as a SplitScanResult. Writes nothing.
+// an odometer → what is printed on it, as a SplitScanResult. It stores nothing
+// but the day's scan count (RS-5).
 // Ported from Cookpool's kitchen-worker AI (provider abstraction, forced
 // single tool call for structured output, 503 ai_unavailable without a key).
 //
 // In order: 503 `ai_unavailable` without ANTHROPIC_API_KEY; 422 bad body;
 // 413 over 5 MB decoded; 429 `rate_limited` past 30 scans per person per
-// rolling hour; 502 `ai_failed` when the model call throws or answers without
+// rolling hour, or past 100 in a UTC day (RS-5); 502 `ai_failed` when the model call throws or answers without
 // valid JSON. The image is never stored or logged.
 //
 // Output is structured outputs (output_config.format, a JSON schema), not a
@@ -81,6 +83,47 @@ const scansBySubject = new Map<string, number[]>();
 /** Tests only. */
 export function resetScanRateLimit(): void {
   scansBySubject.clear();
+}
+
+/** The UTC day a scan counts toward. */
+export function scanDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * RS-5: count one scan toward the person's day and say whether it fits in
+ * SPLIT_SCAN_DAILY_LIMIT. One row per person; a new day starts it over. If the
+ * table isn't there yet (the worker can deploy before migration 400), the scan
+ * is let through: the hourly limit still holds.
+ */
+export async function takeDailyScan(db: D1Database, subjectId: string, now: Date): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare(
+        `INSERT INTO split_scan_counts (user_id, day, scans) VALUES (?, ?, 1)
+         ON CONFLICT(user_id) DO UPDATE SET scans = CASE WHEN day = excluded.day THEN scans + 1 ELSE 1 END, day = excluded.day
+         RETURNING scans`,
+      )
+      .bind(subjectId, scanDay(now))
+      .first<{ scans: number }>();
+    return Number(row?.scans ?? 1) <= SPLIT_SCAN_DAILY_LIMIT;
+  } catch (err) {
+    console.warn(JSON.stringify({ scan: "daily_count_failed", reason: err instanceof Error ? err.message.slice(0, 200) : String(err) }));
+    return true;
+  }
+}
+
+/** Scans the person made today, for Account → Bills. Zero when unknown. */
+export async function scansToday(db: D1Database, subjectId: string, now: Date): Promise<number> {
+  try {
+    const row = await db
+      .prepare(`SELECT scans FROM split_scan_counts WHERE user_id = ? AND day = ?`)
+      .bind(subjectId, scanDay(now))
+      .first<{ scans: number }>();
+    return Math.min(SPLIT_SCAN_DAILY_LIMIT, Number(row?.scans ?? 0));
+  } catch {
+    return 0;
+  }
 }
 
 function takeScan(subjectId: string, now: number): boolean {
@@ -412,6 +455,7 @@ function decodedBytes(b64: string): number {
 export async function handleScan(
   request: Request,
   env: Env,
+  db: D1Database,
   actor: ActorContext,
   requestId: string,
 ): Promise<Response> {
@@ -447,6 +491,14 @@ export async function handleScan(
   // the same subjectId, so its scans share this limit with the app's.
   if (!takeScan(actor.subjectId, Date.now())) {
     return errorResponse("rate_limited", `That's ${SPLIT_SCAN_HOURLY_LIMIT} scans this hour: try again later`, 429, requestId);
+  }
+  // RS-5: and at most SPLIT_SCAN_DAILY_LIMIT a day, kept in D1 so it holds
+  // across isolates. Counted here, just before the read that costs money.
+  if (!(await takeDailyScan(db, actor.subjectId, new Date()))) {
+    return errorResponse("rate_limited", `That's ${SPLIT_SCAN_DAILY_LIMIT} scans today: try again tomorrow`, 429, requestId, {
+      limit: SPLIT_SCAN_DAILY_LIMIT,
+      window: "day",
+    });
   }
 
   let message: AiMessage;

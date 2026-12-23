@@ -599,7 +599,9 @@ export type SplitNotificationType =
   | "comment_added"
   | "payment_recorded"
   | "reminder"
-  | "member_added";
+  | "member_added"
+  /** RS-5: your unsplit bills are about to be deleted. */
+  | "bill_expiring";
 
 export const SPLIT_NOTIFICATION_TYPES: readonly SplitNotificationType[] = [
   "expense_added",
@@ -609,6 +611,7 @@ export const SPLIT_NOTIFICATION_TYPES: readonly SplitNotificationType[] = [
   "payment_recorded",
   "reminder",
   "member_added",
+  "bill_expiring",
 ];
 
 /** One entry in a person's inbox. Lists across every org they belong to. */
@@ -678,6 +681,8 @@ export const SPLIT_SCAN_MAX_BYTES = 5 * 1024 * 1024;
 export const SPLIT_SCAN_MAX_ITEMS = 200;
 /** Scans per person per rolling hour. */
 export const SPLIT_SCAN_HOURLY_LIMIT = 30;
+/** Scans per person per UTC day (RS-5, owner call 2026-12-01). The AI read is what costs money. */
+export const SPLIT_SCAN_DAILY_LIMIT = 100;
 
 export const SPLIT_SCAN_CATEGORIES = [
   "food",
@@ -769,6 +774,10 @@ export interface SplitScanResponse {
 export const SPLIT_BILL_IMAGE_MAX_BYTES = 1.5 * 1024 * 1024;
 /** Receipt storage each person gets, summed over their bills' photos (RS, owner call 2026-12-01). */
 export const SPLIT_BILL_STORAGE_LIMIT_BYTES = 250 * 1024 * 1024;
+/** RS-5: an unsplit bill is deleted this many days after it last became unsplit, unless its owner turned that off. */
+export const SPLIT_BILL_EXPIRY_DAYS = 90;
+/** RS-5: the owner is told this many days before; a bill is never deleted sooner than this after the warning. */
+export const SPLIT_BILL_EXPIRY_WARNING_DAYS = 7;
 export type SplitBillStatus = "pending" | "used";
 
 export interface SplitBill {
@@ -783,6 +792,11 @@ export interface SplitBill {
   expenseId: string | null;
   createdAt: string;
   usedAt: string | null;
+  /**
+   * RS-5: when an unsplit bill will be deleted, on GET /bills only. Null or
+   * absent for a split bill, or when its owner turned expiry off.
+   */
+  expiresAt?: string | null;
   scan: SplitScanResult;
 }
 
@@ -800,12 +814,25 @@ export interface ListSplitBillsResponse {
 export interface SplitBillImageResponse {
   image: string;
 }
-/** GET /bills/usage: how much receipt storage the caller uses, of their allowance. */
+/** GET /bills/usage: the caller's receipt storage, today's scans and bill settings. */
 export interface SplitBillUsageResponse {
   usedBytes: number;
   limitBytes: number;
   /** Bills that hold a photo. */
   count: number;
+  /** RS-5: AI scans made today (UTC), of `scanDailyLimit`. */
+  scansToday: number;
+  scanDailyLimit: number;
+  /** RS-5: whether unsplit bills are deleted after `expiryDays` (on unless turned off). */
+  expirePending: boolean;
+  expiryDays: number;
+}
+/** PUT /bills/settings (RS-5). */
+export interface SetSplitBillSettingsRequest {
+  expirePending: boolean;
+}
+export interface SplitBillSettingsResponse {
+  expirePending: boolean;
 }
 export interface LinkSplitBillRequest {
   expenseId: string | null;
