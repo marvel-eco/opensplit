@@ -1,6 +1,7 @@
 import type { Env } from "../env.js";
 import { sweepBills } from "./bill-sweep.js";
 import { configurePush } from "./notifications.js";
+import { sendNudges } from "./nudges.js";
 
 /**
  * The projects worker's daily cron (RS-5). One job today: bills. It never
@@ -17,6 +18,16 @@ export async function runDaily(env: Env, now: Date = new Date()): Promise<void> 
   } catch (err) {
     console.error(
       JSON.stringify({ job: "bills.sweep", failed: true, reason: err instanceof Error ? err.message.slice(0, 300) : String(err), ms: Date.now() - started }),
+    );
+  }
+  // AU-3: the weekly settle-up nudge.
+  const nudgesStarted = Date.now();
+  try {
+    const result = await sendNudges(db, now);
+    console.log(JSON.stringify({ job: "nudges.run", ...result, ms: Date.now() - nudgesStarted }));
+  } catch (err) {
+    console.error(
+      JSON.stringify({ job: "nudges.run", failed: true, reason: err instanceof Error ? err.message.slice(0, 300) : String(err), ms: Date.now() - nudgesStarted }),
     );
   }
 }

@@ -381,5 +381,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco bill limits — split_scan_counts (100 AI scans a day), split_bill_settings (expire unsplit bills) and split_bills.pending_since / expiry_warned_at",
     },
+    {
+      id: "420_opensplit_nudges",
+      context: "projects",
+      path: "420_opensplit_nudges/up.sql",
+      checksum:
+        "db679ac42a62e4925f7c118f53c922174010e0b9eb8e4b64579771c09ad58fdc",
+      description:
+        "SplitEco settle-up nudges — split_nudges (when the daily job last nudged and last checked each person) and the indexes its balance lookups use",
+    },
   ],
 };
