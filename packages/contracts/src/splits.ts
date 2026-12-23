@@ -834,6 +834,39 @@ export interface SetSplitBillSettingsRequest {
 export interface SplitBillSettingsResponse {
   expirePending: boolean;
 }
+/**
+ * Budgets (epic budgets, BG-2): one person's monthly limit on their own share,
+ * for one category or for everything, in one currency. The server stores the
+ * limit only; what was spent is worked out by the app.
+ */
+export type SplitBudgetCategory = SplitExpenseCategory | "all";
+/** The largest limit a budget takes, in minor units. The smallest is 1. */
+export const SPLIT_BUDGET_MAX_CENTS = 100_000_000_000;
+export interface SplitBudget {
+  category: SplitBudgetCategory;
+  currency: string;
+  limitCents: number;
+  updatedAt: string;
+}
+/** GET /budgets: the caller's own budgets. */
+export interface ListSplitBudgetsResponse {
+  budgets: SplitBudget[];
+  /** False while the server can't store budgets yet (deployed ahead of its table). */
+  ready: boolean;
+}
+/** PUT /budgets: sets the budget for this category and currency. */
+export interface SetSplitBudgetRequest {
+  category: SplitBudgetCategory;
+  currency: string;
+  limitCents: number;
+}
+export interface SplitBudgetResponse {
+  budget: SplitBudget;
+}
+/** DELETE /budgets?category=&currency= */
+export interface DeleteSplitBudgetResponse {
+  deleted: boolean;
+}
 export interface LinkSplitBillRequest {
   expenseId: string | null;
 }

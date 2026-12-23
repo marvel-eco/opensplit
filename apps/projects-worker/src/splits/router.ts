@@ -77,6 +77,7 @@ import {
   pairwiseDebts,
 } from "./math.js";
 import { handleScan } from "./scan.js";
+import { deleteBudget, listBudgets, setBudget } from "./budgets.js";
 import { deletePhone, getPhone, matchContacts, startPhoneVerification, updatePhone, verifyPhone, verifyPhoneSms } from "./phone.js";
 import {
   deleteAllBillImages,
@@ -866,6 +867,8 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   // RS-5 (migration 400), outside the batch for the same reason.
   await db.prepare(`DELETE FROM split_scan_counts WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   await db.prepare(`DELETE FROM split_bill_settings WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  // BG-2 (migration 440), outside the batch for the same reason.
+  await db.prepare(`DELETE FROM split_budgets WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
 }
 
@@ -1159,6 +1162,13 @@ async function routeSplits(
   }
   if (subPath === "/bills/settings") {
     if (request.method === "PUT") return setBillSettings(request, db, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  // ── Budgets (BG-2; the caller's own, across orgs) ────────────────────────
+  if (subPath === "/budgets") {
+    if (request.method === "GET") return listBudgets(db, actor, requestId);
+    if (request.method === "PUT") return setBudget(request, db, actor, requestId);
+    if (request.method === "DELETE") return deleteBudget(url, db, actor, requestId);
     return methodNotAllowed(requestId);
   }
   const billImageMatch = subPath.match(/^\/bills\/([^/]+)\/image$/);

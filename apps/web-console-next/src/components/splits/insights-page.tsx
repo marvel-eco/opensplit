@@ -3,7 +3,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import type { SplitExpense, SplitExpenseCategory } from "@saas/contracts/splits";
+import type { SplitBudget, SplitBudgetCategory, SplitExpense, SplitExpenseCategory } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import {
   categoryTotals,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/insights";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { ChartSkeleton, Segmented } from "./charts/area-chart";
+import { BudgetsSection } from "./budgets-section";
 import { Donut } from "./charts/donut";
 import { HeatGrid, HeatLegend, type HeatCell } from "./charts/heat-grid";
 import { useStoredFlag } from "./home-insights";
@@ -92,6 +93,9 @@ export function InsightsPage({
   groupNames,
   onBack,
   onExpense,
+  budgets = null,
+  onSaveBudget,
+  onRemoveBudget,
 }: {
   me: string;
   /** The newest expenses across every group, at most `limit` of them. */
@@ -103,6 +107,10 @@ export function InsightsPage({
   groupNames: ReadonlyMap<string, string>;
   onBack: () => void;
   onExpense: (e: SplitExpense) => void;
+  /** BG-2: your monthly budgets, in any currency; null while they can't be loaded, which hides the section. */
+  budgets?: readonly SplitBudget[] | null;
+  onSaveBudget?: (budget: { category: SplitBudgetCategory; currency: string; limitCents: number }) => Promise<void>;
+  onRemoveBudget?: (budget: { category: SplitBudgetCategory; currency: string }) => Promise<void>;
 }) {
   const [now] = React.useState(() => new Date());
   const [range, setRange] = React.useState<InsightRange>("6M");
@@ -331,6 +339,17 @@ export function InsightsPage({
                 <p className="px-5 pt-3 text-[13px] text-[var(--sw-muted)]">
                   Counts your newest {limit} expenses, back to {dayShort(oldestLoaded)}. Older ones aren&apos;t in these figures yet.
                 </p>
+              )}
+              {/* Budgets: this calendar month, whatever the range above says. */}
+              {budgets && onSaveBudget && onRemoveBudget && (
+                <BudgetsSection
+                  budgets={budgets}
+                  rows={all}
+                  currency={currency}
+                  now={now}
+                  onSave={(category, limitCents) => onSaveBudget({ category, currency, limitCents })}
+                  onRemove={(category) => onRemoveBudget({ category, currency })}
+                />
               )}
 
               {rows.length === 0 ? (

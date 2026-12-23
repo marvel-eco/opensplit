@@ -381,5 +381,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco bill limits — split_scan_counts (100 AI scans a day), split_bill_settings (expire unsplit bills) and split_bills.pending_since / expiry_warned_at",
     },
+    {
+      id: "440_opensplit_budgets",
+      context: "projects",
+      path: "440_opensplit_budgets/up.sql",
+      checksum:
+        "6710b6729c42eb59ebc02c11901eb6abbae393d86acc6c547bddf62586684f8b",
+      description:
+        "SplitEco budgets — split_budgets: a person's monthly limit on their own share, per category or for everything, per currency",
+    },
   ],
 };
