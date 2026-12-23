@@ -219,10 +219,13 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  id = "default",
 }: {
   options: ReadonlyArray<readonly [T, string]>;
   value: T;
   onChange: (v: T) => void;
+  /** Two switches on screen at once need different ids, or the pill slides between them. */
+  id?: string;
 }) {
   return (
     <div role="tablist" className="inline-flex rounded-full bg-[var(--sw-bg-2)] p-0.5 text-[13px]">
@@ -240,7 +243,7 @@ export function Segmented<T extends string>({
         >
           {v === value && (
             <motion.span
-              layoutId="seg-pill"
+              layoutId={`seg-pill-${id}`}
               className="absolute inset-0 rounded-full bg-[var(--sw-bg)] shadow-sm"
               transition={{ type: "spring", stiffness: 500, damping: 38 }}
             />

@@ -107,7 +107,8 @@ import {
   type NativeTab,
 } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { HomeInsights, PersonalRow } from "./home-insights";
+import { HomeInsights, InsightsRow, PersonalRow } from "./home-insights";
+import { InsightsPage } from "./insights-page";
 import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
@@ -328,6 +329,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [why, setWhy] = React.useState<WhyAmount | null>(null);
   // Events: the group's events list, one open event, and the event a new expense starts in.
   const [eventsOpen, setEventsOpen] = React.useState(false);
+  // CH-2: the Insights page, opened from Home.
+  const [insightsOpen, setInsightsOpen] = React.useState(false);
   const [openEventId, setOpenEventId] = React.useState<string | null>(null);
   const [addEventId, setAddEventId] = React.useState<string | null>(null);
   const [openSplitsOnly, setOpenSplitsOnly] = React.useState(false);
@@ -561,6 +564,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId && (searchOpen || activeTab === "activity" || activeTab === "friends") },
   );
 
+  // CH-2: Insights reads as far back as one request allows (the server's cap),
+  // only while the page is open.
+  const insightsQuery = useApiQuery(
+    ["splitExpenses", orgId, "insights"] as const,
+    () => wrap(async () => (await client.splits.listExpenses(orgId, { limit: INSIGHTS_LIMIT })).expenses),
+    { enabled: !!orgId && insightsOpen },
+  );
+
   const settlementsQuery = useApiQuery(
     ["splitSettlements", orgId, selectedGroupId ?? "all"] as const,
     () =>
@@ -708,6 +719,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const groups = groupsQuery.data ?? [];
   const personalGroup = groups.find((g) => g.type === "personal") ?? null;
   const sharedGroups = groups.filter((g) => g.type !== "personal");
+  const groupNames = React.useMemo(() => new Map(groups.map((g) => [g.id, g.name] as const)), [groups]);
   const selectedGroup: SplitGroup | null = React.useMemo(
     () => groups.find((g) => g.id === selectedGroupId) ?? null,
     [groups, selectedGroupId],
@@ -1233,6 +1245,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [expenses]);
 
   const goTab = (t: TabId) => {
+    setInsightsOpen(false);
     setFeedFilter(NO_FEED_FILTER);
     setActiveTab(t);
     setSelectedGroupId(null);
@@ -1484,6 +1497,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     }
   };
   const goGroup = (id: string) => {
+    setInsightsOpen(false);
     setGroupPanel(null);
     setEventsOpen(false);
     setOpenEventId(null);
@@ -1494,6 +1508,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setSelectedGroupId(id);
   };
   const goFriend = (id: string) => {
+    setInsightsOpen(false);
     setFeedFilter(NO_FEED_FILTER);
     setActiveTab("friend");
     setSelectedGroupId(null);
@@ -2695,6 +2710,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     setDetailExpense(e);
                   }}
                 />
+                {(everyExpenseQuery.data?.length ?? 0) > 0 && <InsightsRow onOpen={() => setInsightsOpen(true)} />}
                 <PersonalRow
                   group={personalGroup}
                   me={actorUserId}
@@ -3800,6 +3816,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         }}
       />
       <AnimatePresence>
+        {insightsOpen && (
+          <InsightsPage
+            key="insights"
+            me={actorUserId}
+            expenses={insightsQuery.data ?? everyExpenseQuery.data ?? []}
+            loading={insightsQuery.loading}
+            limit={insightsQuery.data ? INSIGHTS_LIMIT : Number.POSITIVE_INFINITY}
+            primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
+            personalGroupId={personalGroup?.id ?? null}
+            groupNames={groupNames}
+            onBack={() => setInsightsOpen(false)}
+            onExpense={(e) => setDetailExpense(e)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {eventsOpen && selectedGroup && (
           <EventsListPage
             key="events"
@@ -3856,7 +3888,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {(isPhone || openEventId || detailOverlay) && detailExpense && (
+        {(isPhone || openEventId || detailOverlay || insightsOpen) && detailExpense && (
           <ExpenseDetailPage
             key={detailExpense.id}
             expense={detailExpense}
@@ -5382,6 +5414,9 @@ function ConnectedAppsPage({ askConfirm }: { askConfirm: (title: string, body: s
 }
 
 /** The newest signed APK, published by the Android app workflow as a GitHub Release. */
+/** CH-2: the most expenses one request returns (the projects worker's cap). */
+const INSIGHTS_LIMIT = 250;
+
 const ANDROID_APK_URL = "https://github.com/marvel-eco/opensplit/releases/latest/download/spliteco.apk";
 
 /**
