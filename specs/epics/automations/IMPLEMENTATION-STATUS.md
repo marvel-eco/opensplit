@@ -5,7 +5,7 @@
 | AU0 | Spec | AU-1 | In review | this PR |
 | AU1 | Repeating expenses repeat | AU-2 | Not started | |
 | AU2 | Settle-up nudges | AU-3 | Not started | |
-| AU3 | Monthly summary | AU-4 | In review | the AU-4 pull request |
+| AU3 | Monthly summary | AU-4 | In review | #130 |
 
 ## AU3 as built (AU-4)
 - `apps/projects-worker/src/splits/monthly-summary.ts` exports
