@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: CH-2
+  title: "The Insights page, opened from Home"
+spec:
+  goal: "Home opens an Insights page that shows where your share goes: by category, day by day, by weekday and hour, and by title, with this month's pace."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/insights.ts
+    - tests/web-console-next/**
+    - specs/epics/insights/**
+    - tasks/CH-2.TaskContract.yaml
+  doneWhen:
+    - "Home has an Insights row that opens the page; Back returns to Home"
+    - "a category donut with a list beside it; tapping a slice or a row shows that category's expenses"
+    - "a day-by-day heatmap you can drag across to read, and tap to see that day's expenses"
+    - "a weekday by hour grid, a top-expenses list by title, and 'On pace for X this month'"
+    - "a 1M/3M/6M/1Y/All switch drives every chart; each currency is shown on its own"
+    - "tests cover the sums in lib/insights.ts"
+  gates: []

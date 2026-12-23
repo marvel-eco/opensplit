@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, User } from "lucide-react";
+import { ChartPie, ChevronRight, User } from "lucide-react";
 import type { SplitExpense, SplitGroup } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
@@ -325,7 +325,7 @@ export function buildSeries(
 }
 
 /** A per-device on/off preference; storage may be blocked, so it falls back to the default. */
-function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boolean) => void] {
+export function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boolean) => void] {
   const [v, setV] = React.useState(fallback);
   React.useEffect(() => {
     try {
@@ -344,6 +344,22 @@ function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boolean) =
     }
   };
   return [v, set];
+}
+
+/** Home's flat entry to the Insights page (CH-2). */
+export function InsightsRow({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 border-b border-t border-[var(--sw-line)] px-4 py-3 text-left"
+    >
+      <ChartPie className="h-5 w-5 text-[var(--sw-muted)]" />
+      <span className="flex-1 text-[15px] font-bold">Insights</span>
+      <span className="text-[15px] text-[var(--sw-muted)]">See where it goes</span>
+      <ChevronRight className="h-4 w-4 text-[var(--sw-muted)]" />
+    </button>
+  );
 }
 
 /** Home's flat entry to Personal: what you spent alone this month. */
