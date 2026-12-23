@@ -5,7 +5,7 @@ import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, ChevronDown, Columns3, Delete, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
@@ -298,14 +298,11 @@ export function AddExpenseSheet({
   // The amount field takes sums ("450+80", "1200÷3"); the money is what they come to.
   const amountValue = React.useMemo(() => evalAmount(amountStr), [amountStr]);
   const amountCents = amountValue.cents;
-  const [amountFocused, setAmountFocused] = React.useState(false);
   // The operator keys leave a moment after the field does, so the tap that took
   // focus away lands on what was under the finger, not on whatever slides up.
-  const amountBlurTimer = React.useRef<number | null>(null);
-  React.useEffect(() => () => void (amountBlurTimer.current && window.clearTimeout(amountBlurTimer.current)), []);
-  const typeAmountOp = (op: string) => {
-    setAmountStr((v) => sanitizeAmountInput(v + op));
-    amountRef.current?.focus();
+  // OL-4: the keypad. Digits and sums go through the same cleaning as typing; ⌫ takes one character off.
+  const pressAmountKey = (key: string) => {
+    setAmountStr((v) => (key === "⌫" ? v.slice(0, -1) : sanitizeAmountInput(v + key)));
   };
 
   const toggleParticipant = (uid: string) => {
@@ -871,6 +868,16 @@ export function AddExpenseSheet({
     ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
   ];
   const personal = selectedGroup ? selectedGroup.type === "personal" : pickedPeople.length === 0;
+  // OL-4: one line for who this is split with; tapping it opens the picker.
+  const withLabel = selectedGroup
+    ? selectedGroup.type === "personal"
+      ? "Personal"
+      : `${selectedGroup.name} · ${selectedGroup.members.length} ${selectedGroup.members.length === 1 ? "person" : "people"}`
+    : pickedPeople.length === 0
+      ? "Just you · add people or a group"
+      : pickedPeople.length <= 2
+        ? `You and ${pickedPeople.map((p) => p.displayName.split(" ")[0]).join(" and ")}`
+        : `You, ${pickedPeople[0]!.displayName.split(" ")[0]} and ${pickedPeople.length - 1} others`;
   const openSplit = () => {
     if (splitMissing.length === 0) setView("split");
   };
@@ -1051,7 +1058,7 @@ export function AddExpenseSheet({
                           title={editExpense?.status === "open" ? "Finish and finalize split" : "Save"}
                           aria-busy={pendingAction === "final"}
                           disabled={submitting || deleting}
-                          className={cn(ROUND_BTN, "bg-[var(--sw-main)] text-[var(--sw-on-main)]")}
+                          className={cn(ROUND_BTN, "bg-[var(--sw-main)] text-[var(--sw-on-main)] [@media(pointer:coarse)]:hidden")}
                         >
                           {pendingAction === "final" ? (
                             <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
@@ -1062,50 +1069,17 @@ export function AddExpenseSheet({
                       </div>
                     </div>
 
-        {/* With you and: — chips + type-ahead over groups and people */}
-        <div className="relative border-b border-[var(--sw-line)] px-4 py-2.5 text-[15px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span>
-              With <strong>you</strong> and:
-            </span>
-            {selectedGroup && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-2 pr-1 text-[15px]">
-                {selectedGroup.type === "personal" ? "Personal" : `All of ${selectedGroup.name}`}
-                <button type="button" onClick={() => setGroupId("")} aria-label="Remove group" className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[var(--sw-fg)]">
-                  ×
-                </button>
-              </span>
-            )}
-            {!selectedGroup &&
-              pickedPeople.map((p) => (
-                <span key={p.userId} className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-0.5 pr-1 text-[15px]">
-                  <SwAvatar name={p.displayName} color={p.avatarColor} size={18} />
-                  {p.displayName}
-                  <button
-                    type="button"
-                    onClick={() => setPickedPeople((prev) => prev.filter((x) => x.userId !== p.userId))}
-                    aria-label={`Remove ${p.displayName}`}
-                    className="rounded-full px-1 text-[var(--sw-muted)] hover:text-[var(--sw-fg)]"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            {!selectedGroup && (
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="min-w-[120px] flex-1 py-0.5 text-left text-[15px] text-[var(--sw-muted)]"
-              >
-                {pickedPeople.length ? "+ Add more" : "Just you · add people or a group"}
-              </button>
-            )}
-            {selectedGroup && (
-              <button type="button" onClick={() => setPickerOpen(true)} className="py-0.5 text-[15px] text-[var(--sw-link)]">
-                Change
-              </button>
-            )}
-          </div>
+                    {/* Centre (OL-4): who it is with, the amount, what it was for, who paid and how. The keypad sits under it. */}
+                    <div className="flex min-h-0 flex-1 flex-col items-center gap-3.5 overflow-y-auto px-5 pb-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPickerOpen(true)}
+                        className="flex h-10 max-w-full shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] pl-4 pr-2.5 text-[15px] font-bold"
+                      >
+                        <Users className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                        <span className="truncate">{withLabel}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                      </button>
           <PeoplePicker
             open={pickerOpen}
             onClose={() => setPickerOpen(false)}
@@ -1126,16 +1100,74 @@ export function AddExpenseSheet({
               setPickerOpen(false);
             }}
           />
-        </div>
-
-                    {/* Centre: category + description, currency + amount, the sentence */}
-                    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-4">
-                      <div className="relative flex w-full max-w-[340px] items-end gap-3">
+                      <div className="flex w-full flex-col items-center gap-1.5 pt-2">
+                        <label className="relative flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full bg-[var(--sw-bg-2)] pl-3.5 pr-2 text-[17px] font-bold">
+                          {symbolOf(currency)}
+                          <span className="text-[13px] font-bold text-[var(--sw-muted)]">{currency}</span>
+                          <ChevronDown className="h-4 w-4 text-[var(--sw-muted)]" aria-hidden />
+                          <select
+                            value={currency}
+                            onChange={(e) => setCurrency(e.target.value)}
+                            aria-label="Currency"
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <input
+                          type="text"
+                          // The keypad below types here, so a phone keeps its own keyboard down; a real keyboard still works.
+                          inputMode="none"
+                          autoComplete="off"
+                          ref={amountRef}
+                          value={amountStr}
+                          onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
+                          onBlur={() => {
+                            // Leaving the field settles a sum into its result.
+                            if (amountValue.isSum && amountValue.cents > 0) setAmountStr((amountValue.cents / 100).toFixed(2));
+                          }}
+                          placeholder="0.00"
+                          aria-label="Amount"
+                          className={cn(
+                            "w-full min-w-0 border-0 bg-transparent text-center font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-[var(--sw-muted)]",
+                            amountStr.length > 11 ? "text-[30px]" : amountStr.length > 7 ? "text-[42px]" : "text-[60px]",
+                          )}
+                        />
+                        {amountValue.isSum && amountValue.cents > 0 && (
+                          <p className="text-[15px] tabular-nums text-[var(--sw-muted)]" aria-live="polite">
+                            = {formatCents(amountValue.cents, currency)}
+                          </p>
+                        )}
+                        {!personal && amountCents > 0 && (
+                        <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
+                          {!splitSummary.valid ? (
+                            <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
+                          ) : myNet > 0 ? (
+                            <>
+                              You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
+                            </>
+                          ) : myNet < 0 ? (
+                            <>
+                              You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
+                            </>
+                          ) : splitMethod === "equal" ? (
+                            `${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person`
+                          ) : (
+                            "No change for you"
+                          )}
+                        </p>
+                      )}
+                      </div>
+                      <div className="relative flex w-full max-w-[420px] items-center gap-3">
                         <button
                           type="button"
                           onClick={() => setShowCategories((v) => !v)}
                           aria-label={`Category: ${CATEGORY_META[category].label}`}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[24px]"
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-2)] text-[24px]"
                         >
                           {CATEGORY_META[category].emoji}
                         </button>
@@ -1147,10 +1179,23 @@ export function AddExpenseSheet({
                             setDescription(e.target.value);
                             if (!categoryTouched) setCategory(guessCategory(e.target.value));
                           }}
-                          placeholder="Enter a description"
+                          placeholder="What was it for?"
                           aria-label="Description"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
+                          className="h-12 min-w-0 flex-1 rounded-[14px] border-2 border-transparent bg-[var(--sw-bg-2)] px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
                         />
+                        <button
+                        type="button"
+                        onClick={() => (attachedImage ? setReceiptViewOpen(true) : scanApi ? setScanOpen(true) : setView("more"))}
+                        aria-label={attachedImage ? "View receipt" : "Scan a receipt"}
+                        className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-2)]", (receiptUrl || billId) && "bg-[var(--sw-bg-3)]")}
+                      >
+                        {attachedImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-accent)]" />
+                        ) : (
+                          <Camera className="h-5 w-5" />
+                        )}
+                      </button>
           <AnimatePresence>
             {showCategories && (
               <motion.div
@@ -1182,129 +1227,45 @@ export function AddExpenseSheet({
             )}
           </AnimatePresence>
                       </div>
-                      <div className="flex w-full max-w-[340px] items-end gap-3">
-                        <label className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[20px] font-bold">
-                          {symbolOf(currency)}
-                          <select
-                            value={currency}
-                            onChange={(e) => setCurrency(e.target.value)}
-                            aria-label="Currency"
-                            className="absolute inset-0 cursor-pointer opacity-0"
-                          >
-                            {CURRENCIES.map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          ref={amountRef}
-                          value={amountStr}
-                          onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
-                          onFocus={() => {
-                            if (amountBlurTimer.current) window.clearTimeout(amountBlurTimer.current);
-                            setAmountFocused(true);
-                          }}
-                          onBlur={() => {
-                            amountBlurTimer.current = window.setTimeout(() => setAmountFocused(false), 250);
-                            // Leaving the field settles a sum into its result.
-                            if (amountValue.isSum && amountValue.cents > 0) setAmountStr((amountValue.cents / 100).toFixed(2));
-                          }}
-                          placeholder="0.00"
-                          aria-label="Amount"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
-                        />
-                      </div>
-                      {/* Sums: the number pad has no + − × ÷, so they sit here while the amount is being typed. */}
-                      {(amountFocused || amountValue.isSum) && (
-                        <div className={cn("flex w-full max-w-[340px] items-center justify-end gap-2", !amountValue.isSum && "md:hidden")}>
-                          <span className="mr-auto whitespace-nowrap text-[15px] tabular-nums text-[var(--sw-muted)]" aria-live="polite">
-                            {amountValue.isSum && amountValue.cents > 0 ? `= ${formatCents(amountValue.cents, currency)}` : ""}
-                          </span>
-                          {(["+", "−", "×", "÷"] as const).map((op) => (
-                            <button
-                              key={op}
-                              type="button"
-                              // Keep the keyboard up: don't let the tap take focus from the amount.
-                              onPointerDown={(e) => e.preventDefault()}
-                              onClick={() => typeAmountOp(op)}
-                              aria-label={{ "+": "Plus", "−": "Minus", "×": "Times", "÷": "Divided by" }[op]}
-                              className="flex h-8 w-10 items-center justify-center rounded-[8px] border border-[var(--sw-line-strong)] text-[17px] font-bold text-[var(--sw-fg-2)] active:bg-[var(--sw-bg-2)] md:hidden"
-                            >
-                              {op}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                       {personal ? (
-                        <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
-                          Personal expense · only you see it
-                        </p>
+                        <p className="text-[15px] text-[var(--sw-muted)]">Personal expense · only you see it</p>
                       ) : (
-                        <>
-                      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[15px]">
-                        Paid by
+                        <div className="flex flex-wrap items-center justify-center gap-2 text-[15px]">
                         <button
                           type="button"
                           onClick={() => setView("payer")}
-                          className="rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold"
+                          className="flex h-11 items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] pl-4 pr-3"
                         >
-                          {payerLabel}
+                          Paid by <strong>{payerLabel}</strong>
+                          <ChevronDown className="h-4 w-4 text-[var(--sw-muted)]" aria-hidden />
                         </button>
-                        and split
                         <button
                           type="button"
                           disabled={splitMissing.length > 0}
                           onClick={openSplit}
-                          className={cn(
-                            "rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold",
-                            "disabled:cursor-default disabled:border-[var(--sw-line-strong)] disabled:text-[var(--sw-muted)] disabled:opacity-60",
-                          )}
+                          className="flex h-11 items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] pl-4 pr-3 disabled:cursor-default disabled:opacity-60"
                         >
-                          {splitLabel}
+                          Split <strong>{splitLabel}</strong>
+                          <ChevronDown className="h-4 w-4 text-[var(--sw-muted)]" aria-hidden />
                         </button>
-                      </p>
+                      </div>
+                      )}
                       {scanNote && (
                         <p className="flex items-center gap-1.5 rounded-full bg-[var(--sw-tint)] px-3 py-1 text-[13px] font-bold text-[var(--sw-pos)]">
                           ✦ {scanNote}
                         </p>
                       )}
-                      {amountCents > 0 && (
-                        <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
-                          {!splitSummary.valid ? (
-                            <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
-                          ) : myNet > 0 ? (
-                            <>
-                              You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
-                            </>
-                          ) : myNet < 0 ? (
-                            <>
-                              You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
-                            </>
-                          ) : splitMethod === "equal" ? (
-                            `${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person`
-                          ) : (
-                            "No change for you"
-                          )}
-                        </p>
-                      )}
-                        </>
-                      )}
                       {error && (
-                        <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
+                        <p role="alert" className="w-full max-w-[420px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
                           {error}
                         </p>
                       )}
                     </div>
 
-                    {/* Bottom toolbar: date · group · receipt · notes */}
-                    <div className="flex shrink-0 items-center gap-2 border-t border-[var(--sw-line)] px-3 py-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-                      <label className="relative overflow-hidden flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-[17px] hover:bg-[var(--sw-bg-2)]">
-                        <Calendar className="h-6 w-6 text-[var(--sw-link)]" />
+                      {/* OL-4: the date, the event, repeating and notes, as one row of small chips just above the keypad. */}
+                      <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+                        <label className="relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold overflow-hidden">
+                        <Calendar className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                         {shortDate}
                         <input
                           type="date"
@@ -1314,53 +1275,32 @@ export function AddExpenseSheet({
                           className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
                         />
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => setView("group")}
-                        className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[17px] hover:bg-[var(--sw-bg-2)]"
-                      >
-                        <Users className="h-6 w-6 shrink-0 text-[var(--sw-accent)]" />
-                        <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
-                      </button>
-                      {selectedGroup && (onCreateEvent || groupEvents.length > 0) && (
+                        {selectedGroup && (onCreateEvent || groupEvents.length > 0) && (
                         <button
                           type="button"
                           onClick={() => setView("event")}
                           aria-label={pickedEvent ? `Event: ${pickedEvent.name}` : "Add to an event"}
                           className={cn(
-                            "flex max-w-[132px] shrink-0 items-center gap-1 rounded-[6px] p-2 text-[15px] hover:bg-[var(--sw-bg-2)]",
-                            pickedEvent && "bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]",
+                            "relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold max-w-[160px]",
+                            pickedEvent && "bg-[var(--sw-bg-3)]",
                           )}
                         >
                           {pickedEvent ? (
-                            <span className="text-[18px] leading-none">{pickedEvent.emoji}</span>
+                            <span className="text-[15px] leading-none">{pickedEvent.emoji}</span>
                           ) : (
-                            <PartyPopper className="h-6 w-6 text-[var(--sw-accent)]" />
+                            <PartyPopper className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                           )}
-                          {pickedEvent && <span className="truncate">{pickedEvent.name}</span>}
+                          <span className="truncate">{pickedEvent ? pickedEvent.name : "Event"}</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => (attachedImage ? setReceiptViewOpen(true) : scanApi ? setScanOpen(true) : setView("more"))}
-                        aria-label={attachedImage ? "View receipt" : "Scan a receipt"}
-                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", (receiptUrl || billId) && "bg-[var(--sw-tint)]")}
-                      >
-                        {attachedImage ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-accent)]" />
-                        ) : (
-                          <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
-                        )}
-                      </button>
-                      <label
+                        <label
                         className={cn(
-                          "relative flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] p-2 text-[13px] font-bold hover:bg-[var(--sw-bg-2)]",
-                          isRecurring && "bg-[var(--sw-tint)] text-[var(--sw-pos)]",
+                          "relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold",
+                          isRecurring && "bg-[var(--sw-bg-3)]",
                         )}
                       >
-                        <Repeat className="h-6 w-6 text-[var(--sw-pos)]" />
-                        {isRecurring && <span className="capitalize">{cadence}</span>}
+                        <Repeat className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                        <span className="capitalize">{isRecurring ? cadence : "Repeat"}</span>
                         <select
                           aria-label="Repeat"
                           value={isRecurring ? cadence : "never"}
@@ -1381,13 +1321,51 @@ export function AddExpenseSheet({
                           <option value="yearly">Every year</option>
                         </select>
                       </label>
-                      <button
+                        <button
                         type="button"
                         onClick={() => setView("more")}
                         aria-label="Notes"
-                        className={cn("rounded-[6px] p-2 hover:bg-[var(--sw-bg-2)]", notes && "bg-[var(--sw-tint)]")}
+                        className={cn("relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold", notes && "bg-[var(--sw-bg-3)]")}
                       >
-                        <NotebookPen className="h-6 w-6 text-[var(--sw-pos)]" />
+                        <NotebookPen className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                        Notes
+                      </button>
+                      </div>
+                    {/* OL-4: the amount's own keypad, with the four sums on it, and Save under it. Touch screens only. */}
+                    <div className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 [@media(pointer:fine)]:hidden">
+                      <div className="grid grid-cols-4 gap-2">
+                        {AMOUNT_KEYS.map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            // Don't take focus from whatever has it: no keyboard comes up, none goes down.
+                            onPointerDown={(e) => e.preventDefault()}
+                            onClick={() => pressAmountKey(k)}
+                            aria-label={AMOUNT_KEY_NAMES[k] ?? k}
+                            className={cn(
+                              "flex h-[52px] items-center justify-center rounded-[16px] text-[22px] font-medium active:brightness-95 [@media(max-height:720px)]:h-11",
+                              "+−×÷".includes(k) ? "bg-[var(--sw-bg-3)]" : "bg-[var(--sw-bg-2)]",
+                            )}
+                          >
+                            {k === "⌫" ? <Delete className="h-6 w-6" aria-hidden /> : k}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={submitting || deleting}
+                        aria-busy={pendingAction === "final"}
+                        className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-60"
+                      >
+                        {pendingAction === "final" ? (
+                          <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
+                        ) : editExpense?.status === "open" ? (
+                          "Finish split"
+                        ) : editExpense ? (
+                          "Save changes"
+                        ) : (
+                          "Save expense"
+                        )}
                       </button>
                     </div>
                   </motion.div>
@@ -1851,6 +1829,9 @@ export function AddExpenseSheet({
     </>
   );
 }
+
+const AMOUNT_KEYS = ["1", "2", "3", "÷", "4", "5", "6", "×", "7", "8", "9", "−", ".", "0", "⌫", "+"] as const;
+const AMOUNT_KEY_NAMES: Record<string, string> = { "÷": "Divided by", "×": "Times", "−": "Minus", "+": "Plus", ".": "Point", "⌫": "Delete" };
 
 // ── Smart defaults ────────────────────────────────────────────────────────
 
