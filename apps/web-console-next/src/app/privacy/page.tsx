@@ -5,20 +5,23 @@ export const metadata: Metadata = { title: "Privacy · SplitEco" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="17 December 2026">
+    <LegalPage title="Privacy policy" updated="23 December 2026">
       <p>
         SplitEco helps you split expenses with friends. This page says what we keep, why, who helps us run the
         service, and how to have your data removed.
       </p>
       <h2>What we keep</h2>
       <ul>
-        <li>Your account: email address, the name you choose, and a profile photo if you add one.</li>
+        <li>
+          Your account: your phone number, the name you choose, and, if you add them, an email address, a linked
+          Google account and a profile photo.
+        </li>
         <li>What you put in: groups, expenses, payments, comments, recurring expenses and the people you add.</li>
         <li>Receipt photos you attach or ask us to read, and UPI IDs you save for settling up.</li>
         <li>If you turn on notifications, a push address for that device, or in the phone apps a device token.</li>
         <li>
-          If you add one, your phone number, whether you&rsquo;ve verified it, and your &ldquo;Let friends find me by
-          this number&rdquo; choice. While you verify it we keep the code, scrambled, for a few minutes.
+          With your phone number: that you&rsquo;ve verified it, and your &ldquo;Let friends find me by this
+          number&rdquo; choice. While you verify it we keep the code, scrambled, for a few minutes.
         </li>
         <li>Basic request logs (time, route, errors) to keep the service working and secure.</li>
       </ul>
@@ -64,7 +67,10 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>Export a group or all your expenses as CSV from the app.</li>
-        <li>Delete your account from Account → Delete account.</li>
+        <li>
+          Delete your account from Account → Delete account, or see <a href="/delete-account">how to delete your
+          account</a> if you can&rsquo;t sign in.
+        </li>
         <li>Turn notifications off per device or per kind in Account → Notifications.</li>
         <li>
           Remove your phone number, or turn off &ldquo;Let friends find me&rdquo;, in Account → Phone number. Contact

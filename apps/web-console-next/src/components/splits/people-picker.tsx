@@ -260,7 +260,7 @@ export function PeoplePicker({
                           ? "SplitEco can't see your contacts. Allow it in your phone's Settings."
                           : contacts.status === "error"
                             ? "Couldn't check your contacts. Try again."
-                            : "See who's already on SplitEco. Numbers are scrambled on your phone first."}
+                            : "SplitEco reads the phone numbers in your contacts, scrambles them on your phone, and sends the scrambled numbers to our servers to check who is already on SplitEco. Your contacts are not stored."}
                       </p>
                     </div>
                   </div>

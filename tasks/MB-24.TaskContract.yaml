@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-24
+  title: "What Google Play asks of the app's own pages"
+spec:
+  goal: "The app says plainly what it does with contacts before asking, the privacy policy matches how accounts work now, and there is a public page on deleting an account."
+  affects:
+    - apps/web-console-next/src/app/delete-account/**
+    - apps/web-console-next/src/app/privacy/**
+    - apps/web-console-next/src/components/splits/people-picker.tsx
+    - specs/epics/mobile-apps/**
+    - tasks/MB-24.TaskContract.yaml
+  doneWhen:
+    - "before the contacts permission is asked, the app says that numbers are read, scrambled on the phone and sent to SplitEco's servers, and that contacts are not stored"
+    - "the privacy policy says every account has a phone number, and links to the deletion page"
+    - "/delete-account loads without signing in and says how to delete an account, what is deleted and what stays"
+  gates: []
