@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// MB-23: a release is numbered and signed from outside the repo. Each value is a
+// Gradle property (-PappVersionCode=12) or, failing that, an environment
+// variable; with neither, the build is version 1 and a release is left unsigned.
+def setting = { String property, String env, String fallback ->
+    project.findProperty(property) ?: System.getenv(env) ?: fallback
+}
+def keystorePath = setting('androidKeystorePath', 'ANDROID_KEYSTORE_PATH', null)
+
 android {
     namespace = "eco.marvel.spliteco"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +15,8 @@ android {
         applicationId "eco.marvel.spliteco"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode setting('appVersionCode', 'APP_VERSION_CODE', '1').toInteger()
+        versionName setting('appVersionName', 'APP_VERSION_NAME', '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +24,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword setting('androidKeystorePassword', 'ANDROID_KEYSTORE_PASSWORD', '')
+                keyAlias setting('androidKeyAlias', 'ANDROID_KEY_ALIAS', 'spliteco')
+                keyPassword setting('androidKeyPassword', 'ANDROID_KEY_PASSWORD', setting('androidKeystorePassword', 'ANDROID_KEYSTORE_PASSWORD', ''))
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePath) signingConfig signingConfigs.release
+            // Not shrunk: Capacitor finds its plugins by name at run time, and no
+            // shrunk build has been tried on a phone yet.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
