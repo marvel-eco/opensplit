@@ -18,6 +18,7 @@ import {
   hasNativeTabBar,
   isCovered,
   onNativeTab,
+  setNativeBackLayers,
   setNativeTabBar,
   showNativeTabBar,
   updateWidget,
@@ -404,5 +405,26 @@ describe("native tab bar (MB-10, iOS)", () => {
     const gone = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }), contains: () => false };
     expect(isCovered(gone as unknown as Element)).toBe(true);
     delete g.document;
+  });
+});
+
+describe("system Back (MB-22, Android)", () => {
+  it("tells the app how many layers Back should close, once per change", () => {
+    const calls: Calls = [];
+    setEnv("android", { ...fakeDevice(calls), setBackLayers: async (o: { count: number }) => void calls.push(`back ${o.count}`) }, calls);
+    setNativeBackLayers(0);
+    setNativeBackLayers(2);
+    setNativeBackLayers(2);
+    setNativeBackLayers(1);
+    expect(calls.filter((c) => c.startsWith("back"))).toEqual(["back 0", "back 2", "back 1"]);
+  });
+
+  it("does nothing in a browser, on iOS, or in an app built before MB-22", () => {
+    const calls: Calls = [];
+    setEnv("android", fakeDevice(calls), calls); // no setBackLayers in this build
+    expect(() => setNativeBackLayers(3)).not.toThrow();
+    setEnv(null, null, calls); // a browser
+    expect(() => setNativeBackLayers(3)).not.toThrow();
+    expect(calls.filter((c) => c.startsWith("back"))).toEqual([]);
   });
 });

@@ -1,0 +1,25 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-22
+  title: "Back closes what is in front"
+spec:
+  goal: "Android's Back, a browser's back button and an edge swipe close the sheet or page in front, one step at a time, and leave the app only from Home."
+  affects:
+    - apps/web-console-next/src/lib/back-stack.ts
+    - apps/web-console-next/src/lib/use-back-layers.ts
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/components/splits/**
+    - apps/mobile/plugins/native-device/android/**
+    - apps/mobile/android/capacitor.settings.gradle
+    - apps/mobile/ios/App/CapApp-SPM/Package.swift
+    - tests/web-console-next/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-22.TaskContract.yaml
+  doneWhen:
+    - "with a sheet open, Back closes the sheet; inside a group, Back returns to the list; from another tab, Back returns to Home; from Home, Back leaves the app"
+    - "Add expense steps back through its own picker, scanner and sub-pages before it closes"
+    - "a sheet closed by its own button leaves no dead Back step, and a reload leaves none either"
+    - "the Android app sends the system Back to the page while something is open, and builds"
+    - "tests cover the stack; the behaviour was checked in a real browser"
+  gates: []

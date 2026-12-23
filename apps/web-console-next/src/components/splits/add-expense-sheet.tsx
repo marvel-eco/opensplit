@@ -26,6 +26,7 @@ import { CATEGORY_META, CURRENCIES, formatCents, resolveDefaultCurrency } from "
 import { evalAmount, sanitizeAmountInput } from "@/lib/amount-expr";
 import { cn } from "@/lib/cn";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
+import { useBackLayers } from "@/lib/use-back-layers";
 
 export interface ParticipantOption {
   userId: string;
@@ -779,6 +780,16 @@ export function AddExpenseSheet({
     if (open && editExpense && editReceiptImage) setAttachedImage(editReceiptImage);
   }, [open, editExpense, editReceiptImage]);
   const [receiptViewOpen, setReceiptViewOpen] = React.useState(false);
+  // MB-22: Back closes what is in front, one step at a time, like Escape does:
+  // a picker or the scanner first, then a sub-page, then the sheet itself.
+  useBackLayers([
+    [open, onClose],
+    [open && view !== "main", () => setView("main")],
+    [open && showCategories, () => setShowCategories(false)],
+    [open && pickerOpen, () => setPickerOpen(false)],
+    [open && receiptViewOpen, () => setReceiptViewOpen(false)],
+    [open && scanOpen, () => setScanOpen(false)],
+  ]);
   React.useEffect(() => {
     if (!open || !startBill) return;
     setBillId(startBill.id);
