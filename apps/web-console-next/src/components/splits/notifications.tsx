@@ -160,7 +160,7 @@ export function NotificationsPage({
               !n.readAt && "bg-[color-mix(in_srgb,var(--sw-mark)_7%,var(--sw-bg))]",
             )}
           >
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: m.color }}>
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)]" data-tint={m.color}>
               <m.Icon className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -294,7 +294,7 @@ export function NotificationSettings({
               onClick={() => onChange(t, !on)}
               className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left last:border-0"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: m.color }}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]" data-tint={m.color}>
                 <m.Icon className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">

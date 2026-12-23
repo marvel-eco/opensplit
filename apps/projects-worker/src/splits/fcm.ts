@@ -127,7 +127,7 @@ export async function sendFcm(account: FcmAccount, tokens: NativeTokenRow[], pay
         notification: { title: payload.title, body: payload.body },
         // Data values must be strings; the app reads url to open the right screen.
         data: { url: payload.url, ...(payload.tag ? { tag: payload.tag } : {}) },
-        android: { priority: "HIGH", notification: { ...(payload.tag ? { tag: payload.tag } : {}), color: "#B87400" } },
+        android: { priority: "HIGH", notification: { ...(payload.tag ? { tag: payload.tag } : {}), color: "#B5852A" } },
         apns: { payload: { aps: { sound: "default", ...(payload.tag ? { "thread-id": payload.tag } : {}) } } },
       };
       try {

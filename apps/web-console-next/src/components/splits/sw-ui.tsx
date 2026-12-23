@@ -23,16 +23,18 @@ import { PatternAvatar } from "./kit";
 export const SW_GLOBAL_CSS = `
 .sw-root {
   color-scheme: light;
-  --sw-main: #14161a;     /* filled buttons (text on it 17:1) */
-  --sw-on-main: #ffffff;
-  --sw-accent: #8a5a00;   /* accent text, links, selected borders, focus ring (5.9:1) */
-  --sw-mark: #b87400;     /* accent marks without text: bars, dots, switches, chart lines (3.8:1) */
-  --sw-accent-fill: #ffe2a8; --sw-on-accent-fill: #3d2a00;
+  --sw-main: #d9b04a;     /* filled buttons: gold, dark text on it; the flat colour for borders and hovers */
+  /* The sheen that makes it read as gold and not yellow: light to dark across the button. Dark text is 5.5:1 on its darkest end. */
+  --sw-main-sheen: linear-gradient(160deg, #f6e3a1 0%, #e2bd55 38%, #c99a2e 72%, #b5852a 100%);
+  --sw-on-main: #14161a;
+  --sw-accent: #7a5a14;   /* accent text, links, selected borders, focus ring (6.3:1) */
+  --sw-mark: #14161a;     /* accent marks without text: bars, dots, switches, chart lines (3.4:1) */
+  --sw-accent-fill: #e9ebef; --sw-on-accent-fill: #14161a;
   --sw-teal: var(--sw-main); --sw-orange: var(--sw-main); /* old names, for code written before OL-3 */
   --sw-pos: #1e7a34;      /* "you are owed" text (5.4:1) */
   --sw-neg: #b3261e;      /* "you owe" text (6.5:1) */
   --sw-muted: #5b6270;    /* secondary text (6.1:1) */
-  --sw-link: #8a5a00;
+  --sw-link: #7a5a14;
   --sw-fg: #14161a;
   --sw-fg-2: #3f4550;
   --sw-bg: #ffffff;
@@ -40,7 +42,7 @@ export const SW_GLOBAL_CSS = `
   --sw-bg-3: #e9ebef;
   --sw-line: #e4e6ea;
   --sw-line-strong: #c5c9d0;
-  --sw-tint: #fff4dc;
+  --sw-tint: #eef0f3;
   --sw-btn-grey: linear-gradient(#ffffff, #e9e9e9);
   --sw-note-bg: #fcf8e3; --sw-note-fg: #7a5d2b;
   --sw-err-bg: #fbeaea; --sw-err-line: #eed3d7; --sw-err-fg: #a93c3a;
@@ -63,23 +65,23 @@ export const SW_GLOBAL_CSS = `
 @media (prefers-color-scheme: dark) {
   .sw-root:not([data-theme="light"]) {
     color-scheme: dark;
-    --sw-main: #f5a524;
+    --sw-main: #d9b04a;
     --sw-on-main: #14161a;
-    --sw-accent: #ffc857;
-    --sw-mark: #f5a524;
-    --sw-accent-fill: #4a3606; --sw-on-accent-fill: #ffdfa0;
-    --sw-pos: #81c995;
-    --sw-neg: #f28b82;
-    --sw-muted: #a3a9b5;
-    --sw-link: #ffc857;
-    --sw-fg: #f2f3f5;
-    --sw-fg-2: #c9cdd4;
-    --sw-bg: #0e0f12;
-    --sw-bg-2: #17191e;
-    --sw-bg-3: #20232a;
-    --sw-line: #2a2d34;
-    --sw-line-strong: #444954;
-    --sw-tint: #2a2212;
+    --sw-accent: #e3c25e;
+    --sw-mark: #ededed;
+    --sw-accent-fill: #34353a; --sw-on-accent-fill: #ededed;
+    --sw-pos: #86c49a;
+    --sw-neg: #e8908a;
+    --sw-muted: #a0a0a0;
+    --sw-link: #e3c25e;
+    --sw-fg: #ededed;
+    --sw-fg-2: #c6c6c6;
+    --sw-bg: #222326;
+    --sw-bg-2: #2b2c30;
+    --sw-bg-3: #34353a;
+    --sw-line: #3b3c41;
+    --sw-line-strong: #57585e;
+    --sw-tint: #303136;
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -96,23 +98,23 @@ export const SW_GLOBAL_CSS = `
 }
 .sw-root[data-theme="dark"] {
     color-scheme: dark;
-    --sw-main: #f5a524;
+    --sw-main: #d9b04a;
     --sw-on-main: #14161a;
-    --sw-accent: #ffc857;
-    --sw-mark: #f5a524;
-    --sw-accent-fill: #4a3606; --sw-on-accent-fill: #ffdfa0;
-    --sw-pos: #81c995;
-    --sw-neg: #f28b82;
-    --sw-muted: #a3a9b5;
-    --sw-link: #ffc857;
-    --sw-fg: #f2f3f5;
-    --sw-fg-2: #c9cdd4;
-    --sw-bg: #0e0f12;
-    --sw-bg-2: #17191e;
-    --sw-bg-3: #20232a;
-    --sw-line: #2a2d34;
-    --sw-line-strong: #444954;
-    --sw-tint: #2a2212;
+    --sw-accent: #e3c25e;
+    --sw-mark: #ededed;
+    --sw-accent-fill: #34353a; --sw-on-accent-fill: #ededed;
+    --sw-pos: #86c49a;
+    --sw-neg: #e8908a;
+    --sw-muted: #a0a0a0;
+    --sw-link: #e3c25e;
+    --sw-fg: #ededed;
+    --sw-fg-2: #c6c6c6;
+    --sw-bg: #222326;
+    --sw-bg-2: #2b2c30;
+    --sw-bg-3: #34353a;
+    --sw-line: #3b3c41;
+    --sw-line-strong: #57585e;
+    --sw-tint: #303136;
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -201,6 +203,9 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
   .sw-root :where(button, [role="button"]):active { transform: none; }
   .sw-root .sw-calm-dot { animation: none; }
 }
+/* Gold is for filled main buttons (Save, the tick, Add, Record): they wear the sheen. Small buttons are outlined, and marks, tints and icons are plain. */
+.sw-root [class~="bg-[var(--sw-main)]"],
+.sw-root .sw-status-primary { background-image: var(--sw-main-sheen); }
 .sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-accent);
   outline-offset: 2px;
