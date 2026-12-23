@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AU-3
+  title: "A weekly settle-up nudge for people who have owed for two weeks"
+spec:
+  goal: "The daily job sends one reminder a week to a person who owes overall and has recorded no payment for 14 days."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/db/src/migrations/420_opensplit_nudges/**
+    - packages/db/src/manifest.ts
+    - tests/projects-worker/**
+    - tests/db/**
+    - specs/epics/automations/**
+    - tasks/AU-3.TaskContract.yaml
+  doneWhen:
+    - "a person who owes and last paid more than 14 days ago gets one reminder notification naming the total and how many people"
+    - "no second reminder within 7 days; none for someone who owes nothing, paid recently, or turned Reminders off"
+    - "net debts under 100 minor units and open splits are ignored"
+    - "tests cover the 14-day and 7-day rules, the off switch and several currencies"
+  gates: []

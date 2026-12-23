@@ -1,0 +1,28 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-automations
+  key: AU
+spec:
+  title: "Automations: repeating expenses, settle-up nudges and a monthly summary"
+  summary: "SplitEco does the routine things by itself, from the projects worker's daily job: repeating expenses are added on their day, people who have owed for two weeks get one nudge a week, and everyone gets a summary of last month on the 1st."
+  state: in_progress
+  milestones:
+    - name: "AU0 — the spec"
+      exitCriteria:
+        - "this doc set and the AU task contracts are on main"
+      tasks: [AU-1]
+    - name: "AU1 — repeating expenses repeat"
+      exitCriteria:
+        - "an active rule whose next date has come creates one expense from its template and moves to its next date"
+        - "no rule creates two expenses for one date, and a long-overdue rule creates one, not a backlog"
+      tasks: [AU-2]
+    - name: "AU2 — settle-up nudges"
+      exitCriteria:
+        - "a person who owes and has recorded no payment for 14 days gets one reminder, at most once a week"
+        - "turning Reminders off stops them"
+      tasks: [AU-3]
+    - name: "AU3 — monthly summary"
+      exitCriteria:
+        - "on the 1st, each person with a share last month gets one summary notification, and a tap opens Insights"
+      tasks: [AU-4]

@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-budgets
+  key: BG
+spec:
+  title: "Budgets: a monthly limit, measured against your share"
+  summary: "Set a monthly limit for a category or for everything. Insights shows each budget as a meter with how much is gone and whether this month's pace will break it."
+  state: in_progress
+  milestones:
+    - name: "BG0 — the spec"
+      exitCriteria:
+        - "this doc set and the BG task contracts are on main"
+      tasks: [BG-1]
+    - name: "BG1 — budgets on Insights"
+      exitCriteria:
+        - "a person sets, changes and removes monthly budgets by category or for everything"
+        - "Insights shows each budget as a meter with this month's share and a pace warning"
+      tasks: [BG-2]

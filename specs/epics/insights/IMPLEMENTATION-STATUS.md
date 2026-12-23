@@ -4,11 +4,11 @@
 |---|-----------|-------|----|
 | CH-0 | Chart kit | Partly built: area chart, range switch and skeleton (with CH-1); donut and heat grid (with CH-2). Bars, stacked bars and the diverging chart come with CH-3 | |
 | CH-1 | Home curve | Built before this file was started | |
-| CH-2 | Insights page | In review | this PR (CH-2) |
+| CH-2 | Insights page | Done | #127 |
 | CH-3 | Group analytics | Not started | |
 | CH-4 | People | Not started | |
 | CH-5 | Insight lines | Not started | |
-| CH-6 | Server totals | Not started | |
+| CH-6 | Server totals | Next: contract in `tasks/CH-6.TaskContract.yaml` | |
 
 ## CH-1 as built
 - Home's curve is your share over 1M, 3M, 6M, 1Y or All. Drag across it to
@@ -53,3 +53,15 @@
   ring, so it never changes with the range. Neighbouring colours were checked
   for colour-blind separation on both backgrounds; General is grey. The
   tokens are `--sw-cat-*` and `--sw-heat-*` in `sw-ui.tsx`.
+
+## CH-6, as planned
+One route, `GET /splits/insights`, returns the sums the page now makes on the
+phone, over every expense the person can see. Three things to hold to:
+- **Same numbers.** `lib/insights.ts` stays the reference; a test feeds the
+  same expenses to both and compares.
+- **Time zones.** Days come from `expense_date` and need no zone. The weekday
+  by hour grid uses when an expense was added, so the page sends its zone
+  (`tz`, minutes from UTC) and the server shifts by it.
+- **Drill-down.** Tapping a slice, a day or a title needs the expenses behind
+  it, which may be older than the newest 250; the expense list gains the
+  filters that needs.

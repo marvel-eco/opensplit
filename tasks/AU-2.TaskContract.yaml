@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AU-2
+  title: "Repeating expenses are added on their day"
+spec:
+  goal: "The daily job creates each due repeating expense from its rule, once per date, and moves the rule to its next date."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/db/src/migrations/410_opensplit_recurring_runs/**
+    - packages/db/src/manifest.ts
+    - packages/contracts/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - tests/projects-worker/**
+    - tests/db/**
+    - specs/epics/automations/**
+    - tasks/AU-2.TaskContract.yaml
+  doneWhen:
+    - "an active rule with next_run_date today or earlier creates one expense from its template, dated that day, and advances by its cadence"
+    - "running the job twice on one day creates nothing the second time, and the expense that started a rule is not duplicated"
+    - "a rule overdue by several periods creates one expense and jumps to its next future date"
+    - "a rule that can't run (group archived or gone, a person no longer a member) is paused and its creator notified"
+    - "tests cover every cadence, month-end clamping, idempotency, no backfill and pausing"
+  gates: []

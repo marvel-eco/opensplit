@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AU-1
+  title: "The automations and budgets epics: docs and task contracts"
+spec:
+  goal: "The automations and budgets epics, their doc sets and the AU, BG and CH-6 task contracts are on main."
+  affects:
+    - specs/epics/automations/**
+    - specs/epics/budgets/**
+    - specs/epics/insights/**
+    - tasks/AU-*.TaskContract.yaml
+    - tasks/BG-*.TaskContract.yaml
+    - tasks/CH-6.TaskContract.yaml
+  doneWhen:
+    - "specs/epics/automations and specs/epics/budgets each have epic.yaml, README, design, plan, risks and status"
+    - "tasks/AU-1..AU-4, BG-1, BG-2 and CH-6 contracts exist"
+  gates: []
