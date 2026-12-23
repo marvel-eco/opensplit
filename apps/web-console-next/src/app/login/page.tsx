@@ -32,9 +32,9 @@ type Mode = "signin" | "signup";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const INPUT =
-  "h-12 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]";
+  "h-12 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)]";
 const PRIMARY =
-  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white transition-opacity disabled:opacity-40";
+  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] transition-opacity disabled:opacity-40";
 const SECONDARY =
   "flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[var(--sw-line-strong)] text-[17px] font-bold";
 
@@ -345,8 +345,8 @@ export default function LoginPage() {
           )}
           {(step === "name" || step === "upi") && (
             <div className="flex gap-1.5" aria-label={`Step ${step === "name" ? 1 : 2} of 2`}>
-              <span className="h-1.5 w-8 rounded-full bg-[var(--sw-teal)]" />
-              <span className={`h-1.5 w-8 rounded-full ${step === "upi" ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-bg-3)]"}`} />
+              <span className="h-1.5 w-8 rounded-full bg-[var(--sw-mark)]" />
+              <span className={`h-1.5 w-8 rounded-full ${step === "upi" ? "bg-[var(--sw-mark)]" : "bg-[var(--sw-bg-3)]"}`} />
             </div>
           )}
         </div>

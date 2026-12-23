@@ -179,14 +179,14 @@ export function PhoneSettings({
           autoComplete="one-time-code"
           aria-label={via === "sms" ? "Code from the SMS" : "Code from WhatsApp"}
           placeholder="••••••"
-          className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-center text-[32px] tracking-[0.5em] focus:border-[var(--sw-teal)]"
+          className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-center text-[32px] tracking-[0.5em] focus:border-[var(--sw-accent)]"
         />
         {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
         <button
           type="button"
           disabled={busy || code.length !== 6}
           onClick={() => void verify()}
-          className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
+          className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
         >
           {busy ? "Checking…" : "Verify"}
         </button>
@@ -300,7 +300,7 @@ export function PhoneSettings({
           inputMode="tel"
           autoComplete="tel"
           placeholder="98765 43210"
-          className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-teal)]"
+          className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-accent)]"
         />
         {normalizePhone(draft) && <span className="mt-1 block text-[13px] text-[var(--sw-muted)]">{maskPhone(normalizePhone(draft)!)}</span>}
       </label>
@@ -308,8 +308,8 @@ export function PhoneSettings({
       <button
         type="submit"
         disabled={busy || !state.available || !normalizePhone(draft)}
-        className={`flex h-12 items-center justify-center gap-2 rounded-full text-[17px] font-bold text-white disabled:opacity-50 ${
-          preferred === "sms" ? "bg-[var(--sw-teal)]" : "bg-[#25d366]"
+        className={`flex h-12 items-center justify-center gap-2 rounded-full text-[17px] font-bold disabled:opacity-50 ${
+          preferred === "sms" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[#25d366] text-[#0b2e16]"
         }`}
       >
         {busy ? "Sending…" : preferred === "sms" ? "Send code by SMS" : "Send code on WhatsApp"}

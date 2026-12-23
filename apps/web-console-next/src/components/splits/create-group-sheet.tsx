@@ -204,7 +204,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Group name"
-                className="h-12 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+                className="h-12 min-w-0 flex-1 rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)]"
               />
             </div>
 
@@ -221,7 +221,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                     aria-pressed={on}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
-                      on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     <GroupTypeArt type={t.id} size={40} playing={on} />
@@ -237,7 +237,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
             </p>
             <div className={CARD}>
               <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[12px] font-bold text-white">You</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-main)] text-[12px] font-bold text-[var(--sw-on-main)]">You</span>
                 <span className="text-[17px]">You</span>
               </div>
               <AnimatePresence initial={false}>
@@ -346,7 +346,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 <span
                   className={cn(
                     "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-                    simplifyDebts ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-line-strong)]",
+                    simplifyDebts ? "bg-[var(--sw-mark)]" : "bg-[var(--sw-line-strong)]",
                   )}
                 >
                   <motion.span
@@ -363,7 +363,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
             <button
               type="submit"
               disabled={!ready}
-              className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+              className="mt-8 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
             >
               {saving ? "Creating…" : "Create group"}
             </button>
@@ -482,7 +482,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                         <span
                           className={cn(
                             "flex h-6 w-6 items-center justify-center rounded-full border-2",
-                            on ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white" : "border-[var(--sw-line-strong)]",
+                            on ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "border-[var(--sw-line-strong)]",
                           )}
                         >
                           {on && <Check className="h-4 w-4" />}
@@ -512,7 +512,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                 </header>
                 <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6">
                   <div className="flex flex-col items-center text-center">
-                    <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
                       <Check className="h-10 w-10" />
                     </span>
                     <h3 className="mt-4 text-[26px] font-bold leading-tight">&ldquo;{created.name}&rdquo; is ready</h3>
@@ -526,7 +526,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                       .filter((m) => m.userId.startsWith("frn_"))
                       .map((m) => (
                         <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
-                          <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
+                          <SwAvatar name={m.displayName} color={m.avatarColor ?? "#8a5a00"} size={36} />
                           <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
                           <button
                             type="button"
@@ -536,7 +536,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                             }}
                             className={cn(
                               "flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-bold",
-                              shared.has(m.userId) ? "bg-[var(--sw-bg-2)] text-[var(--sw-muted)]" : "bg-[var(--sw-teal)] text-white",
+                              shared.has(m.userId) ? "bg-[var(--sw-bg-2)] text-[var(--sw-muted)]" : "bg-[var(--sw-main)] text-[var(--sw-on-main)]",
                             )}
                           >
                             <Share2 className="h-4 w-4" />
@@ -551,7 +551,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                   <button
                     type="button"
                     onClick={onClose}
-                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                    className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
                   >
                     Done
                   </button>

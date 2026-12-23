@@ -17,7 +17,7 @@ export interface InsightFriend {
 }
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
-const PALETTE = ["#1cc29f", "#ff7a45", "#6366f1", "#f59e0b", "#ec4899", "#0ea5e9", "#94a3b8"];
+const PALETTE = ["#2f7d4f", "#ff7a45", "#6366f1", "#f59e0b", "#ec4899", "#0ea5e9", "#94a3b8"];
 
 /**
  * Counts up to `value`: from the last shown value when it changes, and not at
@@ -228,7 +228,7 @@ export function HomeInsights({
                 onClick={() => setWithPersonal(!withPersonal)}
                 className="flex items-center gap-1.5 text-[13px] text-[var(--sw-muted)]"
               >
-                <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-teal)] bg-[var(--sw-teal)]" : "border-[var(--sw-line-strong)]")} />
+                <span className={cn("h-3.5 w-3.5 rounded-[3px] border", withPersonal ? "border-[var(--sw-mark)] bg-[var(--sw-mark)]" : "border-[var(--sw-line-strong)]")} />
                 Include Personal
               </button>
             ) : <span />}

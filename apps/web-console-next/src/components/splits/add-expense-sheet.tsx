@@ -187,7 +187,7 @@ export function AddExpenseSheet({
     }
     const me =
       allParticipants.find((p) => p.userId === actorUserId) ??
-      { userId: actorUserId, displayName: `${actorName} (You)`, avatarColor: "#5bc5a7" };
+      { userId: actorUserId, displayName: `${actorName} (You)`, avatarColor: "#8a5a00" };
     return [me, ...pickedPeople.filter((p) => p.userId !== actorUserId)];
   }, [selectedGroup, allParticipants, actorUserId, actorName, pickedPeople]);
 
@@ -842,7 +842,7 @@ export function AddExpenseSheet({
   const SECTION = "border-t border-[var(--sw-line)] px-4 py-3";
   const LABEL = "mb-2 flex items-center justify-between text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
   const SMALL_INPUT =
-    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[15px] tabular-nums outline-none focus:border-[var(--sw-teal)]";
+    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[15px] tabular-nums outline-none focus:border-[var(--sw-accent)]";
 
   const today = new Date().toISOString().slice(0, 10);
   const shortDate =
@@ -1051,7 +1051,7 @@ export function AddExpenseSheet({
                           title={editExpense?.status === "open" ? "Finish and finalize split" : "Save"}
                           aria-busy={pendingAction === "final"}
                           disabled={submitting || deleting}
-                          className={cn(ROUND_BTN, "bg-[var(--sw-teal)] text-white")}
+                          className={cn(ROUND_BTN, "bg-[var(--sw-main)] text-[var(--sw-on-main)]")}
                         >
                           {pendingAction === "final" ? (
                             <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
@@ -1149,7 +1149,7 @@ export function AddExpenseSheet({
                           }}
                           placeholder="Enter a description"
                           aria-label="Description"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
                         />
           <AnimatePresence>
             {showCategories && (
@@ -1170,7 +1170,7 @@ export function AddExpenseSheet({
                       setShowCategories(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-teal)] hover:text-white",
+                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]",
                       category === cat && "font-bold",
                     )}
                   >
@@ -1216,7 +1216,7 @@ export function AddExpenseSheet({
                           }}
                           placeholder="0.00"
                           aria-label="Amount"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
                         />
                       </div>
                       {/* Sums: the number pad has no + − × ÷, so they sit here while the amount is being typed. */}
@@ -1319,7 +1319,7 @@ export function AddExpenseSheet({
                         onClick={() => setView("group")}
                         className="flex min-w-[96px] flex-1 items-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-left text-[17px] hover:bg-[var(--sw-bg-2)]"
                       >
-                        <Users className="h-6 w-6 shrink-0 text-[var(--sw-orange)]" />
+                        <Users className="h-6 w-6 shrink-0 text-[var(--sw-accent)]" />
                         <span className="truncate">{selectedGroup?.name ?? (personal ? "Personal" : "No group")}</span>
                       </button>
                       {selectedGroup && (onCreateEvent || groupEvents.length > 0) && (
@@ -1335,7 +1335,7 @@ export function AddExpenseSheet({
                           {pickedEvent ? (
                             <span className="text-[18px] leading-none">{pickedEvent.emoji}</span>
                           ) : (
-                            <PartyPopper className="h-6 w-6 text-[var(--sw-orange)]" />
+                            <PartyPopper className="h-6 w-6 text-[var(--sw-accent)]" />
                           )}
                           {pickedEvent && <span className="truncate">{pickedEvent.name}</span>}
                         </button>
@@ -1348,7 +1348,7 @@ export function AddExpenseSheet({
                       >
                         {attachedImage ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-teal)]" />
+                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-accent)]" />
                         ) : (
                           <Camera className="h-6 w-6 text-[var(--sw-pos)]" />
                         )}
@@ -1417,7 +1417,7 @@ export function AddExpenseSheet({
                         type="button"
                         onClick={() => setView("main")}
                         aria-label="Done"
-                        className={cn(ROUND_BTN, "bg-[var(--sw-teal)] text-white")}
+                        className={cn(ROUND_BTN, "bg-[var(--sw-main)] text-[var(--sw-on-main)]")}
                       >
                         <Check className="h-6 w-6" />
                       </button>
@@ -1451,7 +1451,7 @@ export function AddExpenseSheet({
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[15px] transition-colors",
                     on
-                      ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                      ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] hover:bg-[var(--sw-bg-2)]",
                   )}
                 >
@@ -1469,7 +1469,7 @@ export function AddExpenseSheet({
                 className={cn(
                   "shrink-0 rounded-full border px-3 py-1 text-[15px] transition-colors",
                   multiPay
-                    ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                    ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
                     : "border-dashed border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
                 )}
               >
@@ -1530,7 +1530,7 @@ export function AddExpenseSheet({
                                   className={cn(
                                     "flex h-12 items-center justify-center rounded-[3px] border-2 text-[17px] font-bold transition-colors",
                                     on
-                                      ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                      ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]"
                                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-muted)]",
                                   )}
                                 >
@@ -1579,7 +1579,7 @@ export function AddExpenseSheet({
                                       className={cn(
                                         "flex h-8 w-8 items-center justify-center rounded-full border-2",
                                         included
-                                          ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                          ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]"
                                           : "border-[var(--sw-line-strong)]",
                                       )}
                                     >
@@ -1601,7 +1601,7 @@ export function AddExpenseSheet({
                                         onChange={(e) =>
                                           (uiMethod === "adjust" ? setAdjMap : setExactMap)((p) => ({ ...p, [m.userId]: e.target.value }))
                                         }
-                                        className="w-24 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-24 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-accent)] focus-visible:outline-none"
                                       />
                                     </span>
                                   )}
@@ -1617,7 +1617,7 @@ export function AddExpenseSheet({
                                         aria-label={`${cleanName(m)} percent`}
                                         value={pctMap[m.userId] ?? ""}
                                         onChange={(e) => setPctMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                                        className="w-16 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-16 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-accent)] focus-visible:outline-none"
                                       />
                                       %
                                     </span>
@@ -1632,7 +1632,7 @@ export function AddExpenseSheet({
                                         aria-label={`${cleanName(m)} shares`}
                                         value={sharesMap[m.userId] ?? "1"}
                                         onChange={(e) => setSharesMap((p) => ({ ...p, [m.userId]: e.target.value }))}
-                                        className="w-14 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-teal)] focus-visible:outline-none"
+                                        className="w-14 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent text-right text-[17px] text-[var(--sw-fg)] tabular-nums outline-none focus:border-[var(--sw-accent)] focus-visible:outline-none"
                                       />
                                       share(s)
                                     </span>
@@ -1708,7 +1708,7 @@ export function AddExpenseSheet({
                                   className={cn(
                                     "flex h-8 w-8 items-center justify-center rounded-full border-2",
                                     selectedIds.length === availableMembers.length
-                                      ? "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white"
+                                      ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]"
                                       : "border-[var(--sw-line-strong)]",
                                   )}
                                 >
@@ -1749,7 +1749,7 @@ export function AddExpenseSheet({
                                   groupId === g.id && "font-bold text-[var(--sw-pos)]",
                                 )}
                               >
-                                <Users className="h-5 w-5 text-[var(--sw-orange)]" />
+                                <Users className="h-5 w-5 text-[var(--sw-accent)]" />
                                 <span className="flex-1 truncate">{g.name}</span>
                                 {groupId === g.id && <Check className="h-5 w-5" />}
                               </button>
@@ -1784,7 +1784,7 @@ export function AddExpenseSheet({
                           </ul>
                           {onCreateEvent && (
                             <div className="flex items-center gap-2 px-4 py-3">
-                              <Plus className="h-5 w-5 shrink-0 text-[var(--sw-teal)]" />
+                              <Plus className="h-5 w-5 shrink-0 text-[var(--sw-accent)]" />
                               <input
                                 value={newEventName}
                                 onChange={(e) => setNewEventName(e.target.value)}
@@ -1796,7 +1796,7 @@ export function AddExpenseSheet({
                                 }}
                                 placeholder="New event, e.g. Sam's birthday party"
                                 aria-label="New event name"
-                                className="min-w-0 flex-1 border-b border-[var(--sw-line-strong)] bg-transparent py-1 text-[17px] outline-none focus:border-[var(--sw-teal)]"
+                                className="min-w-0 flex-1 border-b border-[var(--sw-line-strong)] bg-transparent py-1 text-[17px] outline-none focus:border-[var(--sw-accent)]"
                               />
                               <button
                                 type="button"
@@ -1816,7 +1816,7 @@ export function AddExpenseSheet({
                                     setCreatingEvent(false);
                                   }
                                 }}
-                                className="shrink-0 text-[15px] font-bold text-[var(--sw-teal)] disabled:opacity-40"
+                                className="shrink-0 text-[15px] font-bold text-[var(--sw-accent)] disabled:opacity-40"
                               >
                                 {creatingEvent ? "Adding…" : "Add"}
                               </button>
@@ -1833,7 +1833,7 @@ export function AddExpenseSheet({
                               onChange={(e) => setNotes(e.target.value)}
                               placeholder="Add notes"
                               rows={4}
-                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
+                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
                             />
                           </label>
                         </div>

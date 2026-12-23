@@ -131,7 +131,7 @@ export function JoinGroupSheet({
                 className="min-w-0 flex-1 bg-transparent py-2 font-mono text-[17px] tracking-wide outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--sw-muted)]"
               />
               {input.trim() ? (
-                <button type="submit" disabled={busy} className="h-9 rounded-full bg-[var(--sw-teal)] px-4 text-[15px] font-bold text-white disabled:opacity-50">
+                <button type="submit" disabled={busy} className="h-9 rounded-full bg-[var(--sw-main)] px-4 text-[15px] font-bold text-[var(--sw-on-main)] disabled:opacity-50">
                   {busy && !preview ? "…" : "Find"}
                 </button>
               ) : (
@@ -150,7 +150,7 @@ export function JoinGroupSheet({
             {g && (
               <>
                 <div className="mt-6 flex flex-col items-center text-center">
-                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
                     <Users className="h-9 w-9" />
                   </span>
                   <h3 className="mt-4 text-[26px] font-bold leading-tight">{g.name}</h3>
@@ -195,7 +195,7 @@ export function JoinGroupSheet({
                 type="button"
                 disabled={busy || !!preview.data.used}
                 onClick={() => (preview.data.alreadyMember ? onOpenGroup(g.id) : void join())}
-                className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+                className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
               >
                 {preview.data.alreadyMember ? "Open group" : busy ? "Joining…" : preview.data.person ? `Join as ${preview.data.person.displayName}` : `Join ${g.name}`}
               </button>

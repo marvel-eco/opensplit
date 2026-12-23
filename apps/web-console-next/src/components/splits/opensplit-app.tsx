@@ -109,6 +109,7 @@ import {
   type NativeTab,
 } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { BrandMark } from "./brand-mark";
 import { HomeInsights, InsightsRow, PersonalRow } from "./home-insights";
 import { InsightsPage } from "./insights-page";
 import { BudgetsPage } from "./budgets-section";
@@ -142,7 +143,7 @@ import { JoinGroupSheet } from "./join-group-sheet";
 import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { once } from "@/lib/once";
 import { useRealtime } from "@/lib/realtime";
-import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE, SW_BTN_TEAL } from "./sw-ui";
+import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
 import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount, feedFilterOptions, paymentMatchesFilter } from "@/lib/feed-filter";
 import { balanceBreakdown } from "@/lib/balance-breakdown";
 import { FeedFilterSheet, monthLabel } from "./feed-filter-sheet";
@@ -225,7 +226,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   React.useEffect(() => {
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      const bg = dark ? "#17191a" : "#ffffff";
+      const bg = dark ? "#0e0f12" : "#ffffff";
       setBarColor(bg);
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
@@ -770,7 +771,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const memberColors = React.useMemo(() => {
     const map = new Map<string, string>();
-    map.set(actorUserId, "#5bc5a7");
+    map.set(actorUserId, "#8a5a00");
     for (const g of groups) for (const m of g.members) map.set(m.userId, m.avatarColor);
     for (const f of balancesQuery.data?.friends ?? []) map.set(f.userId, f.avatarColor);
     return map;
@@ -778,7 +779,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const allParticipants = React.useMemo<ParticipantOption[]>(() => {
     const map = new Map<string, ParticipantOption>();
-    map.set(actorUserId, { userId: actorUserId, displayName: `${actorName} (You)`, avatarColor: "#1CC29F" });
+    map.set(actorUserId, { userId: actorUserId, displayName: `${actorName} (You)`, avatarColor: "#8a5a00" });
     for (const g of groups) {
       for (const m of g.members) {
         if (!map.has(m.userId)) {
@@ -1901,17 +1902,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       )}
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
-      <header className="shrink-0 border-b border-[var(--sw-teal)] bg-[var(--sw-teal)] pt-safe max-md:hidden text-white shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+      <header className="shrink-0 border-b border-[var(--sw-main)] bg-[var(--sw-main)] pt-safe max-md:hidden text-[var(--sw-on-main)] shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
         <div className="mx-auto flex h-[50px] max-w-[1110px] items-center justify-between px-4">
           <button
             type="button"
             onClick={() => goTab("dashboard")}
             className="flex items-center gap-2 text-[20px] font-bold tracking-tight"
           >
-            <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[4px] bg-[var(--sw-bg)]">
-              <span className="absolute inset-0 bg-[linear-gradient(135deg,#5bc5a7_0_50%,#1a2b3c_50%_100%)] opacity-90" />
-              <span className="absolute inset-[5px] rotate-45 rounded-[2px] bg-[var(--sw-bg)]/90" />
-            </span>
+            <BrandMark size={28} />
             SplitEco
           </button>
           <div className="relative flex items-center gap-1">
@@ -1971,7 +1969,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           setMenuOpen(false);
                           fn();
                         }}
-                        className="block w-full px-4 py-1 text-left hover:bg-[var(--sw-teal)] hover:text-white"
+                        className="block w-full px-4 py-1 text-left hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]"
                       >
                         {label}
                       </button>
@@ -2035,7 +2033,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             className="fixed inset-0 z-[65] flex flex-col bg-[var(--sw-bg)]"
           >
             <div className="mx-auto flex w-full max-w-[700px] items-center gap-2 px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
-              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 focus-within:ring-2 focus-within:ring-[var(--sw-teal)]">
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 focus-within:ring-2 focus-within:ring-[var(--sw-accent)]">
                 <Search className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
                 <input
                   autoFocus
@@ -2262,7 +2260,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
             {/* Invite box */}
             <div className="mt-5 overflow-hidden rounded-[3px] border border-[var(--sw-line)]">
-              <div className="bg-[var(--sw-teal)] px-2.5 py-1.5 text-[13px] font-bold text-white">
+              <div className="bg-[var(--sw-main)] px-2.5 py-1.5 text-[13px] font-bold text-[var(--sw-on-main)]">
                 Join a group
               </div>
               <form onSubmit={handleJoinInvite} className="space-y-2 p-2.5">
@@ -2271,7 +2269,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   value={inviteCodeInput}
                   onChange={(e) => setInviteCodeInput(e.target.value)}
                   placeholder="Invite code or link"
-                  className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none focus:border-[var(--sw-teal)]"
+                  className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none focus:border-[var(--sw-accent)]"
                 />
                 <button type="submit" className={cn(SW_BTN, SW_BTN_GREY, "w-full text-[13px]")}>
                   Join
@@ -2386,7 +2384,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <button
                       type="button"
                       onClick={handleSettleUpClick}
-                      className="shrink-0 rounded-full bg-[var(--sw-orange)] px-4 py-1.5 text-[15px] font-bold text-white"
+                      className="shrink-0 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
                     >
                       Settle up
                     </button>
@@ -2525,7 +2523,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <button
                       type="button"
                       onClick={handleSettleUpClick}
-                      className="shrink-0 rounded-full bg-[var(--sw-orange)] px-4 py-1.5 text-[15px] font-bold text-white"
+                      className="shrink-0 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
                     >
                       Settle up
                     </button>
@@ -2604,7 +2602,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <button
                   type="button"
                   onClick={() => setAddExpenseOpen(true)}
-                  className={cn(SW_BTN, SW_BTN_ORANGE, "max-md:hidden")}
+                  className={cn(SW_BTN, SW_BTN_MAIN, "max-md:hidden")}
                 >
                   Add an expense
                 </button>
@@ -2633,7 +2631,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   </button>
                 )}
                 {!isPersonalView && (
-                  <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_TEAL)}>
+                  <button type="button" onClick={handleSettleUpClick} className={cn(SW_BTN, SW_BTN_MAIN)}>
                   Settle up
                 </button>
                 )}
@@ -2768,7 +2766,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <span className="font-bold">Install SplitEco</span>
                       <span className="block text-[13px] text-[var(--sw-muted)]">Opens full screen, like an app</span>
                     </p>
-                    <button type="button" onClick={() => void startInstall()} className="rounded-full bg-[var(--sw-teal)] px-3 py-1.5 text-[15px] font-bold text-white">
+                    <button type="button" onClick={() => void startInstall()} className="rounded-full bg-[var(--sw-main)] px-3 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]">
                       Install
                     </button>
                     <button
@@ -2904,7 +2902,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     }}
                     className="flex items-center gap-3 rounded-2xl bg-[var(--sw-bg-2)] p-3 text-left text-[17px] font-bold active:opacity-80"
                   >
-                    <IconTile color="#1cc29f"><QrCode className="h-5 w-5" /></IconTile> Your code
+                    <IconTile color="#b87400"><QrCode className="h-5 w-5" /></IconTile> Your code
                   </button>
                   <button
                     type="button"
@@ -2938,7 +2936,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       setAccountPage("payments");
                     }}
                   />
-                  <AccountRow icon={<IconTile color="#1cc29f"><Handshake className="h-5 w-5" /></IconTile>} label="Settle all balances" onClick={() => handleSettleUpClick()} />
+                  <AccountRow icon={<IconTile color="#b87400"><Handshake className="h-5 w-5" /></IconTile>} label="Settle all balances" onClick={() => handleSettleUpClick()} />
                 </AccountSection>
                 <AccountSection title="Your money">
                   <AccountRow icon={<IconTile color="#f59e0b"><Receipt className="h-5 w-5" /></IconTile>} label="All expenses" onClick={() => goTab("all")} />
@@ -2946,7 +2944,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow icon={<IconTile color="#ec4899"><Repeat className="h-5 w-5" /></IconTile>} label="Recurring expenses" onClick={() => goTab("recurring")} />
                   <AccountRow icon={<IconTile color="#64748b"><Upload className="h-5 w-5" /></IconTile>} label="Export all expenses (CSV)" onClick={() => handleExportCsv()} />
                   <AccountRow
-                    icon={<IconTile color="#1f8a6d"><ReceiptText className="h-5 w-5" /></IconTile>}
+                    icon={<IconTile color="#3b6fb6"><ReceiptText className="h-5 w-5" /></IconTile>}
                     label="Bills"
                     {...(pendingBills ? { detail: `${pendingBills} to split` } : {})}
                     onClick={() => setAccountPage("bills")}
@@ -2954,7 +2952,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow icon={<IconTile color="#0ea5e9"><Download className="h-5 w-5" /></IconTile>} label="Import a group (CSV)" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
-                  <AccountRow icon={<IconTile color="#1cc29f"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
+                  <AccountRow icon={<IconTile color="#b87400"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
                   <AccountRow icon={<IconTile color="#a855f7"><KeyRound className="h-5 w-5" /></IconTile>} label="Join a group" onClick={() => openJoin()} />
                   {adminQuery.data === true && (
                     <AccountRow icon={<IconTile color="#0ea5e9"><BarChart3 className="h-5 w-5" /></IconTile>} label="Product analytics" onClick={() => setAnalyticsOpen(true)} />
@@ -2981,7 +2979,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </AccountSection>
                 <AccountSection title="More">
                   {!installApp.installed && (
-                    <AccountRow icon={<IconTile color="#1f8a6d"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
+                    <AccountRow icon={<IconTile color="#3b6fb6"><Download className="h-5 w-5" /></IconTile>} label="Install app" onClick={() => void startInstall()} />
                   )}
                   <AccountRow icon={<IconTile color="#0ea5e9"><LayoutGrid className="h-5 w-5" /></IconTile>} label="Connected apps" onClick={() => setAccountPage("apps")} />
                   <AccountRow icon={<IconTile color="#64748b"><Info className="h-5 w-5" /></IconTile>} label="About SplitEco" onClick={() => setAccountPage("about")} />
@@ -2989,7 +2987,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     <span
                       className={cn(
                         "h-2.5 w-2.5 rounded-full",
-                        liveStatus === "live" ? "bg-[var(--sw-teal)]" : liveStatus === "connecting" ? "bg-amber-400" : "bg-[var(--sw-line-strong)]",
+                        liveStatus === "live" ? "bg-[var(--sw-mark)]" : liveStatus === "connecting" ? "bg-amber-400" : "bg-[var(--sw-line-strong)]",
                       )}
                     />
                     Live updates: {liveStatus === "live" ? "connected" : liveStatus === "connecting" ? "connecting…" : "offline"}
@@ -3093,7 +3091,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <button
                         type="button"
                         onClick={() => setCreateGroupOpen(true)}
-                        className={cn(SW_BTN, SW_BTN_ORANGE)}
+                        className={cn(SW_BTN, SW_BTN_MAIN)}
                       >
                         Start a new group
                       </button>
@@ -3201,7 +3199,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <button
                     type="button"
                     onClick={() => setAddExpenseOpen(true)}
-                    className={cn(SW_BTN, SW_BTN_ORANGE, "mt-4")}
+                    className={cn(SW_BTN, SW_BTN_MAIN, "mt-4")}
                   >
                     Add an expense
                   </button>
@@ -3476,7 +3474,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <button
                     type="button"
                     onClick={() => setAddExpenseOpen(true)}
-                    className={cn(SW_BTN, SW_BTN_ORANGE, "mt-4")}
+                    className={cn(SW_BTN, SW_BTN_MAIN, "mt-4")}
                   >
                     Add an expense
                   </button>
@@ -3512,7 +3510,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           </div>
                         )}
                         <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
-                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#5bc5a7"} size={24} />
+                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#8a5a00"} size={24} />
                         </span>
                       </div>
                       <div className="min-w-0 flex-1 text-[15px] leading-snug">
@@ -3571,8 +3569,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   >
                     <span
                       className={cn(
-                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-white",
-                        rule.active ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-line-strong)]",
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]",
+                        rule.active ? "bg-[var(--sw-accent-fill)] text-[var(--sw-on-accent-fill)]" : "bg-[var(--sw-bg-3)] text-[var(--sw-muted)]",
                       )}
                     >
                       <Repeat className="h-5 w-5" />
@@ -3655,9 +3653,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       value={addMemberName}
                       onChange={(e) => setAddMemberName(e.target.value)}
                       placeholder="Name"
-                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] outline-none focus:border-[var(--sw-teal)]"
+                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] outline-none focus:border-[var(--sw-accent)]"
                     />
-                    <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
+                    <button type="submit" className={cn(SW_BTN, SW_BTN_MAIN, "w-full")}>
                       Add person
                     </button>
                   </form>
@@ -3769,7 +3767,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       placeholder="Invite code"
                       className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none"
                     />
-                    <button type="submit" className={cn(SW_BTN, SW_BTN_TEAL, "w-full")}>
+                    <button type="submit" className={cn(SW_BTN, SW_BTN_MAIN, "w-full")}>
                       Join group
                     </button>
                   </form>
@@ -3810,7 +3808,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 type="button"
                 aria-label="Add expense"
                 onClick={() => setAddExpenseOpen(true)}
-                className="sw-glass-add mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white transition-transform active:scale-95"
+                className="sw-glass-add mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] transition-transform active:scale-95"
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                   <path d="M12 5v14M5 12h14" />
@@ -4087,7 +4085,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       value={nameDraft}
                       onChange={(e) => setNameDraft(e.target.value)}
                       maxLength={80}
-                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-teal)]"
+                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-accent)]"
                     />
                   </label>
                   <div>
@@ -4098,7 +4096,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <button
                     type="submit"
                     disabled={savingName || !nameDraft.trim() || nameDraft.trim() === (profileQuery.data?.displayName ?? actorName)}
-                    className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+                    className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
                   >
                     {savingName ? "Saving…" : "Save"}
                   </button>
@@ -4124,7 +4122,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           setUpiError(null);
                           setAccountPage("payments");
                         }}
-                        className="mt-5 h-12 rounded-full bg-[var(--sw-teal)] px-6 text-[17px] font-bold text-white"
+                        className="mt-5 h-12 rounded-full bg-[var(--sw-main)] px-6 text-[17px] font-bold text-[var(--sw-on-main)]"
                       >
                         Add UPI ID
                       </button>
@@ -4160,11 +4158,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       onChange={(e) => setUpiDraft(e.target.value)}
                       placeholder="yourname@okhdfcbank"
                       autoComplete="off"
-                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-teal)]"
+                      className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-accent)]"
                     />
                   </label>
                   {upiError && <p className="text-[15px] text-[var(--sw-err-fg)]">{upiError}</p>}
-                  <button type="submit" className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white">
+                  <button type="submit" className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]">
                     Save
                   </button>
                   {upiOf(actorUserId) && (
@@ -4199,12 +4197,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     onChange={(e) => setInviteCodeInput(e.target.value)}
                     placeholder="Invite code"
                     autoComplete="off"
-                    className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] tracking-wide focus:border-[var(--sw-teal)]"
+                    className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] tracking-wide focus:border-[var(--sw-accent)]"
                   />
                   <button
                     type="submit"
                     disabled={!inviteCodeInput.trim()}
-                    className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+                    className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
                   >
                     Join group
                   </button>
@@ -4215,9 +4213,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <div className="grid grid-cols-3 gap-3">
                   {(
                     [
-                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#17191a 50%)"],
+                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#0e0f12 50%)"],
                       ["light", "Light", "#ffffff"],
-                      ["dark", "Dark", "#17191a"],
+                      ["dark", "Dark", "#0e0f12"],
                     ] as const
                   ).map(([id, label, bg]) => (
                     <button
@@ -4235,7 +4233,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       }}
                       className={cn(
                         "flex flex-col items-center gap-2 rounded-[14px] border-2 p-3 text-[17px]",
-                        theme === id ? "border-[var(--sw-teal)] font-bold" : "border-[var(--sw-line)]",
+                        theme === id ? "border-[var(--sw-accent)] font-bold" : "border-[var(--sw-line)]",
                       )}
                     >
                       <span className="h-20 w-full rounded-[8px] border border-[var(--sw-line)]" style={{ background: bg }} />
@@ -4450,7 +4448,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       onChange={(e) => setAddMemberName(e.target.value)}
                       placeholder="Add someone by name"
                       aria-label="Name of person to add"
-                      className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-4 py-2 text-[17px] focus:border-[var(--sw-teal)]"
+                      className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-4 py-2 text-[17px] focus:border-[var(--sw-accent)]"
                     />
                     {canContacts && (
                       <button
@@ -4467,7 +4465,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         <BookUser className="h-5 w-5" />
                       </button>
                     )}
-                    <button type="submit" disabled={!addMemberName.trim()} className="rounded-full bg-[var(--sw-teal)] px-4 text-[17px] font-bold text-white disabled:opacity-50">
+                    <button type="submit" disabled={!addMemberName.trim()} className="rounded-full bg-[var(--sw-main)] px-4 text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50">
                       Add
                     </button>
                   </form>
@@ -4597,7 +4595,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                             amountCents: t.amountCents,
                                           })
                                         }
-                                        className="rounded-full bg-[var(--sw-orange)] px-3 py-1 text-[15px] font-bold text-white"
+                                        className="rounded-full bg-[var(--sw-main)] px-3 py-1 text-[15px] font-bold text-[var(--sw-on-main)]"
                                       >
                                         Settle up
                                       </button>
@@ -4669,7 +4667,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                 {bars.map(([k, v]) => (
                                   <div key={k} className="flex flex-1 flex-col items-center gap-1">
                                     <span className="text-[13px] tabular-nums text-[var(--sw-muted)]">{formatCents(v, selectedGroup.defaultCurrency).replace(/\.00$/, "")}</span>
-                                    <div className="w-full rounded-t-[4px] bg-[var(--sw-teal)]" style={{ height: `${Math.max(4, (v / max) * 110)}px` }} />
+                                    <div className="w-full rounded-t-[4px] bg-[var(--sw-mark)]" style={{ height: `${Math.max(4, (v / max) * 110)}px` }} />
                                     <span className="text-[13px] text-[var(--sw-muted)]">
                                       {new Date(`${k}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" })}
                                     </span>
@@ -4760,7 +4758,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 confirmState?.resolve(true);
                 setConfirmState(null);
               }}
-              className={cn(SW_BTN, SW_BTN_ORANGE)}
+              className={cn(SW_BTN, SW_BTN_MAIN)}
             >
               {confirmState?.confirmLabel}
             </button>
@@ -4915,10 +4913,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   setGroupPanel(p);
                 };
                 return [
-                  { id: "settle", color: "#ff652f", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
+                  { id: "settle", color: "#b87400", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
                   { id: "events", color: "#ec4899", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
                   { id: "people", color: "#3b82f6", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
-                  { id: "balances", color: "#5bc5a7", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
+                  { id: "balances", color: "#3b6fb6", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
                   { id: "insights", color: "#f59e0b", label: "Insights", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("insights") },
                   { id: "invite", color: "#14b8a6", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
                   { id: "export", color: "#0ea5e9", label: "Export", icon: <Download className="h-6 w-6" />, onClick: () => void handleExportCsv(g.id, "splitwise") },
@@ -4951,7 +4949,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   }}
                   className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
                 >
-                  <Avatar name={other} color={memberColors.get(otherId) ?? "#5bc5a7"} size={40} />
+                  <Avatar name={other} color={memberColors.get(otherId) ?? "#8a5a00"} size={40} />
                   <span className="min-w-0 flex-1 truncate text-[17px] font-bold">
                     {o.fromUserId !== actorUserId && o.toUserId !== actorUserId ? `${o.fromName} → ${o.toName}` : other}
                   </span>
@@ -5012,7 +5010,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         pay={openPaymentId ? (settlementsQuery.data ?? []).find((p) => p.id === openPaymentId) ?? null : null}
         me={actorUserId}
         nameOf={(id) => memberNames.get(id) ?? "Someone"}
-        colorOf={(id) => memberColors.get(id) ?? "#5bc5a7"}
+        colorOf={(id) => memberColors.get(id) ?? "#8a5a00"}
         groupName={(() => {
           const p = openPaymentId ? (settlementsQuery.data ?? []).find((x) => x.id === openPaymentId) : null;
           return p?.groupId ? (groups.find((g) => g.id === p.groupId)?.name ?? null) : null;
@@ -5054,7 +5052,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             <button type="button" onClick={() => setUpiPromptOpen(false)} className={cn(SW_BTN, SW_BTN_GREY)}>
               Skip for now
             </button>
-            <button type="submit" form="upi-setup-form" className={cn(SW_BTN, SW_BTN_TEAL)}>
+            <button type="submit" form="upi-setup-form" className={cn(SW_BTN, SW_BTN_MAIN)}>
               Save
             </button>
           </>
@@ -5088,7 +5086,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             placeholder="yourname@okhdfcbank"
             aria-label="Your UPI ID"
             autoComplete="off"
-            className="w-full rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
+            className="w-full rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
           />
           {upiError && <p className="text-[var(--sw-err-fg)]">{upiError}</p>}
           <p className="text-[13px] text-[var(--sw-muted)]">
@@ -5137,7 +5135,7 @@ function SideLink({
         "flex w-full items-center gap-2 border-l-[5px] px-2 text-left transition-colors",
         small ? "py-[3px] text-[15px]" : "py-1 font-bold",
         active
-          ? "border-[var(--sw-teal)] font-bold text-[var(--sw-pos)]"
+          ? "border-[var(--sw-accent)] font-bold text-[var(--sw-pos)]"
           : "border-transparent text-[var(--sw-fg-2)] hover:bg-[var(--sw-bg-2)]",
       )}
     >
@@ -5363,7 +5361,7 @@ function EmptyTab({
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 rounded-[6px] bg-[var(--sw-teal)] px-5 py-2.5 text-[17px] font-bold text-white"
+        className="mt-5 rounded-[6px] bg-[var(--sw-main)] px-5 py-2.5 text-[17px] font-bold text-[var(--sw-on-main)]"
       >
         {action}
       </button>
@@ -5441,7 +5439,7 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
       <ol className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
         {steps.map(([title, body], i) => (
           <li key={title} className="flex gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[13px] font-bold text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--sw-main)] text-[13px] font-bold text-[var(--sw-on-main)]">
               {i + 1}
             </span>
             <span>
@@ -5462,7 +5460,7 @@ function InstallSteps({ platform }: { platform: "prompt" | "ios" | "manual" }) {
           </p>
           <a
             href={ANDROID_APK_URL}
-            className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[15px] font-bold text-white"
+            className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[15px] font-bold text-[var(--sw-on-main)]"
           >
             <Download className="h-4 w-4" /> Download for Android
           </a>
@@ -5527,7 +5525,7 @@ function ConnectedAppsPage({ askConfirm }: { askConfirm: (title: string, body: s
                   {d.iconUrl ? (
                     <img src={d.iconUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl bg-[var(--sw-bg-2)] object-cover" />
                   ) : (
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-teal)] text-[17px] font-bold text-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]">
                       {name.charAt(0).toUpperCase()}
                     </span>
                   )}
@@ -5648,7 +5646,7 @@ function AiConnectorsPage() {
           <button
             type="button"
             onClick={() => void copy()}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-teal)] px-4 py-1.5 text-[15px] font-bold text-white"
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
           </button>
@@ -5770,7 +5768,7 @@ function CategoryChart({ expenses, compact }: { expenses: SplitExpense[]; compac
                 </span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
-                <div className="h-full rounded-full bg-[var(--sw-teal)]" style={{ width: `${Math.max(4, (cents / max) * 100)}%` }} />
+                <div className="h-full rounded-full bg-[var(--sw-mark)]" style={{ width: `${Math.max(4, (cents / max) * 100)}%` }} />
               </div>
             </li>
           );
@@ -5836,7 +5834,7 @@ function activityTime(iso: string): string {
 }
 
 /** A stable colour per group, so thumbnails and covers are told apart. */
-const GROUP_PALETTE = ["#2c7da0", "#1f8a6d", "#7b5ea7", "#c0506e", "#b7791f", "#2f6f8f", "#4f7c3a", "#a14d3a"];
+const GROUP_PALETTE = ["#2c7da0", "#2f7d4f", "#7b5ea7", "#c0506e", "#b7791f", "#2f6f8f", "#4f7c3a", "#a14d3a"];
 function groupColor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;

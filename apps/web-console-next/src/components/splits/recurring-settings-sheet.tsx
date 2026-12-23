@@ -104,8 +104,8 @@ export function RecurringSettingsSheet({
             <div className="flex flex-col items-center text-center">
               <span
                 className={cn(
-                  "flex h-20 w-20 items-center justify-center rounded-[24px] text-white",
-                  active ? "bg-[var(--sw-teal)]" : "bg-[var(--sw-line-strong)]",
+                  "flex h-20 w-20 items-center justify-center rounded-[24px]",
+                  active ? "bg-[var(--sw-accent-fill)] text-[var(--sw-on-accent-fill)]" : "bg-[var(--sw-bg-3)] text-[var(--sw-muted)]",
                 )}
               >
                 <Repeat className="h-9 w-9" />
@@ -129,7 +129,7 @@ export function RecurringSettingsSheet({
                     aria-pressed={on}
                     className={cn(
                       "rounded-2xl border py-3 text-[15px]",
-                      on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     {c.label}
@@ -194,7 +194,7 @@ export function RecurringSettingsSheet({
                       type="button"
                       disabled={busy}
                       onClick={() => void run(() => onDelete(rule.id))}
-                      className="h-11 flex-1 rounded-full bg-[var(--sw-neg)] text-[15px] font-bold text-white disabled:opacity-50"
+                      className="h-11 flex-1 rounded-full bg-[var(--sw-neg)] text-[15px] font-bold text-[var(--sw-bg)] disabled:opacity-50"
                     >
                       Delete
                     </button>
@@ -210,7 +210,7 @@ export function RecurringSettingsSheet({
               type="button"
               disabled={!dirty || busy}
               onClick={() => void save()}
-              className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+              className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
             >
               {busy ? "Saving…" : "Save changes"}
             </button>

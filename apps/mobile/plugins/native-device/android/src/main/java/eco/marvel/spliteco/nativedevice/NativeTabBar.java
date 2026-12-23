@@ -46,7 +46,7 @@ final class NativeTabBar {
         }
     }
 
-    private static final int TEAL = Color.parseColor("#1F8A6E");
+    private static final int AMBER = Color.parseColor("#F5A524");
 
     private final Activity activity;
     private final Listener listener;
@@ -105,8 +105,8 @@ final class NativeTabBar {
         );
         bar.setItemIconTintList(tint);
         bar.setItemTextColor(tint);
-        bar.setItemActiveIndicatorColor(ColorStateList.valueOf((TEAL & 0x00FFFFFF) | 0x33000000));
-        bar.setBackgroundColor(dark() ? Color.parseColor("#1E1F22") : Color.parseColor("#F7F8F7"));
+        bar.setItemActiveIndicatorColor(ColorStateList.valueOf(dark() ? Color.parseColor("#4A3606") : Color.parseColor("#FFE2A8")));
+        bar.setBackgroundColor(dark() ? Color.parseColor("#17191E") : Color.parseColor("#F4F5F7"));
         bar.setElevation(dp(8));
 
         Menu menu = bar.getMenu();
@@ -140,11 +140,11 @@ final class NativeTabBar {
             fab.setText(label);
             fab.setIconResource(iconFor(action.id));
             // Tonal, as Material 3 asks of a main action: a tinted container with dark content on it.
-            ColorStateList content = ColorStateList.valueOf(dark() ? Color.parseColor("#BFE9DA") : Color.parseColor("#0A3D30"));
+            ColorStateList content = ColorStateList.valueOf(dark() ? Color.parseColor("#FFDFA0") : Color.parseColor("#3D2A00"));
             fab.setIconTint(content);
             fab.setTextColor(content);
-            fab.setBackgroundTintList(ColorStateList.valueOf(dark() ? Color.parseColor("#1F4A3E") : Color.parseColor("#CEE5DE")));
-            fab.setRippleColor(ColorStateList.valueOf((TEAL & 0x00FFFFFF) | 0x33000000));
+            fab.setBackgroundTintList(ColorStateList.valueOf(dark() ? Color.parseColor("#4A3606") : Color.parseColor("#FFE2A8")));
+            fab.setRippleColor(ColorStateList.valueOf((AMBER & 0x00FFFFFF) | 0x33000000));
             fab.setAllCaps(false);
             fab.setContentDescription(label);
             fab.setOnClickListener(v -> {

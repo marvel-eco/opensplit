@@ -142,7 +142,7 @@ export function FeedFilterSheet({
               )}
             </div>
             <div className="shrink-0 border-t border-[var(--sw-line)] px-4 py-3">
-              <button type="button" onClick={onClose} className="h-11 w-full rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white">
+              <button type="button" onClick={onClose} className="h-11 w-full rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]">
                 Done
               </button>
             </div>

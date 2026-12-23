@@ -175,7 +175,7 @@ export function GroupSettingsSheet({
                     aria-pressed={on}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
-                      on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     <GroupTypeArt type={t.id} size={40} playing={on} />
@@ -202,7 +202,7 @@ export function GroupSettingsSheet({
                     >
                       <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white [&_svg]:h-5 [&_svg]:w-5"
-                        style={{ background: a.color ?? "#5bc5a7" }}
+                        style={{ background: a.color ?? "#8a5a00" }}
                       >
                         {a.icon}
                       </span>
@@ -245,7 +245,7 @@ export function GroupSettingsSheet({
                     <UnjoinedPersonRow
                       key={m.userId}
                       name={m.displayName}
-                      avatarColor={m.avatarColor ?? "#5bc5a7"}
+                      avatarColor={m.avatarColor ?? "#8a5a00"}
                       friends={friends.filter((f) => !members.some((x) => x.userId === f.userId))}
                       onLinkFriend={(friendUserId) => onLinkFriend(group.id, m.userId, friendUserId)}
                       onBindPhone={(phone) => onBindPhone(group.id, m.userId, phone)}
@@ -255,7 +255,7 @@ export function GroupSettingsSheet({
                 }
                 return (
                   <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0">
-                    <SwAvatar name={m.displayName} color={m.avatarColor ?? "#5bc5a7"} size={36} />
+                    <SwAvatar name={m.displayName} color={m.avatarColor ?? "#8a5a00"} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px]">
                         {m.displayName}
@@ -350,7 +350,7 @@ export function GroupSettingsSheet({
                           type="button"
                           onClick={remove}
                           disabled={busy}
-                          className="h-10 flex-1 rounded-full bg-[var(--sw-err-fg)] text-[15px] font-bold text-white"
+                          className="h-10 flex-1 rounded-full bg-[var(--sw-err-fg)] text-[15px] font-bold text-[var(--sw-bg)]"
                         >
                           Delete group
                         </button>

@@ -98,7 +98,7 @@ export function PaymentPage({
                       <SwAvatar name={from} color={colorOf(pay.fromUserId)} size={56} />
                       <div className="relative mx-3 h-[3px] w-20 overflow-hidden rounded-full bg-[var(--sw-bg-3)]" aria-hidden>
                         <motion.span
-                          className="absolute inset-y-0 left-0 rounded-full bg-[var(--sw-teal)]"
+                          className="absolute inset-y-0 left-0 rounded-full bg-[var(--sw-mark)]"
                           initial={{ width: 0 }}
                           animate={{ width: "100%" }}
                           transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
@@ -138,7 +138,7 @@ export function PaymentPage({
                     </div>
                     {groupName && (
                       <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#1f8a6d] text-white"><Users className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#3b6fb6] text-white"><Users className="h-4 w-4" /></span>
                         <span className="flex-1 text-[15px] text-[var(--sw-muted)]">Group</span>
                         <span className="max-w-[55%] truncate text-[17px]">{groupName}</span>
                       </div>
@@ -176,7 +176,7 @@ export function PaymentPage({
                               <div
                                 className={cn(
                                   "inline-block rounded-2xl px-3.5 py-2 text-left text-[15px]",
-                                  mine ? "rounded-br-md bg-[var(--sw-teal)] text-white" : "rounded-bl-md bg-[var(--sw-bg-2)]",
+                                  mine ? "rounded-br-md bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "rounded-bl-md bg-[var(--sw-bg-2)]",
                                 )}
                               >
                                 {c.body}
@@ -213,7 +213,7 @@ export function PaymentPage({
                       type="submit"
                       aria-label="Send"
                       disabled={!text.trim() || busy}
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white disabled:opacity-40"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] disabled:opacity-40"
                     >
                       {busy ? (
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />

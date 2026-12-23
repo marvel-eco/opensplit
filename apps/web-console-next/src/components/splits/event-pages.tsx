@@ -155,7 +155,7 @@ export function EventsListPage({
           <p className="px-4 py-6 text-[15px] text-[var(--sw-muted)]">Loading events…</p>
         ) : events.length === 0 && !adding ? (
           <div className="flex flex-col items-center px-8 py-14 text-center">
-            <PartyPopper className="h-12 w-12 text-[var(--sw-orange)]" />
+            <PartyPopper className="h-12 w-12 text-[var(--sw-accent)]" />
             <p className="mt-4 text-[17px] font-bold">Track a party or a trip day</p>
             <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
               Make an event, then add expenses to it. You&rsquo;ll see what it cost and who paid, while balances stay with the group.
@@ -163,7 +163,7 @@ export function EventsListPage({
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="mt-5 rounded-full bg-[var(--sw-teal)] px-5 py-2 text-[15px] font-bold text-white"
+              className="mt-5 rounded-full bg-[var(--sw-main)] px-5 py-2 text-[15px] font-bold text-[var(--sw-on-main)]"
             >
               New event
             </button>
@@ -213,7 +213,7 @@ export function NewEventForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const INPUT =
-    "w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]";
+    "w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]";
   return (
     <form
       className="space-y-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-4"
@@ -242,7 +242,7 @@ export function NewEventForm({
             onClick={() => setEmoji(em)}
             className={cn(
               "flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[20px]",
-              emoji === em ? "bg-[var(--sw-tint)] ring-2 ring-[var(--sw-teal)]" : "bg-[var(--sw-bg)]",
+              emoji === em ? "bg-[var(--sw-tint)] ring-2 ring-[var(--sw-accent)]" : "bg-[var(--sw-bg)]",
             )}
           >
             {em}
@@ -265,7 +265,7 @@ export function NewEventForm({
         <button type="button" onClick={onCancel} className="rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold">
           Cancel
         </button>
-        <button type="submit" disabled={busy} className="rounded-full bg-[var(--sw-teal)] px-4 py-1.5 text-[15px] font-bold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)] disabled:opacity-50">
           {busy ? "Saving…" : saveLabel}
         </button>
       </div>
@@ -470,7 +470,7 @@ export function EventPage({
       <button
         type="button"
         onClick={onAddExpense}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+20px)] right-[max(16px,env(safe-area-inset-right))] z-[59] inline-flex items-center gap-2 rounded-full bg-[var(--sw-teal)] px-5 py-3 text-[17px] font-bold text-white shadow-lg"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+20px)] right-[max(16px,env(safe-area-inset-right))] z-[59] inline-flex items-center gap-2 rounded-full bg-[var(--sw-main)] px-5 py-3 text-[17px] font-bold text-[var(--sw-on-main)] shadow-lg"
       >
         <Plus className="h-5 w-5" /> Add to event
       </button>

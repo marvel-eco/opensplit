@@ -222,7 +222,7 @@ function BudgetMeter({ budget, rows, now, onOpen }: { budget: SplitBudget; rows:
       </span>
       <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--sw-bg-3)]" aria-hidden>
         <span
-          className={cn("block h-full rounded-full", over ? "bg-[var(--sw-neg)]" : "bg-[var(--sw-teal)]")}
+          className={cn("block h-full rounded-full", over ? "bg-[var(--sw-neg)]" : "bg-[var(--sw-mark)]")}
           style={{ width: `${p.spentCents > 0 ? Math.max(2, p.fraction * 100) : 0}%` }}
         />
       </span>
@@ -371,7 +371,7 @@ function BudgetSheet({
               <label className={cn(LABEL, "block")} htmlFor={`${formId}-amount`}>
                 Monthly limit
               </label>
-              <div className="flex items-baseline gap-2 border-b border-[var(--sw-line-strong)] pb-1 focus-within:border-[var(--sw-teal)]">
+              <div className="flex items-baseline gap-2 border-b border-[var(--sw-line-strong)] pb-1 focus-within:border-[var(--sw-accent)]">
                 <span className="shrink-0 text-[20px] text-[var(--sw-muted)]" aria-hidden>
                   {symbol}
                 </span>
@@ -402,7 +402,7 @@ function BudgetSheet({
                 type="submit"
                 form={formId}
                 disabled={limitCents === null || !!busy}
-                className="h-11 w-full rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
+                className="h-11 w-full rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
               >
                 {busy === "save" ? "Saving…" : "Save"}
               </button>

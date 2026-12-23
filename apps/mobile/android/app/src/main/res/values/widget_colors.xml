@@ -4,7 +4,7 @@
     <color name="widget_bg">#FFFFFF</color>
     <color name="widget_fg">#1C1C1E</color>
     <color name="widget_muted">#6B7280</color>
-    <color name="widget_owed">#1A7F63</color>
-    <color name="widget_owe">#C4441A</color>
-    <color name="widget_brand">#1F8A6D</color>
+    <color name="widget_owed">#1E7A34</color>
+    <color name="widget_owe">#B3261E</color>
+    <color name="widget_brand">#8A5A00</color>
 </resources>

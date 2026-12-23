@@ -217,7 +217,7 @@ export function OdometerTrip({
                     }}
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[14px] font-bold",
-                      i === tripIndex ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg-2)] text-[var(--sw-muted)]",
+                      i === tripIndex ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg-2)] text-[var(--sw-muted)]",
                     )}
                   >
                     {t.label ?? `Trip ${i + 1}`} · {t.value}
@@ -316,7 +316,7 @@ export function OdometerTrip({
           type="button"
           disabled={!ready}
           onClick={submit}
-          className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-40"
+          className="mx-auto flex h-12 w-full max-w-[520px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
         >
           Continue to split
         </button>

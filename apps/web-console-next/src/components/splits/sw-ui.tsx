@@ -8,19 +8,12 @@ import { formatCents } from "@/lib/splits-format";
 import { PatternAvatar } from "./kit";
 
 /**
- * Splitwise look primitives. Splitwise's web modals are Bootstrap 2 modals:
- * a black 50% backdrop that fades in, and a white, barely rounded box that
- * slides down from above (translateY -25% → 0, 300ms ease-out) with a teal
- * title bar and a grey footer holding Cancel / Save.
- */
-
-export const SW_TEAL = "#5bc5a7";
-
-/**
- * Design tokens for the SplitEco screens. Splitwise's own teal (#5bc5a7),
- * orange (#ff652f) and grey (#999) are 2.1–2.9:1 on white, below the WCAG AA
- * 4.5:1 for text, so text and filled controls use deeper shades; the light
- * Splitwise teal stays for tints and hovers.
+ * SplitEco's shared look: the modal, the buttons and the colour tokens.
+ *
+ * Colours (epic own-look, OL-3) are black and amber, with green and red kept
+ * for money. Amber is never text on white, where it fails contrast: it is a
+ * fill with dark content on it, or the darker accent when it has to be text.
+ * Each token is a role, and every text pair is at least 4.5:1.
  */
 /**
  * Global styles for the SplitEco root: colour tokens (light + dark), keyboard
@@ -30,20 +23,24 @@ export const SW_TEAL = "#5bc5a7";
 export const SW_GLOBAL_CSS = `
 .sw-root {
   color-scheme: light;
-  --sw-teal: #1f8a6d;     /* filled buttons, header, active (white text 4.3:1) */
-  --sw-orange: #d0471b;   /* orange buttons (white text 4.6:1) */
-  --sw-pos: #1a7f63;      /* "you are owed" text (4.9:1) */
-  --sw-neg: #c4441a;      /* "you owe" text (5.0:1) */
-  --sw-muted: #767676;    /* secondary text (4.5:1) */
-  --sw-link: #0a6fa3;
-  --sw-fg: #333333;
-  --sw-fg-2: #555555;
+  --sw-main: #14161a;     /* filled buttons (text on it 17:1) */
+  --sw-on-main: #ffffff;
+  --sw-accent: #8a5a00;   /* accent text, links, selected borders, focus ring (5.9:1) */
+  --sw-mark: #b87400;     /* accent marks without text: bars, dots, switches, chart lines (3.8:1) */
+  --sw-accent-fill: #ffe2a8; --sw-on-accent-fill: #3d2a00;
+  --sw-teal: var(--sw-main); --sw-orange: var(--sw-main); /* old names, for code written before OL-3 */
+  --sw-pos: #1e7a34;      /* "you are owed" text (5.4:1) */
+  --sw-neg: #b3261e;      /* "you owe" text (6.5:1) */
+  --sw-muted: #5b6270;    /* secondary text (6.1:1) */
+  --sw-link: #8a5a00;
+  --sw-fg: #14161a;
+  --sw-fg-2: #3f4550;
   --sw-bg: #ffffff;
-  --sw-bg-2: #f6f6f6;
-  --sw-bg-3: #eeeeee;
-  --sw-line: #e3e3e3;
-  --sw-line-strong: #c4c4c4;
-  --sw-tint: #e8f7f2;
+  --sw-bg-2: #f4f5f7;
+  --sw-bg-3: #e9ebef;
+  --sw-line: #e4e6ea;
+  --sw-line-strong: #c5c9d0;
+  --sw-tint: #fff4dc;
   --sw-btn-grey: linear-gradient(#ffffff, #e9e9e9);
   --sw-note-bg: #fcf8e3; --sw-note-fg: #7a5d2b;
   --sw-err-bg: #fbeaea; --sw-err-line: #eed3d7; --sw-err-fg: #a93c3a;
@@ -66,20 +63,23 @@ export const SW_GLOBAL_CSS = `
 @media (prefers-color-scheme: dark) {
   .sw-root:not([data-theme="light"]) {
     color-scheme: dark;
-    --sw-teal: #1f8a6d;
-    --sw-orange: #c8451c;
-    --sw-pos: #4fcfa8;
-    --sw-neg: #ff8a5c;
-    --sw-muted: #9a9a9a;
-    --sw-link: #5ab4e6;
-    --sw-fg: #e8e8e8;
-    --sw-fg-2: #c2c2c2;
-    --sw-bg: #17191a;
-    --sw-bg-2: #202324;
-    --sw-bg-3: #2a2d2e;
-    --sw-line: #2f3334;
-    --sw-line-strong: #474c4e;
-    --sw-tint: #173b31;
+    --sw-main: #f5a524;
+    --sw-on-main: #14161a;
+    --sw-accent: #ffc857;
+    --sw-mark: #f5a524;
+    --sw-accent-fill: #4a3606; --sw-on-accent-fill: #ffdfa0;
+    --sw-pos: #81c995;
+    --sw-neg: #f28b82;
+    --sw-muted: #a3a9b5;
+    --sw-link: #ffc857;
+    --sw-fg: #f2f3f5;
+    --sw-fg-2: #c9cdd4;
+    --sw-bg: #0e0f12;
+    --sw-bg-2: #17191e;
+    --sw-bg-3: #20232a;
+    --sw-line: #2a2d34;
+    --sw-line-strong: #444954;
+    --sw-tint: #2a2212;
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -96,20 +96,23 @@ export const SW_GLOBAL_CSS = `
 }
 .sw-root[data-theme="dark"] {
     color-scheme: dark;
-    --sw-teal: #1f8a6d;
-    --sw-orange: #c8451c;
-    --sw-pos: #4fcfa8;
-    --sw-neg: #ff8a5c;
-    --sw-muted: #9a9a9a;
-    --sw-link: #5ab4e6;
-    --sw-fg: #e8e8e8;
-    --sw-fg-2: #c2c2c2;
-    --sw-bg: #17191a;
-    --sw-bg-2: #202324;
-    --sw-bg-3: #2a2d2e;
-    --sw-line: #2f3334;
-    --sw-line-strong: #474c4e;
-    --sw-tint: #173b31;
+    --sw-main: #f5a524;
+    --sw-on-main: #14161a;
+    --sw-accent: #ffc857;
+    --sw-mark: #f5a524;
+    --sw-accent-fill: #4a3606; --sw-on-accent-fill: #ffdfa0;
+    --sw-pos: #81c995;
+    --sw-neg: #f28b82;
+    --sw-muted: #a3a9b5;
+    --sw-link: #ffc857;
+    --sw-fg: #f2f3f5;
+    --sw-fg-2: #c9cdd4;
+    --sw-bg: #0e0f12;
+    --sw-bg-2: #17191e;
+    --sw-bg-3: #20232a;
+    --sw-line: #2a2d34;
+    --sw-line-strong: #444954;
+    --sw-tint: #2a2212;
     --sw-btn-grey: linear-gradient(#2c3031, #232627);
     --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
     --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
@@ -162,7 +165,7 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
     backdrop-filter: none;
     border-color: var(--sw-line-strong, #c4c4c4);
   }
-  html[data-shell="ios"] .sw-glass-add { background: var(--sw-teal, #1f8a6d); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-shell="ios"] .sw-glass-add { background: var(--sw-main, #14161a); -webkit-backdrop-filter: none; backdrop-filter: none; }
   html[data-shell="ios"] .sw-nav-fade { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -199,17 +202,15 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
   .sw-root .sw-calm-dot { animation: none; }
 }
 .sw-root :where(button, a, [tabindex]):focus-visible {
-  outline: 2px solid var(--sw-teal);
+  outline: 2px solid var(--sw-accent);
   outline-offset: 2px;
   border-radius: 4px;
 }
 `;
-export const SW_ORANGE = "#ff652f";
 
 export const SW_BTN =
   "inline-flex items-center justify-center rounded-[4px] border px-3.5 py-[6px] text-[15px] font-bold leading-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(0,0,0,0.05)] transition-[filter,background-color] hover:brightness-95 active:brightness-90 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)] disabled:opacity-60";
-export const SW_BTN_ORANGE = "border-[var(--sw-orange)] bg-[var(--sw-orange)] text-white";
-export const SW_BTN_TEAL = "border-[var(--sw-teal)] bg-[var(--sw-teal)] text-white";
+export const SW_BTN_MAIN = "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]";
 export const SW_BTN_GREY =
   "border-[var(--sw-line-strong)] border-b-[var(--sw-line-strong)] bg-[var(--sw-btn-grey)] text-[var(--sw-fg)] font-normal";
 
@@ -274,7 +275,7 @@ export function SwModal({
                 className="flex min-h-dvh w-full flex-col overflow-hidden bg-[var(--sw-bg)] shadow-[0_3px_7px_rgba(0,0,0,0.3)] sm:min-h-0 sm:rounded-[6px] sm:border sm:border-black/30"
               >
                 <div style={{ width: "min(100vw, " + width + "px)" }} className="flex flex-1 flex-col max-sm:!w-full">
-                  <div className="flex items-center justify-between bg-[var(--sw-teal)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-white">
+                  <div className="flex items-center justify-between bg-[var(--sw-main)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-[var(--sw-on-main)]">
                     {formId && (
                       <button type="button" onClick={onClose} className="text-[17px] sm:hidden">
                         Cancel
@@ -290,7 +291,7 @@ export function SwModal({
                       type="button"
                       onClick={onClose}
                       aria-label="Close"
-                      className={cn("text-white/80 transition-colors hover:text-white", formId && "max-sm:hidden")}
+                      className={cn("opacity-80 transition-opacity hover:opacity-100", formId && "max-sm:hidden")}
                     >
                       <X className="h-5 w-5 stroke-[3]" />
                     </button>
@@ -340,9 +341,9 @@ export function SwSidePanel({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between bg-[var(--sw-teal)] px-4 py-[9px] text-white">
+      <div className="flex items-center justify-between bg-[var(--sw-main)] px-4 py-[9px] text-[var(--sw-on-main)]">
         <h3 className="text-[20px] font-bold leading-6">{title}</h3>
-        <button type="button" onClick={onClose} aria-label="Close" className="text-white/80 hover:text-white">
+        <button type="button" onClick={onClose} aria-label="Close" className="opacity-80 hover:opacity-100">
           <X className="h-5 w-5 stroke-[3]" />
         </button>
       </div>
@@ -369,7 +370,7 @@ export function SwAvatar({
 
 /** Underlined, borderless Splitwise text input. */
 export const SW_INPUT =
-  "w-full border-0 border-b border-dashed border-[var(--sw-line-strong)] bg-transparent px-0.5 py-1 text-[var(--sw-fg)] outline-none placeholder:text-[var(--sw-muted)] focus:border-solid focus:border-[var(--sw-teal)]";
+  "w-full border-0 border-b border-dashed border-[var(--sw-line-strong)] bg-transparent px-0.5 py-1 text-[var(--sw-fg)] outline-none placeholder:text-[var(--sw-muted)] focus:border-solid focus:border-[var(--sw-accent)]";
 
 // ── Kit: small shared pieces so screens stop re-spelling the same markup ────
 
@@ -443,10 +444,10 @@ export function Chip({
       onClick={onClick}
       className={cn(
         "shrink-0 rounded-[6px] border px-4 py-2 text-[15px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors",
-        variant === "primary" && "border-[var(--sw-orange)] bg-[var(--sw-orange)] text-white",
+        variant === "primary" && "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]",
         variant === "plain" &&
           (active
-            ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+            ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-pos)]"
             : "border-[var(--sw-line)] bg-[var(--sw-bg)] text-[var(--sw-fg)]"),
         variant === "danger" && "border-[var(--sw-line)] bg-[var(--sw-bg)] text-[var(--sw-err-fg)]",
         className,

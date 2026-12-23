@@ -55,7 +55,7 @@ export const CARD_RADIUS = 24;
 export const CARD_SHADOW = "shadow-[0_12px_40px_rgba(0,0,0,0.25)]";
 /** How far everything but the receipt is dimmed. */
 const DIM = 0.45;
-const LIT = "#8ff5d2";
+const LIT = "#ffc857";
 const PILL = "rounded-full bg-black/60 text-white";
 
 /** Straighten `quad` of an image (or video frame) onto a canvas, its long edge at most `maxEdge`. */
@@ -363,7 +363,7 @@ export function LiveCamera({
           </button>
           <button type="button" onClick={capture} aria-label="Take photo" className="relative flex h-[76px] w-[76px] items-center justify-center rounded-full border-4 border-white">
             <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-              <circle cx="18" cy="18" r="16" fill="none" stroke="var(--sw-teal, #1f8a6d)" strokeWidth="3" strokeDasharray={`${Math.round(progress * 100.5)} 100.5`} className={cn(!auto && "hidden")} />
+              <circle cx="18" cy="18" r="16" fill="none" stroke="var(--sw-mark, #f5a524)" strokeWidth="3" strokeDasharray={`${Math.round(progress * 100.5)} 100.5`} className={cn(!auto && "hidden")} />
             </svg>
             <span className="h-[58px] w-[58px] rounded-full bg-white" />
           </button>
@@ -517,7 +517,7 @@ export function CropEditor({ capture, onDone, onCancel }: { capture: Capture; on
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={capture.original} alt="Full photo" className="block h-full w-full object-contain" draggable={false} />
               <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-                <polygon points={quad.map((p) => `${p.x},${p.y}`).join(" ")} fill="rgba(31,138,109,0.2)" stroke="#1f8a6d" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+                <polygon points={quad.map((p) => `${p.x},${p.y}`).join(" ")} fill="rgba(245,165,36,0.2)" stroke="#f5a524" strokeWidth={3} vectorEffect="non-scaling-stroke" />
               </svg>
               {quad.map((p, i) => (
                 <span
@@ -531,7 +531,7 @@ export function CropEditor({ capture, onDone, onCancel }: { capture: Capture; on
                     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
                   }}
                   onPointerMove={move}
-                  className="absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[#1f8a6d]/70"
+                  className="absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[#f5a524]/70"
                   style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
                 />
               ))}
@@ -547,7 +547,7 @@ export function CropEditor({ capture, onDone, onCancel }: { capture: Capture; on
           <button type="button" onClick={onCancel} className="h-14 flex-1 rounded-full bg-white/15 text-[16px] font-bold">
             Cancel
           </button>
-          <button type="button" onClick={() => void apply()} disabled={busy || !img} className="h-14 flex-1 rounded-full bg-[#1f8a6d] text-[16px] font-bold disabled:opacity-50">
+          <button type="button" onClick={() => void apply()} disabled={busy || !img} className="h-14 flex-1 rounded-full bg-[#f5a524] text-[16px] font-bold text-[#14161a] disabled:opacity-50">
             {busy ? "…" : "Done"}
           </button>
         </div>

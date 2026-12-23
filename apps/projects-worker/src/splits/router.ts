@@ -150,8 +150,8 @@ async function memberIds(db: D1Database, orgUuid: string, groupId: string): Prom
 }
 
 const AVATAR_PALETTE = [
-  "#1CC29F",
-  "#FF652F",
+  "#2F7D4F",
+  "#C0506E",
   "#5C6BC0",
   "#26A69A",
   "#AB47BC",

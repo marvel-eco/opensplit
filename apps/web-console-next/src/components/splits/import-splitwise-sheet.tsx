@@ -41,7 +41,7 @@ const TYPES: Array<{ id: SplitGroupType; label: string }> = [
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
-const PALETTE = ["#5bc5a7", "#ff652f", "#a855f7", "#3b82f6", "#f59e0b", "#ec4899", "#14b8a6", "#64748b"];
+const PALETTE = ["#2f7d4f", "#c0506e", "#a855f7", "#3b82f6", "#f59e0b", "#ec4899", "#14b8a6", "#64748b"];
 
 const colorFor = (name: string) => PALETTE[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length]!;
 
@@ -207,7 +207,7 @@ export function ImportSplitwiseSheet({
             {done ? (
               <>
                 <div className="flex flex-col items-center text-center">
-                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
                     <Check className="h-10 w-10" />
                   </span>
                   <h3 className="mt-4 text-[26px] font-bold leading-tight">Imported. Now invite everyone</h3>
@@ -224,7 +224,7 @@ export function ImportSplitwiseSheet({
                       <UnjoinedPersonRow
                         key={m.userId}
                         name={m.displayName}
-                        avatarColor={m.avatarColor ?? "#5bc5a7"}
+                        avatarColor={m.avatarColor ?? "#8a5a00"}
                         friends={people
                           .filter((p) => p.userId.startsWith("usr_") && !done.group.members.some((x) => x.userId === p.userId))
                           .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
@@ -256,7 +256,7 @@ export function ImportSplitwiseSheet({
                     "Pick the CSV file below",
                   ].map((t, i) => (
                     <div key={t} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--sw-teal)] text-[13px] font-bold text-white">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--sw-main)] text-[13px] font-bold text-[var(--sw-on-main)]">
                         {i + 1}
                       </span>
                       <span className="text-[17px]">{t}</span>
@@ -270,7 +270,7 @@ export function ImportSplitwiseSheet({
                 <label
                   className={cn(
                     "mt-6 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-10 text-center transition-colors",
-                    dragging ? "border-[var(--sw-teal)] bg-[var(--sw-tint)]" : "border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
+                    dragging ? "border-[var(--sw-accent)] bg-[var(--sw-tint)]" : "border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
                     busy && "pointer-events-none opacity-60",
                   )}
                   onDragOver={(e) => {
@@ -286,7 +286,7 @@ export function ImportSplitwiseSheet({
                   }}
                 >
                   {busy ? (
-                    <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--sw-teal)] border-t-transparent" />
+                    <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--sw-accent)] border-t-transparent" />
                   ) : (
                     <Upload className="h-7 w-7 text-[var(--sw-pos)]" />
                   )}
@@ -400,7 +400,7 @@ export function ImportSplitwiseSheet({
                         aria-pressed={on}
                         className={cn(
                           "flex flex-col items-center gap-1 rounded-2xl border py-2.5 text-[13px]",
-                          on ? "border-[var(--sw-teal)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                          on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
                         )}
                       >
                         <GroupTypeArt type={t.id} size={36} playing={on} />
@@ -418,7 +418,7 @@ export function ImportSplitwiseSheet({
                     const c = choice[name] ?? "new";
                     const existing = c !== "me" && c !== "new" ? people.find((p) => p.userId === c) : undefined;
                     return (
-                      <div key={name} className={cn(CARD, "p-3", c === "me" && "ring-2 ring-[var(--sw-teal)]")}>
+                      <div key={name} className={cn(CARD, "p-3", c === "me" && "ring-2 ring-[var(--sw-accent)]")}>
                         <div className="flex items-center gap-3">
                           <SwAvatar name={name} color={existing?.avatarColor ?? colorFor(name)} size={40} />
                           <span className="min-w-0 flex-1">
@@ -442,7 +442,7 @@ export function ImportSplitwiseSheet({
                             type="button"
                             onClick={() => pick(name, "me")}
                             aria-pressed={c === "me"}
-                            className={cn("flex items-center justify-center gap-1 rounded-lg py-2", c === "me" ? "bg-[var(--sw-teal)] text-white" : "text-[var(--sw-fg-2)]")}
+                            className={cn("flex items-center justify-center gap-1 rounded-lg py-2", c === "me" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "text-[var(--sw-fg-2)]")}
                           >
                             <UserRound className="h-4 w-4" /> Me
                           </button>
@@ -450,14 +450,14 @@ export function ImportSplitwiseSheet({
                             type="button"
                             onClick={() => pick(name, "new")}
                             aria-pressed={c === "new"}
-                            className={cn("flex items-center justify-center gap-1 rounded-lg py-2", c === "new" ? "bg-[var(--sw-teal)] text-white" : "text-[var(--sw-fg-2)]")}
+                            className={cn("flex items-center justify-center gap-1 rounded-lg py-2", c === "new" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "text-[var(--sw-fg-2)]")}
                           >
                             <UserPlus className="h-4 w-4" /> New
                           </button>
                           <label
                             className={cn(
                               "relative flex items-center justify-center gap-1 rounded-lg py-2",
-                              existing ? "bg-[var(--sw-teal)] text-white" : "text-[var(--sw-fg-2)]",
+                              existing ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "text-[var(--sw-fg-2)]",
                               people.length === 0 && "opacity-40",
                             )}
                           >
@@ -508,7 +508,7 @@ export function ImportSplitwiseSheet({
               <button
                 type="button"
                 onClick={onClose}
-                className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white"
+                className="mx-auto flex h-12 w-full max-w-[560px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]"
               >
                 Done
               </button>
@@ -522,7 +522,7 @@ export function ImportSplitwiseSheet({
                   type="button"
                   onClick={() => void submit()}
                   disabled={busy || !!problem}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
                 >
                   {busy && <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />}
                   {busy ? "Importing…" : `Import ${total} ${total === 1 ? "item" : "items"}`}

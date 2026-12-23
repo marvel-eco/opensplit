@@ -25,7 +25,7 @@ import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
  */
 
 const PRIMARY =
-  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white transition-opacity disabled:opacity-40";
+  "flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] transition-opacity disabled:opacity-40";
 const SECONDARY =
   "flex h-12 w-full items-center justify-center rounded-full border border-[var(--sw-line-strong)] text-[17px] font-bold disabled:opacity-40";
 
@@ -46,7 +46,7 @@ function AppIcon({ name, iconUrl }: { name: string; iconUrl: string | null }) {
     return <img src={iconUrl} alt="" onError={() => setBroken(true)} className="h-16 w-16 rounded-[20px] bg-[var(--sw-bg-2)] object-cover" />;
   }
   return (
-    <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--sw-teal)] text-[28px] font-bold text-white">
+    <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--sw-main)] text-[28px] font-bold text-[var(--sw-on-main)]">
       {name.trim().charAt(0).toUpperCase() || <LayoutGrid className="h-8 w-8" />}
     </span>
   );
@@ -108,7 +108,7 @@ export default function OauthConsentPage() {
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
         {view.kind === "loading" && (
           <div className="flex flex-1 items-center justify-center" aria-busy="true">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--sw-teal)] border-t-transparent" />
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--sw-accent)] border-t-transparent" />
           </div>
         )}
 

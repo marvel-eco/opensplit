@@ -15,13 +15,13 @@ const CSS = `
   background: var(--sw-bg); color: var(--sw-fg); text-align: center; }
 .sw-status-card { width: 100%; max-width: 340px; }
 .sw-status-mark { width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 9999px;
-  display: grid; place-items: center; background: var(--sw-bg-2); color: var(--sw-teal); font-size: 30px; line-height: 1; }
+  display: grid; place-items: center; background: var(--sw-bg-2); color: var(--sw-accent); font-size: 30px; line-height: 1; }
 .sw-status h1 { margin: 0 0 8px; font-size: 22px; line-height: 28px; }
 .sw-status p { margin: 0; font-size: 16px; line-height: 22px; color: var(--sw-muted); }
 .sw-status-actions { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .sw-status-btn { display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 6px;
   font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; border: 1px solid transparent; font-family: inherit; }
-.sw-status-primary { background: var(--sw-teal); border-color: var(--sw-teal); color: #fff; }
+.sw-status-primary { background: var(--sw-main); border-color: var(--sw-main); color: var(--sw-on-main); }
 .sw-status-secondary { background: transparent; border-color: var(--sw-line-strong, var(--sw-line)); color: var(--sw-fg); }
 .sw-status-ref { margin-top: 20px !important; font-size: 12px !important; font-family: ui-monospace, Menlo, monospace; opacity: .7; }
 `;

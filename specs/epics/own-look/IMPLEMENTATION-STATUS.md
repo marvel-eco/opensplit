@@ -3,7 +3,7 @@
 | # | Milestone | Task | State | PR |
 |---|---|---|---|---|
 | OL0 | Tidy-ups | OL-1 | Done | #138 |
-| OL1 | Icon and colours | OL-2, OL-3 | OL-2: In review; OL-3: Next. The owner approved the demo on 23 Dec 2026 | |
+| OL1 | Icon and colours | OL-2, OL-3 | OL-2: Done (#141); OL-3: In review. The owner approved the demo on 23 Dec 2026 | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
 
@@ -77,3 +77,32 @@
   arrives whole and the halves part.
 - **Not seen on a phone.** The Android app builds with the new resources. The
   launcher, themed icon and splash need a look on a device.
+
+## OL-3 as built
+- **Tokens by role** (`components/splits/sw-ui.tsx`): `--sw-main` /
+  `--sw-on-main`, `--sw-accent`, `--sw-mark`, `--sw-accent-fill` /
+  `--sw-on-accent-fill`, with the values in design.md section 2 for light and
+  dark. Money is green `--sw-pos` and red `--sw-neg`. `--sw-teal` and
+  `--sw-orange` remain as aliases of `--sw-main`; nothing in the app uses them.
+- **How the old uses were mapped.** A teal or orange fill with white text
+  became a main button with `--sw-on-main` text (in dark mode that is dark
+  text on amber). A fill with nothing on it (progress, dots, switches, chart
+  columns) became `--sw-mark`. Teal or orange text, borders and focus rings
+  became `--sw-accent`. "Settle up" and "Add an expense" are the same main
+  button.
+- **White text on red** used white in both modes, which fails on the lighter
+  dark-mode red. Those buttons take the page colour as their text.
+- **One-offs.** Default avatar and group colours, icon tiles, the trip
+  gradient, the wide-screen header tile (now the mark), the scanner's outline
+  and crop handles (amber, on its always-black screen), the Android tab bar
+  and add button, the Android widget, the push notification accent, and the
+  old TWA manifest.
+- **Contrast.** Every text token was computed against the page, both greys
+  and the tint, in both modes: the lowest is 4.5:1 (green on the darker grey,
+  light mode). Marks are at least 3.5:1.
+- **Saved colours are left alone.** Avatar and group colours already stored
+  on rows keep their value; only the defaults for new rows changed.
+- **Checked** by running the app against a mocked API at 390px, light and
+  dark (Home, Groups, a group, an expense, Add expense, Settle up, Activity,
+  Account, Insights) and at 1100px light. The Android app builds. Nothing was
+  seen on a phone.

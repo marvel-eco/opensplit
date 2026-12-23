@@ -89,7 +89,7 @@ export function InviteSheet({
 
           <div className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6">
             <div className="flex flex-col items-center text-center">
-              <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-teal)] text-white">
+              <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
                 <Link2 className="h-9 w-9" />
               </span>
               <h3 className="mt-4 text-[26px] font-bold leading-tight">{group.name}</h3>
@@ -151,7 +151,7 @@ export function InviteSheet({
                       type="button"
                       disabled={busy}
                       onClick={() => void reset()}
-                      className="h-11 flex-1 rounded-full bg-[var(--sw-orange,#f97316)] text-[15px] font-bold text-white disabled:opacity-50"
+                      className="h-11 flex-1 rounded-full bg-[var(--sw-main)] text-[15px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
                     >
                       {busy ? "Resetting…" : "Reset"}
                     </button>

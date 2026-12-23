@@ -144,7 +144,7 @@ export function ItemizedEditor({
                 onClick={() => go(i)}
                 className={cn(
                   "h-2 rounded-full transition-all",
-                  i === cur ? "w-6 bg-[var(--sw-teal)]" : bad ? "w-2 bg-[var(--sw-neg)]" : "w-2 bg-[var(--sw-line-strong)]",
+                  i === cur ? "w-6 bg-[var(--sw-mark)]" : bad ? "w-2 bg-[var(--sw-neg)]" : "w-2 bg-[var(--sw-line-strong)]",
                 )}
               />
             );
@@ -246,7 +246,7 @@ export function ItemizedEditor({
                           <PatternAvatar seed={p.userId} color={p.color} size={38} />
                           <span className="text-[15px] font-medium tabular-nums">{fmt(amounts.get(p.userId) ?? 0)}</span>
                           {badge && (
-                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-teal)] px-1.5 text-[13px] font-bold text-white">
+                            <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-main)] px-1.5 text-[13px] font-bold text-[var(--sw-on-main)]">
                               {badge}
                             </span>
                           )}
@@ -361,7 +361,7 @@ export function ItemizedEditor({
                     onClick={() => setShare(item.key, p.userId, on ? null : { ...DEFAULT_SHARE })}
                     className={cn(
                       "flex h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-[13px] font-medium",
-                      on ? "shadow-[0_0_0_2px_var(--sw-teal)]" : "bg-[var(--sw-bg-3)]",
+                      on ? "shadow-[0_0_0_2px_var(--sw-accent)]" : "bg-[var(--sw-bg-3)]",
                     )}
                     style={on ? { background: `${p.color}33` } : undefined}
                   >
@@ -409,7 +409,7 @@ export function ItemizedEditor({
               maxLength={120}
               value={item.name}
               onChange={(e) => update(item.key, (it) => ({ ...it, name: e.target.value }))}
-              className="h-12 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-teal)]"
+              className="h-12 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-accent)]"
             />
             <div className="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,1fr)] gap-2">
               {(
@@ -426,7 +426,7 @@ export function ItemizedEditor({
                     placeholder={ph}
                     value={item[field]}
                     onChange={(e) => update(item.key, (it) => ({ ...it, [field]: e.target.value }))}
-                    className="h-11 min-w-0 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-2.5 text-[17px] text-[var(--sw-fg)] focus:border-[var(--sw-teal)]"
+                    className="h-11 min-w-0 rounded-[12px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-2.5 text-[17px] text-[var(--sw-fg)] focus:border-[var(--sw-accent)]"
                   />
                 </label>
               ))}
@@ -526,7 +526,7 @@ function FacePanel({
               onClick={() => onChange({ mode: share.mode, value: c.value })}
               className={cn(
                 "h-11 rounded-[12px] text-[17px] font-medium",
-                share.value === c.value ? "bg-[var(--sw-teal)] text-white" : "bg-[var(--sw-bg-3)]",
+                share.value === c.value ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg-3)]",
               )}
             >
               {c.label}
@@ -639,7 +639,7 @@ function Adjustments({
                 aria-label={a.mode === "pct" ? "Percentage of the subtotal" : "Amount"}
                 value={a.valueText}
                 onChange={(e) => update(a.key, (x) => ({ ...x, valueText: e.target.value }))}
-                className="h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-teal)]"
+                className="h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-3 text-[17px] focus:border-[var(--sw-accent)]"
               />
               <button
                 type="button"
@@ -725,7 +725,7 @@ function SheetAction({ children, onClick, danger }: { children: React.ReactNode;
 
 function DoneButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="h-12 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white">
+    <button type="button" onClick={onClick} className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)]">
       Done
     </button>
   );
@@ -785,7 +785,7 @@ function EntryCard({
         maxLength={120}
         value={item.name}
         onChange={(e) => onChange({ name: e.target.value })}
-        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+        className="border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] font-medium placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)]"
       />
       <div className="flex items-end gap-3">
         <span className="pb-1 text-[20px] text-[var(--sw-muted)]">{symbol}</span>
@@ -795,7 +795,7 @@ function EntryCard({
           aria-label="Price"
           value={item.totalText}
           onChange={(e) => onChange({ totalText: e.target.value, unitText: "", qtyText: "1" })}
-          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[28px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-teal)]"
+          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[28px] font-bold tabular-nums placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)]"
         />
       </div>
       <div className="mt-auto flex items-center justify-end gap-3">

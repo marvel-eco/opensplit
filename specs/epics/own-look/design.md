@@ -17,9 +17,14 @@ Places it lives: `apps/web-console-next/public/icons/*`, the Android
 images, and `components/splits/brand-mark.tsx`.
 
 ## 2. Colours
-Tokens keep their names in `components/splits/sw-ui.tsx` for now; only the
-values change, and the hard-coded copies in other files are replaced with the
-tokens.
+The tokens in `components/splits/sw-ui.tsx` are named for what they do, since
+one colour can no longer be both a button and a link: `--sw-main` and
+`--sw-on-main` (filled buttons), `--sw-accent` (accent text, links, selected
+borders, the focus ring), `--sw-mark` (accent marks with no text on them:
+bars, dots, switches, chart lines), `--sw-accent-fill` and
+`--sw-on-accent-fill` (tinted fills). `--sw-teal` and `--sw-orange` stay as
+aliases of `--sw-main` so older code keeps working. Hard-coded copies in other
+files are replaced with the tokens.
 
 | Role | Light | Dark |
 |---|---|---|
@@ -28,6 +33,7 @@ tokens.
 | Main button | `#14161A`, white text | `#F5A524`, `#14161A` text |
 | Accent fill (selected, add button) | `#FFE2A8`, `#3D2A00` content | `#4A3606`, `#FFDFA0` content |
 | Accent text and links | `#8A5A00` | `#FFC857` |
+| Accent marks | `#B87400` | `#F5A524` |
 | You are owed | `#1E7A34` | `#81C995` |
 | You owe | `#B3261E` | `#F28B82` |
 | Tint | `#FFF4DC` | `#2A2212` |

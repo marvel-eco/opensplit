@@ -8,7 +8,7 @@ import type { SplitComment, SplitExpense, SplitExpenseHistoryEntry } from "@saas
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { ROUND_BTN, TapGroup, TapName } from "./kit";
 import { cn } from "@/lib/cn";
-import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_ORANGE } from "./sw-ui";
+import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
 
 interface ExpenseDetailInlineProps {
   expense: SplitExpense;
@@ -97,7 +97,7 @@ function DeleteConfirm({
               setBusy(false);
             }
           }}
-          className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}
+          className={cn(SW_BTN, SW_BTN_MAIN, "px-3 py-1 text-[15px]")}
         >
           {busy ? "Deleting…" : "Delete"}
         </button>
@@ -207,7 +207,7 @@ export function ExpenseDetailInline({
             <button
               type="button"
               onClick={onEdit}
-              className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}
+              className={cn(SW_BTN, SW_BTN_MAIN, "px-3 py-1 text-[15px]")}
             >
               Edit expense
             </button>
@@ -256,7 +256,7 @@ export function ExpenseDetailInline({
         <ul className="space-y-2.5">
           {people.map((p) => (
             <li key={p.uid} className="flex items-center gap-2.5 text-[15px]">
-              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#5bc5a7"} size={30} /></TapName>
+              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#8a5a00"} size={30} /></TapName>
               <span>
                 <TapName userId={p.uid}><strong>{nameOf(p.uid)}</strong></TapName>
                 {p.paid > 0 ? (
@@ -322,13 +322,13 @@ export function ExpenseDetailInline({
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Add a comment"
               rows={2}
-              className="w-full rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1.5 text-[15px] outline-none focus:border-[var(--sw-teal)]"
+              className="w-full rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1.5 text-[15px] outline-none focus:border-[var(--sw-accent)]"
             />
             <div className="mt-1 text-right">
               <button
                 type="submit"
                 disabled={sending || !commentText.trim()}
-                className={cn(SW_BTN, SW_BTN_ORANGE, "px-3 py-1 text-[15px]")}
+                className={cn(SW_BTN, SW_BTN_MAIN, "px-3 py-1 text-[15px]")}
               >
                 Post
               </button>
@@ -454,7 +454,7 @@ export function ExpenseDetailPage({
         <ul className="border-t border-[var(--sw-line)] px-4 py-3">
           {people.map((p) => (
             <li key={p.uid} className="flex items-center gap-3 py-2 text-[17px]">
-              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#5bc5a7"} size={36} /></TapName>
+              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#8a5a00"} size={36} /></TapName>
               <span>
                 <TapName userId={p.uid}><strong>{nameOf(p.uid)}</strong></TapName>
                 {p.paid > 0 ? (
@@ -526,13 +526,13 @@ export function ExpenseDetailPage({
           value={commentText}
           onChange={(e) => setCommentText(e.target.value)}
           placeholder="Add a comment"
-          className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] px-4 py-2 text-[17px] outline-none focus:border-[var(--sw-teal)]"
+          className="min-w-0 flex-1 rounded-full border border-[var(--sw-line-strong)] px-4 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
         />
         <button
           type="submit"
           disabled={sending || !commentText.trim()}
           aria-label="Send comment"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--sw-teal)] text-white disabled:opacity-40"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] disabled:opacity-40"
         >
           <Send className="h-4 w-4" />
         </button>
