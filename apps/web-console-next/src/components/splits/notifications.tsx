@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
   BellRing,
+  ChartPie,
   ChevronLeft,
   HandCoins,
   Hourglass,
@@ -25,7 +26,8 @@ export type NotificationType =
   | "payment_recorded"
   | "reminder"
   | "member_added"
-  | "bill_expiring";
+  | "bill_expiring"
+  | "monthly_summary";
 
 export interface AppNotification {
   id: string;
@@ -53,6 +55,7 @@ const META: Record<NotificationType, { Icon: typeof Bell; color: string; label: 
   reminder: { Icon: BellRing, color: "#c4441a", label: "Reminders", hint: "A friend reminds you to settle up" },
   member_added: { Icon: UserPlus, color: "#ec4899", label: "Added to a group", hint: "You're added to a new group" },
   bill_expiring: { Icon: Hourglass, color: "#b7791f", label: "Expiring bills", hint: "An unsplit bill is a week from being deleted" },
+  monthly_summary: { Icon: ChartPie, color: "#0f766e", label: "Monthly summary", hint: "What you spent last month, on the 1st" },
 };
 export const NOTIFICATION_TYPES = Object.keys(META) as NotificationType[];
 

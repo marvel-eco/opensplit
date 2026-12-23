@@ -689,7 +689,9 @@ export type SplitNotificationType =
   | "reminder"
   | "member_added"
   /** RS-5: your unsplit bills are about to be deleted. */
-  | "bill_expiring";
+  | "bill_expiring"
+  /** AU-4: your share of last month, sent once on the 1st. */
+  | "monthly_summary";
 
 export const SPLIT_NOTIFICATION_TYPES: readonly SplitNotificationType[] = [
   "expense_added",
@@ -700,6 +702,7 @@ export const SPLIT_NOTIFICATION_TYPES: readonly SplitNotificationType[] = [
   "reminder",
   "member_added",
   "bill_expiring",
+  "monthly_summary",
 ];
 
 /** One entry in a person's inbox. Lists across every org they belong to. */

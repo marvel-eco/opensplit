@@ -38,8 +38,9 @@ export function configurePush(
   fcmAccount = parseFcmAccount(fcmServiceAccount);
 }
 
-/** Where a tap on a notification opens: the group, and the expense when there is one. */
-export function notificationUrl(n: { groupId?: string | null; expenseId?: string | null }): string {
+/** Where a tap on a notification opens: the group, and the expense when there is one. A monthly summary (AU-4) opens Insights. */
+export function notificationUrl(n: { type?: string; groupId?: string | null; expenseId?: string | null }): string {
+  if (n.type === "monthly_summary") return "/orgs?insights=1";
   if (!n.groupId) return "/orgs";
   const q = new URLSearchParams({ group: n.groupId });
   if (n.expenseId) q.set("expense", n.expenseId);
@@ -128,10 +129,10 @@ export function isRealUserId(userId: string | null | undefined): userId is strin
   return typeof userId === "string" && userId.length > 0 && !userId.startsWith("frn_");
 }
 
-const SYMBOLS: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£", JPY: "¥", AUD: "A$", CAD: "C$", SGD: "S$" };
+export const CURRENCY_SYMBOLS: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£", JPY: "¥", AUD: "A$", CAD: "C$", SGD: "S$" };
 
 export function formatMoney(cents: number, currency: string): string {
-  const sym = SYMBOLS[currency.toUpperCase()];
+  const sym = CURRENCY_SYMBOLS[currency.toUpperCase()];
   const abs = (Math.abs(cents) / 100).toFixed(2);
   return sym ? `${sym}${abs}` : `${abs} ${currency.toUpperCase()}`;
 }

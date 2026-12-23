@@ -872,6 +872,8 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   await db.prepare(`DELETE FROM split_bill_settings WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   // AU-3 (migration 420), outside the batch for the same reason.
   await db.prepare(`DELETE FROM split_nudges WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  // AU-4 (migration 430).
+  await db.prepare(`DELETE FROM split_monthly_summaries WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   // BG-2 (migration 440), outside the batch for the same reason.
   await db.prepare(`DELETE FROM split_budgets WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
