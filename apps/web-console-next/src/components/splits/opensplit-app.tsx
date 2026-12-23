@@ -4188,6 +4188,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   bills={billsQuery.data ?? []}
                   loading={billsQuery.loading}
                   usage={billUsageQuery.data ?? null}
+                  onExpiryChange={async (next) => {
+                    try {
+                      await client.splits.setBillSettings(orgId, { expirePending: next });
+                    } catch (err) {
+                      showError(errText(err, "Could not save that. Try again."));
+                      throw err;
+                    }
+                    await queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] });
+                  }}
                   onScan={() => {
                     setAccountPage(null);
                     setScanOnOpen(true);
@@ -4857,6 +4866,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onOpen={(n) => {
           if (!n.readAt) void markRead({ ids: [n.id] });
           setNotifOpen(false);
+          // RS-5: an expiry notice is about Account → Bills, not a group.
+          if (n.type === "bill_expiring") {
+            goTab("account");
+            setAccountPage("bills");
+            return;
+          }
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
           if (n.settlementId) setOpenPaymentId(n.settlementId);
           else if (n.expenseId) {

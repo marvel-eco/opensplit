@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildScanParams } from "../../../apps/projects-worker/src/splits/scan.js";
 import { handleSplitsRoute } from "../../../apps/projects-worker/src/splits/router.js";
+import { sweepBills } from "../../../apps/projects-worker/src/splits/bill-sweep.js";
 import { orgPublicId } from "../../../apps/projects-worker/src/ids.js";
 import {
   SCAN_MODEL,
@@ -67,12 +68,25 @@ const ORG_UUID = "6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const ORG = orgPublicId(ORG_UUID);
 const ME = "usr_me";
 
-/** Just enough of R2 for bills: put/get/delete, in memory. */
+/** Just enough of R2 for bills: put/get/delete/list, in memory. */
 class FakeR2 {
-  objects = new Map<string, { data: Uint8Array; type: string }>();
+  objects = new Map<string, { data: Uint8Array; type: string; uploaded: Date }>();
+  /** Objects per list page, to exercise the cursor. */
+  pageSize = 1000;
   async put(key: string, data: Uint8Array, opts?: { httpMetadata?: { contentType?: string } }) {
-    this.objects.set(key, { data: new Uint8Array(data), type: opts?.httpMetadata?.contentType ?? "application/octet-stream" });
+    this.objects.set(key, { data: new Uint8Array(data), type: opts?.httpMetadata?.contentType ?? "application/octet-stream", uploaded: new Date() });
     return {};
+  }
+  async list(opts: { prefix?: string; cursor?: string } = {}) {
+    const keys = [...this.objects.keys()].filter((k) => k.startsWith(opts.prefix ?? "")).sort();
+    const from = opts.cursor ? Number(opts.cursor) : 0;
+    const page = keys.slice(from, from + this.pageSize);
+    const truncated = from + this.pageSize < keys.length;
+    return {
+      objects: page.map((key) => ({ key, uploaded: this.objects.get(key)!.uploaded })),
+      truncated,
+      ...(truncated ? { cursor: String(from + this.pageSize) } : {}),
+    };
   }
   async get(key: string) {
     const o = this.objects.get(key);
@@ -453,6 +467,16 @@ describe("SplitEco scan: the output schema stays within Claude's limits", () => 
   });
 });
 
+/** Another expense, for tests that already called makeExpense on this database. */
+async function makeExpenseFor(db: D1Database) {
+  const e = await call(db, "POST", "/expenses", {
+    groupId: null, description: "Lunch", amountCents: 1200, currency: "USD", splitMethod: "equal",
+    paidByUserId: ME, participants: [{ userId: ME }],
+  });
+  expect(e.status).toBe(201);
+  return e.data.expense.id as string;
+}
+
 describe("receipt storage (R2 and the 250 MB allowance)", () => {
   const MB = 1024 * 1024;
   const IMG_BYTES = (IMG.length / 4) * 3;
@@ -480,10 +504,11 @@ describe("receipt storage (R2 and the 250 MB allowance)", () => {
     bucket = new FakeR2();
     const db = d1();
     const empty = await call(db, "GET", "/bills/usage");
-    expect(empty.data).toEqual({ usedBytes: 0, limitBytes: 250 * MB, count: 0 });
+    // RS-5 added scans and the expiry setting beside these.
+    expect(empty.data).toMatchObject({ usedBytes: 0, limitBytes: 250 * MB, count: 0 });
 
     await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL });
-    expect((await call(db, "GET", "/bills/usage")).data).toEqual({ usedBytes: IMG_BYTES, limitBytes: 250 * MB, count: 1 });
+    expect((await call(db, "GET", "/bills/usage")).data).toMatchObject({ usedBytes: IMG_BYTES, limitBytes: 250 * MB, count: 1 });
     expect((await call(db, "GET", "/bills/usage", undefined, { as: "usr_bob" })).data.usedBytes).toBe(0);
 
     // Fill the allowance to just under the limit.
@@ -540,5 +565,213 @@ describe("receipt storage (R2 and the 250 MB allowance)", () => {
     await call(db, "POST", "/account/forget");
     expect([...bucket.objects.keys()].every((k) => k.startsWith("bills/usr_bob/"))).toBe(true);
     expect(bucket.objects.size).toBe(1);
+  });
+});
+
+describe("RS-5: 100 scans a day", () => {
+  const scan = (db: D1Database, as?: string) => call(db, "POST", "/scan", { image: IMG, mediaType: "image/jpeg" }, as ? { as } : {});
+  const today = () => new Date().toISOString().slice(0, 10);
+  const seed = (db: D1Database, day: string, scans: number, user = ME) =>
+    db.prepare(`INSERT INTO split_scan_counts (user_id, day, scans) VALUES (?, ?, ?)`).bind(user, day, scans).run();
+
+  it("lets the 100th through and refuses the 101st, without calling the model", async () => {
+    const calls = stub(RECEIPT);
+    const db = d1();
+    await seed(db, today(), 99);
+    expect((await scan(db)).status).toBe(200);
+    const refused = await scan(db);
+    expect(refused.status).toBe(429);
+    expect(refused.error?.code).toBe("rate_limited");
+    expect(refused.error?.message).toMatch(/100 scans today/);
+    expect(refused.error?.details).toMatchObject({ limit: 100, window: "day" });
+    expect(calls).toHaveLength(1);
+    // Someone else's day is their own.
+    expect((await scan(db, "usr_other")).status).toBe(200);
+  });
+
+  it("starts over on a new day", async () => {
+    stub(RECEIPT);
+    const db = d1();
+    await seed(db, "2020-01-01", 500);
+    expect((await scan(db)).status).toBe(200);
+    expect(await db.prepare(`SELECT day, scans FROM split_scan_counts WHERE user_id = ?`).bind(ME).first<Row>()).toEqual({ day: today(), scans: 1 });
+  });
+
+  it("shows today's scans in usage, never more than the limit", async () => {
+    stub(RECEIPT);
+    const db = d1();
+    expect((await call(db, "GET", "/bills/usage")).data).toMatchObject({ scansToday: 0, scanDailyLimit: 100 });
+    await scan(db);
+    await scan(db);
+    expect((await call(db, "GET", "/bills/usage")).data.scansToday).toBe(2);
+    await db.prepare(`UPDATE split_scan_counts SET scans = 140 WHERE user_id = ?`).bind(ME).run();
+    expect((await call(db, "GET", "/bills/usage")).data.scansToday).toBe(100);
+  });
+
+  it("still scans when the table isn't there yet (worker deployed before the migration)", async () => {
+    stub(RECEIPT);
+    const orig = console.warn;
+    console.warn = () => {};
+    const db = d1();
+    await db.prepare(`DROP TABLE split_scan_counts`).run();
+    expect((await scan(db)).status).toBe(200);
+    expect((await call(db, "GET", "/bills/usage")).data.scansToday).toBe(0);
+    console.warn = orig;
+  });
+});
+
+describe("RS-5: unsplit bills expire after 90 days", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW = new Date("2026-12-23T21:17:00.000Z");
+  const ago = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+  const save = async (db: D1Database, as?: string) =>
+    (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL }, as ? { as } : {})).data.bill.id as string;
+  const age = (db: D1Database, id: string, days: number) =>
+    db.prepare(`UPDATE split_bills SET created_at = ? WHERE id = ?`).bind(ago(days), id).run();
+  const exists = async (db: D1Database, id: string) => !!(await db.prepare(`SELECT id FROM split_bills WHERE id = ?`).bind(id).first<Row>());
+  const sweep = (db: D1Database, at = NOW) => sweepBills(db, bucket as never, at);
+
+  it("is on by default, can be turned off, and validates", async () => {
+    const db = d1();
+    expect((await call(db, "GET", "/bills/usage")).data).toMatchObject({ expirePending: true, expiryDays: 90 });
+    expect((await call(db, "PUT", "/bills/settings", { expirePending: "no" })).status).toBe(422);
+    expect((await call(db, "PUT", "/bills/settings", { expirePending: false })).data).toEqual({ expirePending: false });
+    expect((await call(db, "GET", "/bills/usage")).data.expirePending).toBe(false);
+    expect((await call(db, "PUT", "/bills/settings", { expirePending: true })).data).toEqual({ expirePending: true });
+    expect((await call(db, "GET", "/bills/usage", undefined, { as: "usr_bob" })).data.expirePending).toBe(true);
+  });
+
+  it("lists when each unsplit bill goes: none for split bills, none with expiry off", async () => {
+    const db = d1();
+    const pending = await save(db);
+    const split = await save(db);
+    await call(db, "PATCH", `/bills/${split}`, { expenseId: await makeExpense(db) });
+    const list = (await call(db, "GET", "/bills")).data.bills as Array<{ id: string; createdAt: string; expiresAt: string | null }>;
+    const p = list.find((b) => b.id === pending)!;
+    expect(new Date(p.expiresAt!).getTime() - new Date(p.createdAt).getTime()).toBe(90 * DAY);
+    expect(list.find((b) => b.id === split)!.expiresAt).toBeNull();
+    await call(db, "PUT", "/bills/settings", { expirePending: false });
+    expect(((await call(db, "GET", "/bills")).data.bills as Array<{ expiresAt: string | null }>).every((b) => b.expiresAt === null)).toBe(true);
+  });
+
+  it("warns once, 7 days ahead, and deletes only after that", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    const young = await save(db);
+    const old = await save(db);
+    await age(db, young, 60);
+    await age(db, old, 84);
+
+    expect(await sweep(db)).toMatchObject({ warned: 1, expired: 0 });
+    const inbox = (await call(db, "GET", "/notifications")).data.notifications as Array<{ type: string; title: string; body: string }>;
+    expect(inbox.map((n) => n.type)).toEqual(["bill_expiring"]);
+    expect(inbox[0]!.body).toMatch(/from Olive will be deleted on 30 Dec/);
+    // The same day again: nobody is told twice, nothing goes.
+    expect(await sweep(db)).toMatchObject({ warned: 0, expired: 0 });
+
+    // Day 89: warned 5 days ago, not yet 90 days old.
+    expect(await sweep(db, new Date(NOW.getTime() + 5 * DAY))).toMatchObject({ expired: 0 });
+    // Day 91: 90 days old and warned 7 days ago.
+    expect(await sweep(db, new Date(NOW.getTime() + 7 * DAY))).toMatchObject({ expired: 1 });
+    expect(await exists(db, old)).toBe(false);
+    expect(await exists(db, young)).toBe(true);
+    expect([...bucket.objects.keys()]).toEqual([`bills/${ME}/${young}`]);
+  });
+
+  it("gives a bill that is already long past 90 days its full week of notice", async () => {
+    const db = d1();
+    const ancient = await save(db);
+    await age(db, ancient, 400);
+    expect(await sweep(db)).toMatchObject({ warned: 1, expired: 0 });
+    expect(await sweep(db, new Date(NOW.getTime() + 6 * DAY))).toMatchObject({ expired: 0 });
+    const list = (await call(db, "GET", "/bills")).data.bills as Array<{ expiresAt: string }>;
+    expect(list[0]!.expiresAt).toBe(new Date(NOW.getTime() + 7 * DAY).toISOString());
+    expect(await sweep(db, new Date(NOW.getTime() + 7 * DAY))).toMatchObject({ expired: 1 });
+  });
+
+  it("sends one notice for several bills", async () => {
+    const db = d1();
+    for (let i = 0; i < 3; i++) await age(db, await save(db), 85 + i);
+    expect(await sweep(db)).toMatchObject({ warned: 3 });
+    const inbox = (await call(db, "GET", "/notifications")).data.notifications as Array<{ body: string }>;
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]!.body).toMatch(/^3 unsplit bills will be deleted from/);
+  });
+
+  it("leaves a person who turned expiry off alone, and starts the notice again when they turn it back on", async () => {
+    const db = d1();
+    const mine = await save(db);
+    const bobs = await save(db, "usr_bob");
+    await age(db, mine, 200);
+    await age(db, bobs, 200);
+    await call(db, "PUT", "/bills/settings", { expirePending: false });
+    expect(await sweep(db)).toMatchObject({ warned: 1 }); // Bob only
+    expect(await sweep(db, new Date(NOW.getTime() + 30 * DAY))).toMatchObject({ expired: 1 });
+    expect(await exists(db, mine)).toBe(true);
+    expect(await exists(db, bobs)).toBe(false);
+
+    // Warned, then off, then on again: the old warning doesn't count.
+    await db.prepare(`UPDATE split_bills SET expiry_warned_at = ? WHERE id = ?`).bind(ago(30), mine).run();
+    await call(db, "PUT", "/bills/settings", { expirePending: true });
+    expect(await sweep(db)).toMatchObject({ warned: 1, expired: 0 });
+    expect(await exists(db, mine)).toBe(true);
+  });
+
+  it("never touches a split bill, and counts from when a bill became unsplit again", async () => {
+    const db = d1();
+    const bill = await save(db);
+    const expenseId = await makeExpense(db);
+    await call(db, "PATCH", `/bills/${bill}`, { expenseId });
+    await age(db, bill, 300);
+    expect(await sweep(db)).toMatchObject({ warned: 0, expired: 0 });
+
+    // Unlinked today: scanned 300 days ago, but unsplit only since now.
+    await call(db, "PATCH", `/bills/${bill}`, { expenseId: null });
+    expect(await sweep(db, new Date())).toMatchObject({ warned: 0, expired: 0 });
+    const row = await db.prepare(`SELECT pending_since FROM split_bills WHERE id = ?`).bind(bill).first<Row>();
+    expect(typeof row!.pending_since).toBe("string");
+
+    // The same when its expense is deleted and the receipt comes back to Bills.
+    const other = await save(db);
+    const second = await makeExpenseFor(db);
+    await call(db, "PATCH", `/bills/${other}`, { expenseId: second });
+    await age(db, other, 300);
+    await call(db, "DELETE", `/expenses/${second}`);
+    expect(await sweep(db, new Date())).toMatchObject({ warned: 0, expired: 0 });
+  });
+
+  it("forgets the settings and the scan count with the account", async () => {
+    stub(RECEIPT);
+    const db = d1();
+    await call(db, "POST", "/scan", { image: IMG, mediaType: "image/jpeg" });
+    await call(db, "PUT", "/bills/settings", { expirePending: false });
+    await call(db, "POST", "/account/forget");
+    expect(await db.prepare(`SELECT COUNT(*) AS n FROM split_scan_counts`).first<Row>()).toEqual({ n: 0 });
+    expect(await db.prepare(`SELECT COUNT(*) AS n FROM split_bill_settings`).first<Row>()).toEqual({ n: 0 });
+  });
+});
+
+describe("RS-5: the daily sweep of orphaned photos", () => {
+  const NOW = new Date();
+  const HOUR = 60 * 60 * 1000;
+
+  it("deletes photos with no bill once they are a day old, and nothing else", async () => {
+    bucket = new FakeR2();
+    const db = d1();
+    const kept = (await call(db, "POST", "/bills", { scan: RECEIPT, image: DATA_URL })).data.bill.id as string;
+    await bucket.put("bills/usr_me/bil_orphan_old", new Uint8Array([1]));
+    await bucket.put("bills/usr_me/bil_orphan_new", new Uint8Array([1]));
+    await bucket.put("other/untouched", new Uint8Array([1]));
+    for (const key of [`bills/${ME}/${kept}`, "bills/usr_me/bil_orphan_old", "other/untouched"]) {
+      bucket.objects.get(key)!.uploaded = new Date(NOW.getTime() - 48 * HOUR);
+    }
+    // Small pages, so the cursor is followed.
+    bucket.pageSize = 2;
+    expect(await sweepBills(db, bucket as never, NOW)).toMatchObject({ listed: 3, orphans: 1, truncated: false });
+    expect([...bucket.objects.keys()].sort()).toEqual(["bills/usr_me/bil_orphan_new", `bills/${ME}/${kept}`, "other/untouched"].sort());
+  });
+
+  it("does nothing without a bucket", async () => {
+    expect(await sweepBills(d1(), undefined, NOW)).toEqual({ expired: 0, warned: 0, listed: 0, orphans: 0, truncated: false });
   });
 });

@@ -1,18 +1,22 @@
 import {
+  SPLIT_BILL_EXPIRY_DAYS,
+  SPLIT_BILL_EXPIRY_WARNING_DAYS,
   SPLIT_BILL_IMAGE_MAX_BYTES,
   SPLIT_BILL_STORAGE_LIMIT_BYTES,
+  SPLIT_SCAN_DAILY_LIMIT,
   type DeleteSplitBillResponse,
   type ListSplitBillsResponse,
   type SplitBill,
   type SplitBillImageResponse,
   type SplitBillResponse,
+  type SplitBillSettingsResponse,
   type SplitBillUsageResponse,
   type SplitExpenseReceiptResponse,
   type SplitScanResult,
 } from "@saas/contracts/splits";
 import type { ActorContext } from "../router.js";
 import { errorResponse, successResponse, validationError } from "../http.js";
-import { sanitizeScan } from "./scan.js";
+import { sanitizeScan, scansToday } from "./scan.js";
 
 // Bills (saved scans), table split_bills (290_opensplit_bills). A bill is the
 // saver's: listed, read, linked and deleted by its owner only, from any org
@@ -25,6 +29,12 @@ import { sanitizeScan } from "./scan.js";
 // image_key still holds its photo as a data URL in image (saved before R2, or
 // with no bucket bound, as in local runs) until moveBillImagesToR2 copies it.
 // Each person may keep SPLIT_BILL_STORAGE_LIMIT_BYTES of photos.
+//
+// Expiry (RS-5): an unsplit bill is deleted SPLIT_BILL_EXPIRY_DAYS after it
+// last became unsplit, by the daily job in bill-sweep.ts, unless its owner
+// turned that off (split_bill_settings). The columns and tables come with
+// migration 400; the worker can deploy before it has run, so everything that
+// touches them here falls back to "expiry on, nothing recorded".
 
 type Bucket = R2Bucket | undefined;
 
@@ -69,6 +79,41 @@ async function usedBytes(db: D1Database, userId: string): Promise<{ bytes: numbe
     .bind(userId)
     .first<{ bytes: number; count: number }>();
   return { bytes: Number(r?.bytes ?? 0), count: Number(r?.count ?? 0) };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether the person's unsplit bills expire: on unless they turned it off. */
+async function expiryOn(db: D1Database, userId: string): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare(`SELECT expire_pending FROM split_bill_settings WHERE user_id = ?`)
+      .bind(userId)
+      .first<{ expire_pending: number }>();
+    return row ? Number(row.expire_pending) !== 0 : true;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * When an unsplit bill goes: SPLIT_BILL_EXPIRY_DAYS after it became unsplit,
+ * and never sooner than SPLIT_BILL_EXPIRY_WARNING_DAYS after its owner was
+ * warned (or, with no warning sent yet, after now).
+ */
+export function billExpiresAt(since: string, warnedAt: string | null, now: Date): string {
+  const byAge = new Date(since).getTime() + SPLIT_BILL_EXPIRY_DAYS * DAY_MS;
+  const byWarning = (warnedAt ? new Date(warnedAt).getTime() : now.getTime()) + SPLIT_BILL_EXPIRY_WARNING_DAYS * DAY_MS;
+  return new Date(Math.max(byAge, byWarning)).toISOString();
+}
+
+/** A bill became unsplit again: its 90 days start over. Best effort (migration 400). */
+async function restartExpiry(db: D1Database, where: string, binds: unknown[]): Promise<void> {
+  await db
+    .prepare(`UPDATE split_bills SET pending_since = ?, expiry_warned_at = NULL WHERE ${where}`)
+    .bind(new Date().toISOString(), ...binds)
+    .run()
+    .catch(() => undefined);
 }
 
 function mb(bytes: number): string {
@@ -234,19 +279,77 @@ export async function listBills(url: URL, db: D1Database, actor: ActorContext, r
   }
   const where = status === "all" ? "" : " AND status = ?";
   const args: unknown[] = status === "all" ? [actor.subjectId] : [actor.subjectId, status];
-  const rows = await db
-    .prepare(`SELECT ${COLS} FROM split_bills WHERE owner_user_id = ?${where} ORDER BY created_at DESC, id DESC LIMIT 500`)
-    .bind(...args)
-    .all<BillRow>();
-  return successResponse<ListSplitBillsResponse>({ bills: (rows.results ?? []).map(toBill) }, requestId);
+  type Listed = BillRow & { pending_since?: string | null; expiry_warned_at?: string | null };
+  const select = (cols: string) =>
+    db
+      .prepare(`SELECT ${cols} FROM split_bills WHERE owner_user_id = ?${where} ORDER BY created_at DESC, id DESC LIMIT 500`)
+      .bind(...args)
+      .all<Listed>();
+  let rows: { results?: Listed[] };
+  let dated = true;
+  try {
+    rows = await select(`${COLS}, pending_since, expiry_warned_at`);
+  } catch {
+    // Before migration 400: no expiry columns, so no expiry dates either.
+    dated = false;
+    rows = await select(COLS);
+  }
+  const expires = dated && (await expiryOn(db, actor.subjectId));
+  const now = new Date();
+  const bills = (rows.results ?? []).map((r) => ({
+    ...toBill(r),
+    expiresAt: expires && r.status === "pending" ? billExpiresAt(r.pending_since ?? r.created_at, r.expiry_warned_at ?? null, now) : null,
+  }));
+  return successResponse<ListSplitBillsResponse>({ bills }, requestId);
 }
 
 export async function getBillUsage(db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {
-  const used = await usedBytes(db, actor.subjectId);
+  const [used, scans, expirePending] = await Promise.all([
+    usedBytes(db, actor.subjectId),
+    scansToday(db, actor.subjectId, new Date()),
+    expiryOn(db, actor.subjectId),
+  ]);
   return successResponse<SplitBillUsageResponse>(
-    { usedBytes: used.bytes, limitBytes: SPLIT_BILL_STORAGE_LIMIT_BYTES, count: used.count },
+    {
+      usedBytes: used.bytes,
+      limitBytes: SPLIT_BILL_STORAGE_LIMIT_BYTES,
+      count: used.count,
+      scansToday: scans,
+      scanDailyLimit: SPLIT_SCAN_DAILY_LIMIT,
+      expirePending,
+      expiryDays: SPLIT_BILL_EXPIRY_DAYS,
+    },
     requestId,
   );
+}
+
+/**
+ * PUT /bills/settings { expirePending }: turn the expiry of your unsplit bills
+ * on or off. Either way, earlier warnings are forgotten, so switching it back
+ * on gives every bill a fresh warning and the days that follow it.
+ */
+export async function setBillSettings(request: Request, db: D1Database, actor: ActorContext, requestId: string): Promise<Response> {
+  const body = await readJson(request);
+  if (!body || typeof body.expirePending !== "boolean") {
+    return validationError(requestId, { expirePending: ["Must be true or false"] });
+  }
+  try {
+    await db
+      .prepare(
+        `INSERT INTO split_bill_settings (user_id, expire_pending, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET expire_pending = excluded.expire_pending, updated_at = excluded.updated_at`,
+      )
+      .bind(actor.subjectId, body.expirePending ? 1 : 0, new Date().toISOString())
+      .run();
+  } catch {
+    return errorResponse("unavailable", "Bill settings aren't ready yet. Try again in a few minutes.", 503, requestId);
+  }
+  await db
+    .prepare(`UPDATE split_bills SET expiry_warned_at = NULL WHERE owner_user_id = ? AND status = 'pending' AND expiry_warned_at IS NOT NULL`)
+    .bind(actor.subjectId)
+    .run()
+    .catch(() => undefined);
+  return successResponse<SplitBillSettingsResponse>({ expirePending: body.expirePending }, requestId);
 }
 
 /**
@@ -296,6 +399,7 @@ export async function linkBill(
       .prepare(`UPDATE split_bills SET status = 'pending', expense_id = NULL, expense_org_id = NULL, used_at = NULL WHERE id = ?`)
       .bind(billId)
       .run();
+    if (row.status !== "pending") await restartExpiry(db, `id = ?`, [billId]);
     return successResponse<SplitBillResponse>(
       { bill: toBill({ ...row, status: "pending", expense_id: null, expense_org_id: null, used_at: null }) },
       requestId,
@@ -414,6 +518,8 @@ export async function releaseExpenseReceipt(
     await deleteImages(bucket, (keys.results ?? []).map((r) => r.image_key));
     return;
   }
+  // Back to unsplit: the 90 days start from now, not from when it was scanned.
+  await restartExpiry(db, `expense_org_id = ? AND expense_id = ?`, [orgUuid, expenseId]);
   await db
     .prepare(
       `UPDATE split_bills SET status = 'pending', expense_id = NULL, expense_org_id = NULL, used_at = NULL

@@ -7,6 +7,7 @@ import {
   BellRing,
   ChevronLeft,
   HandCoins,
+  Hourglass,
   MessageCircle,
   Pencil,
   ReceiptText,
@@ -23,7 +24,8 @@ export type NotificationType =
   | "comment_added"
   | "payment_recorded"
   | "reminder"
-  | "member_added";
+  | "member_added"
+  | "bill_expiring";
 
 export interface AppNotification {
   id: string;
@@ -50,6 +52,7 @@ const META: Record<NotificationType, { Icon: typeof Bell; color: string; label: 
   payment_recorded: { Icon: HandCoins, color: "#f59e0b", label: "Payments", hint: "Someone records a payment with you" },
   reminder: { Icon: BellRing, color: "#c4441a", label: "Reminders", hint: "A friend reminds you to settle up" },
   member_added: { Icon: UserPlus, color: "#ec4899", label: "Added to a group", hint: "You're added to a new group" },
+  bill_expiring: { Icon: Hourglass, color: "#b7791f", label: "Expiring bills", hint: "An unsplit bill is a week from being deleted" },
 };
 export const NOTIFICATION_TYPES = Object.keys(META) as NotificationType[];
 

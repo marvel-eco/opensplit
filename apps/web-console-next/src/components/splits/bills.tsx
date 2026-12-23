@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronRight, Gauge, ReceiptText, Trash2 } from "lucide-react";
 import type { SplitBill, SplitBillUsageResponse } from "@saas/contracts/splits";
 import { formatCents } from "@/lib/splits-format";
+import { SwitchKnob } from "./kit";
 
 // Thumbnails: bill images are full data URLs (up to 2 MB) behind an authed
 // JSON route, so each row fetches its own once it scrolls into view, shrinks
@@ -109,8 +110,65 @@ export function StorageUsage({ usage }: { usage: SplitBillUsageResponse }) {
           expense, you can remove its receipt too.
         </p>
       )}
+      {/* RS-5. Absent from a server that predates it. */}
+      {typeof usage.scanDailyLimit === "number" && (
+        <p className={"mt-2 text-[13px] " + (usage.scansToday >= usage.scanDailyLimit ? "text-[var(--sw-neg)]" : "text-[var(--sw-muted)]")}>
+          {usage.scansToday >= usage.scanDailyLimit
+            ? `You've used all ${usage.scanDailyLimit} scans for today. Scanning is back tomorrow.`
+            : `${usage.scansToday} of ${usage.scanDailyLimit} scans used today`}
+        </p>
+      )}
     </div>
   );
+}
+
+/**
+ * RS-5: whether unsplit bills are deleted after 90 days. On unless turned off;
+ * the switch moves at once and goes back if the save fails.
+ */
+export function ExpirySetting({ on, days, onChange }: { on: boolean; days: number; onChange: (next: boolean) => Promise<void> }) {
+  const [shown, setShown] = React.useState(on);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => setShown(on), [on]);
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={shown}
+      disabled={busy}
+      onClick={async () => {
+        const next = !shown;
+        setShown(next);
+        setBusy(true);
+        try {
+          await onChange(next);
+        } catch {
+          setShown(!next);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px]">Delete unsplit bills after {days} days</span>
+        <span className="block text-[13px] text-[var(--sw-muted)]">
+          {shown ? "You get a notification a week before. Bills you've split are kept." : "Off: unsplit bills stay until you delete them."}
+        </span>
+      </span>
+      <SwitchKnob on={shown} disabled={busy} />
+    </button>
+  );
+}
+
+/** "expires in 5 days" for an unsplit bill in its last week; null before that. */
+export function expiryNote(expiresAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!expiresAt) return null;
+  const left = new Date(expiresAt).getTime() - now.getTime();
+  if (Number.isNaN(left) || left > 7 * 24 * 60 * 60 * 1000) return null;
+  // The job runs once a day, so under a day left means its next run.
+  const days = Math.floor(left / (24 * 60 * 60 * 1000));
+  return days <= 0 ? "expires today" : days === 1 ? "expires tomorrow" : `expires in ${days} days`;
 }
 
 /**
@@ -127,6 +185,7 @@ export function BillsList({
   onOpen,
   onDelete,
   onScan,
+  onExpiryChange,
 }: {
   bills: SplitBill[];
   loading: boolean;
@@ -138,6 +197,8 @@ export function BillsList({
   onOpen: (bill: SplitBill) => void;
   onDelete: (bill: SplitBill) => void;
   onScan: () => void;
+  /** RS-5: save the "delete unsplit bills" switch; rejects when it couldn't. */
+  onExpiryChange?: (next: boolean) => Promise<void>;
 }) {
   const pending = bills.filter((b) => b.status === "pending");
   const used = bills.filter((b) => b.status === "used");
@@ -167,9 +228,13 @@ export function BillsList({
           </span>
           <span className="shrink-0 text-right">
             {b.totalCents != null && b.currency && <span className="block text-[17px] font-bold">{formatCents(b.totalCents, b.currency)}</span>}
-            <span className={b.status === "pending" ? "block text-[13px] font-bold text-[var(--sw-pos)]" : "block text-[13px] text-[var(--sw-muted)]"}>
-              {b.status === "pending" ? "to split" : "view expense"}
-            </span>
+            {b.status === "pending" && expiryNote(b.expiresAt) ? (
+              <span className="block text-[13px] font-bold text-[var(--sw-neg)]">{expiryNote(b.expiresAt)}</span>
+            ) : (
+              <span className={b.status === "pending" ? "block text-[13px] font-bold text-[var(--sw-pos)]" : "block text-[13px] text-[var(--sw-muted)]"}>
+                {b.status === "pending" ? "to split" : "view expense"}
+              </span>
+            )}
           </span>
           {b.status === "used" && <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" />}
         </button>
@@ -199,6 +264,9 @@ export function BillsList({
         <ReceiptText className="h-5 w-5" /> Scan a receipt
       </button>
       {usage && <StorageUsage usage={usage} />}
+      {usage && onExpiryChange && typeof usage.expirePending === "boolean" && (
+        <ExpirySetting on={usage.expirePending} days={usage.expiryDays} onChange={onExpiryChange} />
+      )}
       {loading && bills.length === 0 ? (
         <p className="px-4 pt-4 text-[15px] text-[var(--sw-muted)]">Loading…</p>
       ) : bills.length === 0 ? (
