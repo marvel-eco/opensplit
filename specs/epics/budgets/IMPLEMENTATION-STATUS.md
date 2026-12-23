@@ -3,7 +3,7 @@
 | # | Milestone | Task | State | PR |
 |---|---|---|---|---|
 | BG0 | Spec | BG-1 | Done | #129 |
-| BG1 | Budgets on Insights | BG-2 | In review | the BG-2 pull request |
+| BG1 | Budgets on Insights | BG-2 | In review | #132 |
 | BG2 | Budget alerts | | Not planned yet | |
 
 ## BG1 as built
