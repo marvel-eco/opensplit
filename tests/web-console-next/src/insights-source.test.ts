@@ -7,7 +7,6 @@ import {
   isInsights,
   phoneFigures,
   serverFigures,
-  spanDays,
   tzMinutes,
 } from "@web-console-next/lib/insights-source";
 
@@ -44,6 +43,9 @@ function answer(over: Partial<SplitInsights> = {}): SplitInsights {
     currency: "INR",
     tz: 330,
     personal: true,
+    groupId: null,
+    category: null,
+    basis: "share",
     today: "2026-12-23",
     window: { start: "2026-07-01", end: "2026-12-23" },
     currencies: ["INR", "USD"],
@@ -54,9 +56,8 @@ function answer(over: Partial<SplitInsights> = {}): SplitInsights {
     firstDay: "2026-07-02",
     categories: [{ category: "food", cents: 90_000, count: 300 }, { category: "transport", cents: 30_000, count: 100 }],
     days: [{ day: "2026-07-02", cents: 20_000, count: 1 }, { day: "2026-12-10", cents: 100_000, count: 399 }],
-    hours: { cells: [{ weekday: 3, hour: 20, cents: 5_000, count: 12 }], used: 12 },
     titles: [{ title: "Dinner", key: "dinner", cents: 90_000, count: 300, lastDay: "2026-12-10" }],
-    pace: { soFarCents: 100_000, projectedCents: 134_783, lastMonthCents: 0 },
+    previous: { start: "2026-01-01", end: "2026-06-23", totalCents: 90_000 },
     ...over,
   };
 }
@@ -109,12 +110,22 @@ describe("createInsightsSource: the route when it answers, the phone when it doe
   });
 
   it("falls back on an answer that is not totals", async () => {
-    for (const odd of [null, {}, { expenses: [] }, { ...answer(), days: undefined }, "ok"]) {
+    for (const odd of [null, {}, { expenses: [] }, { ...answer(), days: undefined }, { ...answer(), previous: undefined }, "ok"]) {
       const source = createInsightsSource(async () => odd);
       expect(await source.fetch(QUERY)).toBeNull();
       expect(source.down).toBe(true);
     }
     expect(isInsights(answer())).toBe(true);
+  });
+
+  it("falls back when the answer ignored a filter (an older worker)", async () => {
+    for (const q of [{ category: "food" as const }, { groupId: "g" }, { basis: "total" as const }]) {
+      const source = createInsightsSource(async () => answer());
+      expect(await source.fetch({ ...QUERY, ...q })).toBeNull();
+      expect(source.down).toBe(true);
+    }
+    const source = createInsightsSource(async () => answer({ category: "food", groupId: "g", basis: "total" }));
+    expect(await source.fetch({ ...QUERY, category: "food", groupId: "g", basis: "total" })).not.toBeNull();
   });
 
   it("is off from the start with no route to ask", async () => {
@@ -134,19 +145,9 @@ describe("figures: one shape from either source", () => {
     expect(fig.cats).toEqual([{ category: "food", cents: 90_000, count: 300 }, { category: "transport", cents: 30_000, count: 100 }]);
     expect(fig.byDay.get("2026-12-10")).toEqual({ cents: 100_000, count: 399 });
     expect(fig.byDay.size).toBe(2);
-    // The hour grid is filled out to seven days of 24 hours.
-    expect(fig.pattern.cells).toHaveLength(7);
-    expect(fig.pattern.cells.every((d) => d.length === 24)).toBe(true);
-    expect(fig.pattern.cells[3]![20]).toEqual({ cents: 5_000, count: 12 });
-    expect(fig.pattern.cells.flat().reduce((a, c) => a + c.count, 0)).toBe(12);
-    expect(fig.pattern).toMatchObject({ used: 12, total: 400 });
     expect(fig.tops).toEqual([{ title: "Dinner", key: "dinner", cents: 90_000, count: 300, lastDay: "2026-12-10" }]);
-    expect(fig.pace).toEqual({ soFar: 100_000, projected: 134_783, lastMonth: 0 });
-  });
-
-  it("ignores an hour cell outside the grid", () => {
-    const fig = serverFigures(answer({ hours: { cells: [{ weekday: 9, hour: 30, cents: 1, count: 1 }], used: 0 } }));
-    expect(fig.pattern.cells.flat().every((c) => c.count === 0)).toBe(true);
+    expect(fig.previous).toEqual({ start: "2026-01-01", end: "2026-06-23", total: 90_000 });
+    expect(serverFigures(answer({ previous: null })).previous).toBeNull();
   });
 
   it("makes the same shape on the phone from loaded expenses", () => {
@@ -167,7 +168,8 @@ describe("figures: one shape from either source", () => {
       { title: "dinner", key: "dinner", cents: 500, count: 2, lastDay: "2026-12-12" },
       { title: "Cab", key: "cab", cents: 150, count: 1, lastDay: "2026-11-03" },
     ]);
-    expect(fig.pace.soFar).toBe(500);
+    // Something older exists, though nothing in the six months before.
+    expect(fig.previous).toEqual({ start: "2026-01-01", end: "2026-06-23", total: 0 });
     expect(fig.rows).toHaveLength(3);
     // With Personal: the solo expense comes in.
     expect(phoneFigures(expenses, ME, { range: "6M", currency: "INR", personal: true }, isPersonal, NOW).total).toBe(1_650);
@@ -184,12 +186,42 @@ describe("figures: one shape from either source", () => {
     expect(fig.tops.map((t) => [t.title, t.key])).toEqual([["Untitled", ""], ["untitled", "untitled"]]);
   });
 
-  it("counts a range's days from its start, or from the first expense for All", () => {
-    expect(spanDays({ start: "2026-12-01", end: "2026-12-23" }, "2026-12-10", NOW)).toBe(23);
-    expect(spanDays({ start: null, end: null }, "2026-12-14", NOW)).toBe(10);
-    expect(spanDays({ start: null, end: null }, null, NOW)).toBe(1);
-    // An expense dated ahead of today does not stretch the range backwards.
-    expect(spanDays({ start: null, end: null }, "2027-01-05", NOW)).toBe(1);
+  it("follows the group, category and basis filters", () => {
+    const solo = { shares: [{ userId: ME, owedCents: 70, shareInput: null }], amountCents: 70 } as unknown as Partial<SplitExpense>;
+    const expenses = [
+      expense({ mine: 300 }),
+      expense({ mine: 0, amountCents: 900 }),
+      expense({ category: "transport", mine: 100 }),
+      expense({ groupId: "other", mine: 40 }),
+      expense({ groupId: "personal", mine: 10 }),
+      expense({ groupId: null, ...solo }),
+    ];
+    const personal = (e: SplitExpense) => e.groupId === "personal" || (!e.groupId && e.shares.length === 1);
+    const fig = (over: Partial<SplitInsightsQuery>) => phoneFigures(expenses, ME, { ...QUERY, ...over }, personal, NOW, { personalGroupId: "personal" });
+    expect(fig({}).total).toBe(520);
+    expect(fig({ groupId: "g" }).total).toBe(400);
+    // Personal is what "Include Personal" switches: the group, and solo expenses in none.
+    expect(fig({ groupId: "personal" }).total).toBe(80);
+    const food = fig({ groupId: "g", category: "food" });
+    expect(food).toMatchObject({ total: 300, count: 1, allCount: 5 });
+    // The ring keeps every category to choose from.
+    expect(food.cats.map((c) => c.category)).toEqual(["food", "transport"]);
+    expect([...food.byDay.values()]).toEqual([{ cents: 300, count: 1 }]);
+    // Whole bills, the one you owe nothing of too.
+    expect(fig({ groupId: "g", basis: "total" })).toMatchObject({ total: 1_700, count: 3 });
+  });
+
+  it("compares with the period before only when there is one, and it is all loaded", () => {
+    const list = [expense({ mine: 300 }), expense({ mine: 200, expenseDate: "2026-11-01" })];
+    const at = (expenses: SplitExpense[], over: Partial<SplitInsightsQuery> = {}, loadedFrom: string | null = null) =>
+      phoneFigures(expenses, ME, { ...QUERY, range: "1M", ...over }, () => false, NOW, { loadedFrom }).previous;
+    expect(at(list)).toEqual({ start: "2026-10-25", end: "2026-11-23", total: 200 });
+    expect(at(list, { range: "All" })).toBeNull();
+    expect(at([list[0]!])).toBeNull();
+    expect(at(list, { category: "lodging" })).toBeNull();
+    // The loaded list stops part of the way through it.
+    expect(at(list, {}, "2026-11-01")).toBeNull();
+    expect(at(list, {}, "2026-10-24")).not.toBeNull();
   });
 
   it("sends the phone's clock as minutes ahead of UTC", () => {
@@ -199,17 +231,18 @@ describe("figures: one shape from either source", () => {
   });
 });
 
-describe("drill-down: the expenses behind a slice, a day or a title", () => {
+describe("drill-down: the expenses behind a column or a title", () => {
   const window = { start: "2026-07-01", end: "2026-12-23" };
   const query = { range: "6M" as const, currency: "INR", personal: false };
 
   it("asks the expense list for what was tapped, inside the range", () => {
-    expect(drillFilters({ kind: "category", category: "food" }, window, query)).toEqual({
-      mine: true, currency: "INR", personal: false, from: "2026-07-01", to: "2026-12-23", category: "food", sort: "share",
+    expect(drillFilters({ kind: "span", from: "2026-08-03", to: "2026-08-09" }, window, query)).toEqual({
+      mine: true, currency: "INR", personal: false, from: "2026-08-03", to: "2026-08-09", sort: "share",
     });
-    expect(drillFilters({ kind: "day", day: "2026-08-09" }, window, query)).toEqual({
-      mine: true, currency: "INR", personal: false, from: "2026-08-09", to: "2026-08-09", sort: "share",
-    });
+    // With filters on, and whole bills rather than shares.
+    expect(
+      drillFilters({ kind: "span", from: "2026-08-03", to: "2026-08-09" }, window, { ...query, personal: true, groupId: "g", category: "food", basis: "total" }),
+    ).toEqual({ currency: "INR", group: "g", category: "food", from: "2026-08-03", to: "2026-08-09", sort: "amount" });
     expect(drillFilters({ kind: "title", key: "café noir" }, window, query)).toEqual({
       mine: true, currency: "INR", personal: false, from: "2026-07-01", to: "2026-12-23", title: "café noir",
     });
@@ -229,8 +262,8 @@ describe("drill-down: the expenses behind a slice, a day or a title", () => {
       ME,
       "INR",
     );
-    expect(drillRows({ kind: "category", category: "food" }, rows)).toHaveLength(2);
-    expect(drillRows({ kind: "day", day: "2026-12-09" }, rows).map((r) => r.expense.description)).toEqual(["DINNER ", "Cab"]);
+    expect(drillRows({ kind: "span", from: "2026-12-01", to: "2026-12-31" }, rows)).toHaveLength(3);
+    expect(drillRows({ kind: "span", from: "2026-12-07", to: "2026-12-13" }, rows).map((r) => r.expense.description)).toEqual(["DINNER ", "Cab"]);
     // A title's list is newest first.
     expect(drillRows({ kind: "title", key: "dinner" }, rows).map((r) => r.day)).toEqual(["2026-12-09", "2026-12-01"]);
   });

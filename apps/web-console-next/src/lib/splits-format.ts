@@ -32,6 +32,19 @@ export function formatCents(amountCents: number, currency = "USD"): string {
   }
 }
 
+/** For tight places: whole units from 100 up ("₹12,345"), exact below ("₹84.50"). Longer than `maxLength`, it is abbreviated ("₹2.1Cr"). */
+export function formatShort(amountCents: number, currency = "USD", maxLength = Infinity): string {
+  if (Math.abs(amountCents) < 100_00) return formatCents(amountCents, currency);
+  try {
+    const base = { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 0 } as const;
+    const whole = new Intl.NumberFormat(undefined, { ...base, maximumFractionDigits: 0 }).format(amountCents / 100);
+    if (whole.length <= maxLength) return whole;
+    return new Intl.NumberFormat(undefined, { ...base, notation: "compact", maximumFractionDigits: 1 }).format(amountCents / 100);
+  } catch {
+    return `${currency} ${Math.round(amountCents / 100)}`;
+  }
+}
+
 export function formatBalancesList(balances: CurrencyAmount[]): string {
   if (balances.length === 0) return "settled up";
   return balances.map((b) => formatCents(Math.abs(b.amountCents), b.currency)).join(" · ");

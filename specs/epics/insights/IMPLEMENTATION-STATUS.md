@@ -2,13 +2,14 @@
 
 | # | Milestone | State | PR |
 |---|-----------|-------|----|
-| CH-0 | Chart kit | Partly built: area chart, range switch and skeleton (with CH-1); donut and heat grid (with CH-2). Bars, stacked bars and the diverging chart come with CH-3 | |
+| CH-0 | Chart kit | Partly built: area chart, range switch and skeleton (with CH-1); donut (with CH-2); columns (with CH-7, which removed the heat grid). Stacked bars and the diverging chart come with CH-3 | |
 | CH-1 | Home curve | Built before this file was started | |
 | CH-2 | Insights page | Done | #127 |
 | CH-3 | Group analytics | Not started | |
 | CH-4 | People | Not started | |
 | CH-5 | Insight lines | Not started | |
 | CH-6 | Server totals | Done | #134 |
+| CH-7 | Filters and clearer charts | In review | #142 |
 
 ## CH-1 as built
 - Home's curve is your share over 1M, 3M, 6M, 1Y or All. Drag across it to
@@ -17,6 +18,8 @@
   (expenses, average share, top spend). It does not filter a list.
 
 ## CH-2 as built
+CH-7 replaced the heatmaps, the pace line and the category list described here.
+
 - Home has an **Insights** row above Personal, shown once you have an
   expense. Departure: the README called it a "See insights ›" link beside the
   curve; a row fits a narrow phone and matches the Personal row.
@@ -55,6 +58,8 @@
   tokens are `--sw-cat-*` and `--sw-heat-*` in `sw-ui.tsx`.
 
 ## CH-6 as built
+CH-7 dropped the hour grid and the pace from the route and added filters.
+
 - **The route.** `GET /splits/insights?range=&currency=&tz=&personal=`
   (`apps/projects-worker/src/splits/insights.ts`) returns your share over
   every expense you can see, in one currency: the range's total and count, by
@@ -113,3 +118,47 @@
 - **Partner apps** cannot call the route: the edge's scope list
   (`apps/api-edge/src/delegation-scopes.ts`) does not name it, and that file
   is outside this task.
+
+## CH-7 as built
+- **Why.** The owner found the day heatmap said little, liked the ring, and
+  asked for filters. CH-7 has no design doc; the task contract is the brief.
+- **Filters.** Under the period switch: Group, Category, and My share or Total
+  spend. Each is a chip over the phone's own picker. Every figure follows
+  them, except that the ring keeps showing all categories so another can be
+  tapped. "Include Personal" stays, and hides while one group is chosen.
+- **Total spend** is the whole amount of every expense you can see, including
+  ones you have no share in, so a group's total is what the group spent.
+- **Personal as a group** means what "Include Personal" switches: the Personal
+  group, and expenses in no group with nobody else on them.
+- **Comparison.** 1M is compared with the 30 days before. 3M, 6M and 1Y move
+  back by their own number of months and stop at the same day of the month (1
+  Oct to 23 Dec against 1 Jul to 23 Sep), so rent falls in both equally often.
+  Counting back the same number of days would not do that. The words name the
+  dates. Nothing is said for All, when nothing was spent that early under the
+  same filters, or when the phone's list doesn't reach back far enough.
+- **Ring.** Fixed order and colours. The legend is sorted by amount, sits
+  beside the ring when it fits and under it when it doesn't, and lists the
+  categories with something in them. Amounts from 100 up are rounded to whole
+  units there and on the columns; a screen reader and the tooltips get them
+  exact. Tapping sets the Category filter; it no longer opens a list.
+- **Columns.** Weeks (from Monday) for 1M and 3M, months otherwise, five years
+  at most. The first and last may be part of a week or month; the tooltip
+  gives their dates. The average is the total divided by the columns drawn,
+  empty and part ones included. Tapping a column lists its expenses.
+- **The route** takes `group`, `category` and `basis`, and echoes them. An
+  older worker ignores them, so the page checks the echo and falls back to its
+  own sums rather than show unfiltered figures. `previous` is new; `hours` and
+  `pace` are gone, as nothing reads them. A tab still running the older app
+  falls back to its own sums until it is reloaded.
+- **The expense list** takes `group` (among the other filters, unlike
+  `groupId`) and `sort=amount`.
+- **Tests.** The parity test now also covers every mix of group, category,
+  basis and Personal, and that a group you can't see gives nothing.
+
+## CH-7: departures and things to know
+- **The pace line and the "a day" figure are gone.** The new layout has the
+  comparison in their place. Budgets still show a pace.
+- **Currency** is a fourth control, beside the period switch, only when you
+  have more than one. It lists every currency, whichever group is chosen.
+- **Phone fallback.** With more than 250 expenses the page's own sums can fall
+  short; while the server is asked they are shown faded.

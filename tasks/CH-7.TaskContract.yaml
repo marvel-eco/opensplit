@@ -1,0 +1,27 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: CH-7
+  title: "Insights gets filters and clearer charts; budgets move to Account"
+spec:
+  goal: "Insights answers where the money goes for any period, group, category and basis, and budgets are set from Account."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/**
+    - tests/projects-worker/**
+    - tests/web-console-next/**
+    - specs/epics/insights/**
+    - specs/epics/budgets/**
+    - tasks/CH-7.TaskContract.yaml
+  doneWhen:
+    - "one row of filters (group, category, my share or total spend) sits under the period switch, and every figure, chart and list follows it"
+    - "the headline compares the total with the period before in words and an arrow, and says nothing when there is no earlier period"
+    - "the ring keeps its fixed order and colours, its legend lists each category's amount and percent, and tapping either sets or clears the category filter"
+    - "columns by week or month replace both heatmaps, with an average line, and heat-grid.tsx, its sums and its tokens are gone"
+    - "GET /splits/insights and the expense list take the filters, and the route's numbers equal the phone's under every one of them (a test proves it)"
+    - "Account has a Budgets page with the same meters and sheet, Back closes it, and Insights shows no budgets"
+    - "no new migration and no new dependency"
+  gates: []

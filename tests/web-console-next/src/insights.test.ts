@@ -1,17 +1,19 @@
 import type { SplitExpense } from "@saas/contracts/splits";
 import {
+  MAX_COLUMNS,
   categoryTotals,
+  columnUnit,
   dayTotals,
-  heatWeeks,
   inWindow,
+  isPersonalExpense,
   monthPace,
-  quantileLevels,
+  previousWindow,
+  previousWords,
   rangeWindow,
   shareCurrencies,
   shareRows,
+  spendColumns,
   topTitles,
-  weekdayHour,
-  windowDays,
 } from "@web-console-next/lib/insights";
 
 const ME = "u-me";
@@ -87,7 +89,6 @@ describe("ranges", () => {
     expect(inWindow("2026-11-24", w)).toBe(true);
     expect(inWindow("2026-11-23", w)).toBe(false);
     expect(inWindow("2026-12-24", w)).toBe(false);
-    expect(windowDays(w, [], NOW)).toBe(30);
   });
 
   it("3M, 6M and 1Y are calendar months ending with this one", () => {
@@ -96,11 +97,8 @@ describe("ranges", () => {
     expect(rangeWindow("1Y", NOW).start).toBe("2026-01-01");
   });
 
-  it("All has no bounds and runs from the first expense to today", () => {
-    const w = rangeWindow("All", NOW);
-    expect(inWindow("2019-01-01", w)).toBe(true);
-    const rows = shareRows([expense({ expenseDate: "2026-12-14" })], ME, "INR");
-    expect(windowDays(w, rows, NOW)).toBe(10);
+  it("All has no bounds", () => {
+    expect(inWindow("2019-01-01", rangeWindow("All", NOW))).toBe(true);
   });
 });
 
@@ -130,48 +128,92 @@ describe("categories and days", () => {
   });
 });
 
-describe("the day grid", () => {
-  it("lays out whole weeks from Monday, with nothing after today", () => {
-    const weeks = heatWeeks(NOW, 2);
-    expect(weeks).toHaveLength(2);
-    expect(weeks[0]).toEqual(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
-    expect(weeks[1]).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", null, null, null, null]);
+describe("total spend", () => {
+  it("counts whole bills, including ones you owe nothing of", () => {
+    const list = [expense({ mine: 400 }), expense({ mine: 0 }), expense({ mine: 0, currency: "USD" }), expense({ deletedAt: "2026-12-11T00:00:00Z" })];
+    expect(shareRows(list, ME, "INR", undefined, "total").map((r) => r.cents)).toEqual([1000, 1000]);
+    expect(shareRows(list, ME, "INR").map((r) => r.cents)).toEqual([400]);
+    expect(shareCurrencies(list, ME, "total")).toEqual(["INR", "USD"]);
+    expect(shareCurrencies(list, ME)).toEqual(["INR"]);
   });
 
-  it("shades by where an amount falls among the others, so one big day doesn't flatten the rest", () => {
-    const level = quantileLevels([100, 200, 300, 400, 1_000_000, 0, 0]);
-    expect(level(0)).toBe(0);
-    expect(level(100)).toBe(1);
-    expect(level(1_000_000)).toBe(4);
-    expect(level(300)).toBeGreaterThan(level(100));
-    expect(level(300)).toBeLessThan(level(1_000_000));
-  });
-
-  it("gives equal days one middle shade, and nothing when nothing was spent", () => {
-    const same = quantileLevels([500, 500, 0]);
-    expect(same(500)).toBe(3);
-    expect(same(0)).toBe(0);
-    expect(quantileLevels([0, 0])(0)).toBe(0);
+  it("knows Personal: your Personal group, or no group and nobody else", () => {
+    const solo = { shares: [{ userId: ME, owedCents: 5 }] } as Partial<SplitExpense>;
+    expect(isPersonalExpense(expense({ groupId: "p" }), ME, "p")).toBe(true);
+    expect(isPersonalExpense(expense({ groupId: null, ...solo }), ME, null)).toBe(true);
+    expect(isPersonalExpense(expense({ groupId: null }), ME, "p")).toBe(false);
+    expect(isPersonalExpense(expense({ groupId: "g", ...solo }), ME, "p")).toBe(false);
   });
 });
 
-describe("weekday by hour", () => {
-  it("counts only expenses added on the day they happened", () => {
-    const rows = shareRows(
-      [
-        // Saturday 12 Dec, added that evening.
-        expense({ expenseDate: "2026-12-12", mine: 700, at: new Date(2026, 11, 12, 21, 5) }),
-        // Happened on the 12th, typed in three days later: says nothing about when you spend.
-        expense({ expenseDate: "2026-12-12", mine: 100, at: new Date(2026, 11, 15, 9, 0) }),
-      ],
-      ME,
-      "INR",
-    );
-    const p = weekdayHour(rows);
-    expect(p.used).toBe(1);
-    expect(p.total).toBe(2);
-    expect(p.cells[5]![21]).toEqual({ cents: 700, count: 1 }); // Saturday is row 5, Monday first
-    expect(p.cells.flat().reduce((n, c) => n + c.count, 0)).toBe(1);
+describe("the period before", () => {
+  it("is the 30 days before for 1M, and nothing for All", () => {
+    expect(previousWindow("1M", NOW)).toEqual({ start: "2026-10-25", end: "2026-11-23" });
+    expect(previousWindow("All", NOW)).toBeNull();
+  });
+
+  it("moves calendar ranges back by their own months, to the same day", () => {
+    expect(previousWindow("3M", NOW)).toEqual({ start: "2026-07-01", end: "2026-09-23" });
+    expect(previousWindow("6M", NOW)).toEqual({ start: "2026-01-01", end: "2026-06-23" });
+    expect(previousWindow("1Y", NOW)).toEqual({ start: "2025-01-01", end: "2025-12-23" });
+  });
+
+  it("matches a month's last day with a month's last day", () => {
+    expect(previousWindow("3M", new Date(2026, 11, 31))).toEqual({ start: "2026-07-01", end: "2026-09-30" });
+    expect(previousWindow("3M", new Date(2027, 1, 28))).toEqual({ start: "2026-09-01", end: "2026-11-30" });
+    expect(previousWindow("3M", new Date(2027, 4, 30))).toEqual({ start: "2026-12-01", end: "2027-02-28" });
+  });
+
+  it("is named by its dates, with a year when it isn't this one", () => {
+    const words = (range: "1M" | "3M" | "1Y") => previousWords(range, previousWindow(range, NOW)!, NOW);
+    expect(words("1M")).toBe("the 30 days before");
+    expect(words("3M")).not.toMatch(/2026/);
+    expect(words("1Y")).toMatch(/2025$/);
+  });
+});
+
+describe("columns over time", () => {
+  const days = (list: Record<string, number>) => new Map(Object.entries(list).map(([d, cents]) => [d, { cents, count: 1 }]));
+
+  it("goes by week up to three months, then by month", () => {
+    expect((["1M", "3M", "6M", "1Y", "All"] as const).map(columnUnit)).toEqual(["week", "week", "month", "month", "month"]);
+  });
+
+  it("makes weeks from Monday, cut to the range, with empty ones kept", () => {
+    const r = spendColumns(days({ "2026-11-24": 100, "2026-11-29": 50, "2026-11-30": 200, "2026-12-23": 250 }), "week", rangeWindow("1M", NOW), NOW);
+    expect(r.columns).toEqual([
+      { from: "2026-11-24", to: "2026-11-29", cents: 150, count: 2 },
+      { from: "2026-11-30", to: "2026-12-06", cents: 200, count: 1 },
+      { from: "2026-12-07", to: "2026-12-13", cents: 0, count: 0 },
+      { from: "2026-12-14", to: "2026-12-20", cents: 0, count: 0 },
+      { from: "2026-12-21", to: "2026-12-23", cents: 250, count: 1 },
+    ]);
+    expect(r).toMatchObject({ average: 120, clipped: false });
+  });
+
+  it("makes calendar months, from the first expense for All", () => {
+    const six = spendColumns(days({ "2026-07-01": 600 }), "month", rangeWindow("6M", NOW), NOW);
+    expect(six.columns.map((c) => c.from)).toEqual(["2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"]);
+    expect(six.average).toBe(100);
+    const all = spendColumns(days({ "2026-10-20": 300, "2026-12-01": 300 }), "month", rangeWindow("All", NOW), NOW);
+    expect(all.columns.map((c) => [c.from, c.to, c.cents])).toEqual([
+      ["2026-10-20", "2026-10-31", 300],
+      ["2026-11-01", "2026-11-30", 0],
+      ["2026-12-01", "2026-12-23", 300],
+    ]);
+  });
+
+  it("keeps an upcoming expense in All, and a mistyped year out of the way", () => {
+    const window = rangeWindow("All", NOW);
+    expect(spendColumns(days({ "2026-12-01": 1, "2027-01-15": 2 }), "month", window, NOW).columns.map((c) => c.cents)).toEqual([1, 2]);
+    const old = spendColumns(days({ "0202-12-01": 9, "2026-12-01": 1, "2206-01-01": 7 }), "month", window, NOW);
+    expect(old.columns).toHaveLength(MAX_COLUMNS);
+    expect(old.clipped).toBe(true);
+    expect(old.columns[MAX_COLUMNS - 1]).toMatchObject({ from: "2026-12-01", cents: 1 });
+  });
+
+  it("has no columns with nothing spent", () => {
+    expect(spendColumns(new Map(), "month", rangeWindow("6M", NOW), NOW)).toEqual({ columns: [], average: 0, clipped: false });
   });
 });
 

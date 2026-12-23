@@ -196,6 +196,7 @@ export class SplitsClient {
     if (query.title !== undefined) params.set("title", query.title);
     if (query.mine) params.set("mine", "1");
     if (query.personal === false) params.set("personal", "0");
+    if (query.group) params.set("group", query.group);
     if (query.sort) params.set("sort", query.sort);
     const qs = params.toString();
     return this.transport.request<ListSplitExpensesResponse>(
@@ -204,7 +205,7 @@ export class SplitsClient {
     );
   }
 
-  /** CH-6: your share added up on the server, over every expense you can see. */
+  /** CH-6: your share (or, CH-7, whole bills) added up on the server, over every expense you can see. */
   getInsights(orgId: string, query: SplitInsightsQuery, opts: RequestOptions = {}): Promise<SplitInsightsResponse> {
     const params = new URLSearchParams({
       range: query.range,
@@ -212,6 +213,9 @@ export class SplitsClient {
       tz: String(query.tz),
       personal: query.personal ? "1" : "0",
     });
+    if (query.groupId) params.set("group", query.groupId);
+    if (query.category) params.set("category", query.category);
+    if (query.basis) params.set("basis", query.basis);
     return this.transport.request<SplitInsightsResponse>(
       { method: "GET", path: `${this.base(orgId)}/insights?${params.toString()}` },
       opts,

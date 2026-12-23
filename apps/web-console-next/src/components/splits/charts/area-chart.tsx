@@ -238,7 +238,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(v)}
           className={
             "relative rounded-full px-3 py-1 font-bold transition-colors " +
-            (v === value ? "text-[var(--sw-fg)]" : "text-[var(--sw-muted)]")
+            (v === value ? "text-[var(--sw-fg)]" : "text-[var(--sw-fg-2)]")
           }
         >
           {v === value && (
