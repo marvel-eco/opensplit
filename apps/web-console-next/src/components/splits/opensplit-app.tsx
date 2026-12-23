@@ -110,7 +110,7 @@ import {
 } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { BrandMark } from "./brand-mark";
-import { HomeInsights, InsightsRow, PersonalRow } from "./home-insights";
+import { HomeInsights, PersonalRow } from "./home-insights";
 import { InsightsPage } from "./insights-page";
 import { BudgetsPage } from "./budgets-section";
 import { useBackLayers } from "@/lib/use-back-layers";
@@ -226,7 +226,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   React.useEffect(() => {
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      const bg = dark ? "#0e0f12" : "#ffffff";
+      const bg = dark ? "#222326" : "#ffffff";
       setBarColor(bg);
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
@@ -1334,6 +1334,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             ? "account"
             : null;
   const [nativeTabs, setNativeTabs] = React.useState(false);
+  // OL-9: which phone's look the website's bar takes. Read after mount, so the first paint matches the server's.
+  const [iosLook, setIosLook] = React.useState(false);
+  React.useEffect(() => {
+    const ua = navigator.userAgent;
+    setIosLook(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  }, []);
   const webNavRef = React.useRef<HTMLElement | null>(null);
   const nativeTabTap = React.useRef<(id: string) => void>(() => {});
   nativeTabTap.current = (id) => {
@@ -1985,7 +1991,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       {/* ── Phone header (Splitwise app: round 🔍, title, pill action) ─── */}
       {activeTab !== "group" && activeTab !== "friend" && (
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-[var(--sw-fg)] md:hidden">
+        <header className={cn("flex shrink-0 items-center justify-between gap-3 bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-[var(--sw-fg)] md:hidden", activeTab !== "friends" && "border-b border-[var(--sw-line)]")}>
           {activeTab === "all" || activeTab === "recurring" ? (
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" aria-label="Back" onClick={() => goTab("account")} className={ROUND_BTN}>
@@ -1993,6 +1999,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               </button>
               <span className="truncate text-[20px] font-bold">{title}</span>
             </div>
+          ) : activeTab === "friends" ? (
+            // OL-5: the bar below already says this is Home, so the top carries the app's own name instead.
+            <span className="flex min-w-0 items-center gap-2.5">
+              <BrandMark size={30} />
+              <span className="truncate text-[20px] font-bold">SplitEco</span>
+            </span>
           ) : (
             <span className="truncate text-[20px] font-bold">{title}</span>
           )}
@@ -2000,6 +2012,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {(activeTab === "groups" || activeTab === "dashboard") && (
               <button type="button" onClick={() => setCreateGroupOpen(true)} className={PILL_BTN}>
                 Create group
+              </button>
+            )}
+            {/* OL-5: Insights is a button at the top of Home, beside the bell, not a row in the list. */}
+            {activeTab === "friends" && (everyExpenseQuery.data?.length ?? 0) > 0 && (
+              <button type="button" aria-label="Insights" onClick={() => setInsightsOpen(true)} className={ROUND_BTN}>
+                <BarChart3 className="h-6 w-6" />
               </button>
             )}
             {activeTab !== "all" && activeTab !== "recurring" && (
@@ -2384,13 +2402,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <button
                       type="button"
                       onClick={handleSettleUpClick}
-                      className="shrink-0 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
+                      className="shrink-0 rounded-full border border-[var(--sw-accent)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-accent)]"
                     >
                       Settle up
                     </button>
                     )}
                     <FilterChip count={feedFilterCount(feedFilter)} onClick={() => setFilterOpen(true)} />
-                    {!isPersonalView && (
+                    {/* OL-5: shown when there is an open split to find (or the filter is on, so it can be turned off). */}
+                    {!isPersonalView && (openSplitCount > 0 || openSplitsOnly) && (
                       <button
                         type="button"
                         onClick={() => setOpenSplitsOnly((v) => !v)}
@@ -2410,14 +2429,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         Open split{openSplitCount > 0 ? ` (${openSplitCount})` : ""}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setEventsOpen(true)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
-                    >
-                      <PartyPopper className="h-5 w-5" /> Events
-                      {(eventsQuery.data?.length ?? 0) > 0 && <span className="font-normal text-[var(--sw-muted)]">· {eventsQuery.data!.length}</span>}
-                    </button>
+                    {/* OL-5: shown when the group has an event. A first event is made from the group's settings or while adding an expense. */}
+                    {(eventsQuery.data?.length ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEventsOpen(true)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
+                      >
+                        <PartyPopper className="h-5 w-5" /> Events
+                        <span className="font-normal text-[var(--sw-muted)]">· {eventsQuery.data!.length}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setGroupPanel("people")}
@@ -2523,7 +2545,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <button
                       type="button"
                       onClick={handleSettleUpClick}
-                      className="shrink-0 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
+                      className="shrink-0 rounded-full border border-[var(--sw-accent)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-accent)]"
                     >
                       Settle up
                     </button>
@@ -2606,7 +2628,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 >
                   Add an expense
                 </button>
-                {activeTab === "group" && selectedGroup && !isPersonalView && (
+                {activeTab === "group" && selectedGroup && !isPersonalView && (openSplitCount > 0 || openSplitsOnly) && (
                   <button
                     type="button"
                     onClick={() => setOpenSplitsOnly((v) => !v)}
@@ -2625,7 +2647,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     Open split{openSplitCount > 0 ? ` (${openSplitCount})` : ""}
                   </button>
                 )}
-                {activeTab === "group" && selectedGroup && (
+                {activeTab === "group" && selectedGroup && (eventsQuery.data?.length ?? 0) > 0 && (
                   <button type="button" onClick={() => setEventsOpen(true)} className={cn(SW_BTN, SW_BTN_GREY, "max-md:hidden")}>
                     Events
                   </button>
@@ -2800,7 +2822,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     setDetailExpense(e);
                   }}
                 />
-                {(everyExpenseQuery.data?.length ?? 0) > 0 && <InsightsRow onOpen={() => setInsightsOpen(true)} />}
                 <PersonalRow
                   group={personalGroup}
                   me={actorUserId}
@@ -3778,11 +3799,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </div>
 
-      {/* Mobile: one floating bar. Four tabs and Add in the middle, so nothing else floats over the list. */}
-      {/* The page fades out behind the bar, so rows don't show through the gaps around it. */}
+      {/* Mobile (OL-9): Add is no longer one of the tabs. iPhones get a floating bar with a round Add button beside it.
+          Android and every other phone get a flat bar docked to the bottom edge, with Add raised out of its middle. */}
       <div
         aria-hidden
-        className={cn(nativeTabs && "hidden", "sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
+        className={cn((nativeTabs || !iosLook) && "hidden", "sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
       />
       <nav
         ref={webNavRef}
@@ -3790,61 +3811,79 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         aria-hidden={nativeTabs || undefined}
         // MB-10: under the native bar it stays laid out but invisible (see isCovered).
         style={nativeTabs ? { opacity: 0 } : undefined}
-        className="sw-glass fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-50 grid grid-cols-5 items-center rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] md:hidden"
+        className={cn(
+          "fixed z-50 grid items-center md:hidden",
+          iosLook
+            ? "sw-glass bottom-[max(10px,env(safe-area-inset-bottom))] left-3 right-[84px] grid-cols-4 rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
+            : "inset-x-0 bottom-0 h-[calc(env(safe-area-inset-bottom)+68px)] grid-cols-5 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-1 pb-[env(safe-area-inset-bottom)]",
+        )}
       >
         {(
           [
             ["friends", "Home", HomeIcon],
             ["groups", "Groups", Users],
-            ["add", "Add", null],
             ["activity", "Activity", ActivityIcon],
             ["account", "Account", null],
           ] as const
-        ).map(([id, label, Icon]) => {
-          if (id === "add") {
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-label="Add expense"
-                onClick={() => setAddExpenseOpen(true)}
-                className="sw-glass-add mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] transition-transform active:scale-95"
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </button>
-            );
-          }
+        ).map(([id, label, Icon], at) => {
           const active =
             activeTab === id ||
             (id === "groups" && (activeTab === "group" || activeTab === "dashboard")) ||
             (id === "friends" && activeTab === "friend") ||
             (id === "account" && (activeTab === "all" || activeTab === "recurring"));
           return (
-            <button
-              key={id}
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={() => goTab(id)}
-              // Selected is the page's own ink, everything else is quiet: no tinted box, no second accent colour.
-              className={cn(
-                "sw-glass-tab flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
-                active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
+            <React.Fragment key={id}>
+              {/* The docked bar: Add sits in the middle, raised out of the bar. */}
+              {!iosLook && at === 2 && (
+                <button
+                  type="button"
+                  aria-label="Add expense"
+                  onClick={() => setAddExpenseOpen(true)}
+                  className="mx-auto -mt-7 flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_4px_10px_rgba(0,0,0,0.25)] ring-4 ring-[var(--sw-bg)] transition-transform active:scale-95"
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
               )}
-            >
-              {Icon ? (
-                <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
-              ) : (
-                <span className={cn("block rounded-full", active ? "ring-[1.5px] ring-[var(--sw-fg)] ring-offset-1 ring-offset-[var(--sw-bg)] dark:ring-offset-[var(--sw-bg-2)]" : "opacity-80")}>
-                  <MyAvatar url={myAvatarUrl} seed={actorUserId} size={22} />
-                </span>
-              )}
-              <span>{label}</span>
-            </button>
+              <button
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => goTab(id)}
+                className={cn(
+                  "sw-glass-tab flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
+                  active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
+                )}
+              >
+                {Icon ? (
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
+                ) : (
+                  <span className={cn("block rounded-full", active ? "ring-[1.5px] ring-[var(--sw-fg)] ring-offset-1 ring-offset-[var(--sw-bg)] dark:ring-offset-[var(--sw-bg-2)]" : "opacity-80")}>
+                    <MyAvatar url={myAvatarUrl} seed={actorUserId} size={22} />
+                  </span>
+                )}
+                <span>{label}</span>
+              </button>
+            </React.Fragment>
           );
         })}
       </nav>
+      {/* iPhone: the round Add button beside the floating bar. */}
+      {iosLook && (
+        <button
+          type="button"
+          aria-label="Add expense"
+          onClick={() => setAddExpenseOpen(true)}
+          className={cn(
+            nativeTabs && "hidden",
+            "sw-glass-add fixed bottom-[max(10px,env(safe-area-inset-bottom))] right-3 z-50 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_6px_24px_rgba(0,0,0,0.18)] transition-transform active:scale-95 md:hidden",
+          )}
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      )}
 
       <AddExpenseSheet
         open={addExpenseOpen}
@@ -4213,9 +4252,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <div className="grid grid-cols-3 gap-3">
                   {(
                     [
-                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#0e0f12 50%)"],
+                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#222326 50%)"],
                       ["light", "Light", "#ffffff"],
-                      ["dark", "Dark", "#0e0f12"],
+                      ["dark", "Dark", "#222326"],
                     ] as const
                   ).map(([id, label, bg]) => (
                     <button
@@ -4595,7 +4634,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                             amountCents: t.amountCents,
                                           })
                                         }
-                                        className="rounded-full bg-[var(--sw-main)] px-3 py-1 text-[15px] font-bold text-[var(--sw-on-main)]"
+                                        className="rounded-full border border-[var(--sw-accent)] px-3 py-1 text-[15px] font-bold text-[var(--sw-accent)]"
                                       >
                                         Settle up
                                       </button>
@@ -5380,7 +5419,7 @@ function AccountSection({ title, children }: { title: string; children: React.Re
 
 function IconTile({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: color }}>
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--sw-bg-3)] text-[var(--sw-fg)]" data-tint={color}>
       {children}
     </span>
   );
@@ -5646,7 +5685,7 @@ function AiConnectorsPage() {
           <button
             type="button"
             onClick={() => void copy()}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-main)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-on-main)]"
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sw-accent)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-accent)]"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
           </button>

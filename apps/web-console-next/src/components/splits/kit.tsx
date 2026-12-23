@@ -82,8 +82,8 @@ export function PatternAvatar({
       />
     );
   }
-  const w = waveBands(seed);
-  const cid = `w${hash(seed)}`;
+  const o = orb(seed, color);
+  const gid = `o${hash(seed + color)}`;
   return (
     <svg
       viewBox="0 0 100 100"
@@ -94,48 +94,66 @@ export function PatternAvatar({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <clipPath id={cid}>
-        <circle cx="50" cy="50" r="50" />
-      </clipPath>
-      <g clipPath={`url(#${cid})`}>
-        <rect width="100" height="100" fill={color} />
-        <path d={w.upper} fill={shade(color, 0.35)} />
-        <path d={w.lower} fill={shade(color, -0.35)} />
-      </g>
+      <defs>
+        <linearGradient id={`${gid}a`} gradientTransform={`rotate(${o.angle} 0.5 0.5)`}>
+          <stop offset="0" stopColor={o.from} />
+          <stop offset="1" stopColor={o.to} />
+        </linearGradient>
+        <radialGradient id={`${gid}b`} cx={o.cx} cy={o.cy} r="0.55">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="50" fill={`url(#${gid}a)`} />
+      <circle cx="50" cy="50" r="50" fill={`url(#${gid}b)`} />
     </svg>
   );
 }
 
 /**
- * "Waves" avatar: two curved bands across a filled circle. The seed sets each
- * band's height, how deep it curves and which way, so every person differs.
+ * A person's picture when they have no photo (OL-5): a soft gradient circle in
+ * their own colour, with a glow whose place the seed decides, so two people
+ * with the same colour still differ. The colour is taken a step towards grey
+ * so a list of people sits quietly beside the rest of the app.
  */
-function waveBands(seed: string) {
+function orb(seed: string, color: string) {
   const h = hash(seed);
-  const band = (y: number, amp: number, up: boolean) => {
-    const a = up ? -amp : amp;
-    return `M0 ${y} Q25 ${y + a} 50 ${y} T100 ${y} V100 H0 Z`;
-  };
-  const y1 = 38 + (h % 14); // 38–51
-  const y2 = y1 + 20 + ((h >>> 8) % 10); // 20–29 below the first
-  const amp1 = 10 + ((h >>> 14) % 12);
-  const amp2 = 8 + ((h >>> 19) % 10);
+  const base = mix(color, "#8a8f94", 0.2);
   return {
-    upper: band(y1, amp1, ((h >>> 24) & 1) === 0),
-    lower: band(y2, amp2, ((h >>> 25) & 1) === 0),
+    from: shade(base, 0.34),
+    to: shade(base, -0.3),
+    angle: 20 + (h % 140),
+    cx: (0.22 + ((h >>> 9) % 40) / 100).toFixed(2),
+    cy: (0.18 + ((h >>> 15) % 30) / 100).toFixed(2),
   };
 }
 
-// ── Category tiles: tinted square + line icon (Splitwise style) ────────────
+/** Blend two #rrggbb colours; `t` is how much of `b`. */
+function mix(a: string, b: string, t: number): string {
+  const p = (hex: string) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    const n = m ? Number.parseInt(m[1]!, 16) : 0x8a8f94;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
+  };
+  const x = p(a);
+  const y = p(b);
+  const c = (i: 0 | 1 | 2) => Math.round(x[i] + (y[i] - x[i]) * t);
+  return `#${((c(0) << 16) | (c(1) << 8) | c(2)).toString(16).padStart(6, "0")}`;
+}
 
-const CATEGORY_TILE: Record<SplitExpenseCategory, { icon: LucideIcon; bg: string; fg: string }> = {
-  food: { icon: UtensilsCrossed, bg: "#dcefe6", fg: "#2b5a48" },
-  groceries: { icon: ShoppingCart, bg: "#dcefe6", fg: "#2b5a48" },
-  transport: { icon: Car, bg: "#dbe8f4", fg: "#2c4a66" },
-  lodging: { icon: BedDouble, bg: "#e6e0f4", fg: "#4a3c73" },
-  utilities: { icon: Zap, bg: "#d8eef6", fg: "#1f5566" },
-  entertainment: { icon: Clapperboard, bg: "#f6e0e6", fg: "#6e2c40" },
-  general: { icon: ReceiptText, bg: "#e7e9ee", fg: "#3a3f4a" },
+// ── Category icons: a round disc in the category's own colour ────────────
+// The colour is the one the Insights ring uses, so a category looks the same
+// everywhere. The icon is dark on every one of them: white fails on the
+// lighter colours, and dark passes 3:1 on all seven, light and dark.
+
+const CATEGORY_TILE: Record<SplitExpenseCategory, { icon: LucideIcon; bg: string }> = {
+  food: { icon: UtensilsCrossed, bg: "var(--sw-cat-food, #f47230)" },
+  groceries: { icon: ShoppingCart, bg: "var(--sw-cat-groceries, #00b894)" },
+  transport: { icon: Car, bg: "var(--sw-cat-transport, #257de0)" },
+  lodging: { icon: BedDouble, bg: "var(--sw-cat-lodging, #008a17)" },
+  utilities: { icon: Zap, bg: "var(--sw-cat-utilities, #f2a600)" },
+  entertainment: { icon: Clapperboard, bg: "var(--sw-cat-entertainment, #ee7fac)" },
+  general: { icon: ReceiptText, bg: "var(--sw-cat-general, #8a8f94)" },
 };
 
 export function CategoryTile({ category, size = 48 }: { category: SplitExpenseCategory; size?: number }) {
@@ -143,11 +161,11 @@ export function CategoryTile({ category, size = 48 }: { category: SplitExpenseCa
   const Icon = t.icon;
   return (
     <span
-      className="flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, background: t.bg, color: t.fg, borderRadius: Math.round(size * 0.08) }}
+      className="flex shrink-0 items-center justify-center rounded-full"
+      style={{ width: size, height: size, background: t.bg, color: "#14161a" }}
       aria-hidden
     >
-      <Icon style={{ width: size * 0.55, height: size * 0.55 }} strokeWidth={1.6} />
+      <Icon style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={2} />
     </span>
   );
 }

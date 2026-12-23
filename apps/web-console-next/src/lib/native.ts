@@ -501,10 +501,13 @@ export interface NativeTab {
   label?: string;
 }
 
-/** Whether this is a phone app with a native tab bar (iOS from MB-10, Android from MB-21). */
+/**
+ * Whether this is a phone app that draws the bar itself: the iPhone app, with
+ * the system tab bar (MB-10). The Android app shows the page's own docked bar
+ * (OL-5), the one the owner chose, so its Material bar (MB-21) stays unused.
+ */
 export function hasNativeTabBar(): boolean {
-  const p = platform();
-  return (p === "ios" || p === "android") && typeof nativeDevice()?.showTabBar === "function";
+  return platform() === "ios" && typeof nativeDevice()?.showTabBar === "function";
 }
 
 /**
