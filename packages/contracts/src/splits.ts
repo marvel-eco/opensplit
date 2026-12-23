@@ -358,6 +358,11 @@ export interface CreateRecurringRuleRequest {
   cadence: RecurringCadence;
   nextRunDate: string;
   expenseTemplate: CreateSplitExpenseRequest;
+  /**
+   * AU-2: the expense this rule was made from (the caller's own). It counts as
+   * the rule's first run, so the daily job does not add it a second time.
+   */
+  firstExpenseId?: string;
 }
 
 export interface SplitGroupResponse {

@@ -883,6 +883,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 cadence: recurring.cadence,
                 nextRunDate: recurring.nextRunDate,
                 expenseTemplate: payload,
+                firstExpenseId: created.expense.id,
               },
               { idempotencyKey: `${idempotencyKey}-recurring` },
             )
@@ -4883,6 +4884,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           // AU-4: last month's summary opens Insights.
           if (n.type === "monthly_summary") {
             setInsightsOpen(true);
+            return;
+          }
+          // AU-3: the weekly settle-up nudge has no group; it opens Home.
+          if (n.type === "reminder" && !n.groupId) {
+            goTab(isPhone ? "groups" : "dashboard");
             return;
           }
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);

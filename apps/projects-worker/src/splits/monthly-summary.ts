@@ -14,8 +14,10 @@ import { createNotifications, CURRENCY_SYMBOLS, type NewNotification } from "./n
 //   in USD").
 // - split_monthly_summaries holds one row per person per month. A person is
 //   claimed there before they are written to, so a second run the same day,
-//   or two runs at once, send nothing twice; and because the step looks at
-//   last month on every run, a run missed on the 1st is caught up on the next.
+//   or two runs at once, send nothing twice.
+// - The step sends on the 1st to the 7th (UTC), so a run missed on the 1st is
+//   caught up within the week. After the 7th it does nothing for that month
+//   and marks nobody: a summary of November is not news on 23 December.
 // - A person who turned the type off is still marked, so they are not worked
 //   out again every day of the month.
 
@@ -23,6 +25,8 @@ import { createNotifications, CURRENCY_SYMBOLS, type NewNotification } from "./n
 const BATCH = 500;
 /** People per statement. A claim binds three values each, and D1 allows 100. */
 const CHUNK = 30;
+/** The last day of the month (UTC) a summary of the month before is still sent on. */
+const LAST_SEND_DAY = 7;
 /** Other currencies named in the sentence before "and N more currencies". */
 const OTHER_CURRENCIES = 3;
 
@@ -48,6 +52,8 @@ export interface MonthlySummaryResult {
   skipped: number;
   /** True when more people were waiting than one run handles. */
   more: boolean;
+  /** False after the 7th: too late in the month, so nothing was looked at. */
+  open: boolean;
 }
 
 interface SumRow {
@@ -135,6 +141,7 @@ const SHARES = `FROM split_expenses e JOIN split_expense_shares s ON s.expense_i
 
 export async function sendMonthlySummaries(db: D1Database, now: Date): Promise<MonthlySummaryResult> {
   const { month, name, start, end } = previousMonth(now);
+  if (now.getUTCDate() > LAST_SEND_DAY) return { month, sent: 0, skipped: 0, more: false, open: false };
   // Real accounts with a share last month and no row for it yet. Placeholder
   // people (frn_…) have no inbox.
   const waiting = await db
@@ -149,7 +156,7 @@ export async function sendMonthlySummaries(db: D1Database, now: Date): Promise<M
   const people = (waiting.results ?? []).map((r) => r.user_id);
   const more = people.length > BATCH;
 
-  const result: MonthlySummaryResult = { month, sent: 0, skipped: 0, more };
+  const result: MonthlySummaryResult = { month, sent: 0, skipped: 0, more, open: true };
   const at = now.toISOString();
   for (const part of chunks(people.slice(0, BATCH), CHUNK)) {
     // Claim first: only the people this run marked are written to.

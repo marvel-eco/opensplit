@@ -134,7 +134,7 @@ describe("AU-4: a summary of last month", () => {
     await expense(db, "2026-11-10", { [ME]: 999900 }, { category: "transport", deleted: true });
     await expense(db, "2026-11-11", { [ME]: 0, [BOB]: 5000 }, { category: "utilities" });
 
-    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 2, skipped: 0, more: false });
+    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 2, skipped: 0, more: false, open: true });
 
     const mine = await inbox(db);
     expect(mine).toHaveLength(1);
@@ -153,12 +153,12 @@ describe("AU-4: a summary of last month", () => {
     expect(marked.map((r) => r.user_id)).toEqual([BOB, ME]);
   });
 
-  it("sends nothing on a second run, the same day or later in the month", async () => {
+  it("sends nothing on a second run, the same day or later in the week", async () => {
     const db = d1();
     await expense(db, "2026-11-03", { [ME]: 5000 });
     expect(await sendMonthlySummaries(db, FIRST)).toMatchObject({ sent: 1 });
     expect(await sendMonthlySummaries(db, FIRST)).toMatchObject({ sent: 0, skipped: 0 });
-    expect(await sendMonthlySummaries(db, new Date("2026-12-15T21:17:00.000Z"))).toMatchObject({ sent: 0 });
+    expect(await sendMonthlySummaries(db, new Date("2026-12-05T21:17:00.000Z"))).toMatchObject({ sent: 0, open: true });
     expect(await inbox(db)).toHaveLength(1);
   });
 
@@ -189,13 +189,13 @@ describe("AU-4: a summary of last month", () => {
     expect((await inbox(db2))[0]!.body).toBe("€7 across 1 expense, and 1 expense in INR and 1 in USD. All on Bills.");
   });
 
-  it("catches up after a missed 1st, and moves on with the next month", async () => {
+  it("catches up a missed 1st within the first week, and moves on with the next month", async () => {
     const db = d1();
     await expense(db, "2026-11-20", { [ME]: 5000 }, { category: "entertainment" });
     await expense(db, "2026-12-20", { [ME]: 7000 }, { category: "transport" });
     // The job did not run on the 1st or the 2nd.
-    expect(await sendMonthlySummaries(db, new Date("2026-12-03T21:17:00.000Z"))).toMatchObject({ month: "2026-11", sent: 1 });
-    expect(await sendMonthlySummaries(db, new Date("2026-12-31T21:17:00.000Z"))).toMatchObject({ month: "2026-11", sent: 0 });
+    expect(await sendMonthlySummaries(db, new Date("2026-12-03T21:17:00.000Z"))).toMatchObject({ month: "2026-11", sent: 1, open: true });
+    expect(await sendMonthlySummaries(db, new Date("2026-12-07T21:17:00.000Z"))).toMatchObject({ month: "2026-11", sent: 0, open: true });
     // January's first run is about December, across the year's end.
     expect(await sendMonthlySummaries(db, new Date("2027-01-01T21:17:00.000Z"))).toMatchObject({ month: "2026-12", sent: 1 });
     const mine = await inbox(db);
@@ -203,6 +203,24 @@ describe("AU-4: a summary of last month", () => {
       "Your December: ₹70 across 1 expense. All on Transport.",
       "Your November: ₹50 across 1 expense. All on Fun.",
     ]);
+  });
+
+  it("sends nothing after the 7th, and marks nobody", async () => {
+    const db = d1();
+    await expense(db, "2026-11-20", { [ME]: 5000 });
+    await expense(db, "2026-12-20", { [ME]: 7000 });
+    // A first deploy on 23 December: November is old news.
+    for (const day of ["2026-12-08T00:00:00.000Z", "2026-12-23T21:17:00.000Z", "2026-12-31T23:59:59.000Z"]) {
+      expect(await sendMonthlySummaries(db, new Date(day))).toEqual({ month: "2026-11", sent: 0, skipped: 0, more: false, open: false });
+    }
+    expect(await inbox(db)).toHaveLength(0);
+    expect((await db.prepare(`SELECT COUNT(*) AS n FROM split_monthly_summaries`).first<Row>())!.n).toBe(0);
+    // The last day of the window still sends; and 1 January sends December.
+    const db2 = d1();
+    await expense(db2, "2026-11-20", { [ME]: 5000 });
+    expect(await sendMonthlySummaries(db2, new Date("2026-12-07T23:59:59.000Z"))).toMatchObject({ sent: 1, open: true });
+    expect(await sendMonthlySummaries(db, new Date("2027-01-01T21:17:00.000Z"))).toMatchObject({ month: "2026-12", sent: 1 });
+    expect((await inbox(db)).map((n) => n.title)).toEqual(["Your December"]);
   });
 
   it("can be turned off, and is listed with the other types", async () => {
@@ -215,7 +233,7 @@ describe("AU-4: a summary of last month", () => {
     });
     await expense(db, "2026-11-20", { [ME]: 5000, [BOB]: 5000 });
     // Bob still gets his; I am marked, so I am not worked out again tomorrow.
-    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 1, skipped: 1, more: false });
+    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 1, skipped: 1, more: false, open: true });
     expect(await inbox(db)).toHaveLength(0);
     expect(await inbox(db, BOB)).toHaveLength(1);
     expect(await sendMonthlySummaries(db, FIRST)).toMatchObject({ sent: 0, skipped: 0 });
@@ -240,8 +258,8 @@ describe("AU-4: a summary of last month", () => {
       await db.prepare(`INSERT INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents) VALUES (?, ?, ?, ?, 100)`)
         .bind(`shr_b${i}`, ORG_UUID, `exp_b${i}`, user).run();
     }
-    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 500, skipped: 0, more: true });
-    expect(await sendMonthlySummaries(db, new Date("2026-12-02T21:17:00.000Z"))).toEqual({ month: "2026-11", sent: 20, skipped: 0, more: false });
+    expect(await sendMonthlySummaries(db, FIRST)).toEqual({ month: "2026-11", sent: 500, skipped: 0, more: true, open: true });
+    expect(await sendMonthlySummaries(db, new Date("2026-12-02T21:17:00.000Z"))).toEqual({ month: "2026-11", sent: 20, skipped: 0, more: false, open: true });
     const n = await db.prepare(`SELECT COUNT(*) AS n, COUNT(DISTINCT recipient_user_id) AS people FROM split_notifications`).first<Row>();
     expect(n).toEqual({ n: 520, people: 520 });
   });
@@ -288,7 +306,7 @@ describe("AU-4: the step in the daily job", () => {
     const db = d1();
     await expense(db, "2026-11-20", { [ME]: 5000 });
     await runDaily({ PLATFORM_DB: db } as never, FIRST);
-    expect(log.find((l) => l.job === "summary.run")).toMatchObject({ month: "2026-11", sent: 1, skipped: 0, more: false });
+    expect(log.find((l) => l.job === "summary.run")).toMatchObject({ month: "2026-11", sent: 1, skipped: 0, more: false, open: true });
     expect(await inbox(db)).toHaveLength(1);
   });
 
