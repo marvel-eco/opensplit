@@ -573,7 +573,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   );
 
   // CH-2: Insights reads as far back as one request allows (the server's cap),
-  // only while the page is open.
+  // only while the page is open. Since CH-6 the page's totals come from
+  // GET /splits/insights; this list is what it falls back to.
   const insightsQuery = useApiQuery(
     ["splitExpenses", orgId, "insights"] as const,
     () => wrap(async () => (await client.splits.listExpenses(orgId, { limit: INSIGHTS_LIMIT })).expenses),
@@ -3835,6 +3836,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
             personalGroupId={personalGroup?.id ?? null}
             groupNames={groupNames}
+            loadInsights={async (q) => (await client.splits.getInsights(orgId, q)).insights}
+            loadExpenses={async (f) => (await client.splits.listExpenses(orgId, f)).expenses}
             onBack={() => setInsightsOpen(false)}
             onExpense={(e) => setDetailExpense(e)}
           />

@@ -6,6 +6,7 @@ import {
   unbindPersonPhone,
   type ImportedPeopleDeps,
 } from "./imported-people.js";
+import { filteredExpenseRows, getInsights, hasExpenseFilters } from "./insights.js";
 import type { Env } from "../env.js";
 import type { ActorContext } from "../router.js";
 import type {
@@ -868,6 +869,8 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   // RS-5 (migration 400), outside the batch for the same reason.
   await db.prepare(`DELETE FROM split_scan_counts WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   await db.prepare(`DELETE FROM split_bill_settings WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  // AU-3 (migration 420), outside the batch for the same reason.
+  await db.prepare(`DELETE FROM split_nudges WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   // AU-4 (migration 430).
   await db.prepare(`DELETE FROM split_monthly_summaries WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   return successResponse({ forgotten: true }, requestId);
@@ -1393,9 +1396,23 @@ async function routeSplits(
     return methodNotAllowed(requestId);
   }
 
+  // ── Insights (CH-6): your share added up over everything you can see ───
+  if (subPath === "/insights") {
+    if (request.method === "GET") return getInsights(url, db, homeOrg, actor.subjectId, requestId);
+    return methodNotAllowed(requestId);
+  }
+
   // ── Expenses ───────────────────────────────────────────────────────────
   if (subPath === "/expenses") {
     if (request.method === "GET") {
+      // CH-6: the filters behind an Insights drill-down, across your org and shared groups.
+      const p = url.searchParams;
+      if (hasExpenseFilters(url) && !p.get("groupId") && !p.get("friendId") && !p.get("eventId")) {
+        const limit = Math.min(Math.max(Number(p.get("limit") ?? 100) || 100, 1), 250);
+        const found = await filteredExpenseRows<ExpenseRow>(url, db, homeOrg, actor.subjectId, limit, requestId);
+        if ("error" in found) return found.error;
+        return successResponse({ expenses: await hydrateExpenses(db, found.rows) }, requestId);
+      }
       return listExpenses(url, db, orgUuid, await shared(), requestId);
     }
     if (request.method === "POST") {

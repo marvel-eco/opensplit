@@ -47,6 +47,9 @@ import type {
   ListSplitActivityResponse,
   ListSplitCommentsResponse,
   ListSplitExpensesResponse,
+  SplitExpenseFilters,
+  SplitInsightsQuery,
+  SplitInsightsResponse,
   ListSplitGroupsResponse,
   ListSplitRecurringRulesResponse,
   ListSplitSettlementsResponse,
@@ -173,7 +176,7 @@ export class SplitsClient {
 
   listExpenses(
     orgId: string,
-    query: { groupId?: string; friendId?: string; eventId?: string; limit?: number } = {},
+    query: { groupId?: string; friendId?: string; eventId?: string; limit?: number } & SplitExpenseFilters = {},
     opts: RequestOptions = {},
   ): Promise<ListSplitExpensesResponse> {
     const params = new URLSearchParams();
@@ -181,9 +184,31 @@ export class SplitsClient {
     if (query.friendId) params.set("friendId", query.friendId);
     if (query.eventId) params.set("eventId", query.eventId);
     if (query.limit) params.set("limit", String(query.limit));
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
+    if (query.category) params.set("category", query.category);
+    if (query.currency) params.set("currency", query.currency);
+    if (query.title !== undefined) params.set("title", query.title);
+    if (query.mine) params.set("mine", "1");
+    if (query.personal === false) params.set("personal", "0");
+    if (query.sort) params.set("sort", query.sort);
     const qs = params.toString();
     return this.transport.request<ListSplitExpensesResponse>(
       { method: "GET", path: `${this.base(orgId)}/expenses${qs ? `?${qs}` : ""}` },
+      opts,
+    );
+  }
+
+  /** CH-6: your share added up on the server, over every expense you can see. */
+  getInsights(orgId: string, query: SplitInsightsQuery, opts: RequestOptions = {}): Promise<SplitInsightsResponse> {
+    const params = new URLSearchParams({
+      range: query.range,
+      currency: query.currency,
+      tz: String(query.tz),
+      personal: query.personal ? "1" : "0",
+    });
+    return this.transport.request<SplitInsightsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/insights?${params.toString()}` },
       opts,
     );
   }
