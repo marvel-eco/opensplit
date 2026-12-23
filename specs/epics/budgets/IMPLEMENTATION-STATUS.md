@@ -60,6 +60,18 @@
 - **A failed save or remove** says so inside the sheet and leaves it open.
 - **Budgets are loaded** only while Insights is open, like its expenses.
 
+## After CH-6
+CH-6 moved the page's totals to the server (`GET /insights`), falling back to
+the loaded expenses. Budgets did not move: the server's totals have no
+month-to-date figure per category, so the meters are still worked out on the
+phone from the loaded expenses (the newest 250), as design.md says. Two
+consequences:
+- In a month with more than 250 expenses the headline pace (server) is right
+  and a budget meter (phone) undercounts. BG2 needs the server to know what
+  was spent; that is the point to move the meters too.
+- The section waits for the expense list, so it can appear a moment after the
+  server's headline figures.
+
 ## Not done
 - Alerts (BG2).
 - The 250-expense cap still applies until CH-6: a month with more than 250

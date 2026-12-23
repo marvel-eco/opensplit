@@ -191,6 +191,8 @@ export interface NewNotification {
   actorName: string;
   amountCents?: number | null;
   currency?: string | null;
+  /** The org this notice is stored under, when one call writes to people in several (the daily job). */
+  orgUuid?: string;
 }
 
 function defaults(): SplitNotificationPreferences {
@@ -256,7 +258,7 @@ export async function createNotifications(db: D1Database, orgUuid: string, items
       .bind(
         newId(),
         n.recipientUserId,
-        orgUuid,
+        n.orgUuid ?? orgUuid,
         n.type,
         n.title.slice(0, 200),
         n.body.slice(0, 400),

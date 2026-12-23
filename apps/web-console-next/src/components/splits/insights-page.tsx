@@ -3,27 +3,32 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import type { SplitBudget, SplitBudgetCategory, SplitExpense, SplitExpenseCategory } from "@saas/contracts/splits";
+import type { SplitBudget, SplitBudgetCategory, SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsQuery } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import {
-  categoryTotals,
-  dayTotals,
   fromYmd,
   heatWeeks,
-  inWindow,
-  monthPace,
   quantileLevels,
-  rangeWindow,
   shareCurrencies,
   shareRows,
-  topTitles,
-  weekdayHour,
   weekdayIndex,
-  windowDays,
   ymd,
   type InsightRange,
   type ShareRow,
 } from "@/lib/insights";
+import {
+  createInsightsSource,
+  drillFilters,
+  drillKey,
+  drillRows,
+  phoneFigures,
+  queryKey,
+  serverFigures,
+  spanDays,
+  tzMinutes,
+  type Drill as DrillTarget,
+  type TitleFigure,
+} from "@/lib/insights-source";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { ChartSkeleton, Segmented } from "./charts/area-chart";
 import { BudgetsSection } from "./budgets-section";
@@ -71,6 +76,8 @@ const MAX_WEEKS = 26;
 /** Up to this many weeks, the day grid is laid out as a calendar. */
 const CALENDAR_WEEKS = 6;
 const LIST_STEP = 6;
+/** The most expenses one tap lists: the expense list's own cap. */
+const DRILL_LIMIT = 250;
 
 const dayLong = (day: string) => fromYmd(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 const dayShort = (day: string) => fromYmd(day).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -91,6 +98,8 @@ export function InsightsPage({
   primaryCurrency,
   personalGroupId,
   groupNames,
+  loadInsights,
+  loadExpenses,
   onBack,
   onExpense,
   budgets = null,
@@ -98,10 +107,17 @@ export function InsightsPage({
   onRemoveBudget,
 }: {
   me: string;
-  /** The newest expenses across every group, at most `limit` of them. */
+  /**
+   * The newest expenses across every group, at most `limit` of them. The
+   * page adds these up itself only when the server's totals are not there.
+   */
   expenses: SplitExpense[];
   loading: boolean;
   limit: number;
+  /** CH-6: the totals added up on the server. Left out, or failing, the page works from `expenses`. */
+  loadInsights?: (query: SplitInsightsQuery) => Promise<SplitInsights>;
+  /** CH-6: the expenses behind a slice, a day or a title, however old. */
+  loadExpenses?: (filters: SplitExpenseFilters & { limit?: number }) => Promise<SplitExpense[]>;
   primaryCurrency: string;
   personalGroupId: string | null;
   groupNames: ReadonlyMap<string, string>;
@@ -116,7 +132,13 @@ export function InsightsPage({
   const [range, setRange] = React.useState<InsightRange>("6M");
   const [withPersonal, setWithPersonal] = useStoredFlag("opensplit.curveIncludesPersonal", true);
 
-  const currencies = React.useMemo(() => shareCurrencies(expenses, me), [expenses, me]);
+  // CH-6: the server's totals. One failure and the page stays on its own sums until it is reopened.
+  const [source] = React.useState(() => createInsightsSource(loadInsights));
+  const [answer, setAnswer] = React.useState<{ key: string; data: SplitInsights } | null>(null);
+  const [serverDown, setServerDown] = React.useState(() => source.down);
+
+  const loadedCurrencies = React.useMemo(() => shareCurrencies(expenses, me), [expenses, me]);
+  const currencies = !serverDown && answer ? answer.data.currencies : loadedCurrencies;
   const [pickedCurrency, setPickedCurrency] = React.useState<string | null>(null);
   const currency =
     pickedCurrency && currencies.includes(pickedCurrency)
@@ -129,20 +151,42 @@ export function InsightsPage({
     (e: SplitExpense) => (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((s) => s.userId === me)),
     [personalGroupId, me],
   );
-  const hasPersonal = React.useMemo(() => expenses.some((e) => !e.deletedAt && isPersonal(e)), [expenses, isPersonal]);
+  const loadedPersonal = React.useMemo(() => expenses.some((e) => !e.deletedAt && isPersonal(e)), [expenses, isPersonal]);
+  const hasPersonal = loadedPersonal || (!serverDown && !!answer?.data.hasPersonal);
 
-  // Every share in this currency (the month's pace needs them whatever the range)…
-  const all = React.useMemo(
+  const query = React.useMemo<SplitInsightsQuery>(
+    () => ({ range, currency, tz: tzMinutes(now), personal: withPersonal }),
+    [range, currency, now, withPersonal],
+  );
+  const key = queryKey(query);
+  React.useEffect(() => {
+    if (serverDown) return;
+    let live = true;
+    void source.fetch(query).then((data) => {
+      if (!live) return;
+      if (data) setAnswer({ key: queryKey(query), data });
+      else setServerDown(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [source, query, serverDown]);
+  const server = !serverDown && answer?.key === key ? answer.data : null;
+  /** Asked, not answered yet: the phone's sums stand in if the expenses are loaded. */
+  const pending = !serverDown && !server;
+
+  // The same figures from the loaded expenses: shown while the server is asked, and when it cannot answer.
+  const phone = React.useMemo(() => phoneFigures(expenses, me, query, isPersonal, now), [expenses, me, query, isPersonal, now]);
+  const fig = React.useMemo(() => (server ? serverFigures(server) : phone), [server, phone]);
+  const window_ = fig.window;
+  const total = fig.total;
+  const days = spanDays(window_, fig.firstDay, now);
+  const pace = fig.pace;
+  // BG-2: budgets are worked out on the phone, from the loaded expenses, whichever figures the charts use.
+  const budgetRows = React.useMemo(
     () => shareRows(expenses, me, currency, withPersonal ? undefined : isPersonal),
     [expenses, me, currency, withPersonal, isPersonal],
   );
-  // …and the ones inside the chosen range, which every chart below reads.
-  const window_ = React.useMemo(() => rangeWindow(range, now), [range, now]);
-  const rows = React.useMemo(() => all.filter((r) => inWindow(r.day, window_)), [all, window_]);
-
-  const total = rows.reduce((a, r) => a + r.cents, 0);
-  const days = windowDays(window_, rows, now);
-  const pace = React.useMemo(() => monthPace(all, now), [all, now]);
 
   // What is selected, one thing at a time per chart; a new range or currency clears it.
   const [category, setCategory] = React.useState<SplitExpenseCategory | null>(null);
@@ -155,14 +199,14 @@ export function InsightsPage({
   }, [range, currency, withPersonal]);
 
   // ── Categories ────────────────────────────────────────────────────────────
-  const cats = React.useMemo(() => categoryTotals(rows), [rows]);
+  const cats = fig.cats;
   const slices = RING.map((c) => ({ id: c, label: catMeta(c).label, value: cats.find((t) => t.category === c)?.cents ?? 0, color: catColor(c) }));
   const pickedCat = category ? (cats.find((t) => t.category === category) ?? null) : null;
 
   // ── Day by day ────────────────────────────────────────────────────────────
-  const byDay = React.useMemo(() => dayTotals(rows), [rows]);
+  const byDay = fig.byDay;
   const today = ymd(now);
-  const firstDay = window_.start ?? rows.reduce((m, r) => (r.day < m ? r.day : m), today);
+  const firstDay = window_.start ?? (fig.firstDay !== null && fig.firstDay < today ? fig.firstDay : today);
   const weeksWanted = Math.ceil((weekdayIndex(fromYmd(firstDay)) + Math.round((fromYmd(today).getTime() - fromYmd(firstDay).getTime()) / 86_400_000) + 1) / 7);
   const weeks = Math.min(MAX_WEEKS, Math.max(5, weeksWanted));
   const grid = React.useMemo(() => {
@@ -204,7 +248,7 @@ export function InsightsPage({
   const clipped = weeksWanted > MAX_WEEKS;
 
   // ── Weekday × hour ────────────────────────────────────────────────────────
-  const pattern = React.useMemo(() => weekdayHour(rows), [rows]);
+  const pattern = fig.pattern;
   const hourGrid = React.useMemo(() => {
     const level = quantileLevels(pattern.cells.flat().map((c) => c.cents));
     const columns: Array<Array<HeatCell | null>> = Array.from({ length: 24 }, (_, h) =>
@@ -220,12 +264,38 @@ export function InsightsPage({
   }, [pattern, currency]);
 
   // ── Top expenses ──────────────────────────────────────────────────────────
-  const tops = React.useMemo(() => topTitles(rows, 5), [rows]);
+  const tops = fig.tops;
   const topMax = tops[0]?.cents ?? 1;
 
-  // The app loads only the newest `limit` expenses; say so when the range reaches past them.
+  // The app loads only the newest `limit` expenses; when the page is adding those up
+  // itself, say so if the range reaches past them. The server's totals have no such limit.
   const oldestLoaded = expenses.length >= limit ? expenses.reduce((m, e) => (e.expenseDate.slice(0, 10) < m ? e.expenseDate.slice(0, 10) : m), today) : null;
-  const cutShort = oldestLoaded !== null && (window_.start === null || window_.start < oldestLoaded);
+  const cutShort = serverDown && oldestLoaded !== null && (window_.start === null || window_.start < oldestLoaded);
+
+  // ── The expenses behind what was tapped ───────────────────────────────────
+  // With the server's totals they are fetched on tap (they may be older than
+  // anything loaded); otherwise they are the phone's own rows.
+  const fetchDrill = React.useCallback(
+    async (d: DrillTarget): Promise<ShareRow[]> => {
+      if (!server || !loadExpenses) return drillRows(d, phone.rows);
+      try {
+        return shareRows(await loadExpenses({ ...drillFilters(d, server.window, query), limit: DRILL_LIMIT }), me, query.currency);
+      } catch {
+        return drillRows(d, phone.rows);
+      }
+    },
+    [server, loadExpenses, phone, query, me],
+  );
+  // Lists are re-read when the range changes, and when the figures change hands.
+  const drillScope = `${key}|${server ? "server" : `phone:${expenses.length}`}`;
+  const categoryRows = useDrillRows(category ? { kind: "category", category } : null, drillScope, fetchDrill);
+  const dayRows = useDrillRows(day ? { kind: "day", day } : null, drillScope, fetchDrill);
+  const titleRows = useDrillRows(title !== null ? { kind: "title", key: title } : null, drillScope, fetchDrill);
+  /** A title used once opens its expense; one used more opens its list. */
+  const openTitle = (t: TitleFigure) => {
+    if (t.count > 1) return setTitle(title === t.key ? null : t.key);
+    void fetchDrill({ kind: "title", key: t.key }).then((found) => found[0] && onExpense(found[0].expense));
+  };
 
   const expenseRow = (r: ShareRow) => (
     <li key={r.expense.id}>
@@ -295,12 +365,12 @@ export function InsightsPage({
             </button>
           )}
 
-          {loading && expenses.length === 0 ? (
+          {!server && ((loading && expenses.length === 0) || (pending && fig.allCount === 0)) ? (
             <div className="px-5 pt-6">
               <ChartSkeleton height={168} />
               <ChartSkeleton height={110} />
             </div>
-          ) : all.length === 0 ? (
+          ) : fig.allCount === 0 ? (
             <div className="px-8 pt-16 text-center">
               <p className="text-[40px]" aria-hidden>📊</p>
               <p className="mt-2 text-[17px] font-bold">Nothing to chart yet</p>
@@ -313,7 +383,7 @@ export function InsightsPage({
                 <p className="text-[13px] text-[var(--sw-muted)]">Your share, {RANGE_WORDS[range]}</p>
                 <p className="mt-1 text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums">{formatCents(total, currency)}</p>
                 <p className="mt-1.5 text-[13px] text-[var(--sw-muted)]">
-                  {rows.length === 0 ? "No expenses in this range" : `${times(rows.length)} · ${formatCents(Math.round(total / days), currency)} a day`}
+                  {fig.count === 0 ? "No expenses in this range" : `${times(fig.count)} · ${formatCents(Math.round(total / days), currency)} a day`}
                 </p>
               </div>
               {(pace.soFar > 0 || pace.lastMonth > 0) && (
@@ -341,10 +411,10 @@ export function InsightsPage({
                 </p>
               )}
               {/* Budgets: this calendar month, whatever the range above says. */}
-              {budgets && onSaveBudget && onRemoveBudget && (
+              {budgets && onSaveBudget && onRemoveBudget && !(loading && expenses.length === 0) && (
                 <BudgetsSection
                   budgets={budgets}
-                  rows={all}
+                  rows={budgetRows}
                   currency={currency}
                   now={now}
                   onSave={(category, limitCents) => onSaveBudget({ category, currency, limitCents })}
@@ -352,7 +422,7 @@ export function InsightsPage({
                 />
               )}
 
-              {rows.length === 0 ? (
+              {fig.count === 0 ? (
                 <p className="px-5 pt-10 text-center text-[15px] text-[var(--sw-muted)]">Pick a longer range to see more.</p>
               ) : (
                 <>
@@ -395,7 +465,7 @@ export function InsightsPage({
                   {pickedCat && (
                     <Drill
                       heading={`${catMeta(pickedCat.category).label} · ${times(pickedCat.count)}`}
-                      rows={rows.filter((r) => r.expense.category === pickedCat.category)}
+                      rows={categoryRows}
                       onClear={() => setCategory(null)}
                       row={expenseRow}
                     />
@@ -441,7 +511,7 @@ export function InsightsPage({
                   {day && (
                     <Drill
                       heading={`${dayLong(day)} · ${byDay.get(day) ? formatCents(byDay.get(day)!.cents, currency) : "nothing spent"}`}
-                      rows={rows.filter((r) => r.day === day)}
+                      rows={dayRows}
                       onClear={() => setDay(null)}
                       row={expenseRow}
                     />
@@ -484,14 +554,13 @@ export function InsightsPage({
                   <h3 className={SECTION}>Top expenses</h3>
                   <ul className="border-t border-[var(--sw-line)]">
                     {tops.map((t) => {
-                      const key = t.title.toLowerCase();
-                      const open = title === key;
+                      const open = title === t.key;
                       return (
-                        <li key={key} className="border-b border-[var(--sw-line)]">
+                        <li key={t.key} className="border-b border-[var(--sw-line)]">
                           <button
                             type="button"
-                            aria-expanded={t.rows.length > 1 ? open : undefined}
-                            onClick={() => (t.rows.length === 1 ? onExpense(t.rows[0]!.expense) : setTitle(open ? null : key))}
+                            aria-expanded={t.count > 1 ? open : undefined}
+                            onClick={() => openTitle(t)}
                             className="block w-full px-5 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
                           >
                             <span className="flex items-baseline justify-between gap-3">
@@ -502,10 +571,15 @@ export function InsightsPage({
                               <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--sw-bg-3)]">
                                 <span className="block h-full rounded-full bg-[var(--sw-teal)]" style={{ width: `${Math.max(2, (t.cents / topMax) * 100)}%` }} />
                               </span>
-                              <span className="w-16 shrink-0 text-right text-[13px] text-[var(--sw-muted)]">{t.rows.length === 1 ? dayShort(t.rows[0]!.day) : `${t.rows.length} times`}</span>
+                              <span className="w-16 shrink-0 text-right text-[13px] text-[var(--sw-muted)]">{t.count === 1 ? dayShort(t.lastDay) : `${t.count} times`}</span>
                             </span>
                           </button>
-                          {open && <ul className="border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)]">{t.rows.map(expenseRow)}</ul>}
+                          {open &&
+                            (titleRows ? (
+                              <ul className="border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)]">{titleRows.map(expenseRow)}</ul>
+                            ) : (
+                              <p className="border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-5 py-3 text-[15px] text-[var(--sw-muted)]">Loading…</p>
+                            ))}
                         </li>
                       );
                     })}
@@ -520,6 +594,29 @@ export function InsightsPage({
   );
 }
 
+/**
+ * The rows behind what was tapped: null while they load. `scope` is the
+ * range, currency and Personal setting they belong to.
+ */
+function useDrillRows(target: DrillTarget | null, scope: string, fetch: (d: DrillTarget) => Promise<ShareRow[]>): ShareRow[] | null {
+  const id = target ? `${scope}|${drillKey(target)}` : null;
+  const [got, setGot] = React.useState<{ id: string; rows: ShareRow[] } | null>(null);
+  const latest = React.useRef({ target, fetch });
+  latest.current = { target, fetch };
+  React.useEffect(() => {
+    const { target: t, fetch: f } = latest.current;
+    if (!id || !t) return;
+    let live = true;
+    void f(t).then((rows) => {
+      if (live) setGot({ id, rows });
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return id && got?.id === id ? got.rows : null;
+}
+
 /** The expenses behind whatever was tapped in a chart, a few at a time. */
 function Drill({
   heading,
@@ -528,13 +625,14 @@ function Drill({
   row,
 }: {
   heading: string;
-  rows: ShareRow[];
+  /** Null while they load. */
+  rows: ShareRow[] | null;
   onClear: () => void;
   row: (r: ShareRow) => React.ReactNode;
 }) {
   const [shown, setShown] = React.useState(LIST_STEP);
   React.useEffect(() => setShown(LIST_STEP), [heading]);
-  const sorted = [...rows].sort((a, b) => b.cents - a.cents);
+  const sorted = [...(rows ?? [])].sort((a, b) => b.cents - a.cents);
   return (
     <div className="mt-3 border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)]">
       <div className="flex items-center justify-between gap-3 py-1 pl-5 pr-3">
@@ -544,7 +642,7 @@ function Drill({
         </button>
       </div>
       {sorted.length === 0 ? (
-        <p className="px-5 pb-3 text-[15px] text-[var(--sw-muted)]">No expenses.</p>
+        <p className="px-5 pb-3 text-[15px] text-[var(--sw-muted)]">{rows ? "No expenses." : "Loading…"}</p>
       ) : (
         <ul className="border-t border-[var(--sw-line)]">{sorted.slice(0, shown).map(row)}</ul>
       )}
