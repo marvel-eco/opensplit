@@ -4,7 +4,12 @@ import type {
   ListSplitBillsResponse,
   SplitBillImageResponse,
   SplitBillUsageResponse,
+  DeleteSplitBudgetResponse,
+  ListSplitBudgetsResponse,
+  SetSplitBudgetRequest,
   SetSplitBillSettingsRequest,
+  SplitBudgetCategory,
+  SplitBudgetResponse,
   SplitBillSettingsResponse,
   DeleteSplitBillResponse,
   SplitExpenseReceiptResponse,
@@ -332,6 +337,26 @@ export class SplitsClient {
       { method: "PUT", path: `${this.base(orgId)}/bills/settings`, body },
       opts,
     );
+  }
+
+  /** BG-2: the caller's monthly budgets, in every currency. */
+  listBudgets(orgId: string, opts: RequestOptions = {}): Promise<ListSplitBudgetsResponse> {
+    return this.transport.request<ListSplitBudgetsResponse>({ method: "GET", path: `${this.base(orgId)}/budgets` }, opts);
+  }
+
+  /** BG-2: set the caller's monthly budget for one category (or "all") in one currency. */
+  setBudget(orgId: string, body: SetSplitBudgetRequest, opts: RequestOptions = {}): Promise<SplitBudgetResponse> {
+    return this.transport.request<SplitBudgetResponse>({ method: "PUT", path: `${this.base(orgId)}/budgets`, body }, opts);
+  }
+
+  /** BG-2: remove one of the caller's budgets. */
+  deleteBudget(
+    orgId: string,
+    params: { category: SplitBudgetCategory; currency: string },
+    opts: RequestOptions = {},
+  ): Promise<DeleteSplitBudgetResponse> {
+    const qs = `?category=${encodeURIComponent(params.category)}&currency=${encodeURIComponent(params.currency)}`;
+    return this.transport.request<DeleteSplitBudgetResponse>({ method: "DELETE", path: `${this.base(orgId)}/budgets${qs}` }, opts);
   }
 
   getBillImage(orgId: string, billId: string, opts: RequestOptions = {}): Promise<SplitBillImageResponse> {

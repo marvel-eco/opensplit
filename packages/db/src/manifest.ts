@@ -399,5 +399,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco settle-up nudges — split_nudges (when the daily job last nudged and last checked each person) and the indexes its balance lookups use",
     },
+    {
+      id: "440_opensplit_budgets",
+      context: "projects",
+      path: "440_opensplit_budgets/up.sql",
+      checksum:
+        "6710b6729c42eb59ebc02c11901eb6abbae393d86acc6c547bddf62586684f8b",
+      description:
+        "SplitEco budgets — split_budgets: a person's monthly limit on their own share, per category or for everything, per currency",
+    },
   ],
 };
