@@ -381,5 +381,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco bill limits — split_scan_counts (100 AI scans a day), split_bill_settings (expire unsplit bills) and split_bills.pending_since / expiry_warned_at",
     },
+    {
+      id: "410_opensplit_recurring_runs",
+      context: "projects",
+      path: "410_opensplit_recurring_runs/up.sql",
+      checksum:
+        "2322755d55037b58b1daf10cc15116308a5b06f63ae631a66bfe934635e7672b",
+      description:
+        "SplitEco repeating expenses — one expense per rule per date (unique index on split_expenses) and split_recurring_rules.anchor_day",
+    },
   ],
 };

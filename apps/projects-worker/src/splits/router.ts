@@ -859,6 +859,8 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
     db.prepare(`DELETE FROM split_bills WHERE owner_user_id = ?`).bind(me),
     db.prepare(`DELETE FROM split_idempotency WHERE user_id = ?`).bind(me),
   ]);
+  // AU-2: nothing may go on adding expenses in a deleted person's name.
+  await db.prepare(`DELETE FROM split_recurring_rules WHERE created_by = ?`).bind(me).run().catch(() => undefined);
   // MB-5's table, outside the batch: a worker that deploys before migration 370
   // has applied must still forget the rest.
   await db.prepare(`DELETE FROM split_native_push_tokens WHERE user_id = ?`).bind(me).run().catch(() => undefined);
@@ -2050,6 +2052,8 @@ async function createExpense(
   orgUuid: string,
   actor: ActorContext,
   requestId: string,
+  /** AU-2: set only by the daily job, for an expense a repeating rule adds. */
+  recurringRuleId: string | null = null,
 ): Promise<Response> {
   let body: CreateSplitExpenseRequest;
   try {
@@ -2117,8 +2121,8 @@ async function createExpense(
            id, org_id, group_id, description, category, currency, amount_cents,
            split_method, paid_by_user_id, expense_date, notes, receipt_url,
            created_by, created_at, updated_at, event_id,
-           status, draft_state_json, finalized_at, finalized_by, source, source_ref
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           status, draft_state_json, finalized_at, finalized_by, source, source_ref, recurring_rule_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         expenseId,
@@ -2143,6 +2147,7 @@ async function createExpense(
         finalizedBy,
         source,
         sourceRef,
+        recurringRuleId,
       ),
   ];
 
@@ -2183,7 +2188,7 @@ async function createExpense(
     expenseDate,
     notes: body.notes ?? null,
     receiptUrl: body.receiptUrl ?? null,
-    recurringRuleId: null,
+    recurringRuleId,
     eventId,
     status,
     draftState: status === "open" ? (body.draftState ?? null) : null,
@@ -2202,6 +2207,58 @@ async function createExpense(
   };
 
   return successResponse({ expense }, requestId, 201);
+}
+
+export type RecurringSave =
+  | { ok: true; expense: SplitExpense }
+  /** `duplicate`: the rule already has an expense on that date. */
+  | { ok: false; duplicate: boolean; reason: string };
+
+/**
+ * AU-2: add the expense a repeating rule is due, for the daily job
+ * (recurring-run.ts). It goes through createExpense and the same follow-ups a
+ * person's own save gets (the expense_added notices, the live event), as the
+ * rule's creator. The unique index of migration 410 refuses a second expense
+ * for one rule and date; that comes back as `duplicate`.
+ */
+export async function saveRecurringExpense(
+  db: D1Database,
+  orgUuid: string,
+  rule: { id: string; createdBy: string },
+  template: CreateSplitExpenseRequest,
+  expenseDate: string,
+  env?: Env,
+): Promise<RecurringSave> {
+  const actor: ActorContext = { subjectId: rule.createdBy, subjectType: "user" };
+  const body: CreateSplitExpenseRequest = { ...template, expenseDate, status: "finalized" };
+  delete body.draftState;
+  delete body.sourceRef;
+  // A tag for an event that has since been deleted must not stop the repeat.
+  if (body.eventId && !(await resolveEventId(db, orgUuid, body.groupId ?? null, body.eventId)).ok) delete body.eventId;
+  const request = new Request("https://recurring.internal/expenses", { method: "POST", body: JSON.stringify(body) });
+  let res: Response;
+  try {
+    res = await createExpense(request, db, orgUuid, actor, `recurring_${rule.id}`, rule.id);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    if (/UNIQUE constraint failed/i.test(reason)) return { ok: false, duplicate: true, reason };
+    throw err;
+  }
+  const json = (await res.clone().json()) as { data?: { expense?: SplitExpense }; error?: { message?: string } };
+  if (res.status >= 300 || !json.data?.expense) {
+    return { ok: false, duplicate: false, reason: json.error?.message ?? `status ${res.status}` };
+  }
+  const expense = json.data.expense;
+  const name = (await accountNames(db, [rule.createdBy])).get(rule.createdBy) ?? "Someone";
+  await notifyExpense(db, orgUuid, "expense_added", expense, actor, name).catch((err: unknown) =>
+    console.warn("recurring.run: notification failed", err),
+  );
+  if (env) {
+    await publishWrite(env, db, "POST", "/expenses", res, rule.createdBy).catch((err: unknown) =>
+      console.warn("recurring.run: realtime publish failed", err),
+    );
+  }
+  return { ok: true, expense };
 }
 
 async function updateExpense(
@@ -2244,6 +2301,14 @@ async function updateExpense(
     typeof body.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.expenseDate)
       ? body.expenseDate
       : existing.expense_date;
+  // AU-2: a repeating rule has one expense a date (migration 410's unique index).
+  if (existing.recurring_rule_id && expenseDate !== existing.expense_date) {
+    const taken = await db
+      .prepare(`SELECT 1 AS ok FROM split_expenses WHERE recurring_rule_id = ? AND expense_date = ? AND id <> ? LIMIT 1`)
+      .bind(existing.recurring_rule_id, expenseDate, expenseId)
+      .first<{ ok: number }>();
+    if (taken) return validationError(requestId, { expenseDate: ["This repeating expense already has an entry on that date"] });
+  }
   const notes = body.notes !== undefined ? body.notes : existing.notes;
   const receiptUrl = body.receiptUrl !== undefined ? body.receiptUrl : existing.receipt_url;
   let eventId = existing.event_id ?? null;
@@ -3211,6 +3276,19 @@ async function createRecurring(
     )
     .run();
 
+  // AU-2: the expense that started the rule is its first run, so the daily job
+  // does not add it again. Only the creator's own, unlinked expense is taken.
+  if (typeof body.firstExpenseId === "string" && body.firstExpenseId) {
+    await db
+      .prepare(
+        `UPDATE split_expenses SET recurring_rule_id = ?
+         WHERE id = ? AND org_id = ? AND created_by = ? AND recurring_rule_id IS NULL`,
+      )
+      .bind(id, body.firstExpenseId, orgUuid, creatorId)
+      .run()
+      .catch((err: unknown) => console.warn("splits: could not link a repeating rule's first expense", err));
+  }
+
   const rule: SplitRecurringRule = {
     id,
     orgId: orgPublicId(orgUuid),
@@ -3265,6 +3343,11 @@ async function updateRecurring(
     )
     .bind(active, nextRunDate, cadence, now, ruleId, orgUuid)
     .run();
+  // AU-2: a date someone chose is the day the rule aims for from now on. Apart,
+  // and allowed to fail: the column arrives with migration 410.
+  if (nextRunDate !== existing.next_run_date) {
+    await db.prepare(`UPDATE split_recurring_rules SET anchor_day = NULL WHERE id = ?`).bind(ruleId).run().catch(() => undefined);
+  }
 
   const updated = await db
     .prepare(`SELECT * FROM split_recurring_rules WHERE id = ? AND org_id = ?`)

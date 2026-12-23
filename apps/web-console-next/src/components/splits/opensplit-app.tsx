@@ -876,6 +876,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 cadence: recurring.cadence,
                 nextRunDate: recurring.nextRunDate,
                 expenseTemplate: payload,
+                firstExpenseId: created.expense.id,
               },
               { idempotencyKey: `${idempotencyKey}-recurring` },
             )
