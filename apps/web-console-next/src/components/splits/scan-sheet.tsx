@@ -4,12 +4,12 @@ import type { SplitScanOdometer } from "@saas/contracts/splits";
 import { OdometerTrip } from "./odometer-trip";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Camera, ChevronLeft, Crop, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { ROUND_BTN, SwitchKnob } from "./kit";
-import { CropEditor, LiveCamera, type Capture } from "./live-camera";
+import { CARD_RADIUS, CARD_SHADOW, CropEditor, LiveCamera, ReceiptPop, developSnap, type Capture, type Snap } from "./live-camera";
 
 /** What the server's AI scan returns (mirrors `SplitScanResult` in contracts). */
 export interface ScanResult {
@@ -48,18 +48,30 @@ export interface TripChoice {
   notes: string;
 }
 
+/** The camera fades, except into a capture, which already covers it (`custom`). */
+const LIVE = {
+  on: { opacity: 1 },
+  off: (popping?: boolean) => ({ opacity: 0, transition: { duration: popping ? 0 : 0.2 } }),
+};
+
 type Hint = "receipt" | "odometer" | null;
 type Stage = "pick" | "crop" | "photo" | "scanning" | "receipt" | "odometer" | "other" | "error";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 export const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 
+/** A photo to show, with its shape so the card can be laid out before it loads. */
+interface Photo {
+  dataUrl: string;
+  aspect: number;
+}
+
 /**
  * Shrink a photo before upload: longest side 1600px, JPEG 0.7 (most receipts
  * land at 150–300 KB). Still over 1 MB (a long, busy receipt)? Once more at
  * 1280px, 0.6. The server takes at most 1.5 MB and 250 MB per person.
  */
-async function prepare(file: File): Promise<{ base64: string; dataUrl: string }> {
+async function prepare(file: File): Promise<Photo & { base64: string }> {
   const bitmap = await createImageBitmap(file);
   const encode = (edge: number, quality: number) => {
     const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
@@ -71,8 +83,9 @@ async function prepare(file: File): Promise<{ base64: string; dataUrl: string }>
   };
   let dataUrl = encode(1600, 0.7);
   if (((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4 > 1024 * 1024) dataUrl = encode(1280, 0.6);
+  const aspect = bitmap.width / bitmap.height;
   bitmap.close();
-  return { dataUrl, base64: dataUrl.slice(dataUrl.indexOf(",") + 1) };
+  return { dataUrl, aspect, base64: dataUrl.slice(dataUrl.indexOf(",") + 1) };
 }
 
 export function Segmented<T extends string>({
@@ -110,6 +123,22 @@ export function Segmented<T extends string>({
   );
 }
 
+/** The light that moves down the card while it is read. Transform only, so it costs nothing to run. */
+function Sweep() {
+  return (
+    <motion.span
+      className="absolute inset-0"
+      initial={{ y: "-40%" }}
+      animate={{ y: "100%" }}
+      transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 0.5, ease: "easeInOut" }}
+      data-sweep
+      aria-hidden
+    >
+      <span className="absolute inset-x-0 top-0 block h-[40%] bg-gradient-to-b from-transparent via-[rgba(143,245,210,0.55)] to-transparent" />
+    </motion.span>
+  );
+}
+
 /** Scan a receipt or an odometer, answer a couple of questions, then go split it. */
 export function ScanSheet({
   open,
@@ -141,7 +170,8 @@ export function ScanSheet({
   // The AI works out what the photo is; there's no receipt/odometer choice to make.
   const hint = "auto" as "auto" | "receipt" | "odometer";
   const [stage, setStage] = React.useState<Stage>("pick");
-  const [image, setImage] = React.useState<string | null>(null);
+  const [photo, setPhoto] = React.useState<Photo | null>(null);
+  const image = photo?.dataUrl ?? null;
   const [result, setResult] = React.useState<ScanResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // receipt answers
@@ -153,6 +183,14 @@ export function ScanSheet({
   const [noLiveCamera, setNoLiveCamera] = React.useState(false);
   /** The last live capture, so its crop can be adjusted. */
   const [capture, setCapture] = React.useState<Capture | null>(null);
+  /** A live capture on its way out of the frame (LS-6). */
+  const [pop, setPop] = React.useState<Snap | null>(null);
+  /** The photo on show is a quick preview; the full-size one is still being made. */
+  const [developing, setDeveloping] = React.useState(false);
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  /** Goes up whenever the photo is dropped or replaced, so late work on an old one is ignored. */
+  const job = React.useRef(0);
+  const reduced = useReducedMotion();
   /** The photo as is, unread: what a bill holds when AI wasn't asked. */
   const PHOTO_ONLY: ScanResult = { kind: "other", confidence: 0, receipt: null, odometer: null, summary: "Receipt photo" };
   const saveLater = async (photoOnly = false) => {
@@ -178,12 +216,23 @@ export function ScanSheet({
     </button>
   );
 
+  /** Back to the camera (or the picker), dropping the photo. */
+  const retake = () => {
+    job.current++;
+    setPop(null);
+    setDeveloping(false);
+    setStage("pick");
+  };
+
   React.useEffect(() => {
+    job.current++;
+    setPop(null);
+    setDeveloping(false);
     if (!open) return;
     setStage("pick");
     setNoLiveCamera(false);
     setCapture(null);
-    setImage(null);
+    setPhoto(null);
     setResult(null);
     setError(null);
   }, [open]);
@@ -200,20 +249,56 @@ export function ScanSheet({
   /** A photo was taken or picked: show it and let the person choose what to do. */
   const run = async (file: File | undefined, from: Capture | null = null) => {
     if (!file) return;
+    const mine = ++job.current;
     setCapture(from);
     setError(null);
     try {
-      const { base64: b64, dataUrl } = await prepare(file);
-      setImage(dataUrl);
+      const { base64: b64, ...shown } = await prepare(file);
+      if (job.current !== mine) return;
+      setPhoto(shown);
       setBase64(b64);
       setResult(null);
+      setDeveloping(false);
       setStage("photo");
     } catch (err) {
+      if (job.current !== mine) return;
+      setDeveloping(false);
       setError(err instanceof Error ? err.message : "Couldn't open that photo");
       setStage("error");
     } finally {
       if (camRef.current) camRef.current.value = "";
       if (libRef.current) libRef.current.value = "";
+    }
+  };
+
+  /** The live camera took one: show the quick crop at once and fly it into place. */
+  const snapped = (snap: Snap) => {
+    job.current++;
+    setCapture(null);
+    setBase64(null);
+    setResult(null);
+    setError(null);
+    setPhoto({ dataUrl: snap.preview.toDataURL("image/jpeg", 0.8), aspect: snap.preview.width / snap.preview.height });
+    setDeveloping(true);
+    setPop(snap);
+    setStage("photo");
+  };
+
+  /** The card has landed: now make the full-size photo, which would have made the animation stutter. */
+  const landed = async (snap: Snap) => {
+    setPop(null);
+    const mine = job.current;
+    // Let the landed card paint first.
+    await new Promise((r) => window.setTimeout(r, 32));
+    if (job.current !== mine) return;
+    try {
+      const c = await developSnap(snap);
+      if (job.current === mine) await run(c.file, c);
+    } catch (err) {
+      if (job.current !== mine) return;
+      setDeveloping(false);
+      setError(err instanceof Error ? err.message : "Couldn't open that photo");
+      setStage("error");
     }
   };
 
@@ -233,10 +318,12 @@ export function ScanSheet({
   /** Read the photo with AI. */
   const analyse = async () => {
     if (!base64) return;
+    const mine = job.current;
     setError(null);
     try {
       setStage("scanning");
       const r = await onScan(base64, "image/jpeg", hint === "auto" ? null : hint);
+      if (job.current !== mine) return;
       setResult(r);
       if (r.kind === "receipt" && r.receipt) {
         const rc = r.receipt;
@@ -247,6 +334,7 @@ export function ScanSheet({
         setStage("odometer");
       } else setStage("other");
     } catch (err) {
+      if (job.current !== mine) return;
       setError(err instanceof Error ? err.message : "Couldn't read that photo");
       setStage("error");
     } finally {
@@ -282,17 +370,25 @@ export function ScanSheet({
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void run(e.target.files?.[0])} />
           <input ref={libRef} type="file" accept="image/*" className="hidden" onChange={(e) => void run(e.target.files?.[0])} />
 
-          <AnimatePresence mode="wait">
+          {/* While a capture flies out, the camera under it goes at once; it is covered. */}
+          <AnimatePresence mode="wait" custom={!!pop}>
             {/* 1 · Pick */}
             {stage === "pick" && !noLiveCamera && !initialFile && (
-              <motion.div key="live" className="flex min-h-0 flex-1 flex-col bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.div
+                key="live"
+                className="flex min-h-0 flex-1 flex-col bg-black text-white"
+                variants={LIVE}
+                initial="off"
+                animate="on"
+                exit="off"
+              >
                 <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))]">
-                  <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white">
+                  <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white">
                     <X className="h-6 w-6" />
                   </button>
                 </header>
                 <LiveCamera
-                  onCapture={(c) => void run(c.file, c)}
+                  onSnap={snapped}
                   onUnavailable={() => setNoLiveCamera(true)}
                   onLibrary={() => libRef.current?.click()}
                 />
@@ -311,12 +407,8 @@ export function ScanSheet({
                 {header("Scan")}
                 <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-5">
                   <div className="relative mt-4 flex flex-1 flex-col items-center justify-center overflow-hidden rounded-[28px] bg-[var(--sw-bg-2)]">
-                    {/* viewfinder corners */}
-                    {["left-6 top-6 border-l-4 border-t-4 rounded-tl-2xl", "right-6 top-6 border-r-4 border-t-4 rounded-tr-2xl", "bottom-6 left-6 border-b-4 border-l-4 rounded-bl-2xl", "bottom-6 right-6 border-b-4 border-r-4 rounded-br-2xl"].map((c) => (
-                      <span key={c} className={cn("absolute h-10 w-10 border-[var(--sw-teal)]", c)} aria-hidden />
-                    ))}
                     <motion.span
-                      animate={{ y: [0, -6, 0] }}
+                      animate={{ y: reduced ? 0 : [0, -6, 0] }}
                       transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
                       className="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--sw-tint)]"
                     >
@@ -346,26 +438,48 @@ export function ScanSheet({
               </motion.div>
             )}
 
-            {/* 1b · Photo taken: attach it, read it, or keep it for later */}
-            {stage === "photo" && image && (
+            {/* 1b · Photo taken: attach it, read it, or keep it for later.
+                2 · Reading it: the same card stays where it is and the light passes over it. */}
+            {(stage === "photo" || stage === "scanning") && photo && (
               <motion.div key="photo" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                {header("Receipt", () => setStage("pick"))}
+                {header("Receipt", retake)}
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image} alt="Receipt" className="block max-h-[50vh] w-full max-w-[340px] rounded-[24px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.25)]" />
-                  {capture && (
-                    <button type="button" onClick={() => setStage("crop")} className="mt-3 flex h-10 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 text-[14px] font-bold">
-                      <Crop className="h-4 w-4" /> Adjust crop
-                    </button>
-                  )}
+                  <div
+                    ref={cardRef}
+                    className={cn("relative overflow-hidden", CARD_SHADOW, pop && !reduced && "invisible")}
+                    style={{ width: `min(100%, 340px, ${50 * photo.aspect}vh)`, aspectRatio: photo.aspect, borderRadius: CARD_RADIUS }}
+                    data-card
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.dataUrl} alt="Receipt" className="block h-full w-full" />
+                    {stage === "scanning" && !reduced && <Sweep />}
+                  </div>
+                  <div className="mt-3 flex h-11 items-center justify-center">
+                    {stage === "scanning" ? (
+                      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 text-[17px] font-bold" role="status">
+                        <Sparkles className="h-5 w-5 text-[var(--sw-pos)]" /> Reading the receipt…
+                      </motion.p>
+                    ) : (
+                      (capture || developing) && (
+                        <button
+                          type="button"
+                          onClick={() => setStage("crop")}
+                          disabled={!capture}
+                          className="flex h-11 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 text-[14px] font-bold"
+                        >
+                          <Crop className="h-4 w-4" /> Adjust crop
+                        </button>
+                      )
+                    )}
+                  </div>
                   {error && <p className="mt-3 text-center text-[13px] text-[var(--sw-err-fg)]">{error}</p>}
                 </div>
-                <div className="shrink-0 space-y-2 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+                <div className={cn("shrink-0 space-y-2 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 transition-opacity duration-200", stage === "scanning" && "invisible opacity-0")}>
                   <div className="mx-auto max-w-[480px] space-y-2">
                     <button
                       type="button"
                       onClick={() => void analyse()}
-                      disabled={saving}
+                      disabled={saving || developing}
                       className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-teal)] text-[17px] font-bold text-white disabled:opacity-50"
                     >
                       <Sparkles className="h-5 w-5" /> Read with AI
@@ -374,7 +488,7 @@ export function ScanSheet({
                       <button
                         type="button"
                         onClick={() => void attach()}
-                        disabled={saving}
+                        disabled={saving || developing}
                         className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-bg-2)] text-[17px] font-bold disabled:opacity-50"
                       >
                         <Paperclip className="h-5 w-5" /> {saving ? "Attaching…" : "Just attach it"}
@@ -383,7 +497,7 @@ export function ScanSheet({
                     <button
                       type="button"
                       onClick={() => void saveLater(true)}
-                      disabled={saving}
+                      disabled={saving || developing}
                       className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[var(--sw-pos)] disabled:opacity-50"
                     >
                       Split later · save to Bills
@@ -393,39 +507,10 @@ export function ScanSheet({
               </motion.div>
             )}
 
-            {/* 2 · Scanning */}
-            {stage === "scanning" && image && (
-              <motion.div key="scan" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                {header("Reading…")}
-                <div className="flex flex-1 flex-col items-center justify-center px-6">
-                  <div className="relative w-full max-w-[320px] overflow-hidden rounded-[24px] shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image} alt="" className="block max-h-[52vh] w-full object-cover" />
-                    <motion.span
-                      className="absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-[rgba(31,138,109,0.45)] to-transparent"
-                      initial={{ top: "-15%" }}
-                      animate={{ top: ["-15%", "100%"] }}
-                      transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-                      aria-hidden
-                    />
-                    <span className="absolute inset-0 ring-2 ring-inset ring-[var(--sw-teal)]" style={{ borderRadius: 24 }} aria-hidden />
-                  </div>
-                  <p className="mt-6 flex items-center gap-2 text-[17px] font-bold">
-                    <Sparkles className="h-5 w-5 text-[var(--sw-pos)]" /> Reading your {hint === "odometer" ? "odometer" : hint === "receipt" ? "receipt" : "photo"}
-                  </p>
-                  <div className="mt-3 flex gap-1.5" aria-hidden>
-                    {[0, 1, 2].map((i) => (
-                      <motion.span key={i} className="h-2 w-2 rounded-full bg-[var(--sw-teal)]" animate={{ opacity: [0.25, 1, 0.25] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }} />
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
             {/* 3a · Receipt */}
             {stage === "receipt" && rc && (
-              <motion.div key="receipt" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
-                {header("Receipt", () => setStage("pick"))}
+              <motion.div key="receipt" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {header("Receipt", retake)}
                 <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-6">
                   <div className="flex items-center gap-4 rounded-[24px] bg-[var(--sw-bg-2)] p-4">
                     {image && (
@@ -468,9 +553,9 @@ export function ScanSheet({
                         {rc.items.slice(0, 8).map((it, i) => (
                           <motion.li
                             key={i}
-                            initial={{ opacity: 0, x: -8 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.04 }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.3, delay: reduced ? 0 : 0.1 + i * 0.05 }}
                             className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0"
                           >
                             <span className="min-w-0 flex-1 truncate text-[15px]">
@@ -536,7 +621,7 @@ export function ScanSheet({
             {/* 3b · Odometer (hidden: only when the AI finds one in the photo) */}
             {stage === "odometer" && result?.odometer && (
               <motion.div key="odo" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
-                {header("Trip", () => setStage("pick"))}
+                {header("Trip", retake)}
                 <OdometerTrip
                   odometer={result.odometer}
                   currency={currency}
@@ -563,7 +648,7 @@ export function ScanSheet({
                   <p className="mt-1 text-[15px] text-[var(--sw-muted)]">
                     {stage === "error" ? error : result?.summary || "Try a sharper photo of a receipt or an odometer, in good light."}
                   </p>
-                  <button type="button" onClick={() => setStage("pick")} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-[var(--sw-teal)] px-6 text-[17px] font-bold text-white">
+                  <button type="button" onClick={retake} className="mt-6 flex h-12 items-center gap-2 rounded-full bg-[var(--sw-teal)] px-6 text-[17px] font-bold text-white">
                     <RotateCcw className="h-5 w-5" /> Try again
                   </button>
                   {image && (onAttach || true) && (
@@ -575,6 +660,7 @@ export function ScanSheet({
               </motion.div>
             )}
           </AnimatePresence>
+          {pop && <ReceiptPop snap={pop} slot={cardRef} onDone={() => void landed(pop)} />}
         </motion.div>
       )}
     </AnimatePresence>
