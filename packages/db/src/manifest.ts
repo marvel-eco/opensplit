@@ -408,5 +408,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco monthly summaries — split_monthly_summaries: who was sent the summary of which month, one row per person per month; and an index on split_expenses.expense_date",
     },
+    {
+      id: "440_opensplit_budgets",
+      context: "projects",
+      path: "440_opensplit_budgets/up.sql",
+      checksum:
+        "6710b6729c42eb59ebc02c11901eb6abbae393d86acc6c547bddf62586684f8b",
+      description:
+        "SplitEco budgets — split_budgets: a person's monthly limit on their own share, per category or for everything, per currency",
+    },
   ],
 };

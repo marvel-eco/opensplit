@@ -580,6 +580,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.listExpenses(orgId, { limit: INSIGHTS_LIMIT })).expenses),
     { enabled: !!orgId && insightsOpen },
   );
+  // BG-2: your monthly budgets, shown on Insights. They are yours, whichever org is open.
+  const budgetsQuery = useApiQuery(
+    ["splitBudgets", orgId] as const,
+    () => wrap(async () => await client.splits.listBudgets(orgId)),
+    { enabled: !!orgId && insightsOpen },
+  );
 
   const settlementsQuery = useApiQuery(
     ["splitSettlements", orgId, selectedGroupId ?? "all"] as const,
@@ -3840,6 +3846,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             loadExpenses={async (f) => (await client.splits.listExpenses(orgId, f)).expenses}
             onBack={() => setInsightsOpen(false)}
             onExpense={(e) => setDetailExpense(e)}
+            budgets={budgetsQuery.data?.ready ? budgetsQuery.data.budgets : null}
+            onSaveBudget={async (budget) => {
+              await client.splits.setBudget(orgId, budget);
+              await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
+            }}
+            onRemoveBudget={async (budget) => {
+              await client.splits.deleteBudget(orgId, budget);
+              await queryClient.invalidateQueries({ queryKey: ["splitBudgets", orgId] });
+            }}
           />
         )}
       </AnimatePresence>
