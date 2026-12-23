@@ -1,0 +1,111 @@
+name: Android app (Capacitor)
+
+# Builds SplitEco's Android app from apps/mobile (package eco.marvel.spliteco):
+# the Capacitor shell with sign-in, push, the widget and the native bar.
+#
+# - On a pull request that touches apps/mobile: a debug build, to prove the
+#   app still compiles. The APK is kept as an artifact for a week.
+# - By hand (Actions → Android app (Capacitor) → Run workflow): a release APK
+#   and an AAB for the Play Store, numbered from the inputs and signed when the
+#   signing secrets are set. Nothing is published; download the artifact.
+#
+# Secrets, all optional (see apps/mobile/README.md):
+#   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD  the release key (alias spliteco)
+#   GOOGLE_SERVICES_JSON_B64                         Firebase config; without it push is off
+#
+# The other Android workflow (android.yml) builds the Trusted Web Activity
+# wrapper, a different app with a different package name.
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/mobile-android.yml"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version people see, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+      version_code:
+        description: "Whole number, higher than the last one uploaded to Play"
+        required: true
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --filter @saas/mobile...
+
+      # Rewrites the generated Gradle and Swift files that point into
+      # node_modules, so a stale copy in the repo never breaks a build.
+      - name: Sync Capacitor
+        working-directory: apps/mobile
+        run: pnpm exec cap sync android
+
+      - name: Firebase config
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > apps/mobile/android/app/google-services.json
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON_B64 is not set: this build has no Firebase, so no push notifications."
+          fi
+
+      - name: Debug build
+        if: github.event_name == 'pull_request'
+        working-directory: apps/mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Signing key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/spliteco.p12"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/spliteco.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 is not set: the release is left unsigned and can't be installed or uploaded as it is."
+          fi
+
+      - name: Release build
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_NAME: ${{ inputs.version_name }}
+          APP_VERSION_CODE: ${{ inputs.version_code }}
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spliteco-android-${{ github.event_name == 'workflow_dispatch' && inputs.version_name || 'debug' }}
+          path: |
+            apps/mobile/android/app/build/outputs/apk/**/*.apk
+            apps/mobile/android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 30 || 7 }}

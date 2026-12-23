@@ -86,6 +86,18 @@ public class NativeAuthPlugin extends Plugin {
     }
 
     private SharedPreferences prefs() throws Exception {
+        try {
+            return open();
+        } catch (Exception unreadable) {
+            // MB-23: a copy restored from a backup or another phone was encrypted
+            // with a key this phone doesn't have, and stays unreadable for good.
+            // Start the storage again; the person signs in once more.
+            getContext().deleteSharedPreferences(PREFS);
+            return open();
+        }
+    }
+
+    private SharedPreferences open() throws Exception {
         Context ctx = getContext();
         String master = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC);
         return EncryptedSharedPreferences.create(

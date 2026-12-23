@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-23
+  title: "The Android app builds in CI and is ready to sign"
+spec:
+  goal: "The Capacitor Android app builds on every change, a release is numbered and signed from outside the repo, and a restored phone no longer breaks the saved sign-in."
+  affects:
+    - apps/mobile/**
+    - .github/workflows/mobile-android.yml
+    - specs/epics/mobile-apps/**
+    - tasks/MB-23.TaskContract.yaml
+  doneWhen:
+    - "a pull request that touches apps/mobile gets a debug build of the Android app in CI"
+    - "Run workflow produces a release APK and an AAB with the version given, signed when the signing secrets are set"
+    - "the saved sign-in and the widget's last lines are left out of backups and phone-to-phone transfers, and unreadable saved sign-in storage is started again instead of failing for good"
+    - "apps/mobile/README.md says how to build and release"
+  gates: []
