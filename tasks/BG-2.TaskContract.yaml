@@ -1,0 +1,27 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: BG-2
+  title: "Monthly budgets on the Insights page"
+spec:
+  goal: "A person sets monthly budgets by category or for everything, and Insights shows each as a meter with a pace warning."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/db/src/migrations/440_opensplit_budgets/**
+    - packages/db/src/manifest.ts
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/**
+    - tests/projects-worker/**
+    - tests/db/**
+    - tests/web-console-next/**
+    - specs/epics/budgets/**
+    - tasks/BG-2.TaskContract.yaml
+  doneWhen:
+    - "GET, PUT and DELETE /budgets list, set and remove the caller's own budgets, and nobody else's"
+    - "Insights shows a Budgets section for the shown currency: a meter per budget with this month's share against the limit"
+    - "each meter says whether this month's pace goes over, and by how much"
+    - "a worker deployed before migration 440 lists no budgets instead of failing"
+    - "tests cover the routes and the progress and pace sums"
+  gates: []

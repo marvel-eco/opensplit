@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AU-4
+  title: "A summary of last month on the 1st"
+spec:
+  goal: "On the first run of a month, each person with a share last month gets one summary notification, and a tap opens Insights."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/db/src/migrations/430_opensplit_monthly_summaries/**
+    - packages/db/src/manifest.ts
+    - packages/contracts/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - tests/projects-worker/**
+    - tests/db/**
+    - tests/web-console-next/**
+    - specs/epics/automations/**
+    - tasks/AU-4.TaskContract.yaml
+  doneWhen:
+    - "a person with expenses last month gets one monthly_summary notification with their share, the expense count and the top category, in their most-used currency"
+    - "a second run in the same month sends nothing; a person with no expenses gets nothing"
+    - "the type is listed in Account → Notifications and can be turned off"
+    - "tapping the notification opens the Insights page"
+  gates: []

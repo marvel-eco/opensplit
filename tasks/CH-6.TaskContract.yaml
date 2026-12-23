@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: CH-6
+  title: "Insights totals worked out on the server"
+spec:
+  goal: "The Insights page reads its totals from one server route, so it counts every expense and not only the newest 250."
+  affects:
+    - apps/projects-worker/src/**
+    - packages/contracts/src/splits.ts
+    - packages/sdk/src/splits.ts
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/**
+    - tests/projects-worker/**
+    - tests/web-console-next/**
+    - specs/epics/insights/**
+    - tasks/CH-6.TaskContract.yaml
+  doneWhen:
+    - "GET /splits/insights?range=&currency=&tz=&personal= returns the caller's share by category, by day, by weekday and hour, the top titles and this month's pace, over every expense they can see"
+    - "its numbers equal lib/insights.ts's on the same expenses (a test proves it), one currency at a time"
+    - "the Insights page uses the route, keeps working from the expense list when the route is missing, and no longer shows the 250-expense note when the route answered"
+    - "tapping a slice, a day or a title still lists the expenses behind it, however old"
+    - "no new migration; the queries use existing indexes or the PR says which index it added and why"
+  gates: []

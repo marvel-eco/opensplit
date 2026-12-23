@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: BG-1
+  title: "The budgets epic: docs and task contracts"
+spec:
+  goal: "The budgets epic and its doc set are on main (landed with AU-1)."
+  affects:
+    - specs/epics/budgets/**
+    - tasks/BG-*.TaskContract.yaml
+  doneWhen:
+    - "specs/epics/budgets has epic.yaml, README, design, plan, risks and status"
+    - "tasks/BG-1 and BG-2 contracts exist"
+  gates: []
