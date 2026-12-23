@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: LS-6
+  title: "The receipt scanner lights up the receipt and pops it out as a card"
+spec:
+  goal: "Replace the scanner's boxy overlay with one that follows the real receipt, and make a capture feel like the receipt leaves the frame and is read."
+  affects:
+    - "apps/web-console-next/**"
+    - "tests/web-console-next/**"
+    - "tasks/LS-6.TaskContract.yaml"
+    - "specs/epics/live-split/IMPLEMENTATION-STATUS.md"
+  doneWhen:
+    - "With nothing detected the camera is edge to edge with 'Point at the receipt' and no frame; the full frame can still be captured"
+    - "When detectReceipt returns a quad, a rounded outline hugs the paper, eases between looks, holds through two missed looks, and everything outside is dimmed"
+    - "A capture freezes the frame and the paper straightens into a card in about 360 ms; a light passes down that card with 'Reading the receipt…', then the items fade in"
+    - "Adjust crop and retake stay reachable; with prefers-reduced-motion there is no travel and no sweep, only cross-fades"
+    - "The camera's controls are labelled and at least 44px"
+  gates: []
