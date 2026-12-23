@@ -146,6 +146,8 @@ interface NativeDevicePlugin {
   readContacts?(): Promise<{ permission: "granted" | "limited" | "denied"; contacts: Array<{ name: string; phones: string[] }> }>;
   /** MB-5 (Android): the path of the notification that launched the app, once. */
   takePushUrl?(): Promise<{ url: string | null }>;
+  /** MB-22 (Android): how many layers the system Back should close before it leaves the app. Missing before MB-22. */
+  setBackLayers?(opts: { count: number }): Promise<void>;
 }
 
 function nativeDevice(): NativeDevicePlugin | null {
@@ -601,4 +603,24 @@ export async function readPhoneContacts(): Promise<{ contacts: PhoneContact[]; l
   } catch {
     return null;
   }
+}
+
+// ── System Back (MB-22) ─────────────────────────────────────────────────────
+// Android's web view does not act on the system Back by itself. The page tells
+// the shell how many layers (sheets, pages) are open; while that is above zero
+// the shell turns Back into `history.back()`, and lib/back-stack.ts closes the
+// top one. At zero Back does what the system does: it leaves the app. iOS has
+// no system Back, and builds from before MB-22 have no such method.
+
+let lastBackLayers = -1;
+
+/** Tell the Android app how many layers Back should close. No-op anywhere else. */
+export function setNativeBackLayers(count: number): void {
+  const device = nativeDevice();
+  if (!device || typeof device.setBackLayers !== "function") return;
+  if (count === lastBackLayers) return;
+  lastBackLayers = count;
+  void Promise.resolve(device.setBackLayers({ count })).catch(() => {
+    lastBackLayers = -1;
+  });
 }

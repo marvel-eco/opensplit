@@ -109,6 +109,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { HomeInsights, InsightsRow, PersonalRow } from "./home-insights";
 import { InsightsPage } from "./insights-page";
+import { useBackLayers } from "@/lib/use-back-layers";
 import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
@@ -1267,6 +1268,49 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     setSelectedGroupId(null);
     setSelectedFriendId(null);
   };
+
+  // MB-22: Back (Android's, a browser's, an edge swipe) closes what is in
+  // front, one step at a time, and only leaves the app from Home. Outermost
+  // first: a tab away from Home, the page open inside a tab, pages that slide
+  // over it, then sheets and dialogs. The Add expense sheet lists itself and
+  // its own inner steps (add-expense-sheet.tsx).
+  const homeTab: TabId = isPhone ? "friends" : "dashboard";
+  const insideTab = activeTab === "group" || activeTab === "friend" || activeTab === "recurring" || activeTab === "all";
+  useBackLayers([
+    [activeTab !== homeTab, () => goTab(homeTab)],
+    [insideTab, () => goTab(activeTab === "group" ? "groups" : activeTab === "friend" ? "friends" : "account")],
+    [!!accountPage, () => setAccountPage(null)],
+    [!!groupPanel, () => setGroupPanel(null)],
+    [eventsOpen, () => setEventsOpen(false)],
+    [!!openEventId, () => setOpenEventId(null)],
+    [insightsOpen, () => setInsightsOpen(false)],
+    [notifOpen, () => setNotifOpen(false)],
+    [searchOpen, () => setSearchOpen(false)],
+    [!!openPaymentId, () => setOpenPaymentId(null)],
+    [!!detailExpense, () => setDetailExpense(null)],
+    [!!settingsGroup, () => setSettingsGroup(null)],
+    [!!settingsFriendId, () => setSettingsFriendId(null)],
+    [filterOpen, () => setFilterOpen(false)],
+    [!!why, () => setWhy(null)],
+    [!!inviteGroupId, () => setInviteGroupId(null)],
+    [joinOpen, () => setJoinOpen(false)],
+    [analyticsOpen, () => setAnalyticsOpen(false)],
+    [!!recurringRule, () => setRecurringRule(null)],
+    [importOpen, () => setImportOpen(false)],
+    [createGroupOpen, () => setCreateGroupOpen(false)],
+    [!!settleChoices, () => setSettleChoices(null)],
+    [!!settlePrefill, () => setSettlePrefill(null)],
+    [upiPromptOpen, () => setUpiPromptOpen(false)],
+    [menuOpen, () => setMenuOpen(false)],
+    [shortcutsOpen, () => setShortcutsOpen(false)],
+    [
+      !!confirmState,
+      () => {
+        confirmState?.resolve(false);
+        setConfirmState(null);
+      },
+    ],
+  ]);
 
   // Hooks, so above the early return below: React needs the same hooks on
   // every render, and the launch screen renders first.

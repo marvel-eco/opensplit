@@ -14,12 +14,15 @@ import android.util.Base64;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.WebViewListener;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
@@ -47,6 +50,11 @@ import java.util.Set;
  * access to the one row the person picks, so no READ_CONTACTS permission is
  * asked for. Resolves { name, phone }; backing out rejects with "cancelled".
  *
+ * setBackLayers (MB-22): the page says how many sheets and pages it has open.
+ * While that is above zero the system Back goes to the page as history.back(),
+ * which closes the top one; at zero Back is the system's own, and leaves the
+ * app. A page load starts again from zero.
+ *
  * takeSharedImage (MB-6, design §6): an image shared to SplitEco from another
  * app arrives as an ACTION_SEND intent, at launch or while running. The plugin
  * keeps it until the page takes it, and fires "sharedImage" so a page that is
@@ -68,9 +76,32 @@ public class NativeDevicePlugin extends Plugin {
 
     private JSObject pendingShare;
 
+    /** MB-22: on only while the page has something for Back to close. */
+    private OnBackPressedCallback backCallback;
+
     @Override
     public void load() {
         super.load();
+        backCallback =
+            new OnBackPressedCallback(false) {
+                @Override
+                public void handleOnBackPressed() {
+                    WebView web = getBridge().getWebView();
+                    if (web != null) web.evaluateJavascript("window.history.back()", null);
+                }
+            };
+        getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), backCallback));
+        // A new page has no layers until it says so: never leave Back pointing
+        // at a page that is gone.
+        getBridge()
+            .addWebViewListener(
+                new WebViewListener() {
+                    @Override
+                    public void onPageStarted(WebView webView) {
+                        backCallback.setEnabled(false);
+                    }
+                }
+            );
         Intent launch = getActivity().getIntent();
         if (keepShare(launch)) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
         // MB-5: a notification tap that launched the app. FCM puts the message's
@@ -142,6 +173,16 @@ public class NativeDevicePlugin extends Plugin {
     public void hideTabBar(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             if (tabBar != null) tabBar.remove();
+            call.resolve();
+        });
+    }
+
+    /** MB-22: { count } layers are open in the page; Back closes them before it leaves the app. */
+    @PluginMethod
+    public void setBackLayers(PluginCall call) {
+        final int count = call.getInt("count", 0);
+        getActivity().runOnUiThread(() -> {
+            backCallback.setEnabled(count > 0);
             call.resolve();
         });
     }

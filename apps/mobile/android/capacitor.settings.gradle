@@ -3,7 +3,7 @@ include ':capacitor-android'
 project(':capacitor-android').projectDir = new File('../../../node_modules/.pnpm/@capacitor+android@8.6.3_@capacitor+core@8.6.3/node_modules/@capacitor/android/capacitor')
 
 include ':capacitor-firebase-messaging'
-project(':capacitor-firebase-messaging').projectDir = new File('../../../node_modules/.pnpm/@capacitor-firebase+messaging@8.7.0_@capacitor+core@8.6.3/node_modules/@capacitor-firebase/messaging/android')
+project(':capacitor-firebase-messaging').projectDir = new File('../../../node_modules/.pnpm/@capacitor-firebase+messaging@8.7.0_@capacitor+core@8.6.3_firebase@12.19.0/node_modules/@capacitor-firebase/messaging/android')
 
 include ':spliteco-native-auth'
 project(':spliteco-native-auth').projectDir = new File('../plugins/native-auth/android')
