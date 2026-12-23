@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | OL0 | Tidy-ups | OL-1 | Done | #138 |
 | OL1 | Icon and colours | OL-2, OL-3 | OL-2: Done (#141); OL-3: In review. The owner approved the demo on 23 Dec 2026 | |
-| OL2 | Screens | OL-4, OL-5, OL-7 | Not started | |
+| OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: In review; OL-5, OL-7: Next | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
 
 ## OL0 as built
@@ -106,3 +106,19 @@
   dark (Home, Groups, a group, an expense, Add expense, Settle up, Activity,
   Account, Insights) and at 1100px light. The Android app builds. Nothing was
   seen on a phone.
+
+## OL-4 as built
+- **Order** (`components/splits/add-expense-sheet.tsx`): the amount with its
+  currency, large; the line that says what the split means for you ("You get
+  back ₹1,600.00"); what it was for, with the category beside it; "Split
+  with" and the people or group; then two full-width rows, **Who paid** and
+  **How to split**, each opening the page it opened before.
+- **What moved.** The people chips came down from a strip under the title
+  into "Split with". The sentence "Paid by … and split …" became the two
+  rows. The boxed category and currency buttons and the underlined fields
+  became a round category button in a filled field and a currency chip.
+- **What did not.** Every piece of state, every handler and the pages behind
+  the rows are the same code, moved. Nothing about what is saved changed. The
+  bar at the bottom (date, group, event, scan, repeat, notes) is as it was.
+- **Checked** in the running app against a mocked API at 390px, light and
+  dark, empty and filled in. Not seen on a phone.

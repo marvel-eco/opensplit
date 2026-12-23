@@ -5,7 +5,7 @@ import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
-import { Calendar, Camera, Check, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, ChevronRight, Columns3, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
@@ -1062,12 +1062,142 @@ export function AddExpenseSheet({
                       </div>
                     </div>
 
-        {/* With you and: — chips + type-ahead over groups and people */}
-        <div className="relative border-b border-[var(--sw-line)] px-4 py-2.5 text-[15px]">
+                    {/* Centre (OL-4): the amount first, then what it was for, who it is split with, and a row each for who paid and how to split. */}
+                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4 pt-6">
+                    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-5">
+                      <div className="flex w-full items-center gap-3">
+                        <label className="relative flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--sw-bg-2)] px-3 text-[20px] font-bold">
+                          {symbolOf(currency)}
+                          <select
+                            value={currency}
+                            onChange={(e) => setCurrency(e.target.value)}
+                            aria-label="Currency"
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                          >
+                            {CURRENCIES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          ref={amountRef}
+                          value={amountStr}
+                          onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
+                          onFocus={() => {
+                            if (amountBlurTimer.current) window.clearTimeout(amountBlurTimer.current);
+                            setAmountFocused(true);
+                          }}
+                          onBlur={() => {
+                            amountBlurTimer.current = window.setTimeout(() => setAmountFocused(false), 250);
+                            // Leaving the field settles a sum into its result.
+                            if (amountValue.isSum && amountValue.cents > 0) setAmountStr((amountValue.cents / 100).toFixed(2));
+                          }}
+                          placeholder="0.00"
+                          aria-label="Amount"
+                          className="min-w-0 flex-1 border-0 bg-transparent text-[44px] font-bold leading-none tracking-tight tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
+                        />
+                      </div>
+                      {/* Sums: the number pad has no + − × ÷, so they sit here while the amount is being typed. */}
+                      {(amountFocused || amountValue.isSum) && (
+                        <div className={cn("flex w-full items-center justify-end gap-2", !amountValue.isSum && "md:hidden")}>
+                          <span className="mr-auto whitespace-nowrap text-[15px] tabular-nums text-[var(--sw-muted)]" aria-live="polite">
+                            {amountValue.isSum && amountValue.cents > 0 ? `= ${formatCents(amountValue.cents, currency)}` : ""}
+                          </span>
+                          {(["+", "−", "×", "÷"] as const).map((op) => (
+                            <button
+                              key={op}
+                              type="button"
+                              // Keep the keyboard up: don't let the tap take focus from the amount.
+                              onPointerDown={(e) => e.preventDefault()}
+                              onClick={() => typeAmountOp(op)}
+                              aria-label={{ "+": "Plus", "−": "Minus", "×": "Times", "÷": "Divided by" }[op]}
+                              className="flex h-8 w-10 items-center justify-center rounded-[8px] border border-[var(--sw-line-strong)] text-[17px] font-bold text-[var(--sw-fg-2)] active:bg-[var(--sw-bg-2)] md:hidden"
+                            >
+                              {op}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {!personal && amountCents > 0 && (
+                        <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
+                          {!splitSummary.valid ? (
+                            <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
+                          ) : myNet > 0 ? (
+                            <>
+                              You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
+                            </>
+                          ) : myNet < 0 ? (
+                            <>
+                              You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
+                            </>
+                          ) : splitMethod === "equal" ? (
+                            `${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person`
+                          ) : (
+                            "No change for you"
+                          )}
+                        </p>
+                      )}
+                      <div className="relative flex w-full items-center gap-3 rounded-[16px] bg-[var(--sw-bg-2)] px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowCategories((v) => !v)}
+                          aria-label={`Category: ${CATEGORY_META[category].label}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg)] text-[22px]"
+                        >
+                          {CATEGORY_META[category].emoji}
+                        </button>
+                        <input
+                          type="text"
+                          ref={descRef}
+                          value={description}
+                          onChange={(e) => {
+                            setDescription(e.target.value);
+                            if (!categoryTouched) setCategory(guessCategory(e.target.value));
+                          }}
+                          placeholder="What was it for?"
+                          aria-label="Description"
+                          className="min-w-0 flex-1 border-0 bg-transparent text-[17px] font-medium outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
+                        />
+          <AnimatePresence>
+            {showCategories && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.15 }}
+                className="absolute left-0 top-[64px] z-20 w-[260px] rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
+              >
+                {(Object.keys(CATEGORY_META) as SplitExpenseCategory[]).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat);
+                      setCategoryTouched(true);
+                      setShowCategories(false);
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]",
+                      category === cat && "font-bold",
+                    )}
+                  >
+                    <span className="text-[20px]">{CATEGORY_META[cat].emoji}</span>
+                    {CATEGORY_META[cat].label}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+                      </div>
+                      <div>
+                        <h3 className="mb-2 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Split with</h3>
+        <div className="relative text-[15px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span>
-              With <strong>you</strong> and:
-            </span>
             {selectedGroup && (
               <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] py-0.5 pl-2 pr-1 text-[15px]">
                 {selectedGroup.type === "personal" ? "Personal" : `All of ${selectedGroup.name}`}
@@ -1127,178 +1257,47 @@ export function AddExpenseSheet({
             }}
           />
         </div>
-
-                    {/* Centre: category + description, currency + amount, the sentence */}
-                    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-4">
-                      <div className="relative flex w-full max-w-[340px] items-end gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setShowCategories((v) => !v)}
-                          aria-label={`Category: ${CATEGORY_META[category].label}`}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[24px]"
-                        >
-                          {CATEGORY_META[category].emoji}
-                        </button>
-                        <input
-                          type="text"
-                          ref={descRef}
-                          value={description}
-                          onChange={(e) => {
-                            setDescription(e.target.value);
-                            if (!categoryTouched) setCategory(guessCategory(e.target.value));
-                          }}
-                          placeholder="Enter a description"
-                          aria-label="Description"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
-                        />
-          <AnimatePresence>
-            {showCategories && (
-              <motion.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.15 }}
-                className="absolute left-0 top-[64px] z-20 w-[260px] rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
-              >
-                {(Object.keys(CATEGORY_META) as SplitExpenseCategory[]).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      setCategory(cat);
-                      setCategoryTouched(true);
-                      setShowCategories(false);
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]",
-                      category === cat && "font-bold",
-                    )}
-                  >
-                    <span className="text-[20px]">{CATEGORY_META[cat].emoji}</span>
-                    {CATEGORY_META[cat].label}
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
                       </div>
-                      <div className="flex w-full max-w-[340px] items-end gap-3">
-                        <label className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[var(--sw-fg)] text-[20px] font-bold">
-                          {symbolOf(currency)}
-                          <select
-                            value={currency}
-                            onChange={(e) => setCurrency(e.target.value)}
-                            aria-label="Currency"
-                            className="absolute inset-0 cursor-pointer opacity-0"
+                      {personal ? (
+                        <p className="text-[15px] text-[var(--sw-muted)]">Personal expense · only you see it</p>
+                      ) : (
+                        <div className="border-t border-[var(--sw-line)]">
+                          <button
+                            type="button"
+                            onClick={() => setView("payer")}
+                            className="flex min-h-[60px] w-full items-center gap-3 border-b border-[var(--sw-line)] py-2.5 text-left"
                           >
-                            {CURRENCIES.map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          autoComplete="off"
-                          ref={amountRef}
-                          value={amountStr}
-                          onChange={(e) => setAmountStr(sanitizeAmountInput(e.target.value))}
-                          onFocus={() => {
-                            if (amountBlurTimer.current) window.clearTimeout(amountBlurTimer.current);
-                            setAmountFocused(true);
-                          }}
-                          onBlur={() => {
-                            amountBlurTimer.current = window.setTimeout(() => setAmountFocused(false), 250);
-                            // Leaving the field settles a sum into its result.
-                            if (amountValue.isSum && amountValue.cents > 0) setAmountStr((amountValue.cents / 100).toFixed(2));
-                          }}
-                          placeholder="0.00"
-                          aria-label="Amount"
-                          className="min-w-0 flex-1 border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-0.5 text-[28px] font-bold leading-none tabular-nums outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
-                        />
-                      </div>
-                      {/* Sums: the number pad has no + − × ÷, so they sit here while the amount is being typed. */}
-                      {(amountFocused || amountValue.isSum) && (
-                        <div className={cn("flex w-full max-w-[340px] items-center justify-end gap-2", !amountValue.isSum && "md:hidden")}>
-                          <span className="mr-auto whitespace-nowrap text-[15px] tabular-nums text-[var(--sw-muted)]" aria-live="polite">
-                            {amountValue.isSum && amountValue.cents > 0 ? `= ${formatCents(amountValue.cents, currency)}` : ""}
-                          </span>
-                          {(["+", "−", "×", "÷"] as const).map((op) => (
-                            <button
-                              key={op}
-                              type="button"
-                              // Keep the keyboard up: don't let the tap take focus from the amount.
-                              onPointerDown={(e) => e.preventDefault()}
-                              onClick={() => typeAmountOp(op)}
-                              aria-label={{ "+": "Plus", "−": "Minus", "×": "Times", "÷": "Divided by" }[op]}
-                              className="flex h-8 w-10 items-center justify-center rounded-[8px] border border-[var(--sw-line-strong)] text-[17px] font-bold text-[var(--sw-fg-2)] active:bg-[var(--sw-bg-2)] md:hidden"
-                            >
-                              {op}
-                            </button>
-                          ))}
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] text-[var(--sw-muted)]">Who paid</span>
+                              <span className="block truncate text-[17px] font-semibold first-letter:uppercase">{payerLabel}</span>
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={splitMissing.length > 0}
+                            onClick={openSplit}
+                            className="flex min-h-[60px] w-full items-center gap-3 border-b border-[var(--sw-line)] py-2.5 text-left disabled:cursor-default disabled:opacity-60"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] text-[var(--sw-muted)]">How to split</span>
+                              <span className="block truncate text-[17px] font-semibold first-letter:uppercase">{splitLabel}</span>
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                          </button>
                         </div>
                       )}
-                      {personal ? (
-                        <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
-                          Personal expense · only you see it
-                        </p>
-                      ) : (
-                        <>
-                      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[15px]">
-                        Paid by
-                        <button
-                          type="button"
-                          onClick={() => setView("payer")}
-                          className="rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold"
-                        >
-                          {payerLabel}
-                        </button>
-                        and split
-                        <button
-                          type="button"
-                          disabled={splitMissing.length > 0}
-                          onClick={openSplit}
-                          className={cn(
-                            "rounded-[8px] border-2 border-[var(--sw-fg)] px-3 py-1 font-bold",
-                            "disabled:cursor-default disabled:border-[var(--sw-line-strong)] disabled:text-[var(--sw-muted)] disabled:opacity-60",
-                          )}
-                        >
-                          {splitLabel}
-                        </button>
-                      </p>
                       {scanNote && (
                         <p className="flex items-center gap-1.5 rounded-full bg-[var(--sw-tint)] px-3 py-1 text-[13px] font-bold text-[var(--sw-pos)]">
                           ✦ {scanNote}
                         </p>
                       )}
-                      {amountCents > 0 && (
-                        <p className="text-[15px] text-[var(--sw-muted)]" aria-live="polite">
-                          {!splitSummary.valid ? (
-                            <span className="text-[var(--sw-neg)]">{splitSummary.label}</span>
-                          ) : myNet > 0 ? (
-                            <>
-                              You get back <strong className="text-[var(--sw-pos)]">{formatCents(myNet, currency)}</strong>
-                            </>
-                          ) : myNet < 0 ? (
-                            <>
-                              You owe <strong className="text-[var(--sw-neg)]">{formatCents(-myNet, currency)}</strong>
-                            </>
-                          ) : splitMethod === "equal" ? (
-                            `${formatCents(Math.round(amountCents / Math.max(1, selectedIds.length)), currency)}/person`
-                          ) : (
-                            "No change for you"
-                          )}
-                        </p>
-                      )}
-                        </>
-                      )}
                       {error && (
-                        <p role="alert" className="w-full max-w-[340px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
+                        <p role="alert" className="w-full rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
                           {error}
                         </p>
                       )}
+                    </div>
                     </div>
 
                     {/* Bottom toolbar: date · group · receipt · notes */}
