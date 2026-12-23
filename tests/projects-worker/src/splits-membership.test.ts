@@ -350,6 +350,7 @@ describe("OpenSplit: Splitwise import and export", () => {
     // Export in Splitwise format and import that file into a fresh group.
     const exported = await handleExport(db, group.id);
     expect(exported.status).toBe(200);
+    expect(exported.headers.get("content-disposition")).toBe('attachment; filename="Goa_export.csv"');
     const csv2 = await exported.text();
     const names = parseFirstLine(csv2);
     const again = await call(db, "POST", "/import/splitwise", {
@@ -359,6 +360,18 @@ describe("OpenSplit: Splitwise import and export", () => {
     });
     expect(again.status).toBe(201);
     expect(again.data.balancesMatch).toBe(true);
+  });
+
+  it("names an unnamed group and its payments for the import, not another product", async () => {
+    const db = d1();
+    const res = await call(db, "POST", "/import/splitwise", {
+      csv: CSV,
+      mapping: { "Me Myself": { kind: "me" }, Rahul: { kind: "new" }, Priya: { kind: "new" } },
+    });
+    expect(res.status).toBe(201);
+    expect(res.data.group.name).toBe("Imported group");
+    const { settlements } = (await call(db, "GET", `/settlements?groupId=${res.data.group.id}`)).data;
+    expect(settlements.map((s: { note: string | null }) => s.note)).toEqual(["Imported from CSV"]);
   });
 
   it("rejects a non-Splitwise file, missing mapping and two 'me' columns", async () => {

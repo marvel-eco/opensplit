@@ -7,7 +7,8 @@ import type { SplitGroup } from "@saas/contracts/splits";
 import { maskPhone } from "@saas/contracts/splits";
 import type { ContactsResult } from "@/lib/contacts";
 import { cn } from "@/lib/cn";
-import { PatternAvatar, PatternCover, ROUND_BTN } from "./kit";
+import { GroupTypeArt } from "./group-type-art";
+import { PatternAvatar, ROUND_BTN } from "./kit";
 
 export interface PickablePerson {
   userId: string;
@@ -220,11 +221,7 @@ export function PeoplePicker({
                   {shownGroups.map((g) => (
                     <Row
                       key={g.id}
-                      icon={
-                        <span className="block h-10 w-10 overflow-hidden rounded-[10px]">
-                          <PatternCover seed={g.id} color="#7c5cff" className="h-full w-full" />
-                        </span>
-                      }
+                      icon={<GroupTypeArt type={g.type} size={40} radius={10} />}
                       title={g.name}
                       subtitle={`Everyone in it · ${g.members.length} ${g.members.length === 1 ? "person" : "people"}`}
                       onClick={() => onPickGroup(g)}

@@ -47,7 +47,7 @@ const BUILD_DEPLOY_ENV: string | undefined =
 /** This tree's own identity: what a deploy with no runtime `vars` serves. */
 export const DEFAULT_APP_CONFIG: AppConfig = {
   productName: "SplitEco",
-  productDescription: "Next-gen control plane for your projects, environments, and entitlements.",
+  productDescription: "Split bills with friends and groups, scan receipts, and settle up.",
   workersDevSubdomain: "cookpool",
   apiWorkerPrefix: "opensplit-api-edge",
   mcpWorkerPrefix: "opensplit-mcp-worker",

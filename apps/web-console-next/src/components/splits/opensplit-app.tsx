@@ -120,7 +120,7 @@ import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PersonPhotosContext, PatternCover, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
+import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PersonPhotosContext, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import { isPartnerDelegation, scopeSummary } from "@/lib/oidc-consent";
@@ -1175,7 +1175,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     a.href = dlUrl;
     a.download =
       format === "splitwise"
-        ? `${(groups.find((g) => g.id === groupId)?.name ?? "group").replace(/[^\w.-]+/g, "_")}_splitwise.csv`
+        ? `${(groups.find((g) => g.id === groupId)?.name ?? "group").replace(/[^\w.-]+/g, "_")}_export.csv`
         : groupId
           ? `opensplit-${groupId}.csv`
           : "opensplit-ledger.csv";
@@ -1953,10 +1953,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       ["Your account", () => goTab("account")],
                       ["Create a group", () => setCreateGroupOpen(true)],
                       ["Join a group", () => openJoin()],
-                      ["Import from Splitwise", () => setImportOpen(true)],
+                      ["Import a group (CSV)", () => setImportOpen(true)],
                       ["Export as CSV", () => handleExportCsv(selectedGroupId ?? undefined)],
                       ...(selectedGroupId
-                        ? ([["Export group for Splitwise", () => handleExportCsv(selectedGroupId, "splitwise")]] as const)
+                        ? ([["Export group (CSV)", () => handleExportCsv(selectedGroupId, "splitwise")]] as const)
                         : []),
                       ["Back to console", () => (window.location.href = `/orgs/${orgSlug}`)],
                     ] as const
@@ -2736,7 +2736,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         {!showSettled && settled.length > 0 && (
                           <div className="px-4 py-5 text-center">
                             <p className="text-[15px] text-[var(--sw-muted)]">
-                              Hiding groups that have been settled up over one month.
+                              Older settled groups are hidden.
                             </p>
                             <button
                               type="button"
@@ -2947,7 +2947,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     {...(pendingBills ? { detail: `${pendingBills} to split` } : {})}
                     onClick={() => setAccountPage("bills")}
                   />
-                  <AccountRow icon={<IconTile color="#0ea5e9"><Download className="h-5 w-5" /></IconTile>} label="Import from Splitwise" onClick={() => setImportOpen(true)} />
+                  <AccountRow icon={<IconTile color="#0ea5e9"><Download className="h-5 w-5" /></IconTile>} label="Import a group (CSV)" onClick={() => setImportOpen(true)} />
                 </AccountSection>
                 <AccountSection title="Groups">
                   <AccountRow icon={<IconTile color="#1cc29f"><Plus className="h-5 w-5" /></IconTile>} label="Create a group" onClick={() => setCreateGroupOpen(true)} />
@@ -3099,7 +3099,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       onClick={() => setImportOpen(true)}
                       className="mt-4 text-[15px] text-[var(--sw-link)] hover:underline"
                     >
-                      Coming from Splitwise? Import a group
+                      Have an export from another app? Import it
                     </button>
                   </div>
                 ) : (
@@ -3400,14 +3400,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               )
                             ) : actorNet > 0 ? (
                               <>
-                                <p className="text-[15px] text-[var(--sw-pos)] md:text-[13px] md:text-[var(--sw-muted)]">you lent</p>
+                                <p className="text-[15px] text-[var(--sw-pos)] md:text-[13px] md:text-[var(--sw-muted)]">you get</p>
                                 <p className="text-[17px] font-bold text-[var(--sw-pos)]">
                                   {formatCents(actorNet, exp.currency)}
                                 </p>
                               </>
                             ) : actorNet < 0 ? (
                               <>
-                                <p className="text-[15px] text-[var(--sw-neg)] md:text-[13px] md:text-[var(--sw-muted)]">you borrowed</p>
+                                <p className="text-[15px] text-[var(--sw-neg)] md:text-[13px] md:text-[var(--sw-muted)]">your share</p>
                                 <p className="text-[17px] font-bold text-[var(--sw-neg)]">
                                   {formatCents(-actorNet, exp.currency)}
                                 </p>
@@ -3534,8 +3534,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         {net !== null && net !== 0 && exp ? (
                           <p className={cn("text-[15px] font-bold", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                             {net > 0 ? "You get back " : "You owe "}
-                            {exp.currency}
-                            {(Math.abs(net) / 100).toFixed(2)}
+                            {formatCents(Math.abs(net), exp.currency)}
                           </p>
                         ) : item.amountCents !== null && item.currency ? (
                           <p className={cn("text-[15px]", item.kind === "settlement" ? "text-[var(--sw-pos)]" : "text-[var(--sw-muted)]")}>
@@ -3680,7 +3679,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   onClick={() => handleExportCsv(selectedGroup.id, "splitwise")}
                   className="mt-3 block text-[13px] text-[var(--sw-link)] hover:underline"
                 >
-                  Export for Splitwise (CSV)
+                  Export group (CSV)
                 </button>
                 {!isPersonalView && (
                   <button
@@ -4814,7 +4813,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           await invalidateAll();
           goGroup(r.group.id);
           if (r.balancesMatch) {
-            showToast(`Imported ${r.expensesImported} expenses and ${r.paymentsImported} payments — balances match Splitwise`);
+            showToast(`Imported ${r.expensesImported} expenses and ${r.paymentsImported} payments — balances match your file`);
           } else {
             showError(`Imported ${r.expensesImported} expenses, but balances differ from the file. Check the group.`);
           }
