@@ -2,15 +2,18 @@ apiVersion: orun.io/v1
 kind: TaskContract
 metadata:
   name: OL-4
-  title: "Add expense: the amount first"
+  title: "Add expense: its own keypad"
 spec:
-  goal: "Add expense leads with a large amount, then what it was for, then full-width rows for who paid and how to split."
+  goal: "Add expense is typed on a keypad of its own: the amount is the largest thing on the screen, and the options sit in one row just above the keys."
   affects:
     - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
-    - specs/epics/own-look/**
+    - tasks/OL-4.TaskContract.yaml
   doneWhen:
-    - "the amount is the first and largest thing on the screen"
-    - "'Who paid' and 'How to split' are full-width rows that open their own pages"
-    - "people are chosen under 'Split with'"
-    - "every way of adding an expense that worked before still works, with the same result saved"
+    - "on a touch screen the amount is typed on an on-screen keypad with the four sums on it, and the phone's own keyboard stays down"
+    - "the currency is a labelled chip above the amount and can still be changed"
+    - "who it is split with is one button that opens the people picker"
+    - "'Paid by' and 'Split' are two buttons that open the same pages as before"
+    - "date, event, repeat and notes are one row of chips just above the keypad; scanning a receipt is a button on the description field"
+    - "'Save expense' is under the keypad; with a mouse and keyboard there is no keypad and the tick in the header saves"
+    - "nothing about what is saved changes"
   gates: []
