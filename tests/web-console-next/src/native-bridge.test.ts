@@ -352,7 +352,7 @@ describe("native tab bar (MB-10, iOS)", () => {
     return { calls, listeners };
   }
 
-  it("is only there in a phone app build that has it (iOS MB-10, Android MB-21)", () => {
+  it("is only there in an iPhone app build that has it (MB-10); the Android app shows the page's own bar (OL-5)", () => {
     setEnv(null, fakeDevice([]), []);
     expect(hasNativeTabBar()).toBe(false);
     setEnv("ios", fakeDevice([]), []);
@@ -361,8 +361,9 @@ describe("native tab bar (MB-10, iOS)", () => {
     expect(hasNativeTabBar()).toBe(false);
     withBar("ios");
     expect(hasNativeTabBar()).toBe(true);
+    // The Android app could draw one (MB-21), but the page's docked bar is the one the owner chose.
     withBar("android");
-    expect(hasNativeTabBar()).toBe(true);
+    expect(hasNativeTabBar()).toBe(false);
   });
 
   it("shows the tabs, follows the page, and hears taps", async () => {
@@ -386,8 +387,8 @@ describe("native tab bar (MB-10, iOS)", () => {
   it("reports null when the bar can't be shown", async () => {
     withBar("ios", { showTabBar: async () => { throw new Error("No view"); } });
     expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
-    // Android draws it too (MB-21); a build without the method has none.
-    setEnv("android", fakeDevice([]), []);
+    // The Android app never asks for one (OL-5), even in a build that could draw it.
+    withBar("android");
     expect(await showNativeTabBar([{ id: "friends", title: "Home", icon: "house" }])).toBeNull();
   });
 

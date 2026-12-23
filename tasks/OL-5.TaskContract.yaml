@@ -2,17 +2,23 @@ apiVersion: orun.io/v1
 kind: TaskContract
 metadata:
   name: OL-5
-  title: "Group page and groups list"
+  title: "Home's top, the group page, the bar and the pictures"
 spec:
-  goal: "Group pages list expenses under date headings with round icons and plainer wording; the groups list shows one balance per group."
+  goal: "Home, the group page and the bar carry the small changes the owner chose, people and groups have new pictures, and the layouts stay as they were."
   affects:
     - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/components/splits/home-insights.tsx
     - apps/web-console-next/src/components/splits/kit.tsx
-    - apps/web-console-next/src/components/splits/event-pages.tsx
+    - apps/web-console-next/src/components/splits/group-type-art.tsx
+    - apps/web-console-next/src/lib/native.ts
+    - tests/web-console-next/src/native-bridge.test.ts
     - specs/epics/own-look/**
+    - tasks/OL-5.TaskContract.yaml
   doneWhen:
-    - "expenses sit under date headings"
-    - "category icons are round and solid"
-    - "amounts on the right read 'you get' and 'your share'"
-    - "the groups list shows one balance per group on the right"
+    - "Home's top shows the app's mark and name and an Insights button beside the bell; the balance and graph are unchanged"
+    - "the group page keeps its layout, with round category icons and an outlined Settle up"
+    - "the Open split and Events chips show only when there is an open split or an event"
+    - "Add is not one of the tabs: a floating bar with a round Add on iPhone, a docked bar with Add raised in the middle elsewhere"
+    - "the Android app shows the docked bar; the iPhone app keeps the system tab bar"
+    - "a group is a gradient tile with an icon, and a person without a photo is a gradient circle"
   gates: []

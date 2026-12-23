@@ -15,14 +15,15 @@ spec:
       tasks: [OL-1]
     - name: "OL1 — icon and colours"
       exitCriteria:
-        - "the owner has approved the demo of the icon and the palette"
+        - "the owner has approved the icon and the palette"
         - "every launcher icon, splash and in-app mark is the split coin"
         - "no screen uses the old teal and orange pair"
-      tasks: [OL-2, OL-3]
+        - "gold is on main buttons only, on white and on matte grey"
+      tasks: [OL-2, OL-3, OL-9]
     - name: "OL2 — screens"
       exitCriteria:
-        - "Add expense leads with the amount and has full-width 'Who paid' and 'How to split' rows"
-        - "group pages list expenses under date headings"
+        - "Add expense is typed on its own keypad"
+        - "Home, the group page and the bar carry the changes the owner chose, and nothing else moved"
         - "wide screens use the same header, buttons and rounded pop-ups as phones"
       tasks: [OL-4, OL-5, OL-7]
     - name: "OL3 — words"

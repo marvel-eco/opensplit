@@ -3,9 +3,13 @@
 | # | Milestone | Task | State | PR |
 |---|---|---|---|---|
 | OL0 | Tidy-ups | OL-1 | Done | #138 |
-| OL1 | Icon and colours | OL-2, OL-3 | OL-2: Done (#141); OL-3: In review. The owner approved the demo on 23 Dec 2026 | |
-| OL2 | Screens | OL-4, OL-5, OL-7 | Not started | |
+| OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: In review | |
+| OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: In review (the keypad); OL-5: In review; OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
+
+The owner chose the final design on 23 December 2026 from screenshots of the
+built screens. design.md describes what shipped; the sections below marked
+"superseded" describe steps on the way.
 
 ## OL0 as built
 - **Add expense** (`components/splits/add-expense-sheet.tsx`): the "Notes &
@@ -78,7 +82,7 @@
 - **Not seen on a phone.** The Android app builds with the new resources. The
   launcher, themed icon and splash need a look on a device.
 
-## OL-3 as built
+## OL-3 as built (superseded by OL-9)
 - **Tokens by role** (`components/splits/sw-ui.tsx`): `--sw-main` /
   `--sw-on-main`, `--sw-accent`, `--sw-mark`, `--sw-accent-fill` /
   `--sw-on-accent-fill`, with the values in design.md section 2 for light and
@@ -106,3 +110,43 @@
   dark (Home, Groups, a group, an expense, Add expense, Settle up, Activity,
   Account, Insights) and at 1100px light. The Android app builds. Nothing was
   seen on a phone.
+
+## OL-9 as built
+- Dark mode's page is matte grey `#222326`; the dark splash and the browser's
+  theme colour match.
+- `--sw-main` is gold `#D9B04A`, and every element with the exact class
+  `bg-[var(--sw-main)]` wears `--sw-main-sheen`. Hover and translucent uses
+  stay flat.
+- `--sw-mark`, `--sw-tint` and `--sw-accent-fill` are neutral. The two-way
+  switches inside sheets use the text colour.
+- Icon tiles on notifications, payments, invites and joining are one colour.
+- The Android bar, add button, widget and push accent follow.
+
+## OL-4 as built (the keypad)
+- `components/splits/add-expense-sheet.tsx`: the amount field has
+  `inputMode="none"` and is typed from `AMOUNT_KEYS` through
+  `pressAmountKey`, which runs the same `sanitizeAmountInput` as typing.
+  The keypad and "Save expense" show for coarse pointers; the header's tick
+  shows for fine ones.
+- The old bottom bar is gone: date, event, repeat and notes are chips above
+  the keypad, and the camera is on the description field. The page for
+  picking a group from that bar is no longer reachable; the button at the top
+  opens the picker, which does the same.
+- Checked by typing a sum, deleting a digit and saving against a mocked API:
+  the request carried the right amount and the same fields as before.
+
+## OL-5 as built
+- **Home** (`opensplit-app.tsx`, `home-insights.tsx`): the mark and name at
+  the top, an Insights button beside the bell, no Insights row, and no line
+  under the top on Home.
+- **Group page**: round category discs (`CategoryTile` in `kit.tsx`), an
+  outlined "Settle up", and the "Open split" and "Events" chips only when
+  there is something behind them. A group's first event is made from its
+  settings or while adding an expense.
+- **The bar**: `iosLook` picks the floating bar with a round Add beside it,
+  or the docked bar with Add raised in the middle. `hasNativeTabBar` is true
+  only in the iPhone app, so the Android app shows the docked bar.
+- **Pictures**: `group-type-art.tsx` is a gradient tile with an icon;
+  `PatternAvatar` is a gradient circle.
+- **Not seen on a phone.** Checked in Chromium as a touch phone with Android
+  and iPhone user agents, light and dark, against a mocked API.

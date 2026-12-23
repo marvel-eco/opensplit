@@ -17,51 +17,65 @@ Places it lives: `apps/web-console-next/public/icons/*`, the Android
 images, and `components/splits/brand-mark.tsx`.
 
 ## 2. Colours
-The tokens in `components/splits/sw-ui.tsx` are named for what they do, since
-one colour can no longer be both a button and a link: `--sw-main` and
-`--sw-on-main` (filled buttons), `--sw-accent` (accent text, links, selected
-borders, the focus ring), `--sw-mark` (accent marks with no text on them:
-bars, dots, switches, chart lines), `--sw-accent-fill` and
-`--sw-on-accent-fill` (tinted fills). `--sw-teal` and `--sw-orange` stay as
-aliases of `--sw-main` so older code keeps working. Hard-coded copies in other
-files are replaced with the tokens.
+The owner saw black and amber on the real screens (OL-3) and asked for it
+quieter. What shipped (OL-9):
 
 | Role | Light | Dark |
 |---|---|---|
-| Page | `#FFFFFF` | `#0E0F12` |
-| Text | `#14161A` | `#F2F3F5` |
-| Main button | `#14161A`, white text | `#F5A524`, `#14161A` text |
-| Accent fill (selected, add button) | `#FFE2A8`, `#3D2A00` content | `#4A3606`, `#FFDFA0` content |
-| Accent text and links | `#8A5A00` | `#FFC857` |
-| Accent marks | `#B87400` | `#F5A524` |
-| You are owed | `#1E7A34` | `#81C995` |
-| You owe | `#B3261E` | `#F28B82` |
-| Tint | `#FFF4DC` | `#2A2212` |
+| Page | `#FFFFFF` | `#222326` (matte grey) |
+| Text | `#14161A` | `#EDEDED` |
+| Main button | gold with a sheen, `#14161A` text | the same |
+| Accent text, links, outline buttons | `#7A5A14` | `#E3C25E` |
+| Marks (bars, switches, chart lines) | `#14161A` | `#EDEDED` |
+| You are owed | `#1E7A34` | `#86C49A` |
+| You owe | `#B3261E` | `#E8908A` |
 
-Amber is never text on white: it fails contrast there. It is a fill with dark
-content on it, or the darker `#8A5A00` when it has to be text. Every text pair
-in the table is at least 4.5:1.
+The tokens in `components/splits/sw-ui.tsx` are named for what they do:
+`--sw-main` and `--sw-on-main` (filled main buttons), `--sw-accent` (accent
+text, links, outline buttons, the focus ring), `--sw-mark` (marks with no text
+on them), `--sw-accent-fill` (quiet selected fills).
 
-"Settle up" is a main button like any other, not a second colour.
+**Gold is for main buttons only**: Save, the tick, Add, Record. It is a
+light-to-dark sheen (`--sw-main-sheen`), because a flat gold reads as yellow.
+Small buttons are outlined. Marks, tints and icon tiles are plain. Every text
+pair is at least 4.5:1.
 
 ## 3. Add expense
-Top to bottom: the amount, large, with its currency; what it was for, with the
-category beside it; "Split with" and the people; then two rows that each open
-their own page: **Who paid** (You) and **How to split** (Equally, 3 people).
-Date, group, event, repeat, receipt scan and notes stay in the bar at the
-bottom.
+It keeps its simple shape and gets a keypad of its own (OL-4). Top to bottom:
+who it is split with (one button that opens the picker), the currency as a
+labelled chip, the amount, what the split means for you, what it was for with
+the category and a camera for scanning, "Paid by" and "Split" as two buttons,
+a row of chips for date, event, repeat and notes, the keypad with the four
+sums on it, and "Save expense". With a mouse and keyboard there is no keypad.
 
-## 4. Group page and groups list
-Expenses are grouped under a date heading ("Today", "Mon 21 Dec") instead of a
-stacked month and day beside each row. Category icons are round and solid.
-The right-hand side says "you get ₹1,000" or "your share ₹800". The groups
-list shows one balance per group on the right, with no per-person lines.
+The owner turned down two other versions first: an amount-first form with
+full-width rows, and the old layout with softer shapes.
 
-## 5. Wide screens
-A white header with the split-coin mark, one main button colour, and pop-ups
-with the same rounded corners as the phone sheets.
+## 4. Home, group page and groups list
+The owner asked for these to stay as they were, with small changes (OL-5):
+- **Home**: the top shows the app's mark and name, not "Home", and Insights
+  is a button beside the bell. The balance and the graph are untouched.
+- **Group page**: the old layout. Category icons are round discs in the
+  category's own colour. "Settle up" is an outline button. The "Open split"
+  and "Events" chips show only when there is an open split or an event.
+- **Groups list**: unchanged.
 
-## 6. Words
+## 5. The bar
+Add is not one of the tabs (OL-5). On iPhone the website shows a floating bar
+with a round Add button beside it; on Android and every other phone it shows
+a flat bar docked to the bottom edge with Add raised out of its middle. The
+iPhone app keeps the system tab bar (MB-10). The Android app shows the page's
+docked bar, so its Material bar (MB-21) is unused.
+
+## 6. Pictures
+Groups are a soft gradient tile with one white icon for the kind of group.
+People without a photo are a soft gradient circle in their own colour. The
+old animated group scenes and the wave avatars are gone.
+
+## 7. Wide screens
+Not started (OL-7): a white header, one main button colour, rounded pop-ups.
+
+## 8. Words
 "Import a group (CSV)" and "Export group (CSV)". The import screen still says
 which apps' exports it reads, since that is an instruction, and adds that
 SplitEco is not affiliated with them. Activity amounts use the currency's own
