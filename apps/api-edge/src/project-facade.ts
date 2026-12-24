@@ -104,7 +104,8 @@ export async function handleProjectRoute(
       headers,
     };
 
-    if (request.method === "POST" || request.method === "PATCH" || request.method === "PUT") {
+    // A DELETE can carry one too: turning push off names the phone or browser in it.
+    if (request.method === "POST" || request.method === "PATCH" || request.method === "PUT" || (request.method === "DELETE" && request.body)) {
       init.body = request.body;
     }
 

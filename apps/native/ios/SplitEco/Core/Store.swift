@@ -53,6 +53,7 @@ import SwiftUI
         phase = .ready
         connect()
         await refresh()
+        await Push.shared.sync(api)
     }
 
     func signedIn(token: String) async throws {
@@ -62,6 +63,7 @@ import SwiftUI
         withAnimation(Motion.page) { phase = .ready }
         connect()
         await refresh()
+        await Push.shared.sync(api)
     }
 
     private nonisolated struct Profile: Decodable, Sendable { var user: User }
@@ -91,12 +93,13 @@ import SwiftUI
             // Never wait long on a slow server to leave.
             let api = api
             await withTaskGroup(of: Void.self) { g in
-                g.addTask { let _: API.Empty? = try? await api.send("POST", "/v1/auth/logout", body: [String: String]()) }
+                g.addTask { await Push.shared.signOut(); let _: API.Empty? = try? await api.send("POST", "/v1/auth/logout", body: [String: String]()) }
                 g.addTask { try? await Task.sleep(for: .seconds(2.5)) }
                 await g.next()
                 g.cancelAll()
             }
         }
+        if !remote { await Push.shared.signOut() }
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
         try? FileManager.default.removeItem(at: Self.file)
@@ -165,7 +168,7 @@ import SwiftUI
         live = Realtime(base: api.base, token: token) { [weak self] in self?.refreshSoon() }
         live?.start()
     }
-    func wake() { guard phase == .ready else { return }; live?.start(); refreshSoon() }
+    func wake() { guard phase == .ready else { return }; live?.start(); refreshSoon(); if loaded { Task { await Push.shared.sync(api) } } }
 
     // MARK: Last copy on this phone
 

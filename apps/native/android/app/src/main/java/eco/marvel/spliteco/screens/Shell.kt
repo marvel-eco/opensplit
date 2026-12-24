@@ -1,6 +1,8 @@
 package eco.marvel.spliteco.screens
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -79,6 +81,17 @@ class Nav(val c: NavHostController) {
         c.navigate("tab-$tab") { popUpTo(c.graph.findStartDestination().id) { saveState = false }; launchSingleTop = true }
         if (place != null) c.navigate("$tab/$place?from=$from")
     }
+    /** What a tapped notification is about, with its group behind it. */
+    fun open(l: PushLink, s: Store) {
+        val personal = l.group != null && l.group == s.personal?.id
+        when {
+            l.group == null -> open("home", if (l.insights) "insights" else "notifications")
+            personal -> open("personal")
+            s.group(l.group) != null -> open("groups", "group/${l.group}")
+            else -> open("groups")
+        }
+        l.expense?.let { go("expense/$it", "push") }
+    }
     fun add(mode: String = "new", id: String = "") {
         Haptics.add(); fold = "new"
         val e = c.currentBackStackEntry; val before = c.previousBackStackEntry
@@ -119,6 +132,16 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
     } }
     // An invite or a page asked for from outside.
     LaunchedEffect(s.invite) { s.invite?.let { s.invite = null; nav.go("join?code=$it") } }
+    // A tapped notification waits while you are adding an expense or scanning, so nothing half typed is lost.
+    val busy = nav.place(entry).let { it == "add" || it == "scan" || it in forms }
+    LaunchedEffect(s.push.tapped, busy) { val l = s.push.tapped
+        if (l != null && !busy) {
+            if (l.group != null && s.group(l.group) == null) s.refresh() // A group you were just added to isn't on this phone yet.
+            nav.settle = null; nav.open(l, s); s.push.tapped = null
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { s.syncPush() }
+    LaunchedEffect(s.data.loaded) { if (s.data.loaded) { if (s.push.asks) { Prefs.pushAsked = true; ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else s.syncPush() } }
     CompositionLocalProvider(LocalNav provides nav) { SharedTransitionLayout(Modifier.fillMaxSize().background(P.page)) { val shared = this; CompositionLocalProvider(LocalShared provides shared) { Box(Modifier.fillMaxSize()) {
         NavHost(c, "tab-home", Modifier.fillMaxSize().nestedScroll(watch),
             enterTransition = { enter(nav, initialState, targetState, false) }, exitTransition = { leave(nav, initialState, targetState, false) },

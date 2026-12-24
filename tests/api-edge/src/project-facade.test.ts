@@ -92,6 +92,24 @@ describe("api-edge project facade", () => {
     });
   });
 
+  it("forwards the body of a DELETE, so turning push off names the phone", async () => {
+    const { fetcher: identityFetcher } = createSessionFetcher("usr_abc123");
+    const { fetcher: projectsFetcher, calls } = createFakeFetcher();
+    const response = await handleProjectRoute(
+      new Request("https://api.example.com/v1/organizations/org_abc123/splits/push/native", {
+        method: "DELETE",
+        headers: { authorization: "Bearer sps_ses_abc.secret", "content-type": "application/json" },
+        body: JSON.stringify({ token: "a-phone" }),
+      }),
+      { IDENTITY_WORKER: identityFetcher, PROJECTS_WORKER: projectsFetcher, ENVIRONMENT: "test" },
+      "req_test",
+      "/v1/organizations/org_abc123/splits/push/native",
+    );
+    expect(response.status).toBe(200);
+    expect(calls[0]!.init.method).toBe("DELETE");
+    expect(await new Response(calls[0]!.init.body).json()).toEqual({ token: "a-phone" });
+  });
+
   describe("POST /v1/organizations/{orgId}/projects forwarding", () => {
     it("forwards POST to PROJECTS_WORKER after identity resolution", async () => {
       const { fetcher: identityFetcher, calls: identityCalls } = createSessionFetcher("usr_abc123");

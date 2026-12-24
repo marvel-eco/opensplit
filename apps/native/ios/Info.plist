@@ -29,6 +29,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>To scan receipts so you can split them.</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

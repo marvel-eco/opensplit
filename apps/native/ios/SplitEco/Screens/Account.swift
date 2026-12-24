@@ -338,8 +338,16 @@ struct AlertsPage: View {
     @State private var on: [String: Bool]?
     private nonisolated struct R: Codable, Sendable { var preferences: [String: Bool] }
     private let rows = [("expense_added", "New expenses"), ("payment_recorded", "Payments"), ("comment_added", "Comments"), ("reminder", "Settle-up reminders"), ("monthly_summary", "Monthly summary")]
+    private var push: Push { .shared }
     var body: some View {
         List {
+            if push.ready {
+                Section {
+                    Toggle("Notifications on this phone", isOn: Binding { push.on } set: { v in Task { await push.turn(on: v, store.api) } }).disabled(push.blocked).tint(.toggle)
+                    if push.blocked { Link("Open Settings", destination: URL(string: UIApplication.openNotificationSettingsURLString)!).foregroundStyle(Color.ink) }
+                } footer: { if push.blocked { Text("They're turned off for SplitEco in your phone's settings.") } }
+                    .listRowBackground(Color.cell)
+            }
             Section {
                 ForEach(rows, id: \.0) { id, label in
                     Toggle(label, isOn: Binding { on?[id] ?? true } set: { v in
