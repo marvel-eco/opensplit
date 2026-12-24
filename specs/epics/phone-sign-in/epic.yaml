@@ -17,7 +17,7 @@ spec:
         - "a new person signs up with a phone code and a name, with no email"
         - "anyone whose number is verified signs in with a phone code, by SMS or WhatsApp"
         - "an email code signs in an existing account and no longer creates one"
-      tasks: [PS-2, PS-3, PS-4]
+      tasks: [PS-2, PS-3, PS-4, PS-10]
     - name: "PS2 — every account has a verified phone"
       exitCriteria:
         - "after signing in, an account without a verified phone verifies one before the app opens (new Google accounts and older email accounts alike)"

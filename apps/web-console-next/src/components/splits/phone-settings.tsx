@@ -3,7 +3,9 @@
 import * as React from "react";
 import type { OpenSplit } from "@saas/sdk";
 import type { GetSplitPhoneResponse, SplitPhoneMethod, SplitPhoneNumber } from "@saas/contracts/splits";
-import { maskPhone, normalizePhone } from "@saas/contracts/splits";
+import { maskPhone } from "@saas/contracts/splits";
+import { prettyPhone, toE164 } from "@/lib/phone-countries";
+import { AUTH_LINK, AUTH_PRIMARY, AuthError, AuthHeader, CodeField, EMPTY_PHONE, PhoneField, Spinner, type PhoneDraft } from "./auth-step";
 import { SwitchKnob } from "./kit";
 import { sendSmsCode, SmsError, type SmsCode } from "@/lib/firebase-sms";
 
@@ -11,11 +13,6 @@ const SMS_RESEND_S = 30;
 
 function errText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
-}
-
-function pretty(e164: string): string {
-  const m = e164.match(/^\+91(\d{5})(\d{5})$/);
-  return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
 
 /**
@@ -31,6 +28,7 @@ export function PhoneSettings({
   onToast,
   confirm,
   onChange,
+  gate = false,
 }: {
   client: OpenSplit;
   orgId: string;
@@ -38,10 +36,13 @@ export function PhoneSettings({
   confirm: (title: string, body: string, action: string) => Promise<boolean>;
   /** The number on file changed (added, switched, removed). */
   onChange?: (phone: SplitPhoneNumber | null) => void;
+  /** The "Verify your phone" step after signing in (PS-5): brings its own mark and titles. */
+  gate?: boolean;
 }) {
   const [state, setState] = React.useState<GetSplitPhoneResponse | null>(null);
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState("");
+  const [draft, setDraft] = React.useState<PhoneDraft>(EMPTY_PHONE);
+  const draftE164 = toE164(draft.iso, draft.national);
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   /** How the pending code was sent. */
   const [via, setVia] = React.useState<SplitPhoneMethod>("whatsapp");
@@ -97,9 +98,8 @@ export function PhoneSettings({
     waiting(r.sentTo, "whatsapp", r.resendInSeconds);
   };
 
-  const send = async (number = numberRef.current || draft, method: SplitPhoneMethod | null = preferred) => {
-    const e164 = normalizePhone(number);
-    if (!e164) return setError("Enter a mobile number, like 98765 43210 or +44 7700 900123.");
+  const send = async (e164 = numberRef.current || draftE164, method: SplitPhoneMethod | null = preferred) => {
+    if (!e164) return setError("That doesn't look like a full mobile number. Check it and try again.");
     if (!method) return;
     numberRef.current = e164;
     setBusy(true);
@@ -145,7 +145,7 @@ export function PhoneSettings({
       setPhone(r.phone);
       setSentTo(null);
       setEditing(false);
-      setDraft("");
+      setDraft(EMPTY_PHONE);
       onToast("Phone number verified");
     } catch (err) {
       setError(errText(err, "Couldn't check the code"));
@@ -155,64 +155,67 @@ export function PhoneSettings({
     }
   };
 
-  if (!state) return <p className="text-[15px] text-[var(--sw-muted)]">Loading…</p>;
+  if (!state) return <p className="text-center text-[15px] text-[var(--sw-muted)]">Loading…</p>;
   const phone = state.phone;
 
   // ── Waiting for the code ────────────────────────────────────────────────
   if (sentTo) {
     const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const changeNumber = () => {
+      smsRef.current?.cancel();
+      smsRef.current = null;
+      setNotice(null);
+      setError(null);
+      setSentTo(null);
+    };
+    const number = numberRef.current ? prettyPhone(numberRef.current) : sentTo;
+    const how = via === "sms" ? "by SMS" : "on WhatsApp";
     return (
-      <div className="flex flex-col gap-4">
-        <p className="text-[17px] text-[var(--sw-fg-2)]">
-          We sent a 6-digit code {via === "sms" ? "by SMS" : "on WhatsApp"} to <span className="font-semibold text-[var(--sw-fg)]">{sentTo}</span>.
-        </p>
-        {notice && <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-[15px] text-[var(--sw-note-fg)]">{notice}</p>}
-        <input
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) void verify();
+        }}
+      >
+        {gate ? (
+          <AuthHeader title="Enter the code" titleId="phone-gate-title" chip={{ text: number, label: `Change number, ${number}`, onClick: changeNumber }}>
+            We sent a 6-digit code {how} to this number.
+          </AuthHeader>
+        ) : (
+          <p className="text-center text-[17px] text-[var(--sw-fg-2)]">
+            We sent a 6-digit code {how} to <span className="font-semibold text-[var(--sw-fg)]">{number}</span>.
+          </p>
+        )}
+        {notice && <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-center text-[15px] text-[var(--sw-note-fg)]">{notice}</p>}
+        <CodeField
           ref={codeRef}
           value={code}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-            setCode(v);
-            if (v.length === 6) void verify(v);
-          }}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          aria-label={via === "sms" ? "Code from the SMS" : "Code from WhatsApp"}
-          placeholder="••••••"
-          className="w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-center text-[32px] tracking-[0.5em] focus:border-[var(--sw-accent)]"
+          onChange={setCode}
+          onComplete={(v) => !busy && void verify(v)}
+          label={via === "sms" ? "Code from the SMS" : "Code from WhatsApp"}
+          disabled={busy}
         />
-        {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
-        <button
-          type="button"
-          disabled={busy || code.length !== 6}
-          onClick={() => void verify()}
-          className="h-12 rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
-        >
-          {busy ? "Checking…" : "Verify"}
+        {error && <AuthError>{error}</AuthError>}
+        <button type="submit" disabled={busy || code.length !== 6} className={AUTH_PRIMARY}>
+          {busy ? <Spinner /> : "Next"}
         </button>
-        <div className="flex items-center justify-between text-[15px]">
-          <button
-            type="button"
-            onClick={() => {
-              smsRef.current?.cancel();
-              smsRef.current = null;
-              setNotice(null);
-              setSentTo(null);
-            }}
-            className="text-[var(--sw-link)]"
-          >
-            Change number
+        <div className="flex flex-col items-center">
+          <button type="button" disabled={wait > 0 || busy} onClick={() => void send(numberRef.current, via)} className={AUTH_LINK}>
+            {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
           </button>
-          <button type="button" disabled={wait > 0 || busy} onClick={() => void send(numberRef.current, via)} className="text-[var(--sw-link)] disabled:text-[var(--sw-muted)]">
-            {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
-          </button>
+          {via === "sms" && canWhatsApp && (
+            <button type="button" disabled={busy} onClick={() => void send(numberRef.current, "whatsapp")} className={AUTH_LINK}>
+              No SMS? Send the code on WhatsApp
+            </button>
+          )}
+          {!gate && (
+            <button type="button" onClick={changeNumber} className={AUTH_LINK}>
+              Change number
+            </button>
+          )}
         </div>
-        {via === "sms" && canWhatsApp && (
-          <button type="button" disabled={busy} onClick={() => void send(numberRef.current, "whatsapp")} className="text-[15px] text-[var(--sw-link)]">
-            No SMS? Send the code on WhatsApp
-          </button>
-        )}
-      </div>
+      </form>
     );
   }
 
@@ -222,7 +225,7 @@ export function PhoneSettings({
       <div className="flex flex-col gap-4">
         <div className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
           <div className="flex items-center gap-3 px-4 py-3">
-            <span className="flex-1 text-[17px] font-semibold">{pretty(phone.e164)}</span>
+            <span className="flex-1 text-[17px] font-semibold">{prettyPhone(phone.e164)}</span>
             <span className="rounded-full bg-[var(--sw-tint)] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--sw-pos)]">Verified</span>
           </div>
           <button
@@ -274,49 +277,42 @@ export function PhoneSettings({
   // ── Add a number ────────────────────────────────────────────────────────
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        void send();
+        if (!busy) void send();
       }}
     >
-      <p className="text-[17px] text-[var(--sw-fg-2)]">
-        Add your number so friends who have it saved can find you on SplitEco. We&apos;ll send a code {preferred === "sms" ? "by SMS" : "on WhatsApp"} to check
-        it&apos;s yours.
-      </p>
+      {gate ? (
+        <AuthHeader title="Verify your phone" titleId="phone-gate-title">
+          Friends find you by your number, and you can sign in with it. We&apos;ll send a code {preferred === "whatsapp" ? "on WhatsApp" : "by SMS"}.
+        </AuthHeader>
+      ) : (
+        <p className="text-center text-[17px] text-[var(--sw-fg-2)]">
+          Add your number so friends who have it saved can find you. We&apos;ll send a code {preferred === "whatsapp" ? "on WhatsApp" : "by SMS"} to check
+          it&apos;s yours.
+        </p>
+      )}
       {!state.available && (
-        <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-[15px] text-[var(--sw-note-fg)]">
+        <p className="rounded-xl bg-[var(--sw-note-bg)] px-3 py-2 text-center text-[15px] text-[var(--sw-note-fg)]">
           Phone numbers can&apos;t be verified yet. Check back soon.
         </p>
       )}
-      <label className="block">
-        <span className="text-[15px] text-[var(--sw-muted)]">Mobile number</span>
-        <input
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            numberRef.current = "";
-          }}
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="98765 43210"
-          className="mt-1 w-full border-0 border-b-2 border-[var(--sw-line-strong)] bg-transparent pb-1 text-[22px] focus:border-[var(--sw-accent)]"
-        />
-        {normalizePhone(draft) && <span className="mt-1 block text-[13px] text-[var(--sw-muted)]">{maskPhone(normalizePhone(draft)!)}</span>}
-      </label>
-      {error && <p className="text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
-      <button
-        type="submit"
-        disabled={busy || !state.available || !normalizePhone(draft)}
-        className={`flex h-12 items-center justify-center gap-2 rounded-full text-[17px] font-bold disabled:opacity-50 ${
-          preferred === "sms" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[#25d366] text-[#0b2e16]"
-        }`}
-      >
-        {busy ? "Sending…" : preferred === "sms" ? "Send code by SMS" : "Send code on WhatsApp"}
+      <PhoneField
+        value={draft}
+        disabled={busy}
+        onChange={(v) => {
+          setDraft(v);
+          numberRef.current = "";
+        }}
+      />
+      {error && <AuthError>{error}</AuthError>}
+      <button type="submit" disabled={busy || !state.available || !draftE164} className={AUTH_PRIMARY}>
+        {busy ? <Spinner /> : "Next"}
       </button>
       {phone && (
-        <button type="button" onClick={() => setEditing(false)} className="text-[17px] text-[var(--sw-link)]">
-          Keep {pretty(phone.e164)}
+        <button type="button" onClick={() => setEditing(false)} className={AUTH_LINK}>
+          Keep {prettyPhone(phone.e164)}
         </button>
       )}
     </form>

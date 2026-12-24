@@ -448,16 +448,11 @@ describe("system Back (MB-22, Android)", () => {
 });
 
 describe("Google's account card (MB-26)", () => {
-  // Each case loads the module afresh: it keeps the plugin it first finds.
   const withAuth = async (platform: "ios" | "android" | null, auth: unknown) => {
     setEnv(platform, null, []);
     const cap = (g.window as { Capacitor?: { Plugins: Record<string, unknown> } }).Capacitor;
     if (cap && auth) cap.Plugins.NativeAuth = auth;
-    let card!: typeof nativeGoogleCard;
-    await jest.isolateModulesAsync(async () => {
-      card = (await import("@/lib/native")).nativeGoogleCard;
-    });
-    return card("web-client");
+    return nativeGoogleCard("web-client");
   };
   const rejects = (code?: string) => ({
     googleCard: async () => {
@@ -472,10 +467,14 @@ describe("Google's account card (MB-26)", () => {
     expect(asked).toEqual([{ clientId: "web-client" }]);
   });
 
-  it("tells closing the card from not being able to show it", async () => {
+  it("tells closing the card, Google refusing, and a build without it apart", async () => {
     expect(await withAuth("android", rejects("CANCELLED"))).toBe("cancelled");
-    expect(await withAuth("android", rejects("UNAVAILABLE"))).toBe("unavailable");
-    expect(await withAuth("android", rejects())).toBe("unavailable");
+    const warn = console.warn;
+    console.warn = () => undefined;
+    expect(await withAuth("android", rejects("UNAVAILABLE"))).toBe("failed");
+    expect(await withAuth("android", rejects())).toBe("failed");
+    console.warn = warn;
+    expect(await withAuth("android", rejects("UNIMPLEMENTED"))).toBe("unavailable");
   });
 
   it("is unavailable in a browser, on iOS and in an app built before it", async () => {

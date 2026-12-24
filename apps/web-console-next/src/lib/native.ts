@@ -49,11 +49,9 @@ interface NativeAuthPlugin {
   getToken(): Promise<{ token: string | null }>;
 }
 
-let plugin: NativeAuthPlugin | null = null;
 function nativeAuth(): NativeAuthPlugin | null {
   if (!isNative()) return null;
-  plugin ??= (capacitor()?.Plugins?.NativeAuth as NativeAuthPlugin | undefined) ?? null;
-  return plugin;
+  return (capacitor()?.Plugins?.NativeAuth as NativeAuthPlugin | undefined) ?? null;
 }
 
 function b64url(bytes: Uint8Array): string {
@@ -106,17 +104,23 @@ export async function nativeSignIn(startUrl: string): Promise<NativeSignInResult
 
 /**
  * Google's own account card, shown over the Android app (MB-26). "unavailable"
- * covers a browser, iOS, an app built before MB-26 and a phone where Google
- * can't show it; the caller then uses `nativeSignIn`.
+ * means there is no card here (a browser, iOS, an app built before MB-26); the
+ * caller then uses `nativeSignIn`. "failed" means the card was asked for and
+ * Google refused, often after the person picked an account (a signing key it
+ * doesn't know): say so, and never open a browser on their behalf (PS-10).
  */
-export async function nativeGoogleCard(clientId: string): Promise<{ credential: string } | "cancelled" | "unavailable"> {
+export async function nativeGoogleCard(clientId: string): Promise<{ credential: string } | "cancelled" | "failed" | "unavailable"> {
   const auth = nativeAuth();
   if (platform() !== "android" || !auth?.googleCard) return "unavailable";
   try {
     const { credential } = await auth.googleCard({ clientId });
-    return credential ? { credential } : "unavailable";
+    return credential ? { credential } : "failed";
   } catch (e) {
-    return (e as { code?: string } | null)?.code === "CANCELLED" ? "cancelled" : "unavailable";
+    const code = (e as { code?: string } | null)?.code;
+    if (code === "CANCELLED") return "cancelled";
+    if (code === "UNIMPLEMENTED") return "unavailable";
+    console.warn("[google] the account card failed:", code ?? "", (e as Error | null)?.message ?? "");
+    return "failed";
   }
 }
 

@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PS-10
+  title: "Sign-in as centred steps that start with your number"
+spec:
+  goal: "Signing in and signing up are one flow of centred, one-question screens that starts with the mobile number, and Google sign-in never opens a browser by itself after its card fails."
+  affects:
+    - apps/web-console-next/src/app/login/page.tsx
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/**
+    - apps/mobile/docs/runbook.md
+    - tests/web-console-next/**
+    - specs/epics/phone-sign-in/**
+    - tasks/PS-10.TaskContract.yaml
+  doneWhen:
+    - "/login opens on the mobile number; a number with an account signs in, a new one goes on to a name"
+    - "every step is centred: a card on a desktop window, the whole screen on a phone"
+    - "Verify your phone after signing in uses the same layout"
+    - "when Google's account card fails in the Android app, the page says so and only opens a browser if asked"
+  gates: []
