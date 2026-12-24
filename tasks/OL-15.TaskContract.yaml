@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-15
+  title: "Add people covers all of Add expense"
+spec:
+  goal: "On an iPhone, nothing of Add expense is painted over a page opened from it."
+  affects:
+    - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
+    - apps/web-console-next/src/components/splits/people-picker.tsx
+    - apps/web-console-next/src/components/splits/sw-ui.tsx
+    - specs/epics/own-look/**
+    - tasks/OL-15.TaskContract.yaml
+  doneWhen:
+    - "Add people covers the chips and the keypad, also when a scroller is a stacking context as on iOS"
+    - "the chips and the keypad are not shown while Add people is open, and come back when it closes"
+    - "no scroller in the app sets -webkit-overflow-scrolling"
+  gates: []

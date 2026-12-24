@@ -112,6 +112,17 @@ built screens. design.md describes what shipped; the sections below marked
   Account, Insights) and at 1100px light. The Android app builds. Nothing was
   seen on a phone.
 
+## OL-15 as built
+- **Cause.** `.sw-root .overflow-y-auto` set `-webkit-overflow-scrolling:
+  touch`. On iOS that makes a scroller a stacking context, so the picker's
+  `z-[85]` counted only inside the form's scrolling part and the chips, which
+  come later and are positioned, were painted over it. The property is gone;
+  iOS has scrolled with momentum without it since 13.
+- `PeoplePicker` now sits beside the Add expense sheet, like the scanner and
+  the receipt viewer, and the chips and keypad are invisible while it is open.
+- Reproduced and checked in Chromium by giving scrollers the same stacking
+  context. Not seen on an iPhone.
+
 ## OL-9 as built
 - Dark mode's page is matte grey `#222326`; the dark splash and the browser's
   theme colour match.

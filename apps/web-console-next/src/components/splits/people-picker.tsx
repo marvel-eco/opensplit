@@ -128,6 +128,11 @@ export function PeoplePicker({
           role="dialog"
           aria-modal="true"
           aria-label="Add people"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            onClose();
+          }}
         >
           <motion.div
             initial={{ y: 40, opacity: 0.6 }}

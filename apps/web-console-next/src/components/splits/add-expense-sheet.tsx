@@ -946,6 +946,27 @@ export function AddExpenseSheet({
         }}
       />
     )}
+    {/* OL-15: full-screen overlays go here, beside the sheet and never inside its scrolling part, where an iPhone can paint the sheet over them. */}
+    <PeoplePicker
+      open={open && pickerOpen}
+      onClose={() => setPickerOpen(false)}
+      groups={groups}
+      people={allParticipants.filter((p) => p.userId !== actorUserId)}
+      picked={pickedPeople}
+      findContacts={findContacts}
+      createPerson={createPerson}
+      onPickGroup={(g) => {
+        setGroupId(g.id);
+        setCurrency(g.defaultCurrency);
+        setPickedPeople([]);
+        setPickerOpen(false);
+      }}
+      onDone={(people) => {
+        setGroupId("");
+        setPickedPeople(people.filter((p) => p.userId !== actorUserId));
+        setPickerOpen(false);
+      }}
+    />
     <AnimatePresence>
       {open && (
         <div
@@ -954,7 +975,8 @@ export function AddExpenseSheet({
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.stopPropagation();
-              if (view !== "main") setView("main");
+              if (pickerOpen) setPickerOpen(false);
+              else if (view !== "main") setView("main");
               else onClose();
             }
           }}
@@ -1080,26 +1102,6 @@ export function AddExpenseSheet({
                         <span className="truncate">{withLabel}</span>
                         <ChevronDown className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                       </button>
-          <PeoplePicker
-            open={pickerOpen}
-            onClose={() => setPickerOpen(false)}
-            groups={groups}
-            people={allParticipants.filter((p) => p.userId !== actorUserId)}
-            picked={pickedPeople}
-            findContacts={findContacts}
-            createPerson={createPerson}
-            onPickGroup={(g) => {
-              setGroupId(g.id);
-              setCurrency(g.defaultCurrency);
-              setPickedPeople([]);
-              setPickerOpen(false);
-            }}
-            onDone={(people) => {
-              setGroupId("");
-              setPickedPeople(people.filter((p) => p.userId !== actorUserId));
-              setPickerOpen(false);
-            }}
-          />
                       <div className="flex w-full flex-col items-center gap-1.5 pt-2">
                         <label className="relative flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full bg-[var(--sw-bg-2)] pl-3.5 pr-2 text-[17px] font-bold">
                           {symbolOf(currency)}
@@ -1266,7 +1268,7 @@ export function AddExpenseSheet({
                     </div>
 
                       {/* OL-4: the date, the event, repeating and notes, as one row of small chips just above the keypad. */}
-                      <div className={cn("flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]", typingText && "[@media(pointer:coarse)]:hidden")}>
+                      <div className={cn("flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]", typingText && "[@media(pointer:coarse)]:hidden", pickerOpen && "invisible")}>
                         <label className="relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold overflow-hidden">
                         <Calendar className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                         {shortDate}
@@ -1335,7 +1337,7 @@ export function AddExpenseSheet({
                       </button>
                       </div>
                     {/* OL-4: the amount's own keypad, with the four sums on it, and Save under it. Touch screens only. */}
-                    <div className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 [@media(pointer:fine)]:hidden">
+                    <div className={cn("shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 [@media(pointer:fine)]:hidden", pickerOpen && "invisible")}>
                       <div className={cn("grid grid-cols-4 gap-2", typingText && "hidden")}>
                         {AMOUNT_KEYS.map((k) => (
                           <button
