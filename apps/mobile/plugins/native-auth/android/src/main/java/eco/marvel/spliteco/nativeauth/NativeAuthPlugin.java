@@ -7,6 +7,15 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.core.content.ContextCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKeys;
 import com.getcapacitor.JSObject;
@@ -14,6 +23,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import java.util.Locale;
 
 /**
  * SplitEco's sign-in bridge (epic mobile-apps, MB-3, design §3).
@@ -23,6 +35,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * the app's intent filter delivers back here through handleOnNewIntent. If the
  * person closes the tab instead, the app resumes with no link, and the call is
  * rejected with "cancelled".
+ *
+ * googleCard (MB-26) shows Google's own account card over the app instead, and
+ * returns the ID token the server already checks for the website. signIn stays
+ * the way in when the card can't be shown.
  *
  * setToken / getToken keep a copy of the session in EncryptedSharedPreferences,
  * so clearing the web view's storage does not sign the person out.
@@ -47,6 +63,60 @@ public class NativeAuthPlugin extends Plugin {
         bridge.saveCall(call);
         pendingCallId = call.getCallbackId();
         new CustomTabsIntent.Builder().build().launchUrl(getActivity(), Uri.parse(url));
+    }
+
+    /**
+     * Google's account card, over the app. Resolves with {credential: ID token};
+     * rejects with code CANCELLED when the person closed it, and UNAVAILABLE when
+     * it can't be used here (no Google Play services, or this build's signing key
+     * isn't registered with Google), so the page can fall back to signIn.
+     */
+    @PluginMethod
+    public void googleCard(PluginCall call) {
+        String clientId = call.getString("clientId");
+        if (clientId == null || clientId.isEmpty()) {
+            call.reject("A Google client id is required", "UNAVAILABLE");
+            return;
+        }
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+            .addCredentialOption(new GetSignInWithGoogleOption.Builder(clientId).build())
+            .build();
+        CredentialManager.create(getContext()).getCredentialAsync(
+            getActivity(),
+            request,
+            null,
+            ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override
+                public void onResult(GetCredentialResponse response) {
+                    try {
+                        Credential c = response.getCredential();
+                        if (!(c instanceof CustomCredential)
+                            || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                            call.reject("Not a Google credential", "UNAVAILABLE");
+                            return;
+                        }
+                        JSObject ret = new JSObject();
+                        ret.put("credential", GoogleIdTokenCredential.createFrom(c.getData()).getIdToken());
+                        call.resolve(ret);
+                    } catch (Exception ex) {
+                        call.reject("Google's answer could not be read", "UNAVAILABLE", ex);
+                    }
+                }
+
+                @Override
+                public void onError(GetCredentialException ex) {
+                    boolean closed = ex instanceof GetCredentialCancellationException && !isReauthFailure(ex);
+                    call.reject(String.valueOf(ex.getMessage()), closed ? "CANCELLED" : "UNAVAILABLE", ex);
+                }
+            }
+        );
+    }
+
+    /** Play services reports a key it doesn't know as a cancellation, "[16] Account reauth failed". */
+    private static boolean isReauthFailure(GetCredentialException ex) {
+        String m = ex.getMessage();
+        return m != null && m.toLowerCase(Locale.ROOT).contains("reauth");
     }
 
     @Override

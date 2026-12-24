@@ -50,6 +50,13 @@ the row before checking, so a wrong verifier burns the code. The shell's own
 plugin (`apps/mobile/plugins/native-auth`) is read from `Capacitor.Plugins`,
 because remote-URL mode has no `registerPlugin`.
 
+On Android, Google sign-in stays in the app (MB-26): `googleCard` asks
+Credential Manager for Google's account card and posts the ID token to
+`/v1/auth/oauth/google/id-token`, as the website does. Google shows the card
+only to a build whose package name and signing key are registered as an Android
+OAuth client in the same Google project as the web client. Otherwise, and in
+older app builds, sign-in uses the Custom Tab above.
+
 **§4 Sign in with Apple everywhere.** Rule 4.8 requires it on iOS when Google is
 offered. It is added as an `identity-worker` OAuth provider beside `google.ts`,
 so the web and Android get it too: one account works on every surface.
