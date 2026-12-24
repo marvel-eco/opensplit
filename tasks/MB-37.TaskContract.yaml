@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-37
+  title: "Find friends from your contacts in the native apps"
+spec:
+  goal: "You can add people to a group or an expense from your phone's contacts, and see who is already on SplitEco."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-37.TaskContract.yaml
+  doneWhen:
+    - "phone numbers are hashed on the phone and only the hashes are sent"
+    - "it works from Add expense, New group and a group's settings"
+    - "without permission, with only some contacts shared, or offline, the sheet says so and offers the next step"
+  gates: []

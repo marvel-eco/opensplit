@@ -351,6 +351,7 @@ struct GroupSettings: View {
     @State private var leaving = false
     @State private var deleting = false
     @State private var newPerson = ""
+    @State private var contacts = false
     var body: some View {
         NavigationStack {
             if let g = store.group(id) {
@@ -371,6 +372,7 @@ struct GroupSettings: View {
                             if !newPerson.trimmingCharacters(in: .whitespaces).isEmpty { Button("Add", action: add).fontWeight(.semibold).transition(.scale.combined(with: .opacity)) }
                         }
                         .animation(Motion.snap, value: newPerson.isEmpty)
+                        Button("Add from your contacts") { contacts = true }.foregroundStyle(Color.ink)
                         ShareLink("Share invite link", item: joinLink(g.inviteCode))
                     }
                     Section { Toggle("Simplify debts", isOn: Binding { g.simplifyDebts } set: { v in run { try await store.update(group: id, simplify: v) } }).tint(.toggle) }
@@ -395,6 +397,10 @@ struct GroupSettings: View {
             }
         }
         .overlay { ToastView() }
+        .sheet(isPresented: $contacts) { ContactsSheet(has: inGroup) { c in if !inGroup(c) { run { try await store.addMember(c.name, userId: c.userId, to: id) } } }.sheetCorners() }
+    }
+    private func inGroup(_ c: ContactPick) -> Bool {
+        store.group(id)?.members.contains { m in m.userId == c.userId || (c.userId == nil && m.displayName.localizedCaseInsensitiveCompare(c.name) == .orderedSame) } == true
     }
     private func run(_ work: @escaping () async throws -> Void) { Task { do { try await work() } catch { store.say(error) } } }
     private func rename(_ g: SplitGroup) {
@@ -433,6 +439,9 @@ struct NewGroup: View {
     @State private var picked: Set<String> = []
     @State private var names: [String] = []
     @State private var typed = ""
+    /// Picked from contacts: on SplitEco, but not someone you split with yet.
+    @State private var met: [Friend] = []
+    @State private var contacts = false
     @State private var busy = false
     @FocusState private var focus: Bool
 
@@ -460,6 +469,15 @@ struct NewGroup: View {
                             if !typed.isEmpty { Button("Add", action: add).fontWeight(.semibold) }
                         }
                         .padding(.horizontal, 16).frame(minHeight: 50).background(Color.card, in: .rect(cornerRadius: 14, style: .continuous)).padding(.vertical, 6)
+                        Button { focus = false; contacts = true } label: {
+                            HStack(spacing: 12) { Image(systemName: "person.crop.circle.badge.plus").font(.title3).frame(width: 38, height: 38).background(Color.raised, in: .circle); Text("From your contacts"); Spacer() }
+                                .foregroundStyle(Color.ink).frame(minHeight: 50).contentShape(.rect)
+                        }
+                        .buttonStyle(.row)
+                        ForEach(met) { f in
+                            HStack(spacing: 12) { Avatar(id: f.userId, name: f.displayName, url: f.avatarUrl, size: 38); Text(f.displayName).foregroundStyle(Color.ink); Spacer()
+                                IconButton("Remove \(f.displayName)", "xmark.circle.fill") { withAnimation(Motion.page) { met.removeAll { $0 == f } } }.labelStyle(.iconOnly).foregroundStyle(Color.muted) }
+                        }
                         ForEach(names, id: \.self) { n in
                             HStack(spacing: 12) { Avatar(id: n, name: n, size: 38); Text(n).foregroundStyle(Color.ink); Spacer()
                                 IconButton("Remove \(n)", "xmark.circle.fill") { withAnimation(Motion.page) { names.removeAll { $0 == n } } }.labelStyle(.iconOnly).foregroundStyle(Color.muted) }
@@ -494,6 +512,15 @@ struct NewGroup: View {
         }
         .overlay { ToastView() }
         .onAppear { focus = true }
+        .sheet(isPresented: $contacts) { ContactsSheet(has: has, pick: toggle).sheetCorners() }
+    }
+    private func has(_ c: ContactPick) -> Bool { if let id = c.userId { picked.contains(id) || met.contains { $0.userId == id } } else { names.contains(c.name) } }
+    private func toggle(_ c: ContactPick) {
+        let on = has(c)
+        if let id = c.userId {
+            if store.people.contains(where: { $0.userId == id }) { if on { picked.remove(id) } else { picked.insert(id) } }
+            else if on { met.removeAll { $0.userId == id } } else { met.append(Friend(userId: id, displayName: c.name, avatarUrl: c.avatarUrl)) }
+        } else if on { names.removeAll { $0 == c.name } } else { names.append(c.name) }
     }
     private func add() {
         let n = typed.trimmingCharacters(in: .whitespaces)
@@ -505,7 +532,7 @@ struct NewGroup: View {
         Task {
             defer { busy = false }
             do {
-                let g = try await store.createGroup(name: name.trimmingCharacters(in: .whitespaces), type: type, currency: Currency.preferred, people: store.people.filter { picked.contains($0.userId) }, names: names)
+                let g = try await store.createGroup(name: name.trimmingCharacters(in: .whitespaces), type: type, currency: Currency.preferred, people: store.people.filter { picked.contains($0.userId) } + met, names: names)
                 Haptics.success()
                 dismiss()
                 nav.tab = .groups

@@ -172,21 +172,22 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
 
 @Composable fun GroupSettings(id: String) {
     val s = LocalStore.current; val nav = LocalNav.current; val context = LocalContext.current; val g = s.group(id) ?: return Page("Group settings") { }
-    var name by rememberSaveable { mutableStateOf(g.name) }; var new by rememberSaveable { mutableStateOf("") }; var ask by remember { mutableStateOf<String?>(null) }; var out by remember { mutableStateOf<Member?>(null) }
+    var name by rememberSaveable { mutableStateOf(g.name) }; var new by rememberSaveable { mutableStateOf("") }; var ask by remember { mutableStateOf<String?>(null) }; var out by remember { mutableStateOf<Member?>(null) }; var contacts by remember { mutableStateOf(false) }
     fun rename() { val n = name.trim(); if (n.isNotEmpty() && n != g.name) s.attempt { s.update(id, name = n); Haptics.success() } }
     fun add() { val n = new.trim(); if (n.isNotEmpty()) { new = ""; s.attempt({ new = n }) { s.addMember(id, n); Haptics.success() } } }
     DisposableEffect(Unit) { onDispose { rename() } }
     Page("Group settings", grouped = true, pulls = false, modifier = Modifier.imePadding()) {
         item { Heading("Name"); Field(name, { name = it }, "Group name", Modifier.padding(horizontal = 12.dp), bg = P.cell, done = ::rename) }
         item { Heading("People") }
-        cells(g.members, { it.userId }) { i, m -> Cell(i, g.members.size + 1, Modifier.animateItem()) {
+        cells(g.members, { it.userId }) { i, m -> Cell(i, g.members.size + 2, Modifier.animateItem()) {
             Avatar(m.userId, m.displayName, 38.dp); Two(if (m.userId == s.myId) "${m.displayName} (you)" else m.displayName, null)
             if (m.userId != s.myId) {
                 if (!m.userId.startsWith("usr_")) LinkButton("Invite") { s.attempt { share(context, "Join as ${m.displayName} on SplitEco: ${s.personalInvite(m.userId, id)}") } }
                 RoundButton(R.drawable.ic_close, "Remove ${m.displayName}", tint = P.muted) { out = m }
             }
         } }
-        item("link") { Cell(1, 2, onClick = { share(context, s.joinLink(g.inviteCode)) }) { Disc(R.drawable.ic_key, 38.dp); Two("Share invite link", null) } }
+        item("contacts") { Cell(1, 3, onClick = { contacts = true }) { Disc(R.drawable.ic_person_add, 38.dp); Two("Add from your contacts", null) } }
+        item("link") { Cell(2, 3, onClick = { share(context, s.joinLink(g.inviteCode)) }) { Disc(R.drawable.ic_key, 38.dp); Two("Share invite link", null) } }
         item("new") { Field(new, { new = it }, "Add someone by name", Modifier.padding(12.dp, 8.dp), bg = P.cell, caps = KeyboardCapitalization.Words, end = if (new.isBlank()) null else ({ LinkButton("Add") { add() } }), done = ::add) }
         item { Spacer(Modifier.height(10.dp)); Cell { Two("Simplify debts", "Combines what people owe so the group settles in fewer payments.", lines = 3); Toggle(g.simplifyDebts, modifier = Modifier.semantics { contentDescription = "Simplify debts" }) { v -> s.attempt { s.update(id, simplify = v) } } } }
         item { val mine = g.createdBy == s.myId; Spacer(Modifier.height(18.dp))
@@ -198,17 +199,23 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
         "leave" -> Ask("Leave “${g.name}”?", { ask = null }, "Leave group", danger = true) { s.attempt { s.remove(s.myId, id); nav.open("groups") }; null }
         "delete" -> Ask("Delete “${g.name}”?", { ask = null }, "Delete group", "Its expenses go for everyone in it.", danger = true) { s.attempt { s.deleteGroup(id); nav.open("groups") }; null }
     }
+    if (contacts) {
+        fun here(c: ContactPick) = s.group(id)?.members.orEmpty().any { it.userId == c.userId || (c.userId == null && it.displayName.equals(c.name, true)) }
+        ContactsSheet({ contacts = false }, has = ::here) { c -> if (!here(c)) s.attempt { s.addMember(id, c.name, c.userId); Haptics.success() } }
+    }
     out?.let { m -> Ask("Remove ${m.displayName}?", { out = null }, "Remove", danger = true) { s.attempt { s.remove(m.userId, id) }; null } }
 }
 
 @Composable fun NewGroup() {
-    val s = LocalStore.current; val nav = LocalNav.current; val focus = remember { FocusRequester() }
+    val focuses = LocalFocusManager.current; val s = LocalStore.current; val nav = LocalNav.current; val focus = remember { FocusRequester() }
     var name by rememberSaveable { mutableStateOf("") }; var type by rememberSaveable { mutableStateOf(GroupType.Trip) }; var typed by rememberSaveable { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<String>()) }; var names by remember { mutableStateOf(listOf<String>()) }
+    /* Picked from contacts: on SplitEco, but not someone you split with yet. */
+    var met by remember { mutableStateOf(listOf<Friend>()) }; var contacts by remember { mutableStateOf(false) }
     fun add() { val n = typed.trim(); if (n.isNotEmpty() && n !in names) { names = names + n; typed = "" } }
     LaunchedEffect(Unit) { delay(260); runCatching { focus.requestFocus() } }
     Page("New group", pulls = false, footer = { MainButton("Create group", enabled = name.isNotBlank(), busy = busy) { busy = true; s.attempt { try {
-        val g = s.createGroup(name.trim(), type, s.people.filter { it.userId in picked }, names + listOfNotNull(typed.trim().ifEmpty { null })); Haptics.success(); nav.open("groups", "group/${g.id}")
+        val g = s.createGroup(name.trim(), type, s.people.filter { it.userId in picked } + met, names + listOfNotNull(typed.trim().ifEmpty { null })); Haptics.success(); nav.open("groups", "group/${g.id}")
     } finally { busy = false } } } }) {
         item { Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
             GroupTile(type, 88.dp)
@@ -218,9 +225,21 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
                     Glyph(t.icon, tint = if (on) P.onAction else P.ink); Text(t.name, color = if (on) P.onAction else P.ink, style = MaterialTheme.typography.labelMedium, maxLines = 1) } } }
         } }
         item { Heading("Who's in it?"); Field(typed, { typed = it }, "Add someone by name", Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), bg = P.card, caps = KeyboardCapitalization.Words, end = if (typed.isBlank()) null else ({ LinkButton("Add") { add() } }), done = ::add) }
-        val n = names.size + s.people.size
-        cells(names, { "n-$it" }) { i, x -> Cell(i, n, Modifier.animateItem()) { Avatar(x, x, 38.dp); Two(x, null); RoundButton(R.drawable.ic_close, "Remove $x", tint = P.muted) { names = names - x } } }
-        cells(s.people, { it.userId }) { i, f -> val on = f.userId in picked; Cell(names.size + i, n, Modifier.animateItem().semantics { selected = on }, { Haptics.tick(); picked = if (on) picked - f.userId else picked + f.userId }, Role.Checkbox) { Avatar(f.userId, f.displayName, 38.dp); Two(f.displayName, null); Tick(on) } }
+        item("contacts") { Cell(0, 1, Modifier.padding(bottom = 6.dp), { focuses.clearFocus(); contacts = true }) { Disc(R.drawable.ic_person_add, 38.dp); Two("From your contacts", null) } }
+        val n = names.size + met.size + s.people.size
+        cells(met, { "m-${it.userId}" }) { i, f -> Cell(i, n, Modifier.animateItem()) { Avatar(f.userId, f.displayName, 38.dp); Two(f.displayName, null); RoundButton(R.drawable.ic_close, "Remove ${f.displayName}", tint = P.muted) { met = met - f } } }
+        cells(names, { "n-$it" }) { i, x -> Cell(met.size + i, n, Modifier.animateItem()) { Avatar(x, x, 38.dp); Two(x, null); RoundButton(R.drawable.ic_close, "Remove $x", tint = P.muted) { names = names - x } } }
+        cells(s.people, { it.userId }) { i, f -> val on = f.userId in picked; Cell(met.size + names.size + i, n, Modifier.animateItem().semantics { selected = on }, { Haptics.tick(); picked = if (on) picked - f.userId else picked + f.userId }, Role.Checkbox) { Avatar(f.userId, f.displayName, 38.dp); Two(f.displayName, null); Tick(on) } }
+    }
+    if (contacts) {
+        fun has(c: ContactPick) = c.userId?.let { id -> id in picked || met.any { it.userId == id } } ?: (c.name in names)
+        ContactsSheet({ contacts = false }, has = ::has) { c -> val on = has(c); val id = c.userId
+            when {
+                id == null -> names = if (on) names - c.name else names + c.name
+                s.people.any { it.userId == id } -> picked = if (on) picked - id else picked + id
+                else -> met = if (on) met.filter { it.userId != id } else met + Friend(id, c.name, avatarUrl = c.avatarUrl)
+            }
+        }
     }
 }
 /** 26 dp to look at; its row is what you press. */

@@ -178,6 +178,7 @@ class Form : ViewModel() {
                         else {
                             s.sharedGroups.forEach { g -> MenuRow(g.name, picture = { GroupTile(g.type, 28.dp) }, chosen = g.id == f.group) { Haptics.tick(); menu = ""; if (g.id != f.group) f.choose(s, g.id) } }
                             if (s.people.isNotEmpty() && f.editing == null) MenuRow("One person", R.drawable.ic_person) { menu = "person" }
+                            if (f.editing == null) MenuRow("From your contacts", R.drawable.ic_person_add) { menu = ""; focus.clearFocus(); sheet = "contacts" }
                             MenuRow("Personal", R.drawable.ic_account_balance_wallet, chosen = solo) { Haptics.tick(); menu = ""; s.personal?.let { f.choose(s, it.id) } ?: f.personal(s) }
                         }
                     }
@@ -234,6 +235,7 @@ class Form : ViewModel() {
     when (sheet) {
         "split" -> SplitSheet(f, s, solo, { sheet = "" }, { sheet = ""; nav.go("scan") }) { sheet = ""; save(true) }
         "notes" -> Sheet("Notes", { sheet = "" }, "Done") { Field(f.notes, { f.notes = it }, "Anything worth remembering", Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), lines = 5, caps = KeyboardCapitalization.Sentences) }
+        "contacts" -> ContactsSheet({ sheet = "" }, once = true) { c -> s.attempt { f.with(s, s.meet(c)) } }
         "event" -> f.group?.let { g -> EventSheet(g, null, { sheet = "" }) { e -> f.events = f.events + e; f.event = e } }
         "day" -> DayPicker(f.day, { sheet = "" }) { f.day = it }
     }

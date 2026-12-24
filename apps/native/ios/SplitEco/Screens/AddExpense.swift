@@ -42,7 +42,7 @@ struct AddExpense: View {
     @State private var failed: ExpenseBody?
     @FocusState private var typing: Bool
 
-    enum Sheet: String, Identifiable { case split, notes, day, event; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case split, notes, day, event, contacts; var id: String { rawValue } }
 
     init(group: String? = nil, person: String? = nil, event: String? = nil) { startGroup = group; startPerson = person; startEvent = event; editing = nil; copying = nil; bill = nil }
     init(bill: Bill) { self.bill = bill; startGroup = nil; startPerson = nil; editing = nil; copying = nil }
@@ -108,6 +108,8 @@ struct AddExpense: View {
                     scan: { sheet = nil; later { scanning = true } }, keepOpen: { sheet = nil; later { save(open: true) } })
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).sheetCorners()
             case .notes: noteSheet.presentationDetents([.medium]).sheetCorners()
+            case .contacts:
+                ContactsSheet(once: true) { c in Task { do { let id = try await store.meet(c); withAnimation(Motion.snap) { choose(person: id) } } catch { store.say(error) } } }.sheetCorners()
             case .event: if let g = group { EventForm(group: g) { e in events.append(e); event = e }.sheetCorners() }
             case .day:
                 NavigationStack {
@@ -132,6 +134,7 @@ struct AddExpense: View {
             if !store.people.isEmpty, editing == nil {
                 Menu("One person") { ForEach(store.people) { f in Button(f.displayName) { Haptics.tick(); withAnimation(Motion.snap) { choose(person: f.userId) } } } }
             }
+            if editing == nil { Button("From your contacts", systemImage: "person.crop.circle.badge.plus") { typing = false; sheet = .contacts } }
             if let p = store.personal { Button("Personal", systemImage: "person.fill") { Haptics.tick(); withAnimation(Motion.snap) { choose(group: p.id) } } }
             else { Button("Personal", systemImage: "person.fill") { makePersonal() } }
         } label: {

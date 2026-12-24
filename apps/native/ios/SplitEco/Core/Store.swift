@@ -30,6 +30,10 @@ import WidgetKit
     var unsent: [Unsent] = []
     /// A picture shared from another app, on its way to the scanner.
     var shared: Data?
+    /// Who in this phone's contacts is on SplitEco. Kept only while the app is open.
+    var contacts: FoundContacts?
+    /// Names of people picked from contacts, until the server lists them.
+    private var met: [String: String] = [:]
     /// Short message at the top of the screen.
     var toast: Toast?
 
@@ -106,7 +110,7 @@ import WidgetKit
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
         Standing.saved = nil
-        shared = nil
+        shared = nil; contacts = nil; met = [:]
         if remote { SharedPhoto.clear() }
         WidgetCenter.shared.reloadAllTimelines()
         try? FileManager.default.removeItem(at: Self.file)
@@ -232,7 +236,7 @@ import WidgetKit
         if id == myId { return me?.displayName ?? "You" }
         if let f = people.first(where: { $0.userId == id }) { return f.displayName }
         for g in groups { if let m = g.members.first(where: { $0.userId == id }) { return m.displayName } }
-        return "Someone"
+        return met[id] ?? "Someone"
     }
     func first(_ id: String) -> String { id == myId ? "You" : name(id).split(separator: " ").first.map(String.init) ?? "Someone" }
 
@@ -344,6 +348,30 @@ import WidgetKit
         nonisolated struct Body: Encodable, Sendable { var userId: String?; var displayName: String }
         let _: API.Empty = try await api.send("POST", "/splits/groups/\(group)/members", body: Body(userId: userId, displayName: name))
         await refresh()
+    }
+
+    // MARK: Contacts
+
+    func findContacts() async throws {
+        let people = try await FoundContacts.read()
+        nonisolated struct R: Decodable, Sendable { var matches: [FoundContacts.Match] }
+        let hashes = FoundContacts.hashes(people)
+        let r: R? = hashes.isEmpty ? nil : try await api.send("POST", "/splits/contacts/match", body: ["hashes": hashes])
+        contacts = FoundContacts(people, matches: r?.matches ?? [])
+    }
+    /// A contact with the name of someone you already split with is that person, not a second one.
+    func known(_ c: ContactPick) -> ContactPick {
+        guard c.userId == nil, let f = people.first(where: { $0.displayName.localizedCaseInsensitiveCompare(c.name) == .orderedSame }) else { return c }
+        var c = c; c.userId = f.userId; c.avatarUrl = f.avatarUrl; return c
+    }
+    /// Whoever you picked, ready to split with: someone not on SplitEco is added by name first.
+    func meet(_ c: ContactPick) async throws -> String {
+        if let id = c.userId { met[id] = c.name; return id }
+        nonisolated struct R: Decodable, Sendable { var friend: Friend }
+        let r: R = try await api.send("POST", "/splits/friends", body: ["displayName": c.name])
+        met[r.friend.userId] = r.friend.displayName
+        addedFriends.append(r.friend)
+        return r.friend.userId
     }
 
     func update(group: String, name: String? = nil, simplify: Bool? = nil) async throws {

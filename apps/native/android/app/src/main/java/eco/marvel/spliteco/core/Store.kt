@@ -71,6 +71,10 @@ class Store(private val context: Context) {
     var toast by mutableStateOf<Notice?>(null)
     /** An invite to open once you are in. */
     var invite by mutableStateOf<String?>(null)
+    /** Who in this phone's contacts is on SplitEco. Kept only while the app is open. */
+    var contacts by mutableStateOf<FoundContacts?>(null); private set
+    /** Names of people picked from contacts, until the server lists them. */
+    private var met by mutableStateOf(mapOf<String, String>())
     private val received = File(context.cacheDir, "shared-photo")
     /** A picture shared from another app, on its way to the scanner. It waits until you are signed in; one left for more than a day is forgotten. */
     var shared by mutableStateOf(received.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 86_400_000 }); private set
@@ -141,6 +145,7 @@ class Store(private val context: Context) {
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         BalanceWidgetProvider.show(context, null)
+        contacts = null; met = emptyMap()
         if (remote) forgetShared()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
@@ -198,7 +203,7 @@ class Store(private val context: Context) {
         (known + data.addedFriends.filter { f -> known.none { it.userId == f.userId } }).sortedByDescending { abs(it.netBalances?.lead?.amountCents ?: 0) }
     }
     fun name(id: String) = if (id == myId) data.me.displayName ?: "You" else people.firstOrNull { it.userId == id }?.displayName
-        ?: data.groups.firstNotNullOfOrNull { g -> g.members.firstOrNull { it.userId == id }?.displayName } ?: "Someone"
+        ?: data.groups.firstNotNullOfOrNull { g -> g.members.firstOrNull { it.userId == id }?.displayName } ?: met[id] ?: "Someone"
     fun full(id: String) = if (id == myId) "You" else name(id)
     fun first(id: String) = if (id == myId) "You" else name(id).trim().substringBefore(' ')
 
@@ -278,7 +283,24 @@ class Store(private val context: Context) {
         refreshSoon()
         return g
     }
-    suspend fun addMember(group: String, name: String) { api.run("POST", "/splits/groups/$group/members", body { put("displayName", name) }); refresh() }
+    suspend fun addMember(group: String, name: String, id: String? = null) { api.run("POST", "/splits/groups/$group/members", body { put("displayName", name); id?.let { put("userId", it) } }); refresh() }
+
+    suspend fun findContacts() {
+        val (people, hashes) = withContext(Dispatchers.IO) { FoundContacts.read(context).let { it to FoundContacts.hashes(it) } }
+        val matches = if (hashes.isEmpty()) emptyList() else api.send<MatchesR>("POST", "/splits/contacts/match", body { putJsonArray("hashes") { hashes.forEach { add(it) } } }).matches
+        contacts = withContext(Dispatchers.Default) { FoundContacts(people, matches) }
+    }
+    /** A contact with the name of someone you already split with is that person, not a second one. */
+    fun known(c: ContactPick) = if (c.userId != null) c else people.firstOrNull { it.displayName.equals(c.name, true) }?.let { c.copy(userId = it.userId, avatarUrl = it.avatarUrl) } ?: c
+    /** Whoever you picked, ready to split with: someone not on SplitEco is added by name first. */
+    suspend fun meet(c: ContactPick): String {
+        val f = if (c.userId != null) null else api.send<FriendR>("POST", "/splits/friends", body { put("displayName", c.name) }).friend
+        val id = c.userId ?: f!!.userId
+        met = met + (id to c.name)
+        if (f != null) data = data.copy(addedFriends = data.addedFriends + f)
+        return id
+    }
+
     suspend fun update(group: String, name: String? = null, simplify: Boolean? = null) {
         api.run("PATCH", "/splits/groups/$group", body { name?.let { put("name", it) }; simplify?.let { put("simplifyDebts", it) } }); refresh()
     }
