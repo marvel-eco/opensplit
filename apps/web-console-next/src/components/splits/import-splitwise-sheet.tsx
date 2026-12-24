@@ -41,9 +41,6 @@ const TYPES: Array<{ id: SplitGroupType; label: string }> = [
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
-const PALETTE = ["#2f7d4f", "#c0506e", "#a855f7", "#3b82f6", "#f59e0b", "#ec4899", "#14b8a6", "#64748b"];
-
-const colorFor = (name: string) => PALETTE[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length]!;
 
 /**
  * Import a group from Splitwise's "Export as spreadsheet" CSV, as a full page:
@@ -224,7 +221,7 @@ export function ImportSplitwiseSheet({
                       <UnjoinedPersonRow
                         key={m.userId}
                         name={m.displayName}
-                        avatarColor={m.avatarColor ?? "#8a5a00"}
+                        userId={m.userId}
                         friends={people
                           .filter((p) => p.userId.startsWith("usr_") && !done.group.members.some((x) => x.userId === p.userId))
                           .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
@@ -420,7 +417,7 @@ export function ImportSplitwiseSheet({
                     return (
                       <div key={name} className={cn(CARD, "p-3", c === "me" && "ring-2 ring-[var(--sw-accent)]")}>
                         <div className="flex items-center gap-3">
-                          <SwAvatar name={name} color={existing?.avatarColor ?? colorFor(name)} size={40} />
+                          <SwAvatar name={name} seed={existing?.userId ?? name} size={40} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[17px] font-bold">{name}</span>
                             <span className="block text-[13px]">

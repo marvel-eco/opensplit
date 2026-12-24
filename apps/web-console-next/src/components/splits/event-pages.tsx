@@ -281,7 +281,6 @@ export function EventPage({
   expenses,
   actorUserId,
   memberNames,
-  memberColors,
   chart,
   onBack,
   onAddExpense,
@@ -295,7 +294,6 @@ export function EventPage({
   expenses: SplitExpense[];
   actorUserId: string;
   memberNames: Map<string, string>;
-  memberColors: Map<string, string>;
   chart: React.ReactNode;
   onBack: () => void;
   onAddExpense: () => void;
@@ -403,7 +401,7 @@ export function EventPage({
                 const name = p.userId === actorUserId ? "You" : (memberNames.get(p.userId) ?? "Someone");
                 return (
                   <li key={p.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5">
-                    <TapName userId={p.userId} className="!mx-0 !px-0 shrink-0 rounded-full"><SwAvatar name={name} color={memberColors.get(p.userId) ?? "#999"} size={32} /></TapName>
+                    <TapName userId={p.userId} className="!mx-0 !px-0 shrink-0 rounded-full"><SwAvatar name={name} seed={p.userId} size={32} /></TapName>
                     <span className="min-w-0 flex-1 truncate text-[17px]"><TapName userId={p.userId}>{name}</TapName></span>
                     <div className="shrink-0 text-right tabular-nums">
                       <p className={cn("text-[15px] font-bold", p.net > 0 ? "text-[var(--sw-pos)]" : p.net < 0 ? "text-[var(--sw-neg)]" : "text-[var(--sw-muted)]")}>

@@ -294,12 +294,12 @@ export function SettleUpSheet({
                 {/* Who pays whom */}
                 <div className="flex items-center px-2">
                   <div className="flex w-20 flex-col items-center gap-1.5">
-                    <SwAvatar name={prefill.fromName} color={fromYou ? "#8a5a00" : "#c0506e"} size={56} />
+                    <SwAvatar name={prefill.fromName} seed={prefill.fromUserId} size={56} />
                     <span className="max-w-full truncate text-[15px] font-bold">{prefill.fromName}</span>
                   </div>
                   <FlowLine />
                   <div className="flex w-20 flex-col items-center gap-1.5">
-                    <SwAvatar name={prefill.toName} color={toYou ? "#8a5a00" : "#6d5bd0"} size={56} />
+                    <SwAvatar name={prefill.toName} seed={prefill.toUserId} size={56} />
                     <span className="max-w-full truncate text-[15px] font-bold">{prefill.toName}</span>
                   </div>
                 </div>

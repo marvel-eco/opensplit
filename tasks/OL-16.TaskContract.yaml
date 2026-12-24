@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-16
+  title: "People without a photo are their initials on a soft tint"
+spec:
+  goal: "Everyone without a photo has one calm picture, their initials on a tint that is theirs, the same on every screen; photos show wherever the person does."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/person-avatar.ts
+    - tests/web-console-next/src/person-avatar.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-16.TaskContract.yaml
+  doneWhen:
+    - "two initials from 30px up and one below, at 4.5:1 or better on every tint, light and dark"
+    - "the tint comes from the person's id, and the initials from their real name where a row says You or a short name"
+    - "every person's picture is given their id, so a photo shows on every screen"
+    - "'Just me', and a name with no letters, are a plain person on grey"
+    - "group pictures and category icons are unchanged, and so are Google's pictures"
+  gates: []

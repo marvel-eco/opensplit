@@ -30,7 +30,6 @@ import { PatternAvatar, ROUND_BTN } from "./kit";
 export interface ItemPerson {
   userId: string;
   name: string;
-  color: string;
 }
 
 type Open =
@@ -82,7 +81,6 @@ export function ItemizedEditor({
   const item = items[cur];
   const result = computeItemized(items, adjustments);
   const nameOf = (id: string) => people.find((p) => p.userId === id)?.name ?? "Someone";
-  const colorOf = (id: string) => people.find((p) => p.userId === id)?.color ?? "#5b5f97";
 
   const go = (i: number) => {
     setCurrent(i);
@@ -240,10 +238,9 @@ export function ItemizedEditor({
                             setCurrent(index);
                             setOpen({ kind: "face", who: p.userId });
                           }}
-                          className="relative flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px]"
-                          style={{ background: `${p.color}33` }}
+                          className="relative flex h-[92px] flex-col items-center justify-center gap-1 rounded-[20px] bg-[var(--sw-tint)]"
                         >
-                          <PatternAvatar seed={p.userId} color={p.color} size={38} />
+                          <PatternAvatar seed={p.userId} name={p.name} size={38} />
                           <span className="text-[15px] font-medium tabular-nums">{fmt(amounts.get(p.userId) ?? 0)}</span>
                           {badge && (
                             <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-[var(--sw-main)] px-1.5 text-[13px] font-bold text-[var(--sw-on-main)]">
@@ -300,7 +297,7 @@ export function ItemizedEditor({
               .filter((p) => (result.owed.get(p.userId) ?? 0) !== 0)
               .map((p) => (
                 <div key={p.userId} className="flex w-[64px] shrink-0 flex-col items-center gap-1 text-[13px] font-medium">
-                  <PatternAvatar seed={p.userId} color={p.color} size={30} />
+                  <PatternAvatar seed={p.userId} name={p.name} size={30} />
                   <span className="max-w-full truncate">{p.name}</span>
                   <span className="tabular-nums">{fmt(result.owed.get(p.userId) ?? 0)}</span>
                 </div>
@@ -361,11 +358,10 @@ export function ItemizedEditor({
                     onClick={() => setShare(item.key, p.userId, on ? null : { ...DEFAULT_SHARE })}
                     className={cn(
                       "flex h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-[13px] font-medium",
-                      on ? "shadow-[0_0_0_2px_var(--sw-accent)]" : "bg-[var(--sw-bg-3)]",
+                      on ? "bg-[var(--sw-tint)] shadow-[0_0_0_2px_var(--sw-accent)]" : "bg-[var(--sw-bg-3)]",
                     )}
-                    style={on ? { background: `${p.color}33` } : undefined}
                   >
-                    <PatternAvatar seed={p.userId} color={p.color} size={34} />
+                    <PatternAvatar seed={p.userId} name={p.name} size={34} />
                     <span className="max-w-full truncate">{p.name}</span>
                   </button>
                 );
@@ -381,7 +377,6 @@ export function ItemizedEditor({
           <FacePanel
             share={item.shares[open.who]!}
             name={nameOf(open.who)}
-            color={colorOf(open.who)}
             who={open.who}
             current={itemAmounts(item).amounts.get(open.who) ?? 0}
             total={itemTotal(item) ?? 0}
@@ -474,7 +469,6 @@ export function ItemizedEditor({
 function FacePanel({
   share,
   name,
-  color,
   who,
   current,
   total,
@@ -485,7 +479,6 @@ function FacePanel({
 }: {
   share: ItemShare;
   name: string;
-  color: string;
   who: string;
   current: number;
   total: number;
@@ -498,7 +491,7 @@ function FacePanel({
   return (
     <>
       <div className="flex items-center gap-3">
-        <PatternAvatar seed={who} color={color} size={40} />
+        <PatternAvatar seed={who} name={name} size={40} />
         <span className="flex-1 text-[17px] font-bold">{name}</span>
         <span className="text-[17px] font-bold tabular-nums">{fmt(current)}</span>
       </div>

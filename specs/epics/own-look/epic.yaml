@@ -38,5 +38,6 @@ spec:
         - "opening the installed app shows one splash, in the theme the person chose"
         - "Activity is compact and shows that it is loading"
         - "an account is linked to one email and one Google account, once"
+        - "a person without a photo is their initials, in one style everywhere"
         - "the owner has decided where Personal and Add sit in the bar"
-      tasks: [OL-10, OL-11, OL-12, OL-13, OL-14, OL-15]
+      tasks: [OL-10, OL-11, OL-12, OL-13, OL-14, OL-15, OL-16, OL-17]

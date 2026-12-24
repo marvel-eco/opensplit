@@ -16,7 +16,6 @@ export function PaymentPage({
   pay,
   me,
   nameOf,
-  colorOf,
   groupName,
   comments,
   loadingComments,
@@ -27,7 +26,6 @@ export function PaymentPage({
   pay: SplitSettlement | null;
   me: string;
   nameOf: (userId: string) => string;
-  colorOf: (userId: string) => string;
   groupName: string | null;
   comments: SplitSettlementComment[];
   loadingComments: boolean;
@@ -95,7 +93,7 @@ export function PaymentPage({
                   {/* Hero */}
                   <div className="flex flex-col items-center pt-8 text-center">
                     <div className="flex items-center">
-                      <SwAvatar name={from} color={colorOf(pay.fromUserId)} size={56} />
+                      <SwAvatar name={from} seed={pay.fromUserId} size={56} />
                       <div className="relative mx-3 h-[3px] w-20 overflow-hidden rounded-full bg-[var(--sw-bg-3)]" aria-hidden>
                         <motion.span
                           className="absolute inset-y-0 left-0 rounded-full bg-[var(--sw-mark)]"
@@ -104,7 +102,7 @@ export function PaymentPage({
                           transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
                         />
                       </div>
-                      <SwAvatar name={to} color={colorOf(pay.toUserId)} size={56} />
+                      <SwAvatar name={to} seed={pay.toUserId} size={56} />
                     </div>
                     <motion.p
                       initial={{ opacity: 0, y: 6 }}
@@ -171,7 +169,7 @@ export function PaymentPage({
                             animate={{ opacity: 1, y: 0 }}
                             className={cn("flex gap-2", mine && "flex-row-reverse")}
                           >
-                            {!mine && <SwAvatar name={c.authorName} color={colorOf(c.authorUserId)} size={28} />}
+                            {!mine && <SwAvatar name={c.authorName} seed={c.authorUserId} size={28} />}
                             <div className={cn("max-w-[78%]", mine && "text-right")}>
                               <div
                                 className={cn(
