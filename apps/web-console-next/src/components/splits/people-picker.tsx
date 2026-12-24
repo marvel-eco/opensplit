@@ -93,6 +93,8 @@ export function PeoplePicker({
   const shownPeople = people.filter((p) => matches(p.displayName));
   const ready = contacts.status === "ready" ? contacts.result : null;
   const onSplitEco = (ready?.onSplitEco ?? []).filter((c) => !knownIds.has(c.userId) && (matches(c.displayName) || matches(c.contactName)));
+  /** Picked people in none of the lists below, such as ones just added by name. */
+  const added = selected.filter((p) => !knownIds.has(p.userId) && !(ready?.onSplitEco ?? []).some((c) => c.userId === p.userId) && matches(p.displayName));
   const knownNames = new Set([...people, ...selected].map((p) => p.displayName.toLowerCase()));
   const otherContacts = (ready?.others ?? []).filter((c) => !knownNames.has(c.name.toLowerCase()) && (matches(c.name) || (q && c.e164.includes(q.replace(/\D/g, "") || "_"))));
   const exact =
@@ -209,6 +211,20 @@ export function PeoplePicker({
                 />
               )}
               {error && <p className="px-4 py-2 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
+
+              {added.length > 0 && (
+                <Section title="Added">
+                  {added.map((p) => (
+                    <Row
+                      key={p.userId}
+                      icon={<PatternAvatar seed={p.userId} name={p.displayName} size={40} />}
+                      title={p.displayName}
+                      onClick={() => toggle(p)}
+                      trailing={<Tick on />}
+                    />
+                  ))}
+                </Section>
+              )}
 
               {!q && personal && (
                 <Section title="Quick">

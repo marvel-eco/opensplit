@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-22
+  title: "Added people stay in view, and members live on the Members page"
+spec:
+  goal: "Someone you add by name shows as added where you added them, and group settings leads to one Members page instead of repeating the list."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - specs/epics/own-look/**
+    - tasks/OL-22.TaskContract.yaml
+  doneWhen:
+    - "a name added in Create group or Add expense stays in the list, ticked, and a tap takes it off"
+    - "group settings shows one Members row with how many have not joined"
+    - "matching a friend, giving a number, sharing a link and removing someone are all on the Members page"
+  gates: []
