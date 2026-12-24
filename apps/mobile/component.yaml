@@ -1,0 +1,50 @@
+apiVersion: sourceplane.io/v1
+kind: Component
+metadata:
+  name: mobile-android
+  description: SplitEco's Android app (Capacitor shell) — the signed release APK and AAB, built on demand
+spec:
+  type: turbo-package
+  lifecycle: production
+  owner: platform
+  # Its pages, attached to it in the workspace's catalog: what the Docs
+  # library shows for it, and what the catalog's docs and runbook checks read.
+  docs:
+    overview: docs/overview.md
+    pages:
+      - { path: docs/architecture.md, role: architecture, title: Architecture }
+      - { path: docs/runbook.md, role: runbook, title: Runbook }
+  domain: starter-ui
+  path: apps/mobile
+
+  # THE SIGNING KEY IS HERE, so this component runs in `android-release` and
+  # nowhere else. orun resolves a job's secrets before its first step whatever
+  # its profile does, so subscribing to dev, stage or prod would hand the key
+  # to every pull request's run. The debug build a pull request gets needs no
+  # secret and is a plain job in .github/workflows/mobile-android.yml, which
+  # also fails if a pull request's plan ever contains this component.
+  #
+  # The values live on the project's `prod` rung, beside the other runtime
+  # secrets. The two keystore values are required: without them a release
+  # stops before it builds. Without the Firebase file it builds with push off.
+  secretEnv:
+    ANDROID_KEYSTORE_B64: "secret://ws_CHJ34A13/opensplit/prod/ANDROID_KEYSTORE_B64"
+    ANDROID_KEYSTORE_PASSWORD: "secret://ws_CHJ34A13/opensplit/prod/ANDROID_KEYSTORE_PASSWORD"
+  optionalSecretEnv:
+    GOOGLE_SERVICES_JSON_B64: "secret://ws_CHJ34A13/opensplit/prod/GOOGLE_SERVICES_JSON_B64"
+
+  subscribe:
+    environments:
+      - name: android-release
+        profile: verify
+
+  parameters:
+    nodeVersion: "22"
+    pnpmVersion: "10.12.1"
+    buildCommand: bash scripts/release-android.sh
+    # The app is Java; there is nothing to typecheck. The script has already
+    # checked both signatures, so this only confirms the bundle is there.
+    typecheckCommand: test -s android/app/build/outputs/bundle/release/app-release.aab
+  labels:
+    team: platform
+    layer: app
