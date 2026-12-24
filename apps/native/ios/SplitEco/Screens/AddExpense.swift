@@ -105,8 +105,8 @@ struct AddExpense: View {
             switch s {
             case .split:
                 SplitSheet(division: $division, total: cents, currency: currency, canStayOpen: !solo && cents > 0,
-                    scan: { sheet = nil; later { scanning = true } }, keepOpen: { sheet = nil; later { save(open: true) } })
-                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).sheetCorners()
+                    scan: { sheet = nil; later { scanning = true } }, keepOpen: { sheet = nil; later { save(open: true) } }, fill: { amount = Amount.text($0) })
+                    .presentationDragIndicator(.visible).sheetCorners()
             case .notes: noteSheet.presentationDetents([.medium]).sheetCorners()
             case .contacts:
                 ContactsSheet(once: true) { c in Task { do { let id = try await store.meet(c); withAnimation(Motion.snap) { choose(person: id) } } catch { store.say(error) } } }.sheetCorners()
@@ -447,6 +447,9 @@ struct SplitSheet: View {
     var canStayOpen: Bool
     var scan: () -> Void
     var keepOpen: () -> Void
+    /// Takes the total the items add up to.
+    var fill: (Int) -> Void
+    @State private var height = PresentationDetent.medium
 
     private func info(_ m: SplitMode) -> (title: String, note: String) {
         switch m {
@@ -460,7 +463,7 @@ struct SplitSheet: View {
     }
 
     var body: some View {
-        let parts = division.parts(of: total), problem = total > 0 || division.mode == .items ? division.problem(total: total, currency: currency) : nil
+        let parts = division.parts(of: total), problem = (division.mode == .items ? !division.items.isEmpty : total > 0) ? division.problem(total: total, currency: currency) : nil
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
@@ -476,11 +479,15 @@ struct SplitSheet: View {
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 20).padding(.bottom, 28)
             }
+            .scrollDismissesKeyboard(.immediately)
             .background(Color.sheet)
             .navigationTitle("Split").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
         .overlay { ToastView() }
+        .presentationDetents([.medium, .large], selection: $height)
+        // A list of items needs the room, also once the keyboard is away.
+        .onChange(of: division.mode == .items && !division.items.isEmpty, initial: true) { _, long in if long { height = .large } }
     }
 
     private var modes: some View {
@@ -554,34 +561,133 @@ struct SplitSheet: View {
         withAnimation(Motion.snap) { division.included = Set(division.people); division.set(id, v) }
     }
 
+    @FocusState private var naming: String?
+    /// The item whose shares are open.
+    @State private var measuring: String?
+    /// "3,50" is how much of the world types 3.50.
+    private func money(_ b: Binding<String>) -> Binding<String> { Binding { b.wrappedValue } set: { b.wrappedValue = $0.replacing(",", with: ".") } }
+
     @ViewBuilder private var items: some View {
+        let bill = itemize(division.items, division.adjustments, order: division.people)
         if division.items.isEmpty {
-            Text("Scan the receipt and its lines appear here.").font(.subheadline).foregroundStyle(Color.muted).padding(.top, 18).padding(.bottom, 14)
-            Button { scan() } label: { Label("Scan a receipt", systemImage: "camera") }.buttonStyle(.main)
+            Text("Type in what was on the bill, or scan the receipt. The total adds itself up.").font(.subheadline).foregroundStyle(Color.muted).padding(.top, 18).padding(.bottom, 14)
         }
         ForEach($division.items) { $item in
+            let what = item.name.isEmpty ? "this item" : item.name
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    TextField("Item", text: $item.name).multilineTextAlignment(.leading).foregroundStyle(Color.ink)
-                    TextField("0", text: $item.totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.body.weight(.semibold)).monospacedDigit().frame(maxWidth: 110).accessibilityLabel("Price of \(item.name)")
-                    IconButton("Remove \(item.name)", "xmark") { withAnimation(Motion.snap) { division.items.removeAll { $0.key == item.key } } }.font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
+                    TextField("Item", text: $item.name).multilineTextAlignment(.leading).foregroundStyle(Color.ink).focused($naming, equals: item.key).submitLabel(.done)
+                    TextField("0", text: money($item.totalText)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.body.weight(.semibold)).monospacedDigit().frame(maxWidth: 110, minHeight: 44).accessibilityLabel("Price of \(what)")
+                    IconButton("Remove \(what)", "xmark") { withAnimation(Motion.snap) { division.items.removeAll { $0.key == item.key } } }.font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
                 }
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         ForEach(division.people, id: \.self) { p in
                             let on = item.shares[p] != nil
                             Button { if on, item.shares.count < 2 { return }; Haptics.tick(); withAnimation(Motion.snap) { item.shares[p] = on ? nil : ItemShare() } } label: { Avatar(id: p, name: store.name(p), size: 40).opacity(on ? 1 : 0.32).frame(width: 44, height: 44) }
-                                .buttonStyle(.row).accessibilityLabel("\(store.first(p)) had \(item.name)").accessibilityAddTraits(on ? .isSelected : [])
+                                .buttonStyle(.row).accessibilityLabel("\(store.first(p)) had \(what)").accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
+                if item.shares.count > 1, item.total ?? 0 > 0 {
+                    Button { Haptics.tick(); UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); withAnimation(Motion.snap) { measuring = measuring == item.key ? nil : item.key } } label: {
+                        HStack(spacing: 4) { Text(item.uneven ? "Different shares" : "Equal shares"); Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(measuring == item.key ? 180 : 0)) }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink2).frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.row).accessibilityLabel("\(item.uneven ? "Different shares" : "Equal shares") of \(what)")
+                    if measuring == item.key { ItemParts(item: $item, people: division.people, currency: currency) }
+                }
             }
             .padding(.vertical, 8).overlay(alignment: .top) { Color.line.frame(height: 0.5) }
         }
-        ForEach(division.adjustments) { a in
-            HStack { Text(a.label).foregroundStyle(Color.muted); Spacer(); Text("\(a.kind == "discount" ? "−" : "")\(abs(a.cents(of: itemize(division.items, [], order: division.people).subtotal)).moneyExact(currency))").monospacedDigit().foregroundStyle(Color.muted) }.frame(minHeight: 36)
+        ForEach($division.adjustments) { $a in
+            let percent = a.mode == "pct"
+            HStack(spacing: 6) {
+                TextField("Tax", text: $a.label).multilineTextAlignment(.leading).foregroundStyle(Color.ink)
+                TextField("0", text: money($a.valueText)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.body.weight(.semibold)).monospacedDigit().frame(maxWidth: 80, minHeight: 44).accessibilityLabel("\(a.label), \(percent ? "per cent" : "amount")")
+                Button { Haptics.tick(); a.mode = percent ? "amount" : "pct" } label: { Text(percent ? "%" : Currency.symbol(currency).trimmingCharacters(in: .whitespaces)).font(.body.weight(.semibold)).foregroundStyle(Color.ink).frame(minWidth: 44, minHeight: 36).background(Color.raised, in: .capsule).frame(minHeight: 44) }
+                    .buttonStyle(.row).accessibilityLabel(percent ? "Per cent. Switch to an amount" : "Amount. Switch to per cent")
+                IconButton("Remove \(a.label)", "xmark") { withAnimation(Motion.snap) { division.adjustments.removeAll { $0.key == a.key } } }.font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
+            }
+            .overlay(alignment: .top) { Color.line.frame(height: 0.5) }
         }
-        Button("Add an item", systemImage: "plus") { withAnimation(Motion.snap) { division.items.append(BillItem(shares: Dictionary(uniqueKeysWithValues: division.active.map { ($0, ItemShare()) }))) } }.buttonStyle(.quiet).padding(.top, 8)
+        HStack(spacing: 10) {
+            Button("Add an item", systemImage: "plus") {
+                let new = BillItem(shares: Dictionary(uniqueKeysWithValues: (division.active.isEmpty ? division.people : division.active).map { ($0, ItemShare()) }))
+                withAnimation(Motion.snap) { division.items.append(new) }
+                naming = new.key
+            }
+            if !division.items.isEmpty {
+                Menu("Tax or tip") {
+                    ForEach([("Tax", "tax"), ("Service charge", "service"), ("Tip", "service"), ("Discount", "discount")], id: \.0) { label, kind in
+                        Button(label) { withAnimation(Motion.snap) { division.adjustments.append(BillAdjustment(kind: kind, label: label, mode: kind == "discount" ? "amount" : "pct")) } }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.quiet).padding(.top, 8)
+        // What you type here is the bill, so the expense's amount follows it. A scan keeps the total printed on the paper until a price changes.
+        .onChange(of: bill.total) { _, now in if now > 0 { fill(now) } }
+        if division.items.isEmpty { Button { scan() } label: { Label("Scan a receipt", systemImage: "camera") }.buttonStyle(.quiet).padding(.top, 4) }
+        if bill.total > 0 {
+            VStack(spacing: 0) {
+                HStack { Text("Bill total"); Spacer(); Text(bill.total.moneyExact(currency)).monospacedDigit() }.font(.body.weight(.semibold)).foregroundStyle(Color.ink).frame(minHeight: 44)
+                ForEach(division.people.filter { (bill.owed[$0] ?? 0) != 0 }, id: \.self) { p in
+                    HStack(spacing: 10) { Avatar(id: p, name: store.name(p), size: 26); Text(p == store.myId ? "You" : store.name(p)).lineLimit(1); Spacer(); Text((bill.owed[p] ?? 0).moneyExact(currency)).monospacedDigit().contentTransition(.numericText()) }
+                        .foregroundStyle(Color.ink).frame(minHeight: 38).accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, 14)
+        }
     }
+}
+
+/// Who had how much of one item: by portions, per cent or an amount, each person their own way.
+private struct ItemParts: View {
+    @Environment(Store.self) private var store
+    @Binding var item: BillItem
+    var people: [String]
+    var currency: String
+    @State private var typing: String?
+    @State private var typed = ""
+
+    var body: some View {
+        let total = item.total ?? 0, (list, gap) = item.amounts(order: people), pays = Dictionary(uniqueKeysWithValues: list.map { ($0.0, $0.1) })
+        VStack(spacing: 0) {
+            ForEach(people.filter { item.shares[$0] != nil }, id: \.self) { p in
+                let share = item.shares[p] ?? ItemShare(), name = p == store.myId ? "You" : store.name(p), now = pays[p] ?? 0
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p == store.myId ? "You" : store.first(p)).foregroundStyle(Color.ink)
+                        Text(now.moneyExact(currency)).font(.footnote).monospacedDigit().foregroundStyle(Color.muted).contentTransition(.numericText())
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Menu {
+                        Picker("Measure by", selection: Binding { share.mode } set: { m in change(p, share.measured(m, now: now, of: total)) }) {
+                            Text("Portions").tag("portion"); Text("Per cent").tag("pct"); Text("Amount").tag("exact")
+                        }
+                    } label: { Text(unit(share.mode)).font(.body.weight(.semibold)).foregroundStyle(Color.ink).frame(width: 44, height: 44).background(Color.raised, in: .circle) }
+                        .accessibilityLabel("Measure \(name) by \(share.mode == "pct" ? "per cent" : share.mode == "exact" ? "amount" : "portions")")
+                    HStack(spacing: 0) {
+                        IconButton("Less for \(name)", "minus") { change(p, share.step(-1, of: total)) }
+                        Button { typed = share.typed; typing = p } label: { Text(share.typed).monospacedDigit().lineLimit(1).frame(minWidth: 44, minHeight: 44).contentTransition(.numericText()) }
+                            .accessibilityLabel("\(name), \(share.typed) \(unit(share.mode))").accessibilityHint("Types an exact value")
+                        IconButton("More for \(name)", "plus") { change(p, share.step(1, of: total)) }
+                    }
+                    .font(.body.weight(.semibold)).foregroundStyle(Color.ink).buttonStyle(.row).background(Color.raised, in: .capsule)
+                }
+                .frame(minHeight: 54)
+                .alert(name, isPresented: Binding { typing == p } set: { if !$0 { typing = nil } }) {
+                    TextField("0", text: $typed).keyboardType(.decimalPad)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Set") { change(p, share.set(Double(typed.replacing(",", with: ".")) ?? 0, of: total)) }
+                }
+            }
+            if gap != 0 { Text(gap > 0 ? "\(gap.moneyExact(currency)) of this isn't shared out yet" : "\((-gap).moneyExact(currency)) more than it cost").font(.subheadline.weight(.semibold)).foregroundStyle(Color.owe).padding(.vertical, 6) }
+        }
+    }
+    private func unit(_ m: String) -> String { m == "pct" ? "%" : m == "exact" ? Currency.symbol(currency).trimmingCharacters(in: .whitespaces) : "×" }
+    private func change(_ p: String, _ s: ItemShare) { Haptics.tick(); withAnimation(Motion.snap) { item.shares[p] = s } }
 }
