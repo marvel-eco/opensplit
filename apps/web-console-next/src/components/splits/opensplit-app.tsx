@@ -88,6 +88,7 @@ import { CreateGroupSheet } from "./create-group-sheet";
 import { GroupTypeArt } from "./group-type-art";
 import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer";
 import { GroupSettingsSheet } from "./group-settings-sheet";
+import { UnjoinedPersonRow } from "./unjoined-person-row";
 import { FriendSettingsSheet } from "./friend-settings-sheet";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
@@ -4409,7 +4410,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <ChevronLeft className="h-6 w-6" />
               </button>
               <div className="min-w-0">
-                <h2 className="truncate text-[20px] font-bold capitalize">{groupPanel}</h2>
+                <h2 className="truncate text-[20px] font-bold capitalize">{groupPanel === "people" ? "Members" : groupPanel}</h2>
                 <p className="truncate text-[15px] text-[var(--sw-muted)]">{selectedGroup.name}</p>
               </div>
             </header>
@@ -4464,35 +4465,56 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const me = m.userId === actorUserId;
                       const placeholder = m.userId.startsWith("frn_");
                       const bal = groupBalancesQuery.data?.members.find((x) => x.userId === m.userId)?.balances.find((b) => b.amountCents !== 0);
+                      const balance = (
+                        <p className={cn("text-[15px]", !bal ? "text-[var(--sw-muted)]" : bal.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                          {!bal
+                            ? "settled up"
+                            : `${bal.amountCents > 0 ? "gets back" : "owes"} ${formatCents(Math.abs(bal.amountCents), bal.currency)}`}
+                        </p>
+                      );
+                      // PS-9: someone who hasn't joined can be matched to a friend, given a number, or sent their link.
+                      if (placeholder) {
+                        const groupId = selectedGroup.id;
+                        return (
+                          <li key={m.userId} className="border-b border-[var(--sw-line)]">
+                            <UnjoinedPersonRow
+                              onPage
+                              name={m.displayName}
+                              userId={m.userId}
+                              detail={balance}
+                              friends={allParticipants
+                                .filter((p) => p.userId.startsWith("usr_") && p.userId !== actorUserId && !selectedGroup.members.some((x) => x.userId === p.userId))
+                                .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
+                              onLinkFriend={async (friendUserId) => {
+                                await client.splits.linkPersonToFriend(orgId, groupId, m.userId, { friendUserId });
+                                await invalidateAll();
+                              }}
+                              onBindPhone={async (phone) => {
+                                const r = await client.splits.bindPersonPhone(orgId, groupId, m.userId, { phone });
+                                if (r.status === "joined") await invalidateAll();
+                                return r;
+                              }}
+                              onShareInvite={() => handleInvitePerson(groupId, m.userId, m.displayName)}
+                              onRemove={bal ? undefined : () => void handleRemoveMember(groupId, m.userId, m.displayName)}
+                            />
+                          </li>
+                        );
+                      }
                       return (
                         <li key={m.userId} className="flex items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3">
                           <TapName userId={m.userId} className="!mx-0 !px-0 rounded-full"><Avatar name={m.displayName} seed={m.userId} size={36} /></TapName>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[17px]">
                               <TapName userId={m.userId}>{me ? `${m.displayName} (you)` : m.displayName}</TapName>
-                              {placeholder && <NotJoinedPill />}
                               {m.role === "admin" && <span className="ml-2 rounded-full bg-[var(--sw-bg-3)] px-2 text-[13px] text-[var(--sw-muted)]">admin</span>}
                             </p>
                             <p className="truncate text-[15px] text-[var(--sw-muted)]">
-                              {m.email ?? (placeholder ? "No account yet" : "")}
+                              {m.email ?? ""}
                               {upiOf(m.userId) ? ` · UPI ${upiOf(m.userId)}` : ""}
                             </p>
-                            <p className={cn("text-[15px]", !bal ? "text-[var(--sw-muted)]" : bal.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                              {!bal
-                                ? "settled up"
-                                : `${bal.amountCents > 0 ? "gets back" : "owes"} ${formatCents(Math.abs(bal.amountCents), bal.currency)}`}
-                            </p>
+                            {balance}
                           </div>
                           <div className="flex flex-col items-end gap-1 text-[15px]">
-                            {placeholder && (
-                              <button
-                                type="button"
-                                onClick={() => void handleInvitePerson(selectedGroup.id, m.userId, m.displayName)}
-                                className="text-[var(--sw-link)]"
-                              >
-                                Invite
-                              </button>
-                            )}
                             {!me && !bal && (
                               <button
                                 type="button"
@@ -4828,19 +4850,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         onSave={handleSaveGroup}
         onDelete={handleDeleteGroup}
         onLeave={(groupId) => handleRemoveMember(groupId, actorUserId, "you")}
-        onInvitePerson={handleInvitePerson}
-        friends={allParticipants
-          .filter((p) => p.userId.startsWith("usr_") && p.userId !== actorUserId)
-          .map((p) => ({ userId: p.userId, displayName: p.displayName }))}
-        onLinkFriend={async (groupId, personId, friendUserId) => {
-          await client.splits.linkPersonToFriend(orgId, groupId, personId, { friendUserId });
-          await invalidateAll();
-        }}
-        onBindPhone={async (groupId, personId, phone) => {
-          const r = await client.splits.bindPersonPhone(orgId, groupId, personId, { phone });
-          if (r.status === "joined") await invalidateAll();
-          return r;
-        }}
         {...(settingsGroup
           ? {
               settleBy: settleBy[settingsGroup.id] ?? null,
@@ -4855,7 +4864,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 return [
                   { id: "settle", color: "#b87400", label: "Settle up", icon: <HandCoins className="h-6 w-6" />, onClick: () => { open(); setTimeout(handleSettleUpClick, 0); } },
                   { id: "events", color: "#ec4899", label: "Events", icon: <PartyPopper className="h-6 w-6" />, onClick: () => { open(); setEventsOpen(true); } },
-                  { id: "people", color: "#3b82f6", label: "Members", icon: <Users className="h-6 w-6" />, detail: String(g.members.length), onClick: panel("people") },
+                  { id: "people", color: "#3b82f6", label: "Members", icon: <Users className="h-6 w-6" />, detail: membersDetail(g), onClick: panel("people") },
                   { id: "balances", color: "#3b6fb6", label: "Balances", icon: <Scale className="h-6 w-6" />, onClick: panel("balances") },
                   { id: "insights", color: "#f59e0b", label: "Insights", icon: <BarChart3 className="h-6 w-6" />, onClick: panel("insights") },
                   { id: "invite", color: "#14b8a6", label: "Invite", icon: <UserPlus className="h-6 w-6" />, onClick: () => void handleCopyInvite(g.inviteCode) },
@@ -5828,3 +5837,8 @@ function groupColor(seed: string): string {
   return GROUP_PALETTE[h % GROUP_PALETTE.length]!;
 }
 
+/** "3", or "3 · 2 not joined": what the Members row in group settings says. */
+function membersDetail(g: { members: Array<{ userId: string }> }): string {
+  const waiting = g.members.filter((m) => m.userId.startsWith("frn_")).length;
+  return waiting ? `${g.members.length} · ${waiting} not joined` : String(g.members.length);
+}

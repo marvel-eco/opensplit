@@ -389,7 +389,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                   </button>
                   <h2 className="flex-1 text-[20px] font-bold">Add people</h2>
                   <button type="button" onClick={() => setPickerOpen(false)} className="h-9 rounded-full px-3 text-[16px] font-bold text-[var(--sw-pos)]">
-                    Done
+                    Done{pickedFriends.length + members.length ? ` · ${pickedFriends.length + members.length}` : ""}
                   </button>
                 </header>
                 <label className="mx-4 flex shrink-0 items-center gap-2 rounded-xl bg-[var(--sw-bg-2)] px-3 py-2">
@@ -451,6 +451,28 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                       </span>
                     </button>
                   )}
+                  {/* People typed in or picked from contacts stay in view, ticked; a tap takes them off. */}
+                  {!q && members.length > 0 && (
+                    <>
+                      <p className="px-4 pb-1 pt-3 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Added</p>
+                      {members.map((m) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          role="checkbox"
+                          aria-checked
+                          onClick={() => setMembers((prev) => prev.filter((x) => x.key !== m.key))}
+                          className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left active:bg-[var(--sw-bg-3)]"
+                        >
+                          <SwAvatar name={m.displayName} seed={m.displayName} size={32} />
+                          <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
+                            <Check className="h-4 w-4" />
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
                   {visibleFriends.length > 0 && (
                     <p className="px-4 pb-1 pt-3 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">
                       {q ? "Friends" : "Your friends"}
@@ -490,7 +512,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                       </button>
                     );
                   })}
-                  {!q && friends.length === 0 && (
+                  {!q && friends.length === 0 && members.length === 0 && (
                     <p className="px-4 py-6 text-center text-[15px] text-[var(--sw-muted)]">Type a name to add someone. They can join later from an invite link.</p>
                   )}
                 </div>

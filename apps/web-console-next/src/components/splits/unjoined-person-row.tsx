@@ -27,6 +27,9 @@ export function UnjoinedPersonRow({
   onLinkFriend,
   onBindPhone,
   onShareInvite,
+  detail,
+  onRemove,
+  onPage = false,
 }: {
   name: string;
   userId: string;
@@ -35,7 +38,13 @@ export function UnjoinedPersonRow({
   onLinkFriend: (friendUserId: string) => Promise<void>;
   onBindPhone: (phone: string) => Promise<BindSplitPersonPhoneResponse>;
   onShareInvite: () => Promise<void>;
+  /** A line under the status, such as what they owe. */
+  detail?: React.ReactNode;
+  onRemove?: (() => void) | undefined;
+  /** On the page itself rather than on a grey card: the buttons need their own fill. */
+  onPage?: boolean;
 }) {
+  const chipOff = onPage ? "bg-[var(--sw-bg-2)]" : "bg-[var(--sw-bg)]";
   const [status, setStatus] = React.useState<string>("Not joined yet");
   const [joined, setJoined] = React.useState(false);
   const [mode, setMode] = React.useState<"none" | "friend" | "phone">("none");
@@ -89,7 +98,13 @@ export function UnjoinedPersonRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-[17px]">{name}</p>
           <p className={cn("truncate text-[13px]", joined ? "text-[var(--sw-pos)]" : "text-[var(--sw-muted)]")}>{status}</p>
+          {detail}
         </div>
+        {onRemove && !joined && (
+          <button type="button" onClick={onRemove} className="text-[15px] text-[var(--sw-err-fg)]">
+            Remove
+          </button>
+        )}
       </div>
 
       {!joined && (
@@ -99,7 +114,7 @@ export function UnjoinedPersonRow({
               type="button"
               disabled={busy}
               onClick={() => setMode(mode === "friend" ? "none" : "friend")}
-              className={cn(CHIP, mode === "friend" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
+              className={cn(CHIP, mode === "friend" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : cn(chipOff, "text-[var(--sw-fg)]"))}
             >
               <UserCheck className="h-4 w-4" /> Friend
             </button>
@@ -108,7 +123,7 @@ export function UnjoinedPersonRow({
             type="button"
             disabled={busy}
             onClick={() => (canPickContact() ? void fromContacts() : setMode(mode === "phone" ? "none" : "phone"))}
-            className={cn(CHIP, mode === "phone" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "bg-[var(--sw-bg)] text-[var(--sw-fg)]")}
+            className={cn(CHIP, mode === "phone" ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : cn(chipOff, "text-[var(--sw-fg)]"))}
           >
             <Contact className="h-4 w-4" /> Contact
           </button>
@@ -121,7 +136,7 @@ export function UnjoinedPersonRow({
                 setShared(true);
               })
             }
-            className={cn(CHIP, "bg-[var(--sw-bg)]", shared ? "text-[var(--sw-muted)]" : "text-[var(--sw-fg)]")}
+            className={cn(CHIP, chipOff, shared ? "text-[var(--sw-muted)]" : "text-[var(--sw-fg)]")}
           >
             <Share2 className="h-4 w-4" /> {shared ? "Share again" : "Invite link"}
           </button>
