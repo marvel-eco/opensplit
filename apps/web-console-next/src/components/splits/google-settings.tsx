@@ -34,7 +34,11 @@ export function GoogleSettings({
   React.useEffect(() => {
     setNative(isNative());
     let live = true;
-    void wrap(() => client.auth.linkedIdentities()).then((r) => live && setLinked(r.ok ? r.data.providers.includes("google") : false));
+    void wrap(() => client.auth.linkedIdentities()).then((r) => {
+      if (!live) return;
+      if (r.ok) setLinked(r.data.providers.includes("google"));
+      else setError("Couldn't check whether Google is linked. Please try again later.");
+    });
     void wrap(() => client.auth.listOAuthProviders()).then((r) => {
       if (live && r.ok) setClientId(r.data.providers.find((p) => p.id === "google")?.clientId ?? null);
     });

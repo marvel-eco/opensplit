@@ -1,5 +1,5 @@
 /**
- * Add or change your email, proved by a code (epic phone-sign-in, PS-6).
+ * Add your email, once, proved by a code (epic phone-sign-in, PS-6).
  */
 import { createFakeRepository } from "./helpers/fake-repository";
 import type { User } from "@saas/db/identity";
@@ -99,10 +99,23 @@ describe("adding an email", () => {
     const other = await repo.getUserByEmail("taken@example.com");
     if (!other.ok) throw new Error("other");
     advance(EMAIL_RESEND_AFTER_S);
-    const r2 = await started(ev, await me(), "new@example.com");
-    expect(await ev.complete(other.value, r2.ticket, r2.rawCode)).toMatchObject({ error: "invalid_ticket" });
+    expect(await ev.complete(other.value, r.ticket, r.rawCode)).toMatchObject({ error: "invalid_ticket" });
     advance(10 * 60 + 1);
-    expect(await ev.complete(await me(), r2.ticket, r2.rawCode)).toMatchObject({ error: "code_expired" });
+    expect(await ev.complete(await me(), r.ticket, r.rawCode)).toMatchObject({ error: "code_expired" });
+  });
+
+  it("gives an account one email: no second one, not even with a code asked for earlier", async () => {
+    const { ev, me, advance } = await setup();
+    const first = await started(ev, await me());
+    advance(EMAIL_RESEND_AFTER_S);
+    const second = await started(ev, await me(), "new@example.com");
+    expect(await ev.complete(await me(), first.ticket, first.rawCode)).toHaveProperty("user");
+
+    expect(await ev.complete(await me(), second.ticket, second.rawCode)).toMatchObject({ error: "email_linked" });
+    advance(EMAIL_RESEND_AFTER_S);
+    expect(await ev.start(await me(), "new@example.com")).toMatchObject({ error: "email_linked" });
+    expect(await ev.start(await me(), "asha@example.com")).toMatchObject({ error: "unchanged" });
+    expect((await me()).email).toBe("asha@example.com");
   });
 
   it("refuses a ticket that was tampered with", async () => {
@@ -154,6 +167,10 @@ describe("email handlers", () => {
     );
     const d = (await done.json()) as { data: { user: { email: string | null; hasEmail: boolean } } };
     expect(d.data.user).toMatchObject({ email: "asha@example.com", hasEmail: true });
+
+    const again = await handleEmailStart(post("/v1/auth/email/start", token, { email: "new@example.com" }), env(), "r3", { repo });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: { code: "email_linked" } });
   });
 
   it("emails the code (and doesn't return it) outside debug delivery", async () => {

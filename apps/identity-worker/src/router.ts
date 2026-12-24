@@ -122,7 +122,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
       return methodNotAllowed(requestId);
     }
 
-    // phone-sign-in PS-6: add or change your email, proved by a code.
+    // phone-sign-in PS-6: add your email, proved by a code.
     if (url.pathname === "/v1/auth/email/start") {
       if (request.method !== "POST") return methodNotAllowed(requestId);
       return handleEmailStart(request, env, requestId);

@@ -108,6 +108,17 @@ describe("linking Google", () => {
     expect(res.status).toBe(409);
   });
 
+  it("links one Google account: the same one again is fine, another is refused", async () => {
+    const { repo, token } = await phoneAccount();
+    const link = async (claims = {}) => handleGoogleLink(req("POST", token, { credential: await googleToken(claims) }), ENV, "r", { repo, getKeys });
+    expect((await link()).status).toBe(200);
+    expect((await link()).status).toBe(200);
+    const other = await link({ sub: "google-sub-2", email: "asha.work@gmail.com" });
+    expect(other.status).toBe(409);
+    expect(await other.json()).toMatchObject({ error: { code: "google_linked" } });
+    expect([...repo._authIdentities.values()].map((i) => i.subject)).toEqual(["google-sub-1"]);
+  });
+
   it("refuses a token for another app, and needs a signed-in account", async () => {
     const { repo, token } = await phoneAccount();
     const wrongAud = await handleGoogleLink(req("POST", token, { credential: await googleToken({ aud: "someone-else" }) }), ENV, "r", { repo, getKeys });

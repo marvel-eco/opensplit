@@ -610,27 +610,33 @@ export function createAuthService(deps: AuthServiceDeps) {
 
         userId = resolvedUser.id;
 
-        const link = await repo.createAuthIdentity({
-          id: generateAuthIdentityId(),
-          userId,
-          provider,
-          subject,
-          metadata: { emailVerified: input.emailVerified },
-          createdAt: now(),
-        });
-        if (!link.ok && link.error.kind === "conflict") {
-          // A concurrent callback linked the same subject — defer to the winner.
-          const resolved = await repo.getAuthIdentityByProviderSubject(provider, subject);
-          if (resolved.ok) userId = resolved.value.userId;
-        }
+        // One account per provider (OL-13). When this person already has one
+        // linked, the verified email still signs them in, but nothing is linked.
+        const linkedBefore = createdUser ? null : await repo.listAuthIdentitiesByUser(userId);
+        const canLink = !linkedBefore || (linkedBefore.ok && !linkedBefore.value.some((i) => i.provider === provider));
+        if (canLink) {
+          const link = await repo.createAuthIdentity({
+            id: generateAuthIdentityId(),
+            userId,
+            provider,
+            subject,
+            metadata: { emailVerified: input.emailVerified },
+            createdAt: now(),
+          });
+          if (!link.ok && link.error.kind === "conflict") {
+            // A concurrent callback linked the same subject — defer to the winner.
+            const resolved = await repo.getAuthIdentityByProviderSubject(provider, subject);
+            if (resolved.ok) userId = resolved.value.userId;
+          }
 
-        await repo.recordSecurityEvent({
-          ...eventBase(),
-          eventType: createdUser ? "user.created" : "auth_identity.linked",
-          outcome: "success",
-          userId,
-          metadata: { provider, method: "oauth", linkedExistingUser: !createdUser },
-        });
+          await repo.recordSecurityEvent({
+            ...eventBase(),
+            eventType: createdUser ? "user.created" : "auth_identity.linked",
+            outcome: "success",
+            userId,
+            metadata: { provider, method: "oauth", linkedExistingUser: !createdUser },
+          });
+        }
       }
 
       // 2. Resolve the user record for the response payload.

@@ -1,0 +1,23 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-13
+  title: "An email or Google account is linked once"
+spec:
+  goal: "Once an account has an email, or a Google account linked, it shows it and nothing can add a second or put another in its place."
+  affects:
+    - apps/web-console-next/src/components/splits/email-settings.tsx
+    - apps/web-console-next/src/components/splits/google-settings.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/identity-worker/src/**
+    - apps/api-edge/src/auth-facade.ts
+    - packages/contracts/src/auth.ts
+    - tests/identity-worker/src/**
+    - specs/epics/own-look/**
+    - tasks/OL-13.TaskContract.yaml
+  doneWhen:
+    - "with an email on the account, 'Email and Google' shows it and has no field for another"
+    - "both email steps answer 409 email_linked when the account has an email"
+    - "linking a second Google account answers 409 google_linked; the same one again is fine"
+    - "Continue with Google by verified email signs in but does not link a second Google account"
+  gates: []

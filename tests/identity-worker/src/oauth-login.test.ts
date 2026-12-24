@@ -63,6 +63,19 @@ describe("loginWithOAuth", () => {
     expect(providers).toContain("github");
   });
 
+  it("signs in by verified email without linking a second account of the same provider", async () => {
+    const repo = createFakeRepository();
+    const auth = createAuthService({ repo, now });
+    const google = (subject: string, email: string) =>
+      auth.loginWithOAuth({ provider: "google", subject, email, emailVerified: true, displayName: "Dev" });
+    const first = await google("g-1", "dev@example.com");
+    const second = await google("g-2", "dev@example.com");
+    if ("error" in first || "error" in second) throw new Error("sign-in");
+
+    expect(second.user.id).toBe(first.user.id);
+    expect([...repo._authIdentities.values()].map((i) => i.subject)).toEqual(["g-1"]);
+  });
+
   it("refuses to link an UNVERIFIED provider email to an existing account", async () => {
     const repo = createFakeRepository();
     const auth = createAuthService({ repo, now });
