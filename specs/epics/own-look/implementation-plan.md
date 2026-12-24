@@ -12,6 +12,11 @@ One task, one pull request. None needs a migration.
 | OL-6 | Import and export wording, activity amounts, site description, cover art | nothing |
 | OL-7 | Wide screens: header, buttons, pop-ups | OL-3 |
 | OL-8 | The specs describe SplitEco in its own terms | nothing |
+| OL-10 | The amount keypad steps aside while the description is typed | OL-4 |
+| OL-11 | One splash when the installed app opens | nothing |
+| OL-12 | Activity: compact rows and a loading state | nothing |
+| OL-13 | An email or Google account is linked once | nothing |
+| OL-14 | Personal in the bar, Add above it (draft, owner decides) | OL-5 |
 
 ## Checking each one
 - Typecheck, lint and the console's tests.

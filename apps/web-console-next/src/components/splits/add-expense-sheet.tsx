@@ -298,8 +298,8 @@ export function AddExpenseSheet({
   // The amount field takes sums ("450+80", "1200÷3"); the money is what they come to.
   const amountValue = React.useMemo(() => evalAmount(amountStr), [amountStr]);
   const amountCents = amountValue.cents;
-  // The operator keys leave a moment after the field does, so the tap that took
-  // focus away lands on what was under the finger, not on whatever slides up.
+  // OL-10: true while the description has focus: the phone's own keyboard is up, and the keypad would only take its room.
+  const [typingText, setTypingText] = React.useState(false);
   // OL-4: the keypad. Digits and sums go through the same cleaning as typing; ⌫ takes one character off.
   const pressAmountKey = (key: string) => {
     setAmountStr((v) => (key === "⌫" ? v.slice(0, -1) : sanitizeAmountInput(v + key)));
@@ -1179,6 +1179,9 @@ export function AddExpenseSheet({
                             setDescription(e.target.value);
                             if (!categoryTouched) setCategory(guessCategory(e.target.value));
                           }}
+                          // The phone's keyboard is up while this has focus, so the keypad steps aside for it.
+                          onFocus={() => setTypingText(true)}
+                          onBlur={() => setTypingText(false)}
                           placeholder="What was it for?"
                           aria-label="Description"
                           className="h-12 min-w-0 flex-1 rounded-[14px] border-2 border-transparent bg-[var(--sw-bg-2)] px-4 text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus-visible:outline-none"
@@ -1263,7 +1266,7 @@ export function AddExpenseSheet({
                     </div>
 
                       {/* OL-4: the date, the event, repeating and notes, as one row of small chips just above the keypad. */}
-                      <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]">
+                      <div className={cn("flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]", typingText && "[@media(pointer:coarse)]:hidden")}>
                         <label className="relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold overflow-hidden">
                         <Calendar className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                         {shortDate}
@@ -1333,7 +1336,7 @@ export function AddExpenseSheet({
                       </div>
                     {/* OL-4: the amount's own keypad, with the four sums on it, and Save under it. Touch screens only. */}
                     <div className="shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 [@media(pointer:fine)]:hidden">
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className={cn("grid grid-cols-4 gap-2", typingText && "hidden")}>
                         {AMOUNT_KEYS.map((k) => (
                           <button
                             key={k}
@@ -1355,7 +1358,7 @@ export function AddExpenseSheet({
                         type="submit"
                         disabled={submitting || deleting}
                         aria-busy={pendingAction === "final"}
-                        className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-60"
+                        className={cn("flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-60", !typingText && "mt-3")}
                       >
                         {pendingAction === "final" ? (
                           <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
