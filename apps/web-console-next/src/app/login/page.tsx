@@ -29,6 +29,7 @@ import { prettyPhone, toE164 } from "@/lib/phone-countries";
 import { GoogleSheetButton } from "@/components/splits/google-sheet-button";
 import type { OAuthProviderInfo, PhoneMethodsResponse } from "@saas/contracts/auth";
 import { sendSmsCode, SmsError, type SmsCode } from "@/lib/firebase-sms";
+import { useSmsCode } from "@/lib/use-sms-code";
 
 /**
  * SplitEco sign in / create account (epic phone-sign-in, PS-10): one centred
@@ -127,12 +128,14 @@ export default function LoginPage() {
     setError(null);
     try {
       smsRef.current?.cancel();
+      sms.start();
       smsRef.current = await sendSmsCode(phoneMethods.sms, e164);
       setNowMs(Date.now());
       setResendAt(Date.now() + 30_000);
       setCode("");
       go("phoneCode");
     } catch (err) {
+      sms.stop();
       setError(err instanceof SmsError ? err.message : "Couldn't send the code. Please try again.");
     } finally {
       setBusy(false);
@@ -157,6 +160,7 @@ export default function LoginPage() {
 
   const verifyPhoneCode = async (value = code) => {
     if (!smsRef.current) return go("phone");
+    sms.stop();
     setBusy(true);
     setError(null);
     try {
@@ -169,6 +173,12 @@ export default function LoginPage() {
       setBusy(false);
     }
   };
+
+  // The Android app reads the code from the text itself, once the person allows it (MB-28).
+  const sms = useSmsCode(step === "phoneCode" && !busy, (v) => {
+    setCode(v);
+    void verifyPhoneCode(v);
+  });
 
   const google = providers.find((p) => p.id === "google");
   // A second tap used to start a second flow; now it's ignored until the page

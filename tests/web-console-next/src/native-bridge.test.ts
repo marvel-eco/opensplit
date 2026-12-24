@@ -16,6 +16,7 @@ import {
   onSharedImage,
   openUpiChooser,
   pickContact,
+  readSmsCode,
   compactAfterScroll,
   hasNativeTabBar,
   isCovered,
@@ -481,5 +482,54 @@ describe("Google's account card (MB-26)", () => {
     expect(await withAuth(null, null)).toBe("unavailable");
     expect(await withAuth("ios", rejects("CANCELLED"))).toBe("unavailable");
     expect(await withAuth("android", { signIn: async () => ({ url: "" }) })).toBe("unavailable");
+  });
+});
+
+describe("reading a texted code (MB-28)", () => {
+  const phone = (answer: Promise<{ code: string | null }>, calls: Calls) => ({
+    readSmsCode: () => answer,
+    stopSmsCode: async () => void calls.push("stop"),
+  });
+
+  it("hands over the code the phone read", async () => {
+    const calls: Calls = [];
+    setEnv("android", phone(Promise.resolve({ code: "123456" }), calls), calls);
+    const got: string[] = [];
+    readSmsCode((c) => got.push(c));
+    await tick();
+    expect(got).toEqual(["123456"]);
+  });
+
+  it("stays quiet when the person says no, the phone can't, or the answer isn't a code", async () => {
+    const got: string[] = [];
+    for (const answer of [
+      () => Promise.resolve({ code: null }),
+      () => Promise.resolve({ code: "12 34" }),
+      () => Promise.reject(new Error("no")),
+    ]) {
+      setEnv("android", phone(answer(), []), []);
+      readSmsCode((c) => got.push(c));
+      await tick();
+    }
+    expect(got).toEqual([]);
+  });
+
+  it("ignores a code that comes after it was stopped, and tells the phone", async () => {
+    const calls: Calls = [];
+    let give: (v: { code: string }) => void = () => undefined;
+    setEnv("android", phone(new Promise((r) => (give = r)), calls), calls);
+    const got: string[] = [];
+    readSmsCode((c) => got.push(c))();
+    give({ code: "123456" });
+    await tick();
+    expect(got).toEqual([]);
+    expect(calls).toEqual(["stop"]);
+  });
+
+  it("does nothing in a browser or an older app", () => {
+    for (const [platform, device] of [[null, null], ["android", fakeDevice([])]] as const) {
+      setEnv(platform, device, []);
+      expect(() => readSmsCode(() => undefined)()).not.toThrow();
+    }
   });
 });

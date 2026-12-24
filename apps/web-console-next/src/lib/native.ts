@@ -170,6 +170,9 @@ interface NativeDevicePlugin {
   takePushUrl?(): Promise<{ url: string | null }>;
   /** MB-22 (Android): how many layers the system Back should close before it leaves the app. Missing before MB-22. */
   setBackLayers?(opts: { count: number }): Promise<void>;
+  /** MB-28 (Android): the six digits of a texted code, after the person allows it. Missing before MB-28. */
+  readSmsCode?(): Promise<{ code: string | null }>;
+  stopSmsCode?(): Promise<void>;
 }
 
 function nativeDevice(): NativeDevicePlugin | null {
@@ -198,6 +201,41 @@ export function haptic(style: HapticStyle = "tap"): void {
   } catch {
     // vibration unsupported
   }
+}
+
+/**
+ * MB-28: wait for the text with a code and hand over its six digits. Android
+ * asks the person first, for that one text; the app has no SMS permission.
+ * Start it before the code is sent. Does nothing elsewhere (iPhones offer the
+ * code above the keyboard by themselves). Returns a stop function.
+ */
+export function readSmsCode(onCode: (code: string) => void): () => void {
+  const device = nativeDevice();
+  if (!device?.readSmsCode) return () => undefined;
+  let live = true;
+  try {
+    void device
+      .readSmsCode()
+      .then(({ code }) => {
+        const got = live && !!code && /^\d{6}$/.test(code);
+        live = false;
+        if (got) onCode(code!);
+      })
+      .catch(() => {
+        live = false;
+      });
+  } catch {
+    live = false;
+  }
+  return () => {
+    if (!live) return;
+    live = false;
+    try {
+      void device.stopSmsCode?.().catch(() => undefined);
+    } catch {
+      /* nothing was waiting */
+    }
+  };
 }
 
 /** One installed UPI app the settle-up sheet can offer. */
