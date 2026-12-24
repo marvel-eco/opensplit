@@ -15,11 +15,13 @@ struct Scanner: View {
     @State private var jpeg = Data()
     @State private var problem: String?
     @State private var item: PhotosPickerItem?
+    /// A picture shared from another app that the server couldn't be asked about. Trying again reads the same one.
+    @State private var again: UIImage?
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let photo { Image(uiImage: photo).resizable().scaledToFit().transition(.opacity) }
+            if let photo { Image(uiImage: photo).resizable().scaledToFit().padding(.top, 64).padding(.bottom, 270).transition(.opacity) } // Clear of the caption and buttons, which would be lost on white paper.
             else if camera.ready {
                 Preview(session: camera.session).ignoresSafeArea()
                 Outline(points: camera.corners).fill(Color.coinLight.opacity(0.12)).overlay(Outline(points: camera.corners).stroke(Color.coinLight, style: .init(lineWidth: 3.5, lineJoin: .round)))
@@ -36,7 +38,7 @@ struct Scanner: View {
                     if scan.receipt?.items.isEmpty == false { Button("Split by items") { use(scan, true, jpeg) }.buttonStyle(.main) }
                     Button(scan.receipt?.totalCents != nil ? "Just use the total" : "Use this") { use(scan, false, jpeg) }.buttonStyle(.quiet)
                     if scan.receipt != nil { Button("Split it later", action: later).buttonStyle(.quiet) }
-                } else if problem != nil, photo != nil { Button("Try again") { withAnimation(Motion.fade) { photo = nil; problem = nil }; camera.resume() }.buttonStyle(.main) }
+                } else if problem != nil, photo != nil { Button("Try again") { withAnimation(Motion.fade) { photo = nil; problem = nil }; if let again { read(again) } else if camera.ready { camera.resume() } else { Task { await camera.start() } } }.buttonStyle(.main) }
                 if scan == nil, photo == nil {
                     PhotosPicker(selection: $item, matching: .images) { Label("Choose a photo", systemImage: "photo") }.buttonStyle(.quiet)
                 }
@@ -44,7 +46,13 @@ struct Scanner: View {
             .padding(20)
         }
         .environment(\.colorScheme, .dark)
-        .task { await camera.start() }
+        .task { if store.shared == nil { await camera.start() } }
+        .task(id: store.shared) {
+            guard let d = store.shared else { return }
+            store.shared = nil
+            photo = nil; scan = nil
+            if let i = UIImage(data: d) { again = i; read(i) } else { problem = "That picture couldn't be opened." }
+        }
         .onDisappear { camera.stop() }
         .onChange(of: camera.found) { if camera.found { Haptics.tick() } }
         .onChange(of: camera.shot) { if let i = camera.shot { read(i) } }
@@ -80,9 +88,10 @@ struct Scanner: View {
             self.jpeg = jpeg
             do {
                 let r: R = try await store.api.send("POST", "/splits/scan", body: Ask(image: jpeg.base64EncodedString()))
-                if r.scan.kind == "other" { Haptics.error(); withAnimation(Motion.fade) { problem = "That doesn't look like a receipt." } }
+                guard photo === image else { return } // Another picture was shared meanwhile.
+                if r.scan.kind == "other" { again = nil; Haptics.error(); withAnimation(Motion.fade) { problem = "That doesn't look like a receipt." } }
                 else { Haptics.success(); withAnimation(Motion.page) { scan = r.scan } }
-            } catch { Haptics.error(); withAnimation(Motion.fade) { problem = (error as? APIError)?.message ?? "The receipt couldn't be read." } }
+            } catch { guard photo === image else { return }; Haptics.error(); withAnimation(Motion.fade) { problem = (error as? APIError)?.message ?? "The receipt couldn't be read." } }
         }
     }
 }

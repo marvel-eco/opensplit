@@ -42,6 +42,12 @@
                 <data android:host="auth" />
                 <data android:host="join" />
             </intent-filter>
+            <!-- Share a picture of a receipt here from any app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
         <receiver android:name=".BalanceWidgetProvider" android:exported="false" android:label="Balance">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

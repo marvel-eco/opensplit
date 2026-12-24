@@ -28,6 +28,8 @@ import WidgetKit
     var fresh: String?
     /// New expenses that didn't reach the server. They wait in the list until you retry or discard them.
     var unsent: [Unsent] = []
+    /// A picture shared from another app, on its way to the scanner.
+    var shared: Data?
     /// Short message at the top of the screen.
     var toast: Toast?
 
@@ -104,6 +106,8 @@ import WidgetKit
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
         Standing.saved = nil
+        shared = nil
+        if remote { SharedPhoto.clear() }
         WidgetCenter.shared.reloadAllTimelines()
         try? FileManager.default.removeItem(at: Self.file)
         await api.use(token: nil)

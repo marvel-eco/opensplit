@@ -1,6 +1,7 @@
 package eco.marvel.spliteco.core
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,15 @@ class Store(private val context: Context) {
     var toast by mutableStateOf<Notice?>(null)
     /** An invite to open once you are in. */
     var invite by mutableStateOf<String?>(null)
+    private val received = File(context.cacheDir, "shared-photo")
+    /** A picture shared from another app, on its way to the scanner. It waits until you are signed in; one left for more than a day is forgotten. */
+    var shared by mutableStateOf(received.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 86_400_000 }); private set
+    /** Copied at once: the other app only lends it for a moment. */
+    fun receive(from: Uri) { shared = null; scope.launch {
+        val ok = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(from)!!.use { i -> received.outputStream().use { i.copyTo(it) } } }.isSuccess }
+        if (ok) shared = received else { Haptics.error(); say("That picture couldn't be opened.") }
+    } }
+    fun forgetShared() { shared = null; received.delete() }
     /** The code a browser sign-in came back with, or null when it failed. */
     val returned = MutableSharedFlow<String?>(replay = 1)
     private var live: Realtime? = null
@@ -131,6 +141,7 @@ class Store(private val context: Context) {
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         BalanceWidgetProvider.show(context, null)
+        if (remote) forgetShared()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
         data = Data(User("")); offline = false

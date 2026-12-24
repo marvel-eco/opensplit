@@ -32,6 +32,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private class Tab(val route: String, val label: String, val icon: Int, val outline: Int)
@@ -143,6 +144,13 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
             nav.settle = null; nav.open(l, s); s.push.tapped = null
         }
     }
+    // A shared picture opens Add expense, then its scanner, which takes it. One already half typed gets it; a half-made group is finished first.
+    val here = nav.place(entry)
+    LaunchedEffect(s.shared, here) { if (s.shared != null) when (here) {
+        "scan", in forms -> {}
+        "add" -> { delay(400); nav.go("scan") }
+        else -> { nav.settle = null; nav.add() }
+    } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { s.syncPush() }
     LaunchedEffect(s.data.loaded) { if (s.data.loaded) { if (s.push.asks) { Prefs.pushAsked = true; ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else s.syncPush() } }
     CompositionLocalProvider(LocalNav provides nav) { SharedTransitionLayout(Modifier.fillMaxSize().background(P.page)) { val shared = this; CompositionLocalProvider(LocalShared provides shared) { Box(Modifier.fillMaxSize()) {
