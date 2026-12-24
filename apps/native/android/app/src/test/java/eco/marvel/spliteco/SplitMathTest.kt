@@ -68,6 +68,25 @@ class SplitMathTest {
         assertTrue(checked > 5)
     }
     @Test fun sharedBills() { for (b in file.bills) assertEquals(Itemized(b.owed, b.subtotal, b.total, b.problems), itemize(b.items, b.adjustments, emptyList())) }
+    /** No receipt: the items and tax are typed in, and the total they add up to is the expense's amount. */
+    @Test fun typedBill() {
+        val one = ItemShare()
+        val d = Division(SplitMode.Items, listOf("a", "b"), items = listOf(BillItem(name = "Pizza", totalText = "300", shares = mapOf("a" to one, "b" to one)), BillItem(name = "Beer", totalText = "150.50", shares = mapOf("b" to one))),
+            adjustments = listOf(BillAdjustment(mode = "pct", valueText = "10"), BillAdjustment(kind = "discount", label = "Discount", valueText = "50")))
+        val bill = itemize(d.items, d.adjustments, d.people)
+        assertEquals(44555L, bill.total); assertNull(d.problem(bill.total, "INR"))
+        assertEquals(bill.total, d.inputs(bill.total).sumOf { it.exactCents ?: 0 })
+    }
+    /** Ben had two of the three slices; then Asha pays a fixed part and the others share the rest. */
+    @Test fun differentSharesOfAnItem() {
+        var pizza = BillItem(name = "Pizza", totalText = "300", shares = mapOf("a" to ItemShare(), "b" to ItemShare().step(1.0, 30000).step(1.0, 30000)))
+        assertTrue(pizza.uneven); assertEquals(mapOf("a" to 10000L, "b" to 20000L), pizza.amounts(listOf("a", "b")).first.toMap())
+        pizza = pizza.copy(shares = pizza.shares + mapOf("a" to ItemShare().measured("exact", 10000, 30000).set(60.0, 30000), "c" to ItemShare()))
+        assertEquals(mapOf("a" to 6000L, "b" to 16000L, "c" to 8000L) to 0L, pizza.amounts(listOf("a", "b", "c")).let { it.first.toMap() to it.second })
+        pizza = pizza.copy(shares = mapOf("a" to ItemShare("pct", 5000), "b" to ItemShare("pct", 3000)))
+        assertEquals(6000L, pizza.amounts(listOf("a", "b")).second)
+        assertEquals(500L, ItemShare(value = 500).step(-1.0, 100).value); assertEquals(30000L, ItemShare("exact", 0).set(500.0, 30000).value)
+    }
     @Test fun sharedSpending() {
         val now = LocalDate.parse(file.now); val rows = spendRows(file.expenses, "me", "INR")
         for (s in file.series) assertEquals(s.range, s.values, spendSeries(rows, SpendRange.entries.first { it.label == s.range }, now).map { it.cents })

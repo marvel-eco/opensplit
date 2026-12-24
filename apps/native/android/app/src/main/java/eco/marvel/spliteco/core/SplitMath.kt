@@ -79,11 +79,29 @@ object Amount {
 }
 
 /** One line of a bill, and who had how much of it (lib/itemized.ts). */
-@Serializable data class ItemShare(val mode: String = "portion", val value: Long = 1000)
+/** A portion is 1000, a per cent 100, an amount its cents. Amounts and per cents come off the top; portions share what is left. */
+@Serializable data class ItemShare(val mode: String = "portion", val value: Long = 1000) {
+    /** Measured another way: portions start again at 1, the others from what they pay now. */
+    fun measured(m: String, now: Long, total: Long) = when (m) {
+        "pct" -> ItemShare(m, if (total > 0) ((now * 100.0 / total).roundToLong() * 100).coerceAtMost(10000) else 0)
+        "exact" -> ItemShare(m, now)
+        else -> ItemShare()
+    }
+    /** The number as you would type it, and back. */
+    val typed get() = if (mode == "exact") Amount.text(value) else Division.plain(value / if (mode == "pct") 100.0 else 1000.0)
+    fun set(n: Double, total: Long): ItemShare { val v = if (n.isFinite()) n.coerceAtLeast(0.0) else 0.0
+        return when (mode) { "pct" -> copy(value = (v.coerceAtMost(100.0) * 100).roundToLong()); "exact" -> copy(value = (v.coerceAtMost(1e9) * 100).roundToLong().coerceAtMost(total)); else -> ItemShare(value = (v.coerceAtMost(99.0) * 1000).roundToLong()) }
+    }
+    /** Half portions, and never down to nothing: that is what tapping the face is for. */
+    fun step(by: Double, total: Long): ItemShare { val now = value / if (mode == "portion") 1000.0 else 100.0
+        return set(if (mode == "portion") (now + by / 2).coerceAtLeast(0.5) else now + by * if (mode == "pct") 5 else 10, total)
+    }
+}
 @Serializable data class BillItem(
     val key: String = UUID.randomUUID().toString(), val name: String = "", val qtyText: String = "1", val unitText: String = "", val totalText: String = "",
     val shares: Map<String, ItemShare> = emptyMap(),
 ) {
+    val uneven get() = shares.values.toSet().size > 1 || shares.values.any { it.mode != "portion" }
     val total: Long? get() {
         typedCents(totalText)?.let { return it }
         val unit = typedCents(unitText) ?: return null

@@ -81,7 +81,33 @@ nonisolated enum SplitMode: String, Codable, CaseIterable, Sendable {
 }
 
 /// One line of a bill, and who had how much of it (lib/itemized.ts).
-nonisolated struct ItemShare: Codable, Hashable, Sendable { var mode = "portion"; var value = 1000 }
+/// A portion is 1000, a per cent 100, an amount its cents. Amounts and per cents come off the top; portions share what is left.
+nonisolated struct ItemShare: Codable, Hashable, Sendable {
+    var mode = "portion"; var value = 1000
+    /// Measured another way: portions start again at 1, the others from what they pay now.
+    func measured(_ m: String, now: Int, of total: Int) -> ItemShare {
+        switch m {
+        case "pct": ItemShare(mode: m, value: total > 0 ? min(10000, Int((Double(now) * 100 / Double(total)).rounded()) * 100) : 0)
+        case "exact": ItemShare(mode: m, value: now)
+        default: ItemShare()
+        }
+    }
+    /// The number as you would type it, and back.
+    var typed: String { mode == "exact" ? Amount.text(value) : Division.plain(Double(value) / (mode == "pct" ? 100 : 1000)) }
+    func set(_ n: Double, of total: Int) -> ItemShare {
+        let n = n.isFinite ? max(0, n) : 0
+        switch mode {
+        case "pct": return ItemShare(mode: mode, value: Int((min(n, 100) * 100).rounded()))
+        case "exact": return ItemShare(mode: mode, value: min(total, Int((min(n, 1e9) * 100).rounded())))
+        default: return ItemShare(value: Int((min(n, 99) * 1000).rounded()))
+        }
+    }
+    func step(_ by: Double, of total: Int) -> ItemShare {
+        // Half portions, and never down to nothing: that is what tapping the face is for.
+        let now = Double(value) / (mode == "portion" ? 1000 : 100)
+        return set(mode == "portion" ? max(0.5, now + by / 2) : now + by * (mode == "pct" ? 5 : 10), of: total)
+    }
+}
 nonisolated struct BillItem: Codable, Hashable, Identifiable, Sendable {
     var key = UUID().uuidString
     var name = ""
@@ -90,6 +116,7 @@ nonisolated struct BillItem: Codable, Hashable, Identifiable, Sendable {
     var totalText = ""
     var shares: [String: ItemShare] = [:]
     var id: String { key }
+    var uneven: Bool { Set(shares.values).count > 1 || shares.values.contains { $0.mode != "portion" } }
 
     var total: Int? {
         if let t = Self.cents(totalText) { return t }

@@ -84,6 +84,30 @@ nonisolated struct SharedExamples {
         }
     }
     @Test func bills() { for b in file.bills { #expect(itemize(b.items, b.adjustments, order: []) == Itemized(owed: b.owed, subtotal: b.subtotal, total: b.total, problems: b.problems)) } }
+    /// No receipt: the items and tax are typed in, and the total they add up to is the expense's amount.
+    @Test func typedBill() {
+        let one = ItemShare()
+        let d = Division(mode: .items, people: ["a", "b"], items: [BillItem(name: "Pizza", totalText: "300", shares: ["a": one, "b": one]), BillItem(name: "Beer", totalText: "150.50", shares: ["b": one])],
+            adjustments: [BillAdjustment(mode: "pct", valueText: "10"), BillAdjustment(kind: "discount", label: "Discount", valueText: "50")])
+        let bill = itemize(d.items, d.adjustments, order: d.people)
+        #expect(bill.total == 44555)
+        #expect(d.problem(total: bill.total, currency: "INR") == nil)
+        #expect(d.inputs(total: bill.total).compactMap(\.exactCents).reduce(0, +) == bill.total)
+    }
+    /// Ben had two of the three slices; then Asha pays a fixed part and the others share the rest.
+    @Test func differentSharesOfAnItem() {
+        var pizza = BillItem(name: "Pizza", totalText: "300", shares: ["a": ItemShare(), "b": ItemShare().step(1, of: 30000).step(1, of: 30000)])
+        #expect(pizza.uneven)
+        #expect(Dictionary(uniqueKeysWithValues: pizza.amounts(order: ["a", "b"]).parts.map { ($0.0, $0.1) }) == ["a": 10000, "b": 20000])
+        pizza.shares["a"] = ItemShare().measured("exact", now: 10000, of: 30000).set(60, of: 30000)
+        pizza.shares["c"] = ItemShare()
+        #expect(pizza.amounts(order: ["a", "b", "c"]).gap == 0)
+        #expect(Dictionary(uniqueKeysWithValues: pizza.amounts(order: ["a", "b", "c"]).parts.map { ($0.0, $0.1) }) == ["a": 6000, "b": 16000, "c": 8000])
+        pizza.shares = ["a": ItemShare(mode: "pct", value: 5000), "b": ItemShare(mode: "pct", value: 3000)]
+        #expect(pizza.amounts(order: ["a", "b"]).gap == 6000)
+        #expect(ItemShare(value: 500).step(-1, of: 100).value == 500)
+        #expect(ItemShare(mode: "exact", value: 0).set(500, of: 30000).value == 30000)
+    }
     @Test func spending() {
         let now = Day.date(file.now).addingTimeInterval(43200), rows = spendRows(file.expenses, me: "me", currency: "INR")
         for s in file.series { #expect(spendSeries(rows, range: SpendRange(rawValue: s.range)!, now: now).map(\.cents) == s.values, "\(s.range)") }

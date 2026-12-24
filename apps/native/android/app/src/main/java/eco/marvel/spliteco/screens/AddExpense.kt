@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
@@ -310,7 +311,7 @@ private val info = mapOf(
 )
 /** The six ways to split. */
 @Composable private fun SplitSheet(f: Form, s: Store, solo: Boolean, close: () -> Unit, scan: () -> Unit, keepOpen: () -> Unit) = Sheet("Split", close, "Done") {
-    val d = f.split; val total = f.cents; val parts = d.parts(total); val problem = if (total > 0 || d.mode == SplitMode.Items) d.problem(total, f.currency) else null; val (title, note) = info.getValue(d.mode)
+    val d = f.split; val total = f.cents; val parts = d.parts(total); val problem = if (if (d.mode == SplitMode.Items) d.items.isNotEmpty() else total > 0) d.problem(total, f.currency) else null; val (title, note) = info.getValue(d.mode)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Body(title, weight = FontWeight.Medium); Small(note, lines = 2, align = TextAlign.Center)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp).selectableGroup(), Arrangement.spacedBy(6.dp)) { SplitMode.entries.forEach { m -> Mode(m, m == d.mode, Modifier.weight(1f)) { if (m != d.mode) { Haptics.tick(); f.split = d.copy(mode = m) } } } }
@@ -344,18 +345,68 @@ private val info = mapOf(
         }
     }
 }
+/** Who had how much of one item: by portions, per cent or an amount, each person their own way. */
+@Composable private fun Parts(i: BillItem, people: List<String>, currency: String, s: Store, put: (BillItem) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val total = i.total ?: 0; val (list, gap) = i.amounts(people); val pays = list.toMap(); var menu by remember { mutableStateOf("") }; var typing by remember { mutableStateOf("") }
+    fun unit(m: String) = when (m) { "pct" -> "%"; "exact" -> Currency.symbol(currency).trim(); else -> "×" }
+    people.filter { it in i.shares }.forEach { p -> key(p) {
+        val share = i.shares.getValue(p); val name = s.full(p); val now = pays[p] ?: 0
+        fun change(v: ItemShare) { Haptics.tick(); put(i.copy(shares = i.shares + (p to v))) }
+        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Body(s.first(p)); Rolling(now.moneyExact(currency), now, MaterialTheme.typography.bodySmall, P.muted) }
+            Box { Box(Modifier.size(48.dp).clip(CircleShape).background(P.raised).clickable(role = Role.Button) { menu = p }.semantics { contentDescription = "Measure $name by " + when (share.mode) { "pct" -> "per cent"; "exact" -> "amount"; else -> "portions" } }, Alignment.Center) { Body(unit(share.mode), Modifier.clearAndSetSemantics { }, weight = FontWeight.SemiBold) }
+                Menu(menu == p, { menu = "" }) { listOf("portion" to "Portions", "pct" to "Per cent", "exact" to "Amount").forEach { (m, label) -> MenuRow(label, chosen = m == share.mode) { menu = ""; if (m != share.mode) change(share.measured(m, now, total)) } } } }
+            Row(Modifier.background(P.raised, RoundedCornerShape(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(R.drawable.ic_remove, "Less for $name") { change(share.step(-1.0, total)) }
+                Box(Modifier.sizeIn(48.dp, 48.dp).clickable(onClickLabel = "Type an exact value") { typing = p }, Alignment.Center) { Rolling(share.typed, share.value, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), P.ink, Modifier.widthIn(max = 88.dp)) }
+                RoundButton(R.drawable.ic_add, "More for $name") { change(share.step(1.0, total)) }
+            }
+        }
+        if (typing == p) Ask(name, { typing = "" }, "Set", start = share.typed, hint = "0", type = KeyboardType.Decimal) { t -> change(share.set(t.replace(',', '.').toDoubleOrNull() ?: 0.0, total)); null }
+    } }
+    if (gap != 0L) Body(if (gap > 0) "${gap.moneyExact(currency)} of this isn't shared out yet" else "${(-gap).moneyExact(currency)} more than it cost", Modifier.padding(8.dp), P.owe, FontWeight.SemiBold, 2)
+}
 @Composable private fun Items(f: Form, s: Store, scan: () -> Unit) {
     val d = f.split; fun put(i: BillItem) { f.split = f.split.copy(items = f.split.items.map { if (it.key == i.key) i else it }) }
-    if (d.items.isEmpty()) { Small("Scan the receipt and its lines appear here.", Modifier.padding(vertical = 14.dp), lines = 2); MainButton("Scan a receipt", icon = R.drawable.ic_photo_camera, onClick = scan) }
-    d.items.forEach { i -> key(i.key) { Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    fun put(a: BillAdjustment) { f.split = f.split.copy(adjustments = f.split.adjustments.map { if (it.key == a.key) a else it }) }
+    val bill = itemize(d.items, d.adjustments, d.people); var newest by remember { mutableStateOf("") }; var menu by remember { mutableStateOf(false) }; var measuring by remember { mutableStateOf("") }
+    // What you type here is the bill, so the expense's amount follows it. A scan keeps the total printed on the paper until a price changes.
+    var seen by remember { mutableLongStateOf(bill.total) }
+    LaunchedEffect(bill.total) { if (bill.total != seen) { seen = bill.total; if (bill.total > 0) f.amount = Amount.text(bill.total) } }
+
+    if (d.items.isEmpty()) Small("Type in what was on the bill, or scan the receipt. The total adds itself up.", Modifier.padding(vertical = 14.dp), lines = 3, align = TextAlign.Center)
+    d.items.forEach { i -> key(i.key) { val what = i.name.ifBlank { "this item" }; Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        val focus = remember { FocusRequester() }
+        if (i.key == newest) LaunchedEffect(Unit) { newest = ""; runCatching { focus.requestFocus() } }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Field(i.name, { put(i.copy(name = it)) }, "Item", Modifier.weight(1f)); Field(i.totalText, { put(i.copy(totalText = it.replace(',', '.'))) }, "0", Modifier.width(100.dp).semantics { contentDescription = "Price of ${i.name}" }, KeyboardType.Decimal, align = TextAlign.End)
-            RoundButton(R.drawable.ic_close, "Remove ${i.name}", tint = P.muted) { f.split = d.copy(items = d.items - i) }
+            Field(i.name, { put(i.copy(name = it)) }, "Item", Modifier.weight(1f).focusRequester(focus), caps = KeyboardCapitalization.Sentences); Field(i.totalText, { put(i.copy(totalText = it.replace(',', '.'))) }, "0", Modifier.width(100.dp).semantics { contentDescription = "Price of $what" }, KeyboardType.Decimal, align = TextAlign.End)
+            RoundButton(R.drawable.ic_close, "Remove $what", tint = P.muted) { f.split = d.copy(items = d.items - i) }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) { d.people.forEach { p -> val on = p in i.shares; val a by animateFloatAsState(if (on) 1f else 0.32f, Motion.fade(), label = "face")
-            Box(Modifier.size(48.dp).clip(CircleShape).toggleable(on, role = Role.Checkbox) { if (!on || i.shares.size > 1) { Haptics.tick(); put(i.copy(shares = if (on) i.shares - p else i.shares + (p to ItemShare()))) } }.semantics { contentDescription = "${s.first(p)} had ${i.name}" }, Alignment.Center) { Avatar(p, s.name(p), 40.dp, Modifier.alpha(a)) } } }
+            Box(Modifier.size(48.dp).clip(CircleShape).toggleable(on, role = Role.Checkbox) { if (!on || i.shares.size > 1) { Haptics.tick(); put(i.copy(shares = if (on) i.shares - p else i.shares + (p to ItemShare()))) } }.semantics { contentDescription = "${s.first(p)} had $what" }, Alignment.Center) { Avatar(p, s.name(p), 40.dp, Modifier.alpha(a)) } } }
+        if (i.shares.size > 1 && (i.total ?: 0) > 0) {
+            val open = measuring == i.key; val said = if (i.uneven) "Different shares" else "Equal shares"; val turn by animateFloatAsState(if (open) 180f else 0f, Motion.snap(), label = "turn")
+            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button) { Haptics.tick(); measuring = if (open) "" else i.key }.padding(horizontal = 8.dp).semantics(mergeDescendants = true) { contentDescription = "$said of $what" }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Body(said, Modifier.clearAndSetSemantics { }, weight = FontWeight.Medium); Glyph(R.drawable.ic_expand_more, size = 20.dp, modifier = Modifier.rotate(turn)) }
+            AnimatedVisibility(open) { Parts(i, d.people, f.currency, s, ::put) }
+        }
     } } }
-    val sub = itemize(d.items, emptyList(), d.people).subtotal
-    d.adjustments.forEach { a -> Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) { Small(a.label, Modifier.weight(1f)); Small((if (a.kind == "discount") "−" else "") + a.cents(sub).moneyExact(f.currency)) } }
-    MainButton("Add an item", Modifier.padding(top = 10.dp), quiet = true, icon = R.drawable.ic_add) { f.split = d.copy(items = d.items + BillItem(shares = d.active.associateWith { ItemShare() })) }
+    d.adjustments.forEach { a -> key(a.key) { val percent = a.mode == "pct"; Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Field(a.label, { put(a.copy(label = it)) }, "Tax", Modifier.weight(1f)); Field(a.valueText, { put(a.copy(valueText = it.replace(',', '.'))) }, "0", Modifier.width(88.dp).semantics { contentDescription = "${a.label}, ${if (percent) "per cent" else "amount"}" }, KeyboardType.Decimal, align = TextAlign.End)
+        Box(Modifier.size(48.dp).clip(CircleShape).background(P.raised).clickable(role = Role.Button) { Haptics.tick(); put(a.copy(mode = if (percent) "amount" else "pct")) }.semantics { contentDescription = if (percent) "Per cent. Switch to an amount" else "Amount. Switch to per cent" }, Alignment.Center) { Body(if (percent) "%" else Currency.symbol(f.currency).trim(), Modifier.clearAndSetSemantics { }, weight = FontWeight.SemiBold) }
+        RoundButton(R.drawable.ic_close, "Remove ${a.label}", tint = P.muted) { f.split = d.copy(adjustments = d.adjustments - a) }
+    } } }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+        MainButton("Add an item", Modifier.weight(1f), quiet = true, icon = R.drawable.ic_add) { val new = BillItem(shares = d.active.ifEmpty { d.people }.associateWith { ItemShare() }); newest = new.key; f.split = d.copy(items = d.items + new) }
+        if (d.items.isNotEmpty()) Box(Modifier.weight(1f)) {
+            MainButton("Tax or tip", quiet = true) { menu = true }
+            Menu(menu, { menu = false }) { listOf("Tax" to "tax", "Service charge" to "service", "Tip" to "service", "Discount" to "discount").forEach { (label, kind) ->
+                MenuRow(label) { Haptics.tick(); menu = false; f.split = f.split.copy(adjustments = f.split.adjustments + BillAdjustment(kind = kind, label = label, mode = if (kind == "discount") "amount" else "pct")) }
+            } }
+        }
+    }
+    if (d.items.isEmpty()) MainButton("Scan a receipt", Modifier.padding(top = 8.dp), quiet = true, icon = R.drawable.ic_photo_camera, onClick = scan)
+    if (bill.total > 0) Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Body("Bill total", Modifier.weight(1f), weight = FontWeight.SemiBold); Body(bill.total.moneyExact(f.currency), weight = FontWeight.SemiBold) }
+        d.people.filter { (bill.owed[it] ?: 0) != 0L }.forEach { p -> Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Avatar(p, s.name(p), 26.dp); Body(s.full(p), Modifier.weight(1f)); Body((bill.owed[p] ?: 0).moneyExact(f.currency)) } }
+    }
 }

@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-38
+  title: "Split a typed bill by items in the native apps"
+spec:
+  goal: "A bill can be typed in and split by items without a receipt, including tax or a tip and uneven shares of one item."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-38.TaskContract.yaml
+  doneWhen:
+    - "the total follows the items, tax, service charge, tip and discount"
+    - "each person's part is shown before saving"
+    - "one item can be shared by portions, per cent or amount, with the released app's rule"
+  gates: []
