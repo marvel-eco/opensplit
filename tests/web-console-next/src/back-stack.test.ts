@@ -11,6 +11,7 @@ class FakeHistory implements BackHost {
   notified: number[] = [];
   private listener: ((state: unknown) => void) | null = null;
   private queue: Array<() => void> = [];
+  timers: Array<() => void> = [];
 
   state() {
     return this.entries[this.at];
@@ -33,12 +34,19 @@ class FakeHistory implements BackHost {
   defer(fn: () => void) {
     this.queue.push(fn);
   }
+  later(fn: () => void) {
+    this.timers.push(fn);
+  }
   notify(count: number) {
     this.notified.push(count);
   }
   /** Let deferred work and traversals land. */
   settle() {
     while (this.queue.length > 0) this.queue.shift()!();
+  }
+  /** Run only the next deferred piece of work. */
+  step() {
+    this.queue.shift()?.();
   }
   /** The person presses Back (or Forward). */
   press(delta = -1) {
@@ -199,5 +207,63 @@ describe("Back closes what is on top", () => {
     expect(depthOf({ swBack: "2" })).toBe(0);
     expect(depthOf({ swBack: -1 })).toBe(0);
     expect(depthOf({ swBack: 3 })).toBe(3);
+  });
+});
+
+/**
+ * MB-27: a history move cancels a page load that has started, so logging out
+ * (every layer closes as the app goes away) used to leave the app on its logo.
+ */
+describe("leaving the page", () => {
+  it("moves nothing in history once the page is leaving", () => {
+    const { h, stack } = setup();
+    const releaseTab = stack.open(() => undefined);
+    const releaseSheet = stack.open(() => undefined);
+    const navigate = jest.fn();
+    stack.leave(navigate);
+    expect(navigate).toHaveBeenCalledTimes(1);
+
+    const go = jest.spyOn(h, "go");
+    releaseSheet();
+    releaseTab();
+    h.settle();
+    expect(go).not.toHaveBeenCalled();
+    expect(h.notified.at(-1)).toBe(0); // the phone shell still hears that nothing is open
+  });
+
+  it("covers a close from just before, whose move had not been made yet", () => {
+    const { h, stack } = setup();
+    const release = stack.open(() => undefined);
+    release();
+    const go = jest.spyOn(h, "go");
+    stack.leave(() => undefined);
+    h.settle();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("lets a move already under way land first", () => {
+    const { h, stack, open } = setup();
+    open("tab");
+    const release = stack.open(() => undefined);
+    release();
+    h.step(); // the move has been asked for, and has not landed
+    const navigate = jest.fn();
+    stack.leave(navigate);
+    expect(navigate).not.toHaveBeenCalled();
+    h.settle();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    h.timers.forEach((t) => t());
+    expect(navigate).toHaveBeenCalledTimes(1); // the fallback does not load it again
+  });
+
+  it("leaves anyway when a move never reports back", () => {
+    const { h, stack } = setup();
+    const release = stack.open(() => undefined);
+    release();
+    h.step();
+    const navigate = jest.fn();
+    stack.leave(navigate);
+    h.timers.forEach((t) => t());
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });

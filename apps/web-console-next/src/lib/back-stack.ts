@@ -21,6 +21,10 @@
  * The phone app has no browser chrome, and its web view does not handle the
  * system Back by itself, so the count is also sent to the shell
  * (`notify`), which then routes Back into `history.back()`.
+ *
+ * Leaving the page for another one (signing out) goes through `leavePage`: a
+ * history move cancels a page load that has started, and everything open closes
+ * as the page goes, so without it the load of /login never finished (MB-27).
  */
 
 /** The part of `window.history` this needs; tests pass a fake. */
@@ -35,6 +39,8 @@ export interface BackHost {
   onPop(listener: (state: unknown) => void): void;
   /** Run after the current task, to batch several closes into one move. */
   defer(fn: () => void): void;
+  /** Run after about `ms`, for a move that never lands. */
+  later(fn: () => void, ms: number): void;
   /** Tell the phone shell how many layers are open; absent in a browser. */
   notify?(count: number): void;
 }
@@ -60,21 +66,51 @@ export interface BackStack {
   size(): number;
   /** Start listening (idempotent). Call once on load, so entries a reload left behind are rewound. */
   start(): void;
+  /**
+   * The page is about to be replaced. From here on closing a layer moves
+   * nothing in history, and `navigate` runs once a move already under way has
+   * landed (at once when there is none).
+   */
+  leave(navigate: () => void): void;
 }
+
+/** How long `leave` waits for a move that never reports back. */
+const LAND_MS = 300;
 
 export function createBackStack(host: BackHost): BackStack {
   const stack: Layer[] = [];
   let pending = 0;
   let started = false;
+  let leaving = false;
+  /** Moves asked for that have not landed yet. */
+  let moving = 0;
+  let waiting: (() => void) | null = null;
+
+  const move = (delta: number) => {
+    moving += 1;
+    host.go(delta);
+  };
+
+  /** Run what `leave` is holding, once. */
+  const depart = () => {
+    const navigate = waiting;
+    waiting = null;
+    navigate?.();
+  };
 
   const notify = () => host.notify?.(stack.length);
 
   /** After a history move: close from the top until the stack matches the entry. */
   const reconcile = (state: unknown) => {
+    moving = Math.max(0, moving - 1);
+    if (leaving) {
+      if (moving === 0) depart();
+      return;
+    }
     const depth = depthOf(state);
     if (depth > stack.length) {
       // Forward into an entry whose layer is gone: step straight back out of it.
-      host.go(stack.length - depth);
+      move(stack.length - depth);
       return;
     }
     while (stack.length > depth) {
@@ -94,14 +130,14 @@ export function createBackStack(host: BackHost): BackStack {
     host.onPop(reconcile);
     // Entries left by a reload (the layers they stood for are gone): rewind to the page's own entry.
     const stale = depthOf(host.state());
-    if (stale > 0) host.go(-stale);
+    if (stale > 0) move(-stale);
     notify();
   };
 
   const flush = () => {
     const n = pending;
     pending = 0;
-    if (n > 0) host.go(-n);
+    if (n > 0 && !leaving) move(-n);
   };
 
   return {
@@ -125,6 +161,12 @@ export function createBackStack(host: BackHost): BackStack {
     },
     size: () => stack.length,
     start,
+    leave(navigate) {
+      leaving = true;
+      waiting = navigate;
+      if (moving === 0) depart();
+      else host.later(depart, LAND_MS);
+    },
   };
 }
 
@@ -140,7 +182,17 @@ export function backStack(notify?: (count: number) => void): BackStack | null {
     go: (delta) => window.history.go(delta),
     onPop: (listener) => window.addEventListener("popstate", (e) => listener(e.state as unknown)),
     defer: (fn) => queueMicrotask(fn),
+    later: (fn, ms) => void window.setTimeout(fn, ms),
     ...(notify ? { notify } : {}),
   });
   return shared;
+}
+
+/** Load another page in place of this one. Use this, not `location.href`, wherever layers may be open. */
+export function leavePage(url: string): void {
+  const go = () => {
+    window.location.href = url;
+  };
+  if (shared) shared.leave(go);
+  else go();
 }

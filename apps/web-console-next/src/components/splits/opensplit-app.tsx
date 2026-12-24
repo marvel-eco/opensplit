@@ -142,6 +142,7 @@ import { activityDay, activityRow, needsExpense, type ActivityRow } from "@/lib/
 import { APP_BACKGROUND, APP_THEME_LABELS, appBackground, readAppTheme, saveAppTheme, type AppTheme } from "@/lib/app-theme";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
+import { leavePage } from "@/lib/back-stack";
 import { forgetPushOnSignOut, resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
@@ -1913,7 +1914,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   // already signed out on the server; clear locally anyway
                 }
                 setToken(null);
-                window.location.href = "/login";
+                leavePage("/login");
               }}
               className="mt-8 h-11 w-full text-[15px] text-[var(--sw-muted)]"
             >
@@ -1976,7 +1977,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       ...(selectedGroupId
                         ? ([["Export group (CSV)", () => handleExportCsv(selectedGroupId, "splitwise")]] as const)
                         : []),
-                      ["Back to console", () => (window.location.href = `/orgs/${orgSlug}`)],
+                      ["Back to console", () => leavePage(`/orgs/${orgSlug}`)],
                     ] as const
                   ).map(([label, fn]) => (
                     <li key={label}>
@@ -3032,7 +3033,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       // already signed out on the server; clear locally anyway
                     }
                     setToken(null);
-                    window.location.href = "/login";
+                    leavePage("/login");
                   }}
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sw-bg-2)] py-3 text-[17px] font-bold text-[var(--sw-err-fg)] active:opacity-80"
                 >
@@ -3059,7 +3060,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       return;
                     }
                     setToken(null);
-                    window.location.href = "/login";
+                    leavePage("/login");
                   }}
                   className="mx-auto mt-4 block text-[14px] text-[var(--sw-muted)] underline-offset-2 active:underline"
                 >
