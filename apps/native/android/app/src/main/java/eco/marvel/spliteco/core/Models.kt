@@ -142,6 +142,8 @@ val drafts = Json { encodeDefaults = true; explicitNulls = false }
 @Serializable data class ExpenseR(val expense: Expense)
 @Serializable data class SettlementsR(val settlements: List<Settlement>)
 @Serializable data class ActivityR(val items: List<ActivityItem>)
+@Serializable data class FriendR(val friend: Friend)
+@Serializable data class MatchesR(val matches: List<FoundContacts.Match>)
 @Serializable data class FriendsR(val friends: List<Friend>)
 @Serializable data class HandlesR(val handles: List<PaymentHandle>)
 @Serializable data class NotesR(val notifications: List<AppNotification>, val unreadCount: Int = 0)

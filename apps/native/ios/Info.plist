@@ -29,6 +29,8 @@
 		<string>paytmmp</string>
 		<string>upi</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>SplitEco looks for your contacts who are already on SplitEco, so you can split with them. Numbers are scrambled on your phone before they're checked.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>To scan receipts so you can split them.</string>
 	<key>FirebaseAppDelegateProxyEnabled</key>

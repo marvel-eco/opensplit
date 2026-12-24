@@ -82,6 +82,7 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 | Colours, springs, haptics, shared pieces | `SplitEco/Design`, `Shared` | `design` |
 | Screens | `SplitEco/Screens` | `screens` |
 | Balance widget | `BalanceWidget` | `BalanceWidgetProvider.kt` |
+| Friends from contacts | `Core/Contacts.swift`, `Screens/ContactsSheet.swift` | `core/Contacts.kt`, `screens/Contacts.kt` |
 | Sharing a receipt in | `ShareExtension`, `Shared/SharedPhoto.swift` | `Store.receive`, from `MainActivity` |
 
 - Use the system's own component first. Only the coin, keypad, spending graph
@@ -96,5 +97,4 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Phone sign-in, Sign in with Apple, picking people from contacts, and opening
-web links in the app. AI connectors open on the web.
+Phone sign-in, Sign in with Apple, and opening web links in the app. AI connectors open on the web.
