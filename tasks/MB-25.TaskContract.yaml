@@ -1,0 +1,23 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-25
+  title: "The Android release is built by Orun, with its secrets"
+spec:
+  goal: "The signed Android release runs as an Orun component and takes its signing key, password and Firebase config from Orun secrets, not GitHub's."
+  affects:
+    - apps/mobile/component.yaml
+    - apps/mobile/scripts/release-android.sh
+    - apps/mobile/docs/**
+    - apps/mobile/README.md
+    - .github/workflows/mobile-android.yml
+    - intent.yaml
+    - ai/context/operations.md
+    - specs/epics/mobile-apps/**
+    - tasks/MB-25.TaskContract.yaml
+  doneWhen:
+    - "the Capacitor workflow names no repository secret of the app's"
+    - "a release started by hand on main gets the signing key from Orun, and stops if it is missing"
+    - "no pull request's or merge's plan contains the component that holds the key"
+    - "a pull request that touches apps/mobile still gets a debug build"
+  gates: []

@@ -118,6 +118,18 @@ automation:
         provider: github
         event: preview_deploy
 
+    # A release of the Android app, started by hand from
+    # .github/workflows/mobile-android.yml, which names it outright:
+    # `orun plan --trigger github-android-release --env android-release`.
+    # `android_release` is not an event GitHub sends, on purpose, as with
+    # preview above: the environment holds the app's signing key, so no pull
+    # request's or merge's own plan may ever contain it.
+    github-android-release:
+      description: A signed Android release, started by hand on main
+      on:
+        provider: github
+        event: android_release
+
     local-development:
       description: Local testing with full Terraform execution
       on:
@@ -223,6 +235,18 @@ environments:
       requireApproval: "false"
     env:
       BASE_DOMAIN: spliteco.app
+
+  # SIGNED ANDROID RELEASES, and only those. One component subscribes
+  # (apps/mobile), and it runs only under github-android-release: building the
+  # app needs its signing key, and nothing else does. It deploys nothing; the
+  # APK and AAB are kept as the run's artifact, for upload to Google Play.
+  android-release:
+    description: Signed builds of the Android app, started by hand. Nothing is deployed.
+    activation:
+      triggerRefs:
+        - github-android-release
+    policies:
+      requireApproval: "false"
 
 # Repo-level catalog entity: front page + role-tagged docs (rendered in
 # the workspace Docs library, pinned to the commit by `orun plan`).

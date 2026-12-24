@@ -118,6 +118,7 @@ orun integrations list --org <ws> --json && orun cloud check --org <ws>
 | redeploy a component / redo a failed phase | a convergence that failed AFTER its PR merged leaves every file in place, so a plain re-run has nothing to land. Re-run the phase (`--phase <name>`, or `--redo <name>` under `--resume`, or the console's Retry): its `retouch` hook rewrites `# orun: redeploy <phase> <stamp>` as the last line of each affected `component.yaml`, the landing has a diff, and `plan --changed` redeploys exactly those components. The line is a deploy trigger, not state — nothing reads it back, and editing it by hand redeploys one component |
 | re-verify live state + refresh docs | run the docs flow (below); idempotent |
 | add a runtime secret | `orun secrets set <KEY> --org <ws> --env <env>` |
+| release the Android app | GitHub Actions → **Android app (Capacitor)** → Run workflow on `main`, with a version name and code; see "Android releases" below |
 | resolve workspace identity | `orun workspace <ws-id-or-slug>` |
 | check integrations | `orun integrations list --org <ws> --json` |
 | custom domain | one pull request — see "Setting the domain later" below. `infra/terraform/cloudflare-domain` ships parked (`subscribe.environments: []`) until then |
@@ -178,6 +179,17 @@ and served on workers.dev only.
   (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_D1_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
   resolvable there, and the repository link's CI settings allowing
   `preview` for pull-request runs.
+
+## Android releases
+
+`apps/mobile` is the component `mobile-android`. It runs only in the
+`android-release` environment, which only the `github-android-release` trigger
+activates, and only `.github/workflows/mobile-android.yml`, run by hand on
+`main`, names that trigger. Its signing key is an Orun secret like any other
+runtime secret, and is never resolved for a pull request or a merge; the
+workflow checks that on every pull request that touches the app or
+`intent.yaml`. The steps, the secret names and the first-run notes are in
+[apps/mobile/docs/runbook.md](../../apps/mobile/docs/runbook.md).
 
 ## Setting the domain later
 

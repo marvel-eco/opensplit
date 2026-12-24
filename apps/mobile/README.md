@@ -43,8 +43,10 @@ the repo go stale and the build fails without it.
 
 - every pull request that touches `apps/mobile` gets a debug build, with the
   APK as an artifact;
-- **Run workflow** makes a release APK and an AAB for the Play Store from a
-  version name and a version code.
+- **Run workflow** on `main` makes a signed release APK and an AAB for the Play
+  Store from a version name and a version code. Orun runs that build, as the
+  component `mobile-android` ([component.yaml](component.yaml)), and gives it
+  the signing key: see the [runbook](docs/runbook.md).
 
 ### Release settings
 
@@ -60,18 +62,18 @@ environment variable:
 | Key alias | `androidKeyAlias` | `ANDROID_KEY_ALIAS` | `spliteco` |
 | Key password | `androidKeyPassword` | `ANDROID_KEY_PASSWORD` | the keystore password |
 
-In CI these come from repository secrets, by name only:
-`ANDROID_KEYSTORE_B64` (the keystore, base64) and `ANDROID_KEYSTORE_PASSWORD`.
-They are the secrets the TWA workflow already uses. Never commit a keystore or
-a password.
+A CI release takes the key from the Orun secrets `ANDROID_KEYSTORE_B64` (the
+keystore, base64) and `ANDROID_KEYSTORE_PASSWORD`, and stops if either is
+missing. Never commit a keystore or a password.
 
 The Play Store wants each upload's version code higher than the last.
 
 ### Firebase (push)
 
 Push needs `google-services.json` in `android/app/`. It is not in the repo.
-Without it the app builds and runs with push switched off. In CI, store the
-file base64-encoded in the secret `GOOGLE_SERVICES_JSON_B64`.
+Without it the app builds and runs with push switched off. A CI
+release takes the file, base64-encoded, from the Orun secret
+`GOOGLE_SERVICES_JSON_B64`.
 
 ### Not done yet
 
