@@ -115,6 +115,7 @@ export default function LoginPage() {
 
   const go = (s: Step) => {
     setError(null);
+    setGoogleError(null);
     setNoAccount(false);
     setStep(s);
   };
@@ -173,6 +174,8 @@ export default function LoginPage() {
   // A second tap used to start a second flow; now it's ignored until the page
   // unloads (or comes back from the bfcache).
   const [googleBusy, setGoogleBusy] = React.useState(false);
+  // What went wrong with Google, shown by its button and not under the number.
+  const [googleError, setGoogleError] = React.useState<string | null>(null);
   // Google's card refused: the browser is offered as a button, never opened by itself.
   const [googleFailed, setGoogleFailed] = React.useState(false);
   const [inApp, setInApp] = React.useState<string | null>(null);
@@ -190,11 +193,11 @@ export default function LoginPage() {
   React.useEffect(() => setCheckedUa(true), []);
   const useSheet = checkedUa && !!google?.clientId && !isNative() && !inApp && !gisFailed;
   const signInWithIdToken = async (credential: string) => {
-    setError(null);
+    setGoogleError(null);
     setGoogleBusy(true);
     const r = await wrap(() => client.auth.googleIdTokenSignIn(credential));
     setGoogleBusy(false);
-    if (!r.ok) return setError(r.error.message || "Google sign-in didn't finish. Please try again.");
+    if (!r.ok) return setGoogleError(r.error.message || "Google sign-in didn't finish. Please try again.");
     setToken(r.data.token);
     void finish(r.data.token);
   };
@@ -202,7 +205,7 @@ export default function LoginPage() {
   const startGoogle = async () => {
     if (googleBusy) return;
     if (!google) {
-      setError("Google sign-in isn't switched on for this server yet. Use your mobile number for now.");
+      setGoogleError("Google sign-in isn't switched on for this server yet. Use your mobile number for now.");
       return;
     }
     const startUrl = client.auth.oauthStartUrl("google", `${window.location.origin}/auth/callback`);
@@ -214,14 +217,14 @@ export default function LoginPage() {
     // MB-26: Google's account card, over the app. Its ID token takes the same
     // path as the website's.
     if (google.clientId) {
-      setError(null);
+      setGoogleError(null);
       setGoogleBusy(true);
       const card = await nativeGoogleCard(google.clientId);
       setGoogleBusy(false);
       if (card === "cancelled") return;
       if (card === "failed") {
         setGoogleFailed(true);
-        return setError("Google couldn't sign you in here. Use your mobile number instead.");
+        return setGoogleError("Google couldn't sign you in here. Use your mobile number, or try Google in the browser.");
       }
       if (card !== "unavailable") return void signInWithIdToken(card.credential);
     }
@@ -236,7 +239,7 @@ export default function LoginPage() {
         setToken(r.token);
         void finish(r.token);
       } else if (r.error !== "access_denied") {
-        setError("Google sign-in didn't finish. Please try again.");
+        setGoogleError("Google sign-in didn't finish. Please try again.");
       }
     });
   };
@@ -519,6 +522,7 @@ export default function LoginPage() {
                     {GOOGLE} Continue with Google
                   </button>
                 )}
+                {googleError && <AuthError>{googleError}</AuthError>}
                 {googleFailed && (
                   <button type="button" onClick={googleInBrowser} className={AUTH_LINK}>
                     Try Google in the browser
