@@ -54,5 +54,5 @@ code again with a higher one.
 - **"keystore password was incorrect"**: the password does not belong to that
   keystore.
 - **"No key with alias 'spliteco'"**: the keystore holds a different alias.
-- **Continue with Google opens a browser page**: Google doesn't know the key
+- **"Google couldn't sign you in here" after picking an account**: Google doesn't know the key
   this build is signed with; see "Register the signing key with Google".

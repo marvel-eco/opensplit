@@ -134,6 +134,7 @@ import type { Delegation, DelegationScope } from "@saas/contracts/delegations";
 import { InviteSheet } from "./invite-sheet";
 import { PushCard } from "./push-card";
 import { PhoneSettings } from "./phone-settings";
+import { AuthCard } from "./auth-step";
 import { EmailSettings } from "./email-settings";
 import { GoogleSettings } from "./google-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
@@ -1885,25 +1886,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="phone-gate-title"
-          className="fixed inset-0 z-[80] flex flex-col overflow-y-auto bg-[var(--sw-bg)] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]"
+          className="fixed inset-0 z-[80] overflow-y-auto bg-[var(--sw-bg)]"
         >
-          <div className="mx-auto w-full max-w-[420px]">
-            <h1 id="phone-gate-title" className="pt-6 text-[28px] font-bold leading-tight">
-              Verify your phone
-            </h1>
-            <p className="mt-2 text-[15px] text-[var(--sw-muted)]">
-              SplitEco accounts have a verified phone number, so friends can find you and you can sign in with a code.
-              It only takes a minute.
-            </p>
-            <div className="mt-6">
-              <PhoneSettings
-                client={client}
-                orgId={orgId}
-                onToast={showToast}
-                confirm={askConfirm}
-                onChange={(p) => p && setPhoneGate("ok")}
-              />
-            </div>
+          <AuthCard>
+            <PhoneSettings
+              gate
+              client={client}
+              orgId={orgId}
+              onToast={showToast}
+              confirm={askConfirm}
+              onChange={(p) => p && setPhoneGate("ok")}
+            />
             <button
               type="button"
               onClick={async () => {
@@ -1916,11 +1909,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 setToken(null);
                 leavePage("/login");
               }}
-              className="mt-8 h-11 w-full text-[15px] text-[var(--sw-muted)]"
+              className="mt-5 h-11 w-full text-[15px] text-[var(--sw-muted)]"
             >
               Sign out
             </button>
-          </div>
+          </AuthCard>
         </div>
       )}
 
