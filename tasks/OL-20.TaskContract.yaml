@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-20
+  title: "Main buttons black on light, white on dark"
+spec:
+  goal: "The gold goes: main buttons are black on Light and white on Gray and Black, and accents match."
+  affects:
+    - apps/web-console-next/src/components/splits/sw-ui.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/mobile/android/app/src/main/res/values*/widget_colors.xml
+    - apps/mobile/plugins/native-device/android/**
+    - specs/epics/own-look/**
+    - tasks/OL-20.TaskContract.yaml
+  doneWhen:
+    - "no button, link or outline is gold in any theme; the logo keeps its amber"
+    - "links can still be told from text"
+    - "button text is at least 4.5:1 in every theme"
+  gates: []

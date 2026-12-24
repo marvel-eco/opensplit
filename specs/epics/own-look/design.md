@@ -24,8 +24,8 @@ quieter. What shipped (OL-9):
 |---|---|---|
 | Page | `#FFFFFF` | `#1A1B1D` (Gray) or `#000000` (Black) |
 | Text | `#14161A` | `#EDEDED` |
-| Main button | gold with a sheen, `#14161A` text | the same |
-| Accent text, links, outline buttons | `#7A5A14` | `#E3C25E` |
+| Main button | `#14161A`, white text | `#EDEDED` (Gray) or `#FFFFFF` (Black), dark text |
+| Links (underlined), outline buttons | `#14161A` | `#EDEDED` |
 | Marks (bars, switches, chart lines) | `#14161A` | `#EDEDED` |
 | You are owed | `#1E7A34` | `#86C49A` |
 | You owe | `#B3261E` | `#E8908A` |
@@ -35,9 +35,9 @@ The tokens in `components/splits/sw-ui.tsx` are named for what they do:
 text, links, outline buttons, the focus ring), `--sw-mark` (marks with no text
 on them), `--sw-accent-fill` (quiet selected fills).
 
-**Gold is for main buttons only**: Save, the tick, Add, Record. It is a
-light-to-dark sheen (`--sw-main-sheen`), because a flat gold reads as yellow.
-Small buttons are outlined. Marks, tints and icon tiles are plain. Every text
+**Solid is for main buttons only**: Save, the tick, Add, Record are black on
+Light and white on Gray and Black (OL-20; they were gold with a sheen). The
+amber is the logo's alone. Small buttons are outlined, and links are underlined. Marks, tints and icon tiles are plain. Every text
 pair is at least 4.5:1.
 
 ## 3. Add expense
