@@ -6,7 +6,7 @@
 | OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: Done (#145) | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: Done (#146); OL-5: Done (#147); OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
-| OL4 | Found on the owner's phone | OL-10 to OL-18 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Draft, the owner decides (#152); OL-15: Done (#153); OL-16: Done (#154); OL-17: Done (#155); OL-18: In review | |
+| OL4 | Found on the owner's phone | OL-10 to OL-18 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Done (#152); OL-15: Done (#153); OL-16: Done (#154); OL-17: Done (#155); OL-18: Done (#156) | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -172,6 +172,17 @@ built screens. design.md describes what shipped; the sections below marked
   opens the picker, which does the same.
 - Checked by typing a sum, deleting a digit and saving against a mocked API:
   the request carried the right amount and the same fields as before.
+
+## OL-14 as built (the owner chose "Personal", with Add on the right)
+- **The bar** (`opensplit-app.tsx`): five places, with Personal in the
+  middle. It opens the Personal group, made on first open as before, and is
+  the marked tab there. It has no back button, and Back goes Home. The row on
+  Home is gone.
+- **Add** is a gold "+ Add expense" pill just above the bar's right end, on
+  both looks. It shrinks to its plus when the page scrolls down and opens on
+  the way up or on another page (`compactAfterScroll`, shared with the apps' bar).
+  Rows pass under it while scrolling; the last one scrolls clear of it.
+- The iPhone app's own bar gets the fifth tab too. That was not run.
 
 ## OL-5 as built
 - **Home** (`opensplit-app.tsx`, `home-insights.tsx`): the mark and name at

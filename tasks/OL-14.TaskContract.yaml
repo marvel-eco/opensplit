@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-14
+  title: "Personal in the bar, Add above it"
+spec:
+  goal: "Personal is a place in the phone bar, and Add is a gold button just above it."
+  affects:
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/components/splits/home-insights.tsx
+    - specs/epics/own-look/**
+    - tasks/OL-14.TaskContract.yaml
+  doneWhen:
+    - "the tab is named Personal and Add sits above its right end, as the owner chose"
+    - "the bar has Home, Groups, Personal, Activity and Account, docked or floating"
+    - "Personal opens what the row on Home opened, is marked as the open tab, and Back from it goes Home"
+    - "Add is just above the bar's right end, labelled until the page scrolls down, and lists end clear of it"
+  gates: []

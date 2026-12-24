@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, User } from "lucide-react";
-import type { SplitExpense, SplitGroup } from "@saas/contracts/splits";
+import type { SplitExpense } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { AreaChart, Segmented, type AreaPoint } from "./charts/area-chart";
@@ -344,40 +343,4 @@ export function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boo
     }
   };
   return [v, set];
-}
-
-/** Home's flat entry to Personal: what you spent alone this month. */
-export function PersonalRow({
-  group,
-  me,
-  currency,
-  expenses,
-  onOpen,
-}: {
-  group: SplitGroup | null;
-  me: string;
-  currency: string;
-  expenses: SplitExpense[];
-  onOpen: () => void;
-}) {
-  const month = new Date().toISOString().slice(0, 7);
-  const cents = group
-    ? expenses
-        .filter((e) => e.groupId === group.id && e.currency === currency && e.expenseDate.startsWith(month))
-        .reduce((n, e) => n + (e.shares.find((x) => x.userId === me)?.owedCents ?? 0), 0)
-    : 0;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 border-b border-t border-[var(--sw-line)] px-4 py-3 text-left"
-    >
-      <User className="h-5 w-5 text-[var(--sw-muted)]" />
-      <span className="flex-1 text-[15px] font-bold">Personal</span>
-      <span className="text-[15px] text-[var(--sw-muted)]">
-        {group ? `${formatCents(cents, currency)} this month` : "Track spending that's just yours"}
-      </span>
-      <ChevronRight className="h-4 w-4 text-[var(--sw-muted)]" />
-    </button>
-  );
 }

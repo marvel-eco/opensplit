@@ -113,7 +113,7 @@ import {
 } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { BrandMark } from "./brand-mark";
-import { HomeInsights, PersonalRow } from "./home-insights";
+import { HomeInsights } from "./home-insights";
 import { InsightsPage } from "./insights-page";
 import { BudgetsPage } from "./budgets-section";
 import { useBackLayers } from "@/lib/use-back-layers";
@@ -1269,7 +1269,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // over it, then sheets and dialogs. The Add expense sheet lists itself and
   // its own inner steps (add-expense-sheet.tsx).
   const homeTab: TabId = isPhone ? "friends" : "dashboard";
-  const insideTab = activeTab === "group" || activeTab === "friend" || activeTab === "recurring" || activeTab === "all";
+  // OL-14: Personal is a tab of its own, so Back from it goes Home, not to Groups.
+  const insideTab = (activeTab === "group" && !isPersonalView) || activeTab === "friend" || activeTab === "recurring" || activeTab === "all";
   useBackLayers([
     [activeTab !== homeTab, () => goTab(homeTab)],
     [insideTab, () => goTab(activeTab === "group" ? "groups" : activeTab === "friend" ? "friends" : "account")],
@@ -1312,10 +1313,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // MB-10, iPhone app: the main navigation is a native UITabBar (system
   // Liquid Glass). The page's own bar stays laid out but invisible underneath,
   // so we can tell when a sheet covers that edge and step the native bar aside.
-  const navTab: "friends" | "groups" | "activity" | "account" | null =
+  const navTab: "friends" | "groups" | "personal" | "activity" | "account" | null =
     activeTab === "friends" || activeTab === "friend"
       ? "friends"
-      : activeTab === "groups" || activeTab === "group" || activeTab === "dashboard"
+      : isPersonalView
+        ? "personal"
+        : activeTab === "groups" || activeTab === "group" || activeTab === "dashboard"
         ? "groups"
         : activeTab === "activity"
           ? "activity"
@@ -1333,6 +1336,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const nativeTabTap = React.useRef<(id: string) => void>(() => {});
   nativeTabTap.current = (id) => {
     if (id === "add") setAddExpenseOpen(true);
+    else if (id === "personal") void openPersonal();
     else if (id === "friends" || id === "groups" || id === "activity" || id === "account") goTab(id);
   };
   React.useEffect(() => {
@@ -1340,6 +1344,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const tabs: NativeTab[] = [
       { id: "friends", title: "Home", icon: "house", selectedIcon: "house.fill" },
       { id: "groups", title: "Groups", icon: "person.2", selectedIcon: "person.2.fill" },
+      { id: "personal", title: "Personal", icon: "wallet.pass", selectedIcon: "wallet.pass.fill" },
       { id: "activity", title: "Activity", icon: "waveform.path.ecg" },
       { id: "account", title: "Account", icon: "person.crop.circle", selectedIcon: "person.crop.circle.fill" },
     ];
@@ -1359,18 +1364,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [appReady]);
   // The Add button beside the bar shows its label until the page scrolls down, as in Google's apps.
   const addCompact = React.useRef(false);
+  const [webAddCompact, setWebAddCompact] = React.useState(false);
   React.useEffect(() => {
-    if (!nativeTabs || !navTab) return;
     addCompact.current = false;
-    setNativeTabBar({ selected: navTab, compact: false });
-  }, [nativeTabs, navTab]);
+    setWebAddCompact(false);
+    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab, compact: false });
+  }, [nativeTabs, navTab, selectedGroupId, selectedFriendId]);
   React.useEffect(() => {
-    if (!nativeTabs) return;
     let scroller: EventTarget | null = null;
     let from = 0;
     const onScroll = (e: Event) => {
       const el = e.target === document ? document.scrollingElement : e.target;
       if (!(el instanceof Element) || el.scrollHeight <= el.clientHeight) return;
+      // The page only: a list inside a sheet or a menu says nothing about the button behind it.
+      const page = document.querySelector("main");
+      if (!page || !(el.contains(page) || page.contains(el))) return;
       const to = el.scrollTop;
       if (e.target !== scroller) {
         scroller = e.target;
@@ -1382,7 +1390,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       from = to;
       if (next !== addCompact.current) {
         addCompact.current = next;
-        setNativeTabBar({ compact: next });
+        if (nativeTabs) setNativeTabBar({ compact: next });
+        else setWebAddCompact(next);
       }
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
@@ -2199,7 +2208,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         className={cn(
           "flex-1 overflow-y-auto overscroll-y-contain",
           // MB-10: the native bar's floating Add button sits above the bar, so the list ends higher.
-          nativeTabs ? "max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]" : "max-md:pb-[calc(env(safe-area-inset-bottom)+104px)]",
+          nativeTabs ? "max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]" : "max-md:pb-[calc(env(safe-area-inset-bottom)+156px)]",
         )}
         onTouchStart={(e) => {
           pullStart.current = isPhone && e.currentTarget.scrollTop <= 0 ? e.touches[0]!.clientY : null;
@@ -2311,9 +2320,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {/* Slim top bar, pinned so the group name never scrolls away. */}
             {activeTab === "group" && selectedGroup && (
               <div className="sticky top-0 z-20 flex md:hidden items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
-                <button type="button" aria-label="Back" onClick={() => goTab("groups")} className={ROUND_BTN}>
-                  <ChevronLeft className="h-6 w-6" />
-                </button>
+                {!isPersonalView && (
+                  <button type="button" aria-label="Back" onClick={() => goTab("groups")} className={ROUND_BTN}>
+                    <ChevronLeft className="h-6 w-6" />
+                  </button>
+                )}
                 <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={36} rounded={10} />
                 <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold leading-tight">{selectedGroup.name}</h1>
                 <button type="button" aria-label="Group settings" onClick={() => setSettingsGroup(selectedGroup)} className={ROUND_BTN}>
@@ -2824,13 +2835,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     else goTab("all");
                     setDetailExpense(e);
                   }}
-                />
-                <PersonalRow
-                  group={personalGroup}
-                  me={actorUserId}
-                  currency={resolveDefaultCurrency(defaultCurrency)}
-                  expenses={everyExpenseQuery.data ?? []}
-                  onOpen={() => void openPersonal()}
                 />
                 <OverallLine balances={balances?.overallBalances ?? []} filter={listFilter} onFilter={setListFilter} noun="friends">
                   <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">Friends</p>
@@ -3768,8 +3772,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </div>
 
-      {/* Mobile (OL-9): Add is no longer one of the tabs. iPhones get a floating bar with a round Add button beside it.
-          Android and every other phone get a flat bar docked to the bottom edge, with Add raised out of its middle. */}
+      {/* Mobile (OL-9, OL-14): five places, and Add just above the bar's right end: a labelled pill that
+          shrinks to its plus when the page scrolls down, and opens again on the way up.
+          iPhones get a floating bar; Android and every other phone a flat one docked to the bottom edge. */}
       <div
         aria-hidden
         className={cn((nativeTabs || !iosLook) && "hidden", "sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
@@ -3783,7 +3788,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         className={cn(
           "fixed z-50 grid items-center md:hidden",
           iosLook
-            ? "sw-glass bottom-[max(10px,env(safe-area-inset-bottom))] left-3 right-[84px] grid-cols-4 rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
+            ? "sw-glass bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-3 grid-cols-5 rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
             : "inset-x-0 bottom-0 h-[calc(env(safe-area-inset-bottom)+68px)] grid-cols-5 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-1 pb-[env(safe-area-inset-bottom)]",
         )}
       >
@@ -3791,66 +3796,58 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           [
             ["friends", "Home", HomeIcon],
             ["groups", "Groups", Users],
+            ["personal", "Personal", Wallet],
             ["activity", "Activity", ActivityIcon],
             ["account", "Account", null],
           ] as const
-        ).map(([id, label, Icon], at) => {
-          const active =
-            activeTab === id ||
-            (id === "groups" && (activeTab === "group" || activeTab === "dashboard")) ||
-            (id === "friends" && activeTab === "friend") ||
-            (id === "account" && (activeTab === "all" || activeTab === "recurring"));
+        ).map(([id, label, Icon]) => {
+          const active = navTab === id;
           return (
-            <React.Fragment key={id}>
-              {/* The docked bar: Add sits in the middle, raised out of the bar. */}
-              {!iosLook && at === 2 && (
-                <button
-                  type="button"
-                  aria-label="Add expense"
-                  onClick={() => setAddExpenseOpen(true)}
-                  className="mx-auto -mt-7 flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_4px_10px_rgba(0,0,0,0.25)] ring-4 ring-[var(--sw-bg)] transition-transform active:scale-95"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </button>
+            <button
+              key={id}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => (id === "personal" ? void openPersonal() : goTab(id))}
+              className={cn(
+                "sw-glass-tab flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
+                active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
               )}
-              <button
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => goTab(id)}
-                className={cn(
-                  "sw-glass-tab flex flex-col items-center gap-[3px] py-1 text-[11px] leading-none transition-colors",
-                  active ? "font-semibold text-[var(--sw-fg)]" : "font-medium text-[var(--sw-muted)]",
-                )}
-              >
-                {Icon ? (
-                  <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
-                ) : (
-                  <span className={cn("block rounded-full", active ? "ring-[1.5px] ring-[var(--sw-fg)] ring-offset-1 ring-offset-[var(--sw-bg)] dark:ring-offset-[var(--sw-bg-2)]" : "opacity-80")}>
-                    <MyAvatar url={myAvatarUrl} seed={actorUserId} name={actorName} size={22} />
-                  </span>
-                )}
-                <span>{label}</span>
-              </button>
-            </React.Fragment>
+            >
+              {Icon ? (
+                <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
+              ) : (
+                <span className={cn("block rounded-full", active ? "ring-[1.5px] ring-[var(--sw-fg)] ring-offset-1 ring-offset-[var(--sw-bg)] dark:ring-offset-[var(--sw-bg-2)]" : "opacity-80")}>
+                  <MyAvatar url={myAvatarUrl} seed={actorUserId} name={actorName} size={22} />
+                </span>
+              )}
+              <span>{label}</span>
+            </button>
           );
         })}
       </nav>
-      {/* iPhone: the round Add button beside the floating bar. */}
-      {iosLook && (
+      {/* The iPhone app draws its own Add beside its own bar. */}
+      {!nativeTabs && (
         <button
           type="button"
           aria-label="Add expense"
           onClick={() => setAddExpenseOpen(true)}
           className={cn(
-            nativeTabs && "hidden",
-            "sw-glass-add fixed bottom-[max(10px,env(safe-area-inset-bottom))] right-3 z-50 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_6px_24px_rgba(0,0,0,0.18)] transition-transform active:scale-95 md:hidden",
+            "sw-add sw-glass-add fixed right-4 z-50 flex h-14 items-center overflow-hidden rounded-full bg-[var(--sw-main)] pl-4 text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] active:scale-95 md:hidden",
+            webAddCompact ? "w-14" : "w-[152px]",
+            iosLook ? "bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)]" : "bottom-[calc(env(safe-area-inset-bottom)+80px)]",
           )}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <svg className="shrink-0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
           </svg>
+          <span
+            className={cn(
+              "ml-1.5 whitespace-nowrap text-[15px] font-semibold transition-opacity duration-200 motion-reduce:transition-none",
+              webAddCompact && "opacity-0",
+            )}
+          >
+            Add expense
+          </span>
         </button>
       )}
 
