@@ -3,10 +3,10 @@
 | # | Milestone | Task | State | PR |
 |---|---|---|---|---|
 | OL0 | Tidy-ups | OL-1 | Done | #138 |
-| OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: In review | |
-| OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: In review (the keypad); OL-5: In review; OL-7: Not started | |
+| OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: Done (#145) | |
+| OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: Done (#146); OL-5: Done (#147); OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
-| OL4 | Found on the owner's phone | OL-10 to OL-14 | OL-10: Done (#148); OL-11: In review; OL-12 to OL-14: Not started | |
+| OL4 | Found on the owner's phone | OL-10 to OL-17 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Draft, the owner decides (#152); OL-15: Done (#153); OL-16, OL-17: In review | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -112,6 +112,21 @@ built screens. design.md describes what shipped; the sections below marked
   Account, Insights) and at 1100px light. The Android app builds. Nothing was
   seen on a phone.
 
+## OL-16 as built
+- **The picture** (`lib/person-avatar.ts`, `PatternAvatar` in `kit.tsx`):
+  initials on one of six tints, picked from the person's id alone. The saved
+  `avatarColor` is no longer drawn; it stays in the data. Two letters from
+  30px, one below. Scripts without capitals give one character.
+- **Id and name everywhere.** `seed` and `name` are required, so a photo and a
+  tint can't go missing on one screen again. `PersonNamesContext` gives the
+  real name where a row says "You" or a first name.
+- "Just me", and a name with no letters, are `PersonIcon`. The letter circles
+  in the wide header and in a new group are `PatternAvatar` too.
+- The tiles in "Split by items" are neutral: they were washed in the person's
+  saved colour, which no longer matches their picture.
+- Pictures that come from Google are left as they are (the owner's choice),
+  including the letters Google draws for accounts with no photo.
+
 ## OL-15 as built
 - **Cause.** `.sw-root .overflow-y-auto` set `-webkit-overflow-scrolling:
   touch`. On iOS that makes a scroller a stacking context, so the picker's
@@ -170,7 +185,7 @@ built screens. design.md describes what shipped; the sections below marked
   or the docked bar with Add raised in the middle. `hasNativeTabBar` is true
   only in the iPhone app, so the Android app shows the docked bar.
 - **Pictures**: `group-type-art.tsx` is a gradient tile with an icon;
-  `PatternAvatar` is a gradient circle.
+  `PatternAvatar` is a gradient circle (until OL-16).
 - **Not seen on a phone.** Checked in Chromium as a touch phone with Android
   and iPhone user agents, light and dark, against a mocked API.
 

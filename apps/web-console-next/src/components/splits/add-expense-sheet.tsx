@@ -1438,7 +1438,7 @@ export function AddExpenseSheet({
                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] hover:bg-[var(--sw-bg-2)]",
                   )}
                 >
-                  <SwAvatar name={cleanName(m)} color={m.avatarColor} size={24} />
+                  <SwAvatar name={cleanName(m)} seed={m.userId} size={24} />
                   {firstName(m)}
                 </button>
               );
@@ -1471,7 +1471,7 @@ export function AddExpenseSheet({
               >
                 {availableMembers.map((m) => (
                   <li key={m.userId} className="flex items-center gap-2 text-[15px]">
-                    <SwAvatar name={cleanName(m)} color={m.avatarColor} size={24} />
+                    <SwAvatar name={cleanName(m)} seed={m.userId} size={24} />
                     <span className="min-w-0 flex-1 truncate">{cleanName(m)} paid</span>
                     <input
                       type="number"
@@ -1530,7 +1530,7 @@ export function AddExpenseSheet({
                           </div>
                           {uiMethod === "items" ? (
                             <ItemizedEditor
-                              people={availableMembers.map((m) => ({ userId: m.userId, name: firstName(m), color: m.avatarColor }))}
+                              people={availableMembers.map((m) => ({ userId: m.userId, name: firstName(m) }))}
                               currency={currency}
                               items={billItems}
                               setItems={setBillItems}
@@ -1545,7 +1545,7 @@ export function AddExpenseSheet({
                               const owed = owedById.get(m.userId) ?? 0;
                               return (
                                 <li key={m.userId} className="flex items-center gap-4 px-4 py-3">
-                                  <SwAvatar name={cleanName(m)} seed={m.userId} color={m.avatarColor} size={48} />
+                                  <SwAvatar name={cleanName(m)} seed={m.userId} size={48} />
                                   <div className="min-w-0 flex-1">
                                     <p className="truncate text-[17px]">{m.userId === actorUserId ? actorName.replace(/ \(You\)$/, "") : cleanName(m)}</p>
                                     {uiMethod !== "equal" && amountCents > 0 && (

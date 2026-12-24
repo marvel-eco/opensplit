@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { personTintTokens } from "@/lib/person-avatar";
 import { formatCents } from "@/lib/splits-format";
 import { PatternAvatar } from "./kit";
 
@@ -17,6 +18,7 @@ import { PatternAvatar } from "./kit";
  */
 /** Dark mode's values for the tokens below. */
 const DARK_TOKENS = `
+  ${personTintTokens("dark")}
   color-scheme: dark;
   --sw-main: #d9b04a;
   --sw-on-main: #14161a;
@@ -57,6 +59,8 @@ const DARK_TOKENS = `
 export const SW_GLOBAL_CSS = `
 .sw-root {
   color-scheme: light;
+  /* A person without a photo: initials on one of these (lib/person-avatar.ts). */
+  ${personTintTokens("light")}
   --sw-main: #d9b04a;     /* filled buttons: gold, dark text on it; the flat colour for borders and hovers */
   /* The sheen that makes it read as gold and not yellow: light to dark across the button. Dark text is 5.5:1 on its darkest end. */
   --sw-main-sheen: linear-gradient(160deg, #f6e3a1 0%, #e2bd55 38%, #c99a2e 72%, #b5852a 100%);
@@ -335,18 +339,17 @@ export function SwSidePanel({
 
 export function SwAvatar({
   name,
-  color,
   size = 32,
   className,
   seed,
 }: {
   name: string;
-  color: string;
   size?: number;
   className?: string;
-  seed?: string;
+  /** The person's user id (their photo and tint go by it). */
+  seed: string;
 }) {
-  return <PatternAvatar seed={seed ?? name} color={color} size={size} className={className} />;
+  return <PatternAvatar seed={seed} name={name} size={size} className={className} />;
 }
 
 /** Underlined, borderless Splitwise text input. */

@@ -13,7 +13,6 @@ import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
 interface ExpenseDetailInlineProps {
   expense: SplitExpense;
   memberNames: Map<string, string>;
-  memberColors: Map<string, string>;
   comments: SplitComment[];
   history?: SplitExpenseHistoryEntry[];
   loadingComments: boolean;
@@ -117,7 +116,6 @@ function DeleteConfirm({
 export function ExpenseDetailInline({
   expense,
   memberNames,
-  memberColors,
   comments,
   history = [],
   loadingComments,
@@ -256,7 +254,7 @@ export function ExpenseDetailInline({
         <ul className="space-y-2.5">
           {people.map((p) => (
             <li key={p.uid} className="flex items-center gap-2.5 text-[15px]">
-              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#8a5a00"} size={30} /></TapName>
+              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} seed={p.uid} size={30} /></TapName>
               <span>
                 <TapName userId={p.uid}><strong>{nameOf(p.uid)}</strong></TapName>
                 {p.paid > 0 ? (
@@ -348,7 +346,6 @@ export function ExpenseDetailPage({
   expense,
   groupName,
   memberNames,
-  memberColors,
   comments,
   history = [],
   loadingComments,
@@ -454,7 +451,7 @@ export function ExpenseDetailPage({
         <ul className="border-t border-[var(--sw-line)] px-4 py-3">
           {people.map((p) => (
             <li key={p.uid} className="flex items-center gap-3 py-2 text-[17px]">
-              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} color={memberColors.get(p.uid) ?? "#8a5a00"} size={36} /></TapName>
+              <TapName userId={p.uid} className="shrink-0"><SwAvatar name={nameOf(p.uid)} seed={p.uid} size={36} /></TapName>
               <span>
                 <TapName userId={p.uid}><strong>{nameOf(p.uid)}</strong></TapName>
                 {p.paid > 0 ? (

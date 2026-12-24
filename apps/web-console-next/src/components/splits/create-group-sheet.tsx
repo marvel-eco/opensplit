@@ -23,6 +23,8 @@ export interface FriendOption {
 
 
 interface CreateGroupSheetProps {
+  /** You, for your own picture in the list. */
+  me: { userId: string; name: string };
   open: boolean;
   onClose: () => void;
   /** Resolves with the new group, for the invite step. */
@@ -45,7 +47,7 @@ const LABEL = "px-1 pb-2 text-[13px] font-bold uppercase tracking-wide text-[var
 const CARD = "overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]";
 
 /** New group: a full page in the app's grouped-list style. */
-export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvitePerson }: CreateGroupSheetProps) {
+export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], onInvitePerson }: CreateGroupSheetProps) {
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [friendQuery, setFriendQuery] = React.useState("");
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -237,7 +239,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
             </p>
             <div className={CARD}>
               <div className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-main)] text-[12px] font-bold text-[var(--sw-on-main)]">You</span>
+                <SwAvatar name={me.name} seed={me.userId} size={32} />
                 <span className="text-[17px]">You</span>
               </div>
               <AnimatePresence initial={false}>
@@ -251,7 +253,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                     className="overflow-hidden border-b border-[var(--sw-line)]"
                   >
                     <div className="flex items-center gap-3 px-4 py-2.5">
-                      <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
+                      <SwAvatar name={f.displayName} seed={f.userId} size={32} />
                       <span className="min-w-0 flex-1 truncate text-[17px]">
                         {f.displayName}
                         {f.userId.startsWith("frn_") && <NotJoinedPill />}
@@ -277,9 +279,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                     className="overflow-hidden border-b border-[var(--sw-line)]"
                   >
                     <div className="flex items-center gap-3 px-4 py-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[13px] font-bold">
-                        {m.displayName.trim().charAt(0).toUpperCase() || "?"}
-                      </span>
+                      <SwAvatar name={m.displayName} seed={m.displayName} size={32} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[17px]">{m.displayName}</p>
                         <input
@@ -474,7 +474,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                         }}
                         className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left active:bg-[var(--sw-bg-3)]"
                       >
-                        <SwAvatar name={f.displayName} color={f.avatarColor} size={32} />
+                        <SwAvatar name={f.displayName} seed={f.userId} size={32} />
                         <span className="min-w-0 flex-1 truncate text-[17px]">
                           {f.displayName}
                           {f.userId.startsWith("frn_") && <NotJoinedPill />}
@@ -526,7 +526,7 @@ export function CreateGroupSheet({ open, onClose, onSubmit, friends = [], onInvi
                       .filter((m) => m.userId.startsWith("frn_"))
                       .map((m) => (
                         <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
-                          <SwAvatar name={m.displayName} color={m.avatarColor ?? "#8a5a00"} size={36} />
+                          <SwAvatar name={m.displayName} seed={m.userId} size={36} />
                           <span className="min-w-0 flex-1 truncate text-[17px]">{m.displayName}</span>
                           <button
                             type="button"

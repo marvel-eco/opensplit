@@ -69,7 +69,7 @@ docked bar, so its Material bar (MB-21) is unused.
 
 ## 6. Pictures
 Groups are a soft gradient tile with one white icon for the kind of group.
-People without a photo are a soft gradient circle in their own colour. The
+People without a photo are their initials on a soft tint of their own (OL-16). The
 old animated group scenes and the wave avatars are gone.
 
 ## 7. Wide screens
