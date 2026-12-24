@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-12
+  title: "Activity is compact and shows that it is loading"
+spec:
+  goal: "More of Activity fits on a phone, and the list is never shown as empty while it is still on its way."
+  affects:
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - specs/epics/own-look/**
+    - tasks/OL-12.TaskContract.yaml
+  doneWhen:
+    - "a one-line activity row is about a third shorter, no text is under 13px and every row is at least 44px tall"
+    - "placeholder rows show until the first load has finished"
+    - "'Nothing here yet' shows only when the server answered with no activity; a failed load says so and offers to try again"
+    - "a refresh with rows on screen leaves them there"
+  gates: []
