@@ -6,7 +6,7 @@
 | OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: Done (#145) | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: Done (#146); OL-5: Done (#147); OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
-| OL4 | Found on the owner's phone | OL-10 to OL-17 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Draft, the owner decides (#152); OL-15: Done (#153); OL-16, OL-17: In review | |
+| OL4 | Found on the owner's phone | OL-10 to OL-18 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Draft, the owner decides (#152); OL-15: Done (#153); OL-16: Done (#154); OL-17: Done (#155); OL-18: In review | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -188,6 +188,19 @@ built screens. design.md describes what shipped; the sections below marked
   `PatternAvatar` is a gradient circle (until OL-16).
 - **Not seen on a phone.** Checked in Chromium as a touch phone with Android
   and iPhone user agents, light and dark, against a mocked API.
+
+## OL-18 as built
+- **Rows** (`lib/activity-rows.ts`, `ActivityLine` in `opensplit-app.tsx`):
+  day headings, then 56px rows laid out like the group page. Wide screens use
+  the same list. OL-12's loading, failed and empty states stay.
+- **The response** (`SplitActivityItem`): the expense's name and category,
+  what you owe or get back on it, and who paid whom. All optional. From an
+  older worker the page goes by the loaded expense and the sentence, as
+  before.
+- **Payments** are the payer's: `actorUserId` was whoever recorded them.
+- **Comments** come through their expense, with the groups you joined in other
+  accounts included. Only groups you are in now, and no deleted expenses.
+- An open split shows its total: it counts in no balance yet.
 
 ## OL-12 as built
 - `components/splits/opensplit-app.tsx`: the money and the time share one
