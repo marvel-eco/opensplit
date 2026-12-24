@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import eco.marvel.spliteco.Standing
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -35,6 +36,11 @@ object Prefs {
     var pushToken: String? get() = store?.getString("pushToken", null); set(v) { store?.edit { putString("pushToken", v) } }
     var pushOff: Boolean get() = store?.getBoolean("pushOff", false) ?: false; set(v) { store?.edit { putBoolean("pushOff", v) } }
     var pushAsked: Boolean get() = store?.getBoolean("pushAsked", false) ?: false; set(v) { store?.edit { putBoolean("pushAsked", v) } }
+
+    /** What the home-screen widget shows; null is signed out. */
+    var standing: Standing?
+        get() = store?.getString("standing", null)?.let { runCatching { json.decodeFromString<Standing>(it) }.getOrNull() }
+        set(v) { store?.edit { putString("standing", v?.let { json.encodeToString(it) }) } }
 
     /** The session, sealed with a key that never leaves the phone's keystore. */
     var token: String?

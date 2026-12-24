@@ -53,7 +53,9 @@ xcrun simctl push booted eco.marvel.spliteco.dev notification.json
 ```
 
 Before iPhones get any for real, Firebase needs the app's APNs key, and the App
-ID needs the Push Notifications capability.
+ID needs the Push Notifications capability. The widget needs the App Group
+`group.eco.marvel.spliteco`, which the Capacitor app also uses, on the app and on
+`eco.marvel.spliteco.BalanceWidget`.
 
 ## Test it
 
@@ -75,9 +77,10 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 | | iPhone | Android |
 |---|---|---|
-| Data, API, money rules | `SplitEco/Core` | `core` |
-| Colours, springs, haptics, shared pieces | `SplitEco/Design` | `design` |
+| Data, API, money rules | `SplitEco/Core`, and `Shared` for what the widget uses too | `core` |
+| Colours, springs, haptics, shared pieces | `SplitEco/Design`, `Shared` | `design` |
 | Screens | `SplitEco/Screens` | `screens` |
+| Balance widget | `BalanceWidget` | `BalanceWidgetProvider.kt` |
 
 - Use the system's own component first. Only the coin, keypad, spending graph
   and scanner outline are drawn by hand.
@@ -85,10 +88,11 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
   appearance; iOS 26 and later draw the glass.
 - Springs live in `Motion` and touches in `Haptics`, one name per moment. Don't
   write either inline.
+- Keep the widget's names (`BalanceWidget`, `BalanceWidgetProvider`). The released app
+  uses them, so a widget already on a home screen survives the update.
 - Amber belongs to the logo. Green and red are for money; red also deletes.
 
 ## Not built yet
 
-The balance widget, sharing a receipt into the app, phone
-sign-in, Sign in with Apple, picking people from contacts, and opening web links
-in the app. AI connectors open on the web.
+Sharing a receipt into the app, phone sign-in, Sign in with Apple, picking
+people from contacts, and opening web links in the app. AI connectors open on the web.

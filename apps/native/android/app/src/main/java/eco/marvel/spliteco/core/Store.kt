@@ -5,6 +5,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import eco.marvel.spliteco.BalanceWidgetProvider
+import eco.marvel.spliteco.Standing
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -51,7 +53,7 @@ class Notice(val text: String, val failed: Boolean = false, val undo: (() -> Uni
  * Everything on screen, in one place. It opens from the last copy on this
  * phone, so the app is never blank, then catches up with the server.
  */
-class Store(context: Context) {
+class Store(private val context: Context) {
     enum class Phase { Launching, SignedOut, Ready }
     private val file = File(context.cacheDir, "last.json")
     val scope: CoroutineScope = MainScope()
@@ -128,6 +130,7 @@ class Store(context: Context) {
         // Still set when the server couldn't be told: the address goes all the same.
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
+        BalanceWidgetProvider.show(context, null)
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
         data = Data(User("")); offline = false
@@ -152,6 +155,7 @@ class Store(context: Context) {
             }
             // What changed on this phone while the lists were on their way stays as it is.
             data = fresh.copy(me = data.me, unsent = data.unsent); offline = false; failed = false
+            BalanceWidgetProvider.show(context, Standing(data.balances.overallBalances, Currency.preferred, System.currentTimeMillis()))
             persist()
         } catch (e: ApiError) {
             if (e.status == 401) signOut(false) else { failed = !data.loaded; if (e.status == 0) offline = true else say(e) }

@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-35
+  title: "Balance widget in the native apps"
+spec:
+  goal: "Both native apps have a home-screen widget that shows what you owe or are owed overall."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-35.TaskContract.yaml
+  doneWhen:
+    - "the widget changes when your balance changes in the app, and refreshes itself with the app closed"
+    - "signed out, it says so and shows no figure"
+    - "it keeps the released widgets' names"
+  gates: []
