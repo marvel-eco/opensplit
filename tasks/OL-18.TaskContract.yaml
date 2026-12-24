@@ -1,0 +1,23 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-18
+  title: "Activity reads like the group page, and names the right people"
+spec:
+  goal: "Activity is a calm list under day headings with the money in one column, each row complete on its own, and says who paid whom correctly."
+  affects:
+    - packages/contracts/src/splits.ts
+    - apps/projects-worker/src/splits/router.ts
+    - tests/projects-worker/src/splits-activity.test.ts
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/lib/activity-rows.ts
+    - tests/web-console-next/src/activity-rows.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-18.TaskContract.yaml
+  doneWhen:
+    - "every row is the same height: a disc, the name, a quiet line, and the money with its meaning in words"
+    - "a payment someone made to you reads as theirs, whoever recorded it"
+    - "a comment shows no money"
+    - "comments show in groups in someone else's account that you are in, and in no group you are not in"
+    - "a row needs no loaded expense; page and worker work one version apart in either direction"
+  gates: []

@@ -4,6 +4,8 @@ import * as React from "react";
 
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  Banknote,
+  MessageCircle,
   AlertTriangle,
   BookUser,
   Activity as ActivityIcon,
@@ -57,6 +59,7 @@ import type {
   CreateSplitSettlementRequest,
   RecurringCadence,
   SplitEvent,
+  SplitActivityItem,
   SplitExpense,
   SplitGroup,
   SplitRecurringRule,
@@ -135,6 +138,7 @@ import { EmailSettings } from "./email-settings";
 import { GoogleSettings } from "./google-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
+import { activityDay, activityRow, needsExpense, type ActivityRow } from "@/lib/activity-rows";
 import { readAppTheme, saveAppTheme, type AppTheme } from "@/lib/app-theme";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
@@ -1580,6 +1584,18 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showError(errText(err, "Could not open Personal."));
     }
   };
+  // An activity row opens its expense, loaded or not; a payment opens its group.
+  const openActivity = async (item: SplitActivityItem, loaded: SplitExpense | undefined) => {
+    if (loaded) return setDetailExpense(loaded);
+    if (item.expenseId) {
+      try {
+        return setDetailExpense((await client.splits.getExpense(orgId, item.expenseId)).expense);
+      } catch (err) {
+        return showError(errText(err, "Could not open the expense."));
+      }
+    }
+    if (item.groupId) goGroup(item.groupId);
+  };
   const goGroup = (id: string) => {
     setInsightsOpen(false);
     setGroupPanel(null);
@@ -1837,6 +1853,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   for (const f of friends) personNames.set(f.userId, f.displayName);
   for (const g of groups) for (const m of g.members) personNames.set(m.userId, m.displayName);
   personNames.set(actorUserId, actorName);
+  const myNames = new Set([actorName, ...groups.flatMap((g) => g.members.filter((m) => m.userId === actorUserId).map((m) => m.displayName))]);
 
   return (
     <PersonPhotosContext.Provider value={personPhotos}>
@@ -3469,7 +3486,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {activeTab === "activity" && isPhone && (
               <h2 className="hidden px-4 pb-2 pt-5 text-[20px] font-bold md:block">Activity</h2>
             )}
-            {/* OL-12: "Nothing here yet" only once the server has said so; the rows wait for the expenses they describe, so they don't change after they appear. */}
+            {/* OL-12: "Nothing here yet" only once the server has said so; rows from a server without OL-18's fields wait for the expenses they describe, so they don't change after they appear. */}
             {activeTab === "activity" &&
               (activityQuery.data === null && activityQuery.error ? (
                 <div className="px-8 py-16 text-center">
@@ -3479,7 +3496,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     Try again
                   </button>
                 </div>
-              ) : activityQuery.data === null || (activityQuery.data.length > 0 && everyExpenseQuery.loading) ? (
+              ) : activityQuery.data === null || (everyExpenseQuery.loading && activityQuery.data.some(needsExpense)) ? (
                 <ActivitySkeleton />
               ) : activityQuery.data.length === 0 ? (
                 <div className="px-8 py-16 text-center">
@@ -3498,82 +3515,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 </div>
               ) : (
                 activityQuery.data.map((item, idx, arr) => {
-                  const me = item.actorUserId === actorUserId;
+                  const day = activityDay(item.createdAt);
                   const exp = item.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
-                  const net = exp
-                    ? (exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0) -
-                      (exp.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0)
-                    : null;
+                  const row = activityRow(item, {
+                    me: actorUserId,
+                    myNames,
+                    nameOf: (id) => personNames.get(id),
+                    expense: exp && {
+                      title: exp.description,
+                      category: exp.category,
+                      myNetCents:
+                        exp.status === "open"
+                          ? 0
+                          : (exp.payers.find((p) => p.userId === actorUserId)?.paidCents ?? 0) -
+                            (exp.shares.find((x) => x.userId === actorUserId)?.owedCents ?? 0),
+                    },
+                  });
                   return (
                     <React.Fragment key={item.id}>
-{!isPhone && dayLabel(item.createdAt) !== (idx > 0 ? dayLabel(arr[idx - 1]!.createdAt) : "") && (
-<div className="sticky top-0 z-10 border-b border-[var(--sw-line)] bg-[var(--sw-bg-3)] px-4 py-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">{dayLabel(item.createdAt)}</div>
-)}
-<button
-                      
-                      type="button"
-                      onClick={() => {
-                        if (exp) setDetailExpense(exp);
-                        else if (item.groupId) goGroup(item.groupId);
-                      }}
-                      className="flex min-h-11 w-full items-start gap-3 px-4 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
-                    >
-                      <div className="relative mt-0.5 shrink-0">
-                        {exp ? (
-                          <CategoryTile category={exp.category} size={34} />
-                        ) : (
-                          <div className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[var(--sw-tint)] text-[17px]" aria-hidden>
-                            {item.kind === "settlement" ? "💵" : item.kind === "comment" ? "💬" : "🧾"}
-                          </div>
-                        )}
-                        <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
-                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} size={18} />
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1 text-[15px] leading-5">
-                        <p>
-                          {item.title.startsWith(item.actorName) ? (
-                            <>
-                              <strong>{me ? "You" : shortName(item.actorName)}</strong>
-                              {item.title.slice(item.actorName.length)}
-                            </>
-                          ) : (
-                            item.title
-                          )}
-                          {item.groupName && (
-                            <>
-                              {" "}in <strong>&ldquo;{item.groupName}&rdquo;</strong>
-                            </>
-                          )}
-                          .
-                        </p>
-                        {item.kind === "comment" && (
-                          <p className="truncate text-[14px] text-[var(--sw-fg-2)]">&ldquo;{item.subtitle}&rdquo;</p>
-                        )}
-                        {/* The money and the time share one line. */}
-                        <p className="text-[13px] leading-[18px] text-[var(--sw-muted)]">
-                          {net !== null && net !== 0 && exp ? (
-                            <>
-                              <span className={cn("font-bold", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                                {net > 0 ? "You get back " : "You owe "}
-                                {formatCents(Math.abs(net), exp.currency)}
-                              </span>
-                              {" · "}
-                            </>
-                          ) : item.amountCents !== null && item.currency ? (
-                            <>
-                              <span className={item.kind === "settlement" ? "font-bold text-[var(--sw-pos)]" : undefined}>
-                                {item.kind === "settlement" || !exp ? "" : "You do not owe anything · "}
-                                {formatCents(item.amountCents, item.currency)}
-                              </span>
-                              {" · "}
-                            </>
-                          ) : null}
-                          {activityTime(item.createdAt)}
-                        </p>
-                      </div>
-                    </button>
-</React.Fragment>
+                      {(idx === 0 || day !== activityDay(arr[idx - 1]!.createdAt)) && (
+                        <h3 className={cn("px-4 pb-1 text-[13px] font-bold leading-[18px] text-[var(--sw-muted)]", idx === 0 ? "pt-2.5" : "pt-3.5")}>{day}</h3>
+                      )}
+                      <ActivityLine row={row} onOpen={() => void openActivity(item, exp)} />
+                    </React.Fragment>
                   );
                 })
               ))}
@@ -5836,37 +5800,60 @@ function SkeletonRows({ square, count = 3 }: { square?: boolean; count?: number 
   );
 }
 
+/** One thing that happened (OL-18), laid out like an expense on the group page. Every row is the same height. */
+function ActivityLine({ row, onOpen }: { row: ActivityRow; onOpen: () => void }) {
+  const tone = row.money && { get: "text-[var(--sw-pos)]", owe: "text-[var(--sw-neg)]", plain: "", quiet: "text-[var(--sw-muted)]" }[row.money.tone];
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-14 w-full items-center gap-3 px-4 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
+    >
+      {row.icon.kind === "expense" ? (
+        <CategoryTile category={row.icon.category} size={36} />
+      ) : (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg-2)]" aria-hidden>
+          {row.icon.kind === "payment" ? <Banknote className="h-[18px] w-[18px]" /> : <MessageCircle className="h-[18px] w-[18px]" />}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-medium leading-[21px]">{row.title}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px] text-[var(--sw-muted)]">
+          {row.person && <Avatar name={row.person.name} seed={row.person.id} size={16} />}
+          <span className="truncate">{row.subtitle}</span>
+        </span>
+      </span>
+      {row.money && (
+        <span className="shrink-0 text-right tabular-nums">
+          {row.money.label && (
+            <span className={cn("block text-[13px] leading-[17px]", row.money.tone === "plain" ? "text-[var(--sw-muted)]" : tone)}>{row.money.label}</span>
+          )}
+          <span className={cn("block text-[16px] leading-5", row.money.label && "font-bold", tone)}>{formatCents(row.money.cents, row.money.currency)}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
 /** Placeholder rows the size of the activity rows, for the first load (OL-12). */
 function ActivitySkeleton() {
   return (
-    <div role="status" aria-label="Loading activity">
+    <div role="status" aria-label="Loading activity" className="animate-pulse motion-reduce:animate-none">
+      <div className="px-4 pb-1 pt-2.5" aria-hidden>
+        <div className="my-[3px] h-3 w-14 rounded bg-[var(--sw-bg-3)]" />
+      </div>
       {Array.from({ length: 9 }, (_, i) => (
-        <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-2 motion-reduce:animate-none" aria-hidden>
-          <div className="mt-0.5 h-[34px] w-[34px] shrink-0 rounded-full bg-[var(--sw-bg-3)]" />
-          <div className="flex-1 pt-1">
-            <div className={cn("h-3 rounded bg-[var(--sw-bg-3)]", ["w-4/5", "w-3/5", "w-2/3"][i % 3])} />
-            <div className="mt-2.5 h-2.5 w-2/5 rounded bg-[var(--sw-bg-2)]" />
+        <div key={i} className="flex h-14 items-center gap-3 px-4" aria-hidden>
+          <div className="h-9 w-9 shrink-0 rounded-full bg-[var(--sw-bg-3)]" />
+          <div className="flex-1">
+            <div className={cn("h-3.5 rounded bg-[var(--sw-bg-3)]", ["w-3/5", "w-2/5", "w-1/2"][i % 3])} />
+            <div className="mt-2 h-2.5 w-1/3 rounded bg-[var(--sw-bg-2)]" />
           </div>
+          <div className="h-3.5 w-16 rounded bg-[var(--sw-bg-3)]" />
         </div>
       ))}
     </div>
   );
-}
-
-/** "Today", "Yesterday", or a date, for activity day headers. */
-function dayLabel(iso: string): string {
-  const d = new Date(iso);
-  const today = new Date();
-  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((startOf(today) - startOf(d)) / 864e5);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return d.toLocaleDateString(undefined, {
-    weekday: days < 7 ? "long" : undefined,
-    month: "long",
-    day: "numeric",
-    year: d.getFullYear() === today.getFullYear() ? undefined : "numeric",
-  });
 }
 
 /** "Gijo Eldhose" → "Gijo E." (Splitwise's short form). */
@@ -5884,7 +5871,7 @@ function activityTime(iso: string): string {
   const d = new Date(iso);
   const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const days = (Date.now() - d.getTime()) / 864e5;
-  const label = dayLabel(iso);
+  const label = activityDay(iso);
   if (label === "Today" || label === "Yesterday") return `${label} at ${time}`;
   if (days < 7) return `${d.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} at ${time}`;
