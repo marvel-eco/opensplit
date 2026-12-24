@@ -132,10 +132,14 @@ html:is(:has(.sw-root), :not(:has(body > :not(script)))) body {
 @media (prefers-color-scheme: dark) {
   html:not([data-sw-theme="light"]):is(:has(.sw-root), :not(:has(body > :not(script)))),
   html:not([data-sw-theme="light"]):is(:has(.sw-root), :not(:has(body > :not(script)))) body {
-    background-color: #222326;
+    background-color: #1a1b1d;
   }
 }
 html[data-sw-theme="dark"]:is(:has(.sw-root), :not(:has(body > :not(script)))),
 html[data-sw-theme="dark"]:is(:has(.sw-root), :not(:has(body > :not(script)))) body {
-  background-color: #222326;
+  background-color: #1a1b1d;
+}
+html[data-sw-theme="black"]:is(:has(.sw-root), :not(:has(body > :not(script)))),
+html[data-sw-theme="black"]:is(:has(.sw-root), :not(:has(body > :not(script)))) body {
+  background-color: #000000;
 }

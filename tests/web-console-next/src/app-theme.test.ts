@@ -1,4 +1,4 @@
-import { APP_THEME_ATTR, APP_THEME_KEY, APP_THEME_SCRIPT, readAppTheme, saveAppTheme } from "@web-console-next/lib/app-theme";
+import { APP_BACKGROUND, APP_THEME_ATTR, APP_THEME_KEY, APP_THEME_SCRIPT, appBackground, readAppTheme, saveAppTheme } from "@web-console-next/lib/app-theme";
 
 const g = globalThis as unknown as Record<string, unknown>;
 
@@ -35,6 +35,22 @@ describe("the chosen theme", () => {
     runScript();
     expect(attrs.get(APP_THEME_ATTR)).toBe("dark");
     expect(readAppTheme()).toBe("dark");
+  });
+
+  it("can be Black, kept apart from Gray", () => {
+    saveAppTheme("black");
+    attrs.clear();
+    runScript();
+    expect(attrs.get(APP_THEME_ATTR)).toBe("black");
+    expect(readAppTheme()).toBe("black");
+  });
+
+  it("knows the page colour of every choice", () => {
+    expect(appBackground("black", false)).toBe("#000000");
+    expect(appBackground("dark", false)).toBe(APP_BACKGROUND.gray);
+    expect(appBackground("system", true)).toBe(APP_BACKGROUND.gray);
+    expect(appBackground("system", false)).toBe(APP_BACKGROUND.light);
+    expect(appBackground("light", true)).toBe(APP_BACKGROUND.light);
   });
 
   it("is left to the phone when nothing, or nonsense, is saved", () => {

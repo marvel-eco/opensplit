@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { readAppTheme, type AppTheme } from "@/lib/app-theme";
 import { SW_GLOBAL_CSS } from "./sw-ui";
 
 /**
@@ -26,15 +27,6 @@ const CSS = `
 .sw-status-ref { margin-top: 20px !important; font-size: 12px !important; font-family: ui-monospace, Menlo, monospace; opacity: .7; }
 `;
 
-function storedTheme(): "light" | "dark" | undefined {
-  try {
-    const t = window.localStorage.getItem("opensplit.theme");
-    return t === "light" || t === "dark" ? t : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function SwStatusScreen({
   mark,
   title,
@@ -48,10 +40,10 @@ export function SwStatusScreen({
   onRetry?: (() => void) | undefined;
   reference?: string | undefined;
 }) {
-  const [theme, setTheme] = React.useState<"light" | "dark" | undefined>(undefined);
-  React.useEffect(() => setTheme(storedTheme()), []);
+  const [theme, setTheme] = React.useState<AppTheme>("system");
+  React.useEffect(() => setTheme(readAppTheme()), []);
   return (
-    <div className="sw-root sw-status" data-theme={theme} role="main">
+    <div className="sw-root sw-status" data-theme={theme === "system" ? undefined : theme} role="main">
       <style>{SW_GLOBAL_CSS + CSS}</style>
       <div className="sw-status-card">
         <div className="sw-status-mark" aria-hidden>

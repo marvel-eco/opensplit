@@ -21,6 +21,7 @@ One task, one pull request. None needs a migration.
 | OL-16 | People without a photo are their initials on a soft tint | OL-5 |
 | OL-17 | The iPhone launch images are served without a redirect | OL-11 |
 | OL-18 | Activity like the group page, with the right people on payments and comments | OL-12, OL-16 |
+| OL-19 | Gray a step darker, and Black as a choice | OL-9, OL-11 |
 
 ## Checking each one
 - Typecheck, lint and the console's tests.
