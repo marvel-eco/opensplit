@@ -90,5 +90,5 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 ## Not built yet
 
 The balance widget, sharing a receipt into the app, phone
-sign-in, Sign in with Apple, picking people from contacts, creating and editing
-events, and opening web links in the app. AI connectors open on the web.
+sign-in, Sign in with Apple, picking people from contacts, and opening web links
+in the app. AI connectors open on the web.

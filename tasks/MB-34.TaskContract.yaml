@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-34
+  title: "Events in the native apps"
+spec:
+  goal: "Both native apps can make, edit and delete a group's events, and show what each one cost and who paid."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-34.TaskContract.yaml
+  doneWhen:
+    - "a group has an Events page, and an event has totals, a list by person and its expenses"
+    - "Add expense opened from an event starts in it and folds back into it"
+    - "a new event can be made from Add expense"
+    - "deleting an event keeps its expenses in the group"
+  gates: []

@@ -11,6 +11,8 @@ struct AddExpense: View {
     private let bill: Bill?
     private let startGroup: String?
     private let startPerson: String?
+    /// The event Add was opened from.
+    private var startEvent: String?
 
     @State private var group: String?
     @State private var person: String?
@@ -40,9 +42,9 @@ struct AddExpense: View {
     @State private var failed: ExpenseBody?
     @FocusState private var typing: Bool
 
-    enum Sheet: String, Identifiable { case split, notes, day; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case split, notes, day, event; var id: String { rawValue } }
 
-    init(group: String? = nil, person: String? = nil) { startGroup = group; startPerson = person; editing = nil; copying = nil; bill = nil }
+    init(group: String? = nil, person: String? = nil, event: String? = nil) { startGroup = group; startPerson = person; startEvent = event; editing = nil; copying = nil; bill = nil }
     init(bill: Bill) { self.bill = bill; startGroup = nil; startPerson = nil; editing = nil; copying = nil }
     init(editing: Expense) { self.editing = editing; copying = nil; bill = nil; startGroup = editing.groupId; startPerson = nil }
     init(again: Expense) { editing = nil; copying = again; bill = nil; startGroup = again.groupId; startPerson = nil }
@@ -100,6 +102,7 @@ struct AddExpense: View {
                     scan: { sheet = nil; later { scanning = true } }, keepOpen: { sheet = nil; later { save(open: true) } })
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).sheetCorners()
             case .notes: noteSheet.presentationDetents([.medium]).sheetCorners()
+            case .event: if let g = group { EventForm(group: g) { e in events.append(e); event = e }.sheetCorners() }
             case .day:
                 NavigationStack {
                     DatePicker("Date", selection: $day, displayedComponents: .date).datePickerStyle(.graphical).padding(.horizontal, 16).frame(maxHeight: .infinity, alignment: .top)
@@ -205,7 +208,7 @@ struct AddExpense: View {
                             Text("No event").tag(GroupEvent?.none)
                             ForEach(events) { Text("\($0.emoji) \($0.name)").tag(GroupEvent?.some($0)) }
                         }
-                        if events.isEmpty { Text("This group has no events yet") }
+                        Button("New event", systemImage: "plus") { sheet = .event }
                     } label: { chip(event.map { "\($0.emoji) \($0.name)" } ?? "Event", "party.popper", on: event != nil) }
                 }
                 if editing == nil {
@@ -289,7 +292,7 @@ struct AddExpense: View {
         events = []
         guard let group, !solo, let r: R = try? await store.api.get("/splits/groups/\(group)/events") else { return }
         events = r.events
-        if let id = editing?.eventId { event = r.events.first { $0.id == id } }
+        if let id = editing?.eventId ?? startEvent { event = r.events.first { $0.id == id } }
     }
 
     private func use(_ scan: Scan, items: Bool) {

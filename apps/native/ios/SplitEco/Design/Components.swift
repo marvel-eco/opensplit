@@ -8,7 +8,7 @@ extension EnvironmentValues {
 /// A place in a tab. `from` is the list that opened it, so an expense can grow out of its row and shrink back.
 nonisolated struct Route: Hashable {
     enum Place: Hashable {
-        case group(String), expense(String), person(String), balances(String), all, insights, notifications, search
+        case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, insights, notifications, search
         case profile, upi, budgets, recurring, bills, importing, look, alerts, connectors
     }
     var place: Place

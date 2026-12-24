@@ -58,6 +58,8 @@ class Form : ViewModel() {
     var notes by mutableStateOf("")
     var event by mutableStateOf<GroupEvent?>(null)
     var events by mutableStateOf<List<GroupEvent>>(emptyList())
+    /** The event it starts in has been filled in, so coming back from a scan leaves your choice alone. */
+    var placed = false
     var repeats by mutableStateOf<String?>(null)
     val cents get() = Amount.cents(amount)
 
@@ -114,7 +116,7 @@ class Form : ViewModel() {
 }
 
 /** One screen, no steps: type an amount, say what it was, save. */
-@Composable fun AddExpense(mode: String, id: String, startGroup: String, startPerson: String) {
+@Composable fun AddExpense(mode: String, id: String, startGroup: String, startPerson: String, startEvent: String = "") {
     val s = LocalStore.current; val nav = LocalNav.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val f = viewModel { Form() }
     val shake = remember { Animatable(0f) }; val nudge = remember { Animatable(0f) }
     var saving by remember { mutableStateOf(false) }; var sheet by remember { mutableStateOf("") }; var menu by remember { mutableStateOf("") }
@@ -123,7 +125,7 @@ class Form : ViewModel() {
     val billed = remember { val b = nav.bill; f.start(s, mode, id, startGroup, startPerson, b); nav.bill = null; b?.scan?.receipt?.items?.isNotEmpty() == true }
     LaunchedEffect(Unit) { if (billed && !solo) { delay(450); sheet = "split" } }
     LaunchedEffect(nav.scanned) { nav.scanned?.let { nav.scanned = null; f.shot = it; f.use(s, it.scan, it.items); if (it.items && !solo) { delay(350); sheet = "split" } } }
-    LaunchedEffect(f.group) { f.events = emptyList(); val g = f.group; if (g != null && !solo) { f.events = runCatching { s.api.get<EventsR>("/splits/groups/$g/events").events }.getOrDefault(emptyList()); f.editing?.eventId?.let { e -> f.event = f.events.firstOrNull { it.id == e } } } }
+    LaunchedEffect(f.group) { f.events = emptyList(); val g = f.group; if (g != null && !solo) { f.events = runCatching { s.api.get<EventsR>("/splits/groups/$g/events").events }.getOrDefault(emptyList()); if (!f.placed && f.events.isNotEmpty()) { f.placed = true; val e = f.editing?.eventId ?: startEvent; f.event = f.events.firstOrNull { it.id == e } } } }
     DisposableEffect(Unit) { onDispose { f.failed?.let { if (nav.place() != "scan") { s.keep(it, f.key); f.failed = null } } } }
 
     fun refuse(why: String) { Haptics.error(); scope.launch { shake.shiver() }; s.say(why) }
@@ -214,7 +216,7 @@ class Form : ViewModel() {
                         Menu(menu == "event", { menu = "" }) {
                             MenuRow("No event", chosen = f.event == null) { Haptics.tick(); menu = ""; f.event = null }
                             f.events.forEach { e -> MenuRow("${e.emoji} ${e.name}".trim(), chosen = e == f.event) { Haptics.tick(); menu = ""; f.event = e } }
-                            if (f.events.isEmpty()) Small("This group has no events yet", Modifier.padding(12.dp, 8.dp))
+                            MenuRow("New event", R.drawable.ic_add) { menu = ""; focus.clearFocus(); sheet = "event" }
                         }
                     }
                     if (f.editing == null) Box {
@@ -232,6 +234,7 @@ class Form : ViewModel() {
     when (sheet) {
         "split" -> SplitSheet(f, s, solo, { sheet = "" }, { sheet = ""; nav.go("scan") }) { sheet = ""; save(true) }
         "notes" -> Sheet("Notes", { sheet = "" }, "Done") { Field(f.notes, { f.notes = it }, "Anything worth remembering", Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), lines = 5, caps = KeyboardCapitalization.Sentences) }
+        "event" -> f.group?.let { g -> EventSheet(g, null, { sheet = "" }) { e -> f.events = f.events + e; f.event = e } }
         "day" -> DayPicker(f.day, { sheet = "" }) { f.day = it }
     }
 }
@@ -254,7 +257,7 @@ suspend fun Animatable<Float, *>.shiver(by: Float = 1f) { snapTo(0f); animateTo(
 @Composable private fun Said(a: String, b: String) = Text(buildAnnotatedString { append("$a "); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(b) } }, Modifier.widthIn(max = 150.dp), P.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun DayPicker(at: LocalDate, close: () -> Unit, set: (LocalDate) -> Unit) {
+@Composable fun DayPicker(at: LocalDate, close: () -> Unit, set: (LocalDate) -> Unit) {
     val state = rememberDatePickerState(at.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     val colors = DatePickerDefaults.colors(containerColor = P.sheet, selectedDayContainerColor = P.action, selectedDayContentColor = P.onAction, todayDateBorderColor = P.ink, todayContentColor = P.ink)
     DatePickerDialog(close, { LinkButton("Done") { state.selectedDateMillis?.let { set(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; close() } }, dismissButton = { LinkButton("Cancel") { close() } }, colors = colors) { DatePicker(state, colors = colors) }
