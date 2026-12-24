@@ -12,7 +12,7 @@
 | MB7 | Release | Started: the Android app builds in CI and is ready to sign (MB-23). Store listings, signing keys and the iOS build are still to do (MB-8) | MB-23 |
 | MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
 | MB9 | Find friends by phone | Done: phone numbers (MB-11, #105), contact matching (MB-12, #106), people picker (MB-13, #107), Firebase SMS with WhatsApp as backup (MB-14); off until Firebase or Evolution API is set up | #105 |
-| MB10 | Fully native apps | Built and checked in the simulator and emulator; not released | PRNUM |
+| MB10 | Fully native apps | Built and checked in the simulator and emulator; not released | #169 |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
