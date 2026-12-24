@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-36
+  title: "Share a receipt into the native apps"
+spec:
+  goal: "A picture shared to SplitEco from another app opens Add expense with the scanner already reading it."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-36.TaskContract.yaml
+  doneWhen:
+    - "it works with the app open, closed, and part way through an expense"
+    - "signed out, the picture waits until you have signed in"
+    - "if the server can't be reached, trying again reads the same picture"
+  gates: []

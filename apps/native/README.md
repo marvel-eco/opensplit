@@ -53,9 +53,10 @@ xcrun simctl push booted eco.marvel.spliteco.dev notification.json
 ```
 
 Before iPhones get any for real, Firebase needs the app's APNs key, and the App
-ID needs the Push Notifications capability. The widget needs the App Group
-`group.eco.marvel.spliteco`, which the Capacitor app also uses, on the app and on
-`eco.marvel.spliteco.BalanceWidget`.
+ID needs the Push Notifications capability. The widget and the share
+sheet need the App Group `group.eco.marvel.spliteco`, which the Capacitor app also
+uses, on the app, `eco.marvel.spliteco.BalanceWidget` and
+`eco.marvel.spliteco.ShareExtension`.
 
 ## Test it
 
@@ -77,10 +78,11 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 | | iPhone | Android |
 |---|---|---|
-| Data, API, money rules | `SplitEco/Core`, and `Shared` for what the widget uses too | `core` |
+| Data, API, money rules | `SplitEco/Core`, and `Shared` for what the widget and share sheet use too | `core` |
 | Colours, springs, haptics, shared pieces | `SplitEco/Design`, `Shared` | `design` |
 | Screens | `SplitEco/Screens` | `screens` |
 | Balance widget | `BalanceWidget` | `BalanceWidgetProvider.kt` |
+| Sharing a receipt in | `ShareExtension`, `Shared/SharedPhoto.swift` | `Store.receive`, from `MainActivity` |
 
 - Use the system's own component first. Only the coin, keypad, spending graph
   and scanner outline are drawn by hand.
@@ -94,5 +96,5 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Sharing a receipt into the app, phone sign-in, Sign in with Apple, picking
-people from contacts, and opening web links in the app. AI connectors open on the web.
+Phone sign-in, Sign in with Apple, picking people from contacts, and opening
+web links in the app. AI connectors open on the web.

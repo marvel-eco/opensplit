@@ -2,6 +2,7 @@ package eco.marvel.spliteco
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.*
 import androidx.activity.compose.setContent
@@ -12,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import eco.marvel.spliteco.core.*
 import eco.marvel.spliteco.design.*
 import eco.marvel.spliteco.screens.Main
@@ -51,6 +53,8 @@ class MainActivity : ComponentActivity() {
 
     /** The browser hands a Google sign-in back as spliteco://auth?code=…, and an invite opens as spliteco://join?code=… */
     private fun opened(i: Intent?) {
+        // Only what the other app has lent us: a file path could name one of our own.
+        if (i?.action == Intent.ACTION_SEND) { IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }?.let(store::receive); return }
         // A notification: Android's own copy and ours both carry the message's url.
         i?.getStringExtra("url")?.let { store.push.tapped = PushLink.of(it); return }
         val u = i?.data ?: return

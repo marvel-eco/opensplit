@@ -95,6 +95,12 @@ struct AddExpense: View {
         .onDisappear { if let failed { store.keep(failed, key: key) } }
         .onChange(of: title) { if !pickedCategory, let c = guessCategory(title), c != category { withAnimation(Motion.menu) { category = c } } }
         .task(id: group) { await loadEvents() }
+        .task(id: store.shared != nil) {
+            guard store.shared != nil, !scanning else { return }
+            typing = false; sheet = nil
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { scanning = true }
+        }
         .sheet(item: $sheet) { s in
             switch s {
             case .split:

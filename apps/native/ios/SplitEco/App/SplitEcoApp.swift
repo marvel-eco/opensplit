@@ -122,6 +122,7 @@ struct Main: View {
     @Environment(Store.self) private var store
     @State private var nav = Navigator()
     @AppStorage("invite") private var invite = ""
+    @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
 
     var body: some View {
@@ -166,6 +167,14 @@ struct Main: View {
             // One sheet at a time: whatever is open closes first.
             if nav.adding != nil || nav.settling != nil || nav.newGroup { nav.adding = nil; nav.settling = nil; nav.newGroup = false; try? await Task.sleep(for: .milliseconds(600)) }
             nav.joining = true
+        }
+        .task(id: phase) { if phase == .active, let d = SharedPhoto.take() { store.shared = d } }
+        // A shared picture opens Add expense, which opens its scanner. A half-made group is finished first.
+        .task(id: [store.shared != nil, nav.newGroup, nav.joining]) {
+            guard store.shared != nil, nav.adding == nil, !nav.newGroup, !nav.joining else { return }
+            if nav.settling != nil { nav.settling = nil; try? await Task.sleep(for: .milliseconds(600)) }
+            guard !Task.isCancelled else { return }
+            nav.compose(.expense(group: nav.openGroup, person: nav.openPerson, event: nav.openEvent))
         }
         .task(id: Push.shared.tapped) {
             guard let l = Push.shared.tapped else { return }

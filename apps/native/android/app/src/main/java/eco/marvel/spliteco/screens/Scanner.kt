@@ -50,6 +50,8 @@ import kotlinx.serialization.json.*
     val s = LocalStore.current; val nav = LocalNav.current; val context = LocalContext.current; val scope = rememberCoroutineScope(); val owner = LocalLifecycleOwner.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }; var denied by remember { mutableStateOf(false) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }; var jpeg by remember { mutableStateOf(ByteArray(0)) }; var scan by remember { mutableStateOf<Scan?>(null) }; var problem by remember { mutableStateOf<String?>(null) }
+    // A picture shared from another app that the server couldn't be asked about. Trying again reads the same one.
+    var again by remember { mutableStateOf<Bitmap?>(null) }
     var quad by remember { mutableStateOf<List<Offset>?>(null) }; val flash = remember { Animatable(0f) }
 
     fun read(b: Bitmap) {
@@ -60,19 +62,26 @@ import kotlinx.serialization.json.*
             jpeg = withContext(Dispatchers.Default) { val k = minOf(1f, 1600f / max(b.width, b.height)); val small = if (k < 1) Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b; ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray() }
             try {
                 val r = s.api.send<ScanR>("POST", "/splits/scan", buildJsonObject { put("image", Base64.encodeToString(jpeg, Base64.NO_WRAP)); put("mediaType", "image/jpeg") }).scan
-                if (r.kind == "other") { Haptics.error(); problem = "That doesn't look like a receipt." } else { Haptics.success(); scan = r }
-            } catch (e: ApiError) { Haptics.error(); problem = e.message }
+                if (photo !== b) return@launch // Another picture was shared meanwhile.
+                if (r.kind == "other") { again = null; Haptics.error(); problem = "That doesn't look like a receipt." } else { Haptics.success(); scan = r }
+            } catch (e: ApiError) { if (photo !== b) return@launch; Haptics.error(); problem = e.message }
         }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) scope.launch { val b = withContext(Dispatchers.IO) { runCatching { load(context, u) }.getOrNull() }; if (b != null) read(b) else problem = "That photo couldn't be opened." } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; denied = !it }
-    LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(s.shared) { s.shared?.let { f ->
+        val b = withContext(Dispatchers.IO) { runCatching { load(context, android.net.Uri.fromFile(f)) }.getOrNull() }
+        s.forgetShared(); photo = null; scan = null
+        if (b != null) { again = b; read(b) } else problem = "That picture couldn't be opened."
+    } }
+    LaunchedEffect(Unit) { if (!allowed && s.shared == null) ask.launch(Manifest.permission.CAMERA) }
     LaunchedEffect(quad != null) { if (quad != null && photo == null) Haptics.tick() }
     fun use(items: Boolean) { nav.scanned = Scanned(scan!!, items, jpeg); nav.back() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val p = photo
-        if (p != null) Image(p.asImageBitmap(), "The receipt", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        // Clear of the caption and the buttons, which would be lost on white paper.
+        if (p != null) Image(p.asImageBitmap(), "The receipt", Modifier.fillMaxSize().systemBarsPadding().padding(top = 120.dp, bottom = 228.dp), contentScale = ContentScale.Fit)
         else if (allowed) {
             val worker = remember { Executors.newSingleThreadExecutor() }; val eye = remember { Eye { q, still -> scope.launch { if (photo == null) { quad = q; still?.let(::read) } } } }
             val camera = remember { LifecycleCameraController(context).apply { setEnabledUseCases(CameraController.IMAGE_ANALYSIS); imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST; setImageAnalysisAnalyzer(worker, eye) } }
@@ -93,7 +102,7 @@ import kotlinx.serialization.json.*
                     if (r?.items?.isNotEmpty() == true) White("Split by items") { use(true) }
                     White(if (r?.totalCents != null) "Just use the total" else "Use this", true) { use(false) }
                     if (r != null) White("Split it later", true) { s.attempt { s.keepBill(got, jpeg); Haptics.success(); nav.back(); s.say("Kept in Account, Bills") } }
-                } else if (problem != null && p != null) White("Try again") { photo = null; problem = null; quad = null }
+                } else if (problem != null && p != null) White("Try again") { photo = null; problem = null; quad = null; val b = again; if (b != null) read(b) else if (!allowed) ask.launch(Manifest.permission.CAMERA) }
                 if (got == null && p == null) White("Choose a photo", true, R.drawable.ic_photo_library) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             }
         }

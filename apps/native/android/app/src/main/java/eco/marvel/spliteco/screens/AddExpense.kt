@@ -124,7 +124,7 @@ class Form : ViewModel() {
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val billed = remember { val b = nav.bill; f.start(s, mode, id, startGroup, startPerson, b); nav.bill = null; b?.scan?.receipt?.items?.isNotEmpty() == true }
     LaunchedEffect(Unit) { if (billed && !solo) { delay(450); sheet = "split" } }
-    LaunchedEffect(nav.scanned) { nav.scanned?.let { nav.scanned = null; f.shot = it; f.use(s, it.scan, it.items); if (it.items && !solo) { delay(350); sheet = "split" } } }
+    LaunchedEffect(nav.scanned) { nav.scanned?.let { nav.scanned = null; f.shot = it; f.use(s, it.scan, it.items); if (it.items && !solo) scope.launch { delay(350); sheet = "split" } } } // Not in this effect: clearing the scan ends it.
     LaunchedEffect(f.group) { f.events = emptyList(); val g = f.group; if (g != null && !solo) { f.events = runCatching { s.api.get<EventsR>("/splits/groups/$g/events").events }.getOrDefault(emptyList()); if (!f.placed && f.events.isNotEmpty()) { f.placed = true; val e = f.editing?.eventId ?: startEvent; f.event = f.events.firstOrNull { it.id == e } } } }
     DisposableEffect(Unit) { onDispose { f.failed?.let { if (nav.place() != "scan") { s.keep(it, f.key); f.failed = null } } } }
 
