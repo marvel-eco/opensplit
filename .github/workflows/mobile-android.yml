@@ -104,12 +104,17 @@ jobs:
       - name: Nothing else plans it
         run: |
           set -euo pipefail
-          for trigger in github-pull-request github-push-main; do
-            orun plan --trigger "$trigger" \
-              --intent intent.yaml --output "$trigger.json" --no-catalog-refresh >/dev/null
-            echo "$trigger: $(jq '.jobs | length' "$trigger.json") jobs"
-            jq -e '(.jobs | length) > 0 and all(.jobs[]; .component != "mobile-android")' "$trigger.json" >/dev/null \
-              || { echo "::error::$trigger plans mobile-android, which holds the signing key (or planned nothing)."; exit 1; }
+          # As ci.yml plans this pull request, and everything a merge can plan.
+          orun plan --from-ci github --event-file "$GITHUB_EVENT_PATH" --changed \
+            --intent intent.yaml --output pull-request.json
+          orun plan --trigger github-push-main \
+            --intent intent.yaml --output merge.json --no-catalog-refresh >/dev/null
+          jq -e '.jobs | length > 0' merge.json >/dev/null \
+            || { echo "::error::The merge plan is empty, so this check proves nothing."; exit 1; }
+          for plan in pull-request merge; do
+            echo "$plan: $(jq '.jobs | length' "$plan.json") jobs"
+            jq -e 'all(.jobs[]; .component != "mobile-android")' "$plan.json" >/dev/null \
+              || { echo "::error::The $plan plan contains mobile-android, which holds the signing key."; exit 1; }
           done
 
   release:
