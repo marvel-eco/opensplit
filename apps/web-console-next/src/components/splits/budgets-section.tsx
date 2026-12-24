@@ -357,7 +357,7 @@ function BudgetSheet({
                           onClick={() => setCategory(c)}
                           className={cn(
                             "shrink-0 rounded-full border px-4 py-1.5 text-[15px] font-bold",
-                            on ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]",
+                            on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]" : "border-[var(--sw-line-strong)]",
                           )}
                         >
                           {c !== "all" && <span aria-hidden>{CATEGORY_META[c].emoji} </span>}

@@ -187,7 +187,7 @@ export function ImportSplitwiseSheet({
           role="dialog"
           aria-label="Import a group (CSV)"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button
               type="button"
               aria-label="Back"
@@ -238,7 +238,7 @@ export function ImportSplitwiseSheet({
             ) : !preview ? (
               <>
                 <div className="flex flex-col items-center text-center">
-                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-[var(--sw-tint)] text-[var(--sw-fg)]">
                     <FileSpreadsheet className="h-10 w-10" />
                   </span>
                   <h3 className="mt-4 text-[28px] font-bold leading-tight">Bring a group over</h3>
@@ -285,7 +285,7 @@ export function ImportSplitwiseSheet({
                   {busy ? (
                     <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--sw-accent)] border-t-transparent" />
                   ) : (
-                    <Upload className="h-7 w-7 text-[var(--sw-pos)]" />
+                    <Upload className="h-7 w-7 text-[var(--sw-fg)]" />
                   )}
                   <span className="text-[17px] font-bold">{busy ? "Reading the file…" : "Choose the CSV file"}</span>
                   <span className="text-[13px] text-[var(--sw-muted)]">or drop it here · up to 5 MB</span>
@@ -309,7 +309,7 @@ export function ImportSplitwiseSheet({
                 {/* What's in the file */}
                 <div className="rounded-2xl bg-[var(--sw-bg-2)] p-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[var(--sw-fg)]">
                       <FileSpreadsheet className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -397,7 +397,7 @@ export function ImportSplitwiseSheet({
                         aria-pressed={on}
                         className={cn(
                           "flex flex-col items-center gap-1 rounded-2xl border py-2.5 text-[13px]",
-                          on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                          on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]" : "border-transparent bg-[var(--sw-bg-2)]",
                         )}
                       >
                         <GroupTypeArt type={t.id} size={36} playing={on} />

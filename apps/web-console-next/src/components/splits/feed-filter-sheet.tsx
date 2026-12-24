@@ -17,7 +17,7 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       onClick={onClick}
       className={cn(
         "shrink-0 rounded-full border px-4 py-1.5 text-[15px] font-bold",
-        on ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]",
+        on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]" : "border-[var(--sw-line-strong)]",
       )}
     >
       {children}
@@ -89,7 +89,7 @@ export function FeedFilterSheet({
                 type="button"
                 disabled={count === 0}
                 onClick={() => onChange(NO_FEED_FILTER)}
-                className="text-[15px] font-bold text-[var(--sw-pos)] disabled:text-[var(--sw-muted)] disabled:opacity-60"
+                className="text-[15px] font-bold text-[var(--sw-fg)] disabled:text-[var(--sw-muted)] disabled:opacity-60"
               >
                 Clear
               </button>

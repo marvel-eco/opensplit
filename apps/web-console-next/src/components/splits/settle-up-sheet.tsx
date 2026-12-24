@@ -198,7 +198,7 @@ export function SettleUpSheet({
           role="dialog"
           aria-label="Settle up"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Close" onClick={onClose} className={ROUND_BTN}>
               <X className="h-6 w-6" />
             </button>
@@ -208,7 +208,7 @@ export function SettleUpSheet({
               aria-label="Record payment"
               disabled={!ready}
               onClick={() => void submit()}
-              className={cn(ROUND_BTN, ready ? "text-[var(--sw-pos)]" : "opacity-40")}
+              className={cn(ROUND_BTN, ready ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "opacity-40")}
             >
               {saving ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -328,7 +328,7 @@ export function SettleUpSheet({
                     ) : (
                       <>
                         <span className="text-[var(--sw-muted)]">{formatCents(left, prefill.currency)} left after this · </span>
-                        <button type="button" onClick={() => setAmountStr((owed / 100).toFixed(2))} className="font-bold text-[var(--sw-pos)]">
+                        <button type="button" onClick={() => setAmountStr((owed / 100).toFixed(2))} className="font-bold text-[var(--sw-fg)]">
                           Pay all {formatCents(owed, prefill.currency)}
                         </button>
                       </>
@@ -424,7 +424,7 @@ export function SettleUpSheet({
                           </button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => setAddingUpi(true)} className="font-bold text-[var(--sw-pos)]">
+                        <button type="button" onClick={() => setAddingUpi(true)} className="font-bold text-[var(--sw-fg)]">
                           + Add {prefill.toName}&rsquo;s UPI ID to pay in one tap
                         </button>
                       )
@@ -525,14 +525,14 @@ export function SettleUpSheet({
                   </button>
                 )}
                 {upi && device !== "desktop" && !openedUpi ? (
-                  <button type="button" disabled={!ready} onClick={() => void submit()} className="mt-1 h-10 w-full text-[15px] font-bold text-[var(--sw-pos)] disabled:opacity-40">
+                  <button type="button" disabled={!ready} onClick={() => void submit()} className="mt-1 h-10 w-full text-[15px] font-bold text-[var(--sw-fg)] disabled:opacity-40">
                     Already paid? Just record it
                   </button>
                 ) : toYou && onRequest ? (
                   <button
                     type="button"
                     onClick={() => onRequest(prefill.fromName, prefill.amountCents, prefill.currency)}
-                    className="mt-1 h-10 w-full text-[15px] font-bold text-[var(--sw-pos)]"
+                    className="mt-1 h-10 w-full text-[15px] font-bold text-[var(--sw-fg)]"
                   >
                     Not paid yet? Remind {prefill.fromName}
                   </button>

@@ -17,8 +17,7 @@ import {
   Shield,
   SunMoon,
   HelpCircle,
-  ChevronLeft,
-  SlidersHorizontal,
+    SlidersHorizontal,
   Search,
   ReceiptText,
   Users,
@@ -119,6 +118,7 @@ import { HomeInsights } from "./home-insights";
 import { InsightsPage } from "./insights-page";
 import { BudgetsPage } from "./budgets-section";
 import { useBackLayers } from "@/lib/use-back-layers";
+import { SearchBar } from "./search-bar";
 import { EventPage, EventsListPage } from "./event-pages";
 import { Splash } from "./splash";
 import { PaymentPage } from "./payment-page";
@@ -128,7 +128,7 @@ import { MyAvatar, ProfilePhotoPicker } from "./profile-photo";
 import { NotificationBell, NotificationSettings, NotificationsPage, type AppNotification, type NotificationPrefs, type NotificationType } from "./notifications";
 import { StatusBarFill } from "./status-bar-fill";
 import { useInstallApp } from "@/lib/install-app";
-import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PersonNamesContext, PersonPhotosContext, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
+import { CategoryTile, OpenTargetsContext, PILL_BTN, PatternAvatar, PersonNamesContext, PersonPhotosContext, BackIcon, ROUND_BTN, SwitchKnob, TapName, type OpenTargets } from "./kit";
 import { mcpServerUrl, mcpWorkerOrigin } from "@/lib/app-config";
 import { disconnectFlow, mcpConnectApi } from "@/lib/mcp-connect";
 import { isPartnerDelegation, scopeSummary } from "@/lib/oidc-consent";
@@ -1992,11 +1992,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       {/* ── Phone header (Splitwise app: round 🔍, title, pill action) ─── */}
       {activeTab !== "group" && activeTab !== "friend" && (
-        <header className={cn("flex shrink-0 items-center justify-between gap-3 bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-[var(--sw-fg)] md:hidden", activeTab !== "friends" && "border-b border-[var(--sw-line)]")}>
+        <header className={cn("flex shrink-0 items-center justify-between gap-3 bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))] text-[var(--sw-fg)] md:hidden", activeTab !== "friends" && "border-b border-[var(--sw-line)]")}>
           {activeTab === "all" || activeTab === "recurring" ? (
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" aria-label="Back" onClick={() => goTab("account")} className={ROUND_BTN}>
-                <ChevronLeft className="h-6 w-6" />
+                <BackIcon />
               </button>
               <span className="truncate text-[20px] font-bold">{title}</span>
             </div>
@@ -2015,27 +2015,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 Create group
               </button>
             )}
-            {/* OL-5: Insights is a button at the top of Home, beside the bell, not a row in the list. */}
-            {activeTab === "friends" && (everyExpenseQuery.data?.length ?? 0) > 0 && (
-              <button type="button" aria-label="Insights" onClick={() => setInsightsOpen(true)} className={ROUND_BTN}>
-                <BarChart3 className="h-6 w-6" />
-              </button>
-            )}
             {activeTab !== "all" && activeTab !== "recurring" && (
+              <div className="sw-actions flex items-center gap-2">
+              {/* OL-5: Insights is a button at the top of Home, beside the bell, not a row in the list. */}
+              {activeTab === "friends" && (everyExpenseQuery.data?.length ?? 0) > 0 && (
+                <button type="button" aria-label="Insights" onClick={() => setInsightsOpen(true)} className={ROUND_BTN}>
+                  <BarChart3 className="h-6 w-6" />
+                </button>
+              )}
               <NotificationBell unread={unreadCount} onClick={() => setNotifOpen(true)} className={ROUND_BTN} />
-            )}
-            {activeTab !== "all" && activeTab !== "recurring" && activeTab !== "account" && (
-              <button
-                type="button"
-                aria-label="Search"
-                onClick={() => {
-                  setSearchOpen(true);
-                  setSearchQ("");
-                }}
-                className={ROUND_BTN}
-              >
-                <Search className="h-6 w-6" />
-              </button>
+              {activeTab !== "account" && (
+                <button
+                  type="button"
+                  aria-label="Search"
+                  onClick={() => {
+                    setSearchOpen(true);
+                    setSearchQ("");
+                  }}
+                  className={ROUND_BTN}
+                >
+                  <Search className="h-6 w-6" />
+                </button>
+              )}
+              </div>
             )}
           </div>
         </header>
@@ -2051,27 +2053,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             transition={{ duration: 0.15 }}
             className="fixed inset-0 z-[65] flex flex-col bg-[var(--sw-bg)]"
           >
-            <div className="mx-auto flex w-full max-w-[700px] items-center gap-2 px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
-              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] px-4 focus-within:ring-2 focus-within:ring-[var(--sw-accent)]">
-                <Search className="h-5 w-5 shrink-0 text-[var(--sw-muted)]" />
-                <input
-                  autoFocus
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                  onKeyDown={(e) => e.key === "Escape" && setSearchOpen(false)}
-                  placeholder="Search groups, friends, expenses"
-                  className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[var(--sw-muted)]"
-                />
-                {searchQ && (
-                  <button type="button" aria-label="Clear" onClick={() => setSearchQ("")} className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--sw-muted)] text-[13px] text-[var(--sw-bg)]">
-                    ✕
-                  </button>
-                )}
-              </label>
-              <button type="button" onClick={() => setSearchOpen(false)} className="px-1 text-[17px] font-bold text-[var(--sw-pos)]">
-                Cancel
-              </button>
-            </div>
+            <SearchBar value={searchQ} onChange={setSearchQ} onClose={() => setSearchOpen(false)} placeholder="Search groups, friends, expenses" />
             <div className="mx-auto w-full max-w-[700px] flex-1 overflow-y-auto border-t border-[var(--sw-line)]">
               {(() => {
                 const q = searchQ.trim().toLowerCase();
@@ -2218,10 +2200,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           {/* ── Left navigation ─────────────────────────────────── */}
           <nav className="sticky top-0 hidden w-[200px] shrink-0 pt-4 pr-3 text-[15px] md:block">
             <SideLink active={activeTab === "dashboard"} onClick={() => goTab("dashboard")}>
-              <LayoutGrid className="h-4 w-4 text-[var(--sw-pos)]" /> Dashboard
+              <LayoutGrid className="h-4 w-4 text-[var(--sw-fg)]" /> Dashboard
             </SideLink>
             <SideLink active={activeTab === "activity"} onClick={() => goTab("activity")}>
-              <Flag className="h-4 w-4 text-[var(--sw-pos)]" /> Recent activity
+              <Flag className="h-4 w-4 text-[var(--sw-fg)]" /> Recent activity
             </SideLink>
             <SideLink active={activeTab === "all"} onClick={() => goTab("all")}>
               <List className="h-4 w-4 text-[var(--sw-muted)]" /> All expenses
@@ -2299,10 +2281,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {/* ── Phone group header (Splitwise app) ─────────────── */}
             {/* Slim top bar, pinned so the group name never scrolls away. */}
             {activeTab === "group" && selectedGroup && (
-              <div className="sticky top-0 z-20 flex md:hidden items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))]">
+              <div className="sticky top-0 z-20 flex md:hidden items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,calc(env(safe-area-inset-top)_+_4px))]">
                 {!isPersonalView && (
                   <button type="button" aria-label="Back" onClick={() => goTab("groups")} className={ROUND_BTN}>
-                    <ChevronLeft className="h-6 w-6" />
+                    <BackIcon />
                   </button>
                 )}
                 <GroupAvatar type={selectedGroup.type} seed={selectedGroup.id} size={36} rounded={10} />
@@ -2410,13 +2392,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         className={cn(
                           "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-1.5 text-[15px] font-bold transition",
                           openSplitsOnly
-                            ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+                            ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]"
                             : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-fg)]",
                         )}
                       >
                         <span
                           className={cn(
-                            "inline-flex h-2 w-2 rounded-full bg-[var(--sw-pos)]",
+                            "inline-flex h-2 w-2 rounded-full bg-[var(--sw-mark)]",
                             openSplitCount > 0 && "sw-calm-dot",
                           )}
                         />
@@ -2463,9 +2445,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
             {/* ── Phone friend header: slim bar pinned so the name never scrolls away ─── */}
             {activeTab === "friend" && selectedFriend && (
-              <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,env(safe-area-inset-top))] md:hidden">
+              <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg)] px-4 pb-2 pt-[max(10px,calc(env(safe-area-inset-top)_+_4px))] md:hidden">
                 <button type="button" aria-label="Back" onClick={() => goTab("friends")} className={ROUND_BTN}>
-                  <ChevronLeft className="h-6 w-6" />
+                  <BackIcon />
                 </button>
                 <Avatar name={selectedFriend.displayName} seed={selectedFriend.userId} size={36} />
                 <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold leading-tight">{selectedFriend.displayName}</h1>
@@ -2628,13 +2610,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     onClick={() => setOpenSplitsOnly((v) => !v)}
                     className={cn(
                       SW_BTN,
-                      openSplitsOnly ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : SW_BTN_GREY,
+                      openSplitsOnly ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]" : SW_BTN_GREY,
                       "max-md:hidden inline-flex items-center gap-1.5",
                     )}
                   >
                     <span
                       className={cn(
-                        "inline-flex h-2 w-2 rounded-full bg-[var(--sw-pos)]",
+                        "inline-flex h-2 w-2 rounded-full bg-[var(--sw-mark)]",
                         openSplitCount > 0 && "sw-calm-dot",
                       )}
                     />
@@ -2657,7 +2639,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     onClick={() => setFilterOpen(true)}
                     className={cn(
                       SW_BTN,
-                      filterCount > 0 ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : SW_BTN_GREY,
+                      filterCount > 0 ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]" : SW_BTN_GREY,
                       "max-md:hidden inline-flex items-center gap-1.5",
                     )}
                   >
@@ -2758,7 +2740,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             <button
                               type="button"
                               onClick={() => setShowSettled(true)}
-                              className="mt-2 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-pos)]"
+                              className="mt-2 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-fg)]"
                             >
                               Show {settled.length} settled-up group{settled.length === 1 ? "" : "s"}
                             </button>
@@ -3171,7 +3153,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       .join(" · ")}
                   </span>
                 </button>
-                <button type="button" onClick={() => setFeedFilter(NO_FEED_FILTER)} className="shrink-0 font-bold text-[var(--sw-pos)]">
+                <button type="button" onClick={() => setFeedFilter(NO_FEED_FILTER)} className="shrink-0 font-bold text-[var(--sw-fg)]">
                   Clear
                 </button>
               </div>
@@ -3336,7 +3318,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                     e.stopPropagation();
                                     saveNewExpense(exp.id, failedAdds.get(exp.id)!.args);
                                   }}
-                                  className="shrink-0 font-bold text-[var(--sw-pos)] underline"
+                                  className="shrink-0 font-bold text-[var(--sw-fg)] underline"
                                 >
                                   Retry
                                 </span>
@@ -3373,7 +3355,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                     setOpenEventId(exp.eventId!);
                                   }
                                 }}
-                                className="ml-1 mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-md bg-[var(--sw-tint)] px-1.5 text-[13px] font-bold text-[var(--sw-pos)] first:ml-0"
+                                className="ml-1 mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-md bg-[var(--sw-tint)] px-1.5 text-[13px] font-bold text-[var(--sw-fg)] first:ml-0"
                               >
                                 {eventsById.get(exp.eventId)!.emoji} {eventsById.get(exp.eventId)!.name}
                               </span>
@@ -3565,7 +3547,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     type="button"
                     onClick={() => handleExportCsv(selectedGroup.id)}
                     title="Export CSV"
-                    className="text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
+                    className="text-[var(--sw-muted)] hover:text-[var(--sw-fg)]"
                   >
                     <Download className="h-3.5 w-3.5" />
                   </button>
@@ -3652,7 +3634,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <button
                   type="button"
                   onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
-                  className="mt-3 inline-flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
+                  className="mt-3 inline-flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-fg)]"
                 >
                   <UserPlus className="h-3.5 w-3.5" /> Invite
                 </button>
@@ -3719,7 +3701,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <button
                   type="button"
                   onClick={() => openJoin()}
-                  className="mt-2 flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
+                  className="mt-2 flex items-center gap-1 text-[13px] text-[var(--sw-muted)] hover:text-[var(--sw-fg)]"
                 >
                   <Settings className="h-3.5 w-3.5" /> Join with a code
                 </button>
@@ -3999,9 +3981,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
             role="dialog"
           >
-            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
               <button type="button" aria-label="Back" onClick={() => setAccountPage(null)} className={ROUND_BTN}>
-                <ChevronLeft className="h-6 w-6" />
+                <BackIcon />
               </button>
               <h2 className="text-[20px] font-bold">
                 {({
@@ -4235,7 +4217,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           className="flex w-full items-center justify-between px-1 py-3 text-left text-[17px]"
                         >
                           {c.label}
-                          {resolveDefaultCurrency(defaultCurrency) === c.code && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                          {resolveDefaultCurrency(defaultCurrency) === c.code && <Check className="h-5 w-5 text-[var(--sw-fg)]" />}
                         </button>
                       </li>
                     ))}
@@ -4379,8 +4361,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <p>Split expenses with friends and groups. Free and open source.</p>
                   <p>Balances are worked out to the cent, debts can be simplified, and you can export everything as CSV at any time.</p>
                   <p className="flex gap-4 pt-2 text-[15px]">
-                    <a href="/privacy" className="font-bold text-[var(--sw-pos)]">Privacy policy</a>
-                    <a href="/terms" className="font-bold text-[var(--sw-pos)]">Terms of use</a>
+                    <a href="/privacy" className="font-bold text-[var(--sw-fg)]">Privacy policy</a>
+                    <a href="/terms" className="font-bold text-[var(--sw-fg)]">Terms of use</a>
                   </p>
                 </div>
               )}
@@ -4401,9 +4383,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             role="dialog"
             aria-label={`${selectedGroup.name}: ${groupPanel}`}
           >
-            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
               <button type="button" aria-label="Back" onClick={() => setGroupPanel(null)} className={ROUND_BTN}>
-                <ChevronLeft className="h-6 w-6" />
+                <BackIcon />
               </button>
               <div className="min-w-0">
                 <h2 className="truncate text-[20px] font-bold capitalize">{groupPanel === "people" ? "Members" : groupPanel}</h2>
@@ -4432,7 +4414,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             if (c) setAddMemberName(c.name);
                           });
                         }}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-fg)]"
                       >
                         <BookUser className="h-5 w-5" />
                       </button>
@@ -4447,7 +4429,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     onClick={() => handleCopyInvite(selectedGroup.inviteCode)}
                     className="flex w-full items-center gap-4 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]"
                   >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-fg)]">
                       <UserPlus className="h-6 w-6" />
                     </span>
                     <span className="flex-1">
@@ -5087,7 +5069,7 @@ function SideLink({
         "flex w-full items-center gap-2 border-l-[5px] px-2 text-left transition-colors",
         small ? "py-[3px] text-[15px]" : "py-1 font-bold",
         active
-          ? "border-[var(--sw-accent)] font-bold text-[var(--sw-pos)]"
+          ? "border-[var(--sw-accent)] font-bold text-[var(--sw-fg)]"
           : "border-transparent text-[var(--sw-fg-2)] hover:bg-[var(--sw-bg-2)]",
       )}
     >
@@ -5103,7 +5085,7 @@ function SideHeader({ label, onAdd }: { label: string; onAdd: () => void }) {
       <button
         type="button"
         onClick={onAdd}
-        className="flex items-center gap-0.5 font-normal normal-case text-[var(--sw-muted)] hover:text-[var(--sw-pos)]"
+        className="flex items-center gap-0.5 font-normal normal-case text-[var(--sw-muted)] hover:text-[var(--sw-fg)]"
       >
         <Plus className="h-3 w-3" /> add
       </button>
@@ -5194,7 +5176,7 @@ function FilterChip({ count, onClick }: { count: number; onClick: () => void }) 
       aria-label={count > 0 ? `Filter, ${count} on` : "Filter"}
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[15px] font-bold",
-        count > 0 ? "border-[var(--sw-pos)] bg-[var(--sw-tint)] text-[var(--sw-pos)]" : "border-[var(--sw-line-strong)]",
+        count > 0 ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]" : "border-[var(--sw-line-strong)]",
       )}
     >
       <SlidersHorizontal className="h-5 w-5" />
@@ -5254,7 +5236,7 @@ function OverallLine({
         onClick={() => setOpen((v) => !v)}
         aria-label="Filter"
         aria-expanded={open}
-        className={cn("rounded-full", children ? "p-1.5" : "p-2", filter !== "all" && "bg-[var(--sw-tint)] text-[var(--sw-pos)]")}
+        className={cn("rounded-full", children ? "p-1.5" : "p-2", filter !== "all" && "bg-[var(--sw-tint)] text-[var(--sw-fg)]")}
       >
         <SlidersHorizontal className={children ? "h-5 w-5" : "h-6 w-6"} />
       </button>
@@ -5280,7 +5262,7 @@ function OverallLine({
                     className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[17px] hover:bg-[var(--sw-bg-3)]"
                   >
                     {label}
-                    {filter === id && <Check className="h-5 w-5 text-[var(--sw-pos)]" />}
+                    {filter === id && <Check className="h-5 w-5 text-[var(--sw-fg)]" />}
                   </button>
                 </li>
               ))}
@@ -5461,7 +5443,7 @@ function ConnectedAppsPage({ askConfirm }: { askConfirm: (title: string, body: s
       {loadError ? (
         <p className="px-1 py-3 text-[15px] text-[var(--sw-err-fg)]">
           {loadError}{" "}
-          <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-pos)]">Retry</button>
+          <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-fg)]">Retry</button>
         </p>
       ) : list === null ? (
         <SkeletonRows count={2} />
@@ -5611,7 +5593,7 @@ function AiConnectorsPage() {
         {loadError ? (
           <p className="px-1 py-3 text-[15px] text-[var(--sw-err-fg)]">
             {loadError}{" "}
-            <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-pos)]">Retry</button>
+            <button type="button" onClick={() => void load()} className="font-bold text-[var(--sw-fg)]">Retry</button>
           </p>
         ) : list === null ? (
           <SkeletonRows count={2} />

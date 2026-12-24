@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Equal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Equal, X } from "lucide-react";
 import type { SplitExpense, SplitExpenseCategory, SplitExpenseFilters, SplitInsights, SplitInsightsBasis, SplitInsightsQuery } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import {
@@ -35,7 +35,7 @@ import { ChartSkeleton, Segmented } from "./charts/area-chart";
 import { Columns } from "./charts/columns";
 import { Donut } from "./charts/donut";
 import { useStoredFlag } from "./home-insights";
-import { CategoryTile, ROUND_BTN } from "./kit";
+import { CategoryTile, BackIcon, ROUND_BTN } from "./kit";
 
 /**
  * Insights (epic insights, CH-2 and CH-7): where the money goes. A page that
@@ -276,9 +276,9 @@ export function InsightsPage({
 
   return (
     <motion.div {...slide} className={PAGE} role="dialog" aria-label="Insights">
-      <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+      <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
         <button type="button" aria-label="Back" onClick={onBack} className={ROUND_BTN}>
-          <ChevronLeft className="h-6 w-6" />
+          <BackIcon />
         </button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[20px] font-bold">Insights</h2>

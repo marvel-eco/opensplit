@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ClipboardPaste, KeyRound, UserCheck, Users } from "lucide-react";
+import { ClipboardPaste, KeyRound, UserCheck, Users } from "lucide-react";
 import type { SplitInvitePreview } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { parseInvite, prettyCode } from "@/lib/pending-join";
-import { ROUND_BTN } from "./kit";
+import { BackIcon, ROUND_BTN } from "./kit";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
@@ -100,9 +100,9 @@ export function JoinGroupSheet({
           role="dialog"
           aria-label="Join a group"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Join a group</h2>
           </header>

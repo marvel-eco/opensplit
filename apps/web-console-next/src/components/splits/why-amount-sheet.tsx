@@ -2,11 +2,10 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft } from "lucide-react";
 import type { BreakdownRow } from "@/lib/balance-breakdown";
 import { formatCents, formatShortDate } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { CategoryTile, ROUND_BTN } from "./kit";
+import { CategoryTile, BackIcon, ROUND_BTN } from "./kit";
 
 export interface WhyAmount {
   /** The line being explained, e.g. "You owe Sam ₹450.00". */
@@ -53,9 +52,9 @@ export function WhyAmountSheet({
           role="dialog"
           aria-label="Why this amount?"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <div className="min-w-0">
               <h2 className="truncate text-[20px] font-bold">Why this amount?</h2>

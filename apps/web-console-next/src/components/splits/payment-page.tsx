@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Banknote, Calendar, ChevronLeft, MessageSquareText, Smartphone, Trash2, Users } from "lucide-react";
+import { ArrowUp, Banknote, Calendar, MessageSquareText, Smartphone, Trash2, Users } from "lucide-react";
 import type { SplitSettlement, SplitSettlementComment } from "@saas/contracts/splits";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
 import { SwAvatar } from "./sw-ui";
-import { ROUND_BTN } from "./kit";
+import { BackIcon, ROUND_BTN } from "./kit";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
@@ -79,9 +79,9 @@ export function PaymentPage({
             const tone = fromMe ? "text-[var(--sw-pos)]" : toMe ? "text-[var(--sw-neg)]" : "";
             return (
               <>
-                <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+                <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                   <button type="button" aria-label="Back" onClick={onBack} className={ROUND_BTN}>
-                    <ChevronLeft className="h-6 w-6" />
+                    <BackIcon />
                   </button>
                   <h2 className="flex-1 text-[20px] font-bold">Payment</h2>
                   <button type="button" aria-label="Delete payment" onClick={() => onDelete(pay.id)} className={ROUND_BTN}>

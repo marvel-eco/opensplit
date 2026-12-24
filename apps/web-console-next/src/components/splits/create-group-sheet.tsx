@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookUser, Check, ChevronLeft, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
+import { BookUser, Check, ChevronRight, Plus, Search, Share2, X } from "lucide-react";
 import { canPickContact, pickContact } from "@/lib/native";
 import { GroupTypeArt } from "./group-type-art";
 import type { CreateSplitGroupRequest, SplitGroup, SplitGroupType } from "@saas/contracts/splits";
@@ -10,7 +10,7 @@ import { SwAvatar } from "./sw-ui";
 import { NotJoinedPill } from "./not-joined-pill";
 import { CURRENCIES, APP_DEFAULT_CURRENCY, resolveDefaultCurrency } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { ROUND_BTN } from "./kit";
+import { BackIcon, ROUND_BTN } from "./kit";
 import { focusAtTop } from "@/lib/focus-at-top";
 
 export interface FriendOption {
@@ -174,12 +174,12 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
           role="dialog"
           aria-label="New group"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Close" onClick={onClose} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">New group</h2>
-            <button type="submit" disabled={!ready} aria-label="Create group" className={cn(ROUND_BTN, ready ? "text-[var(--sw-pos)]" : "opacity-40")}>
+            <button type="submit" disabled={!ready} aria-label="Create group" className={cn(ROUND_BTN, ready ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "opacity-40")}>
               {saving ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
               ) : (
@@ -223,7 +223,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                     aria-pressed={on}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
-                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     <GroupTypeArt type={t.id} size={40} playing={on} />
@@ -303,7 +303,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                   </motion.div>
                 ))}
               </AnimatePresence>
-              <button type="button" onClick={openPicker} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-pos)]">
+              <button type="button" onClick={openPicker} className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-fg)]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)]">
                   <Plus className="h-4 w-4" />
                 </span>
@@ -383,12 +383,12 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                 role="dialog"
                 aria-label="Add people"
               >
-                <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+                <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                   <button type="button" aria-label="Back" onClick={() => setPickerOpen(false)} className={ROUND_BTN}>
-                    <ChevronLeft className="h-6 w-6" />
+                    <BackIcon />
                   </button>
                   <h2 className="flex-1 text-[20px] font-bold">Add people</h2>
-                  <button type="button" onClick={() => setPickerOpen(false)} className="h-9 rounded-full px-3 text-[16px] font-bold text-[var(--sw-pos)]">
+                  <button type="button" onClick={() => setPickerOpen(false)} className="h-9 rounded-full px-3 text-[16px] font-bold text-[var(--sw-fg)]">
                     Done{pickedFriends.length + members.length ? ` · ${pickedFriends.length + members.length}` : ""}
                   </button>
                 </header>
@@ -430,7 +430,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                           if (c) setFriendQuery(c.name);
                         });
                       }}
-                      className="-mr-1 flex h-8 w-8 items-center justify-center text-[var(--sw-pos)]"
+                      className="-mr-1 flex h-8 w-8 items-center justify-center text-[var(--sw-fg)]"
                     >
                       <BookUser className="h-5 w-5" />
                     </button>
@@ -443,7 +443,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                       onClick={() => addNewPerson(friendQuery.trim())}
                       className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left active:bg-[var(--sw-bg-3)]"
                     >
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-fg)]">
                         <Plus className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[17px]">
@@ -529,7 +529,7 @@ export function CreateGroupSheet({ me, open, onClose, onSubmit, friends = [], on
                 transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
                 className="absolute inset-0 z-10 flex flex-col bg-[var(--sw-bg)]"
               >
-                <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+                <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                   <h2 className="flex-1 text-[20px] font-bold">Invite people</h2>
                 </header>
                 <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6">

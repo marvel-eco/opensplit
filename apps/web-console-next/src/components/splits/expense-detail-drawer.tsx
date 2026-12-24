@@ -3,11 +3,11 @@
 import * as React from "react";
 import { askConfirmation } from "@/lib/confirm";
 import { motion } from "framer-motion";
-import { ChevronLeft, CopyPlus, ImageIcon, Pencil, Send, Trash2 } from "lucide-react";
+import { CopyPlus, ImageIcon, Pencil, Send, Trash2 } from "lucide-react";
 import { ReceiptViewer } from "./receipt-viewer";
 import type { SplitComment, SplitExpense, SplitExpenseHistoryEntry } from "@saas/contracts/splits";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
-import { ROUND_BTN, TapGroup, TapName } from "./kit";
+import { BackIcon, ROUND_BTN, TapGroup, TapName } from "./kit";
 import { cn } from "@/lib/cn";
 import { SwAvatar, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
 
@@ -357,9 +357,9 @@ export function ExpenseDetailPage({
       className="fixed inset-0 z-[60] flex flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)]"
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
         <button type="button" onClick={onBack} aria-label="Back" className={ROUND_BTN}>
-          <ChevronLeft className="h-6 w-6" />
+          <BackIcon />
         </button>
         <div className="flex items-center gap-2">
           {receiptImage && (

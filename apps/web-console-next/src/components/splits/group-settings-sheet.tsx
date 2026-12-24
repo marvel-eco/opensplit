@@ -4,11 +4,11 @@ import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
 import { confirmDialog } from "@/lib/confirm";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarClock, Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, LogOut, Trash2 } from "lucide-react";
 import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/contracts/splits";
 import { CURRENCIES } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { ROUND_BTN, SwitchKnob } from "./kit";
+import { BackIcon, ROUND_BTN, SwitchKnob } from "./kit";
 
 const TYPES: Array<{ id: SplitGroupType; label: string }> = [
   { id: "trip", label: "Trip" },
@@ -108,12 +108,12 @@ export function GroupSettingsSheet({
           role="dialog"
           aria-label="Group settings"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Group settings</h2>
-            <button type="submit" aria-label="Save" disabled={!ready} className={cn(ROUND_BTN, ready ? "text-[var(--sw-pos)]" : "opacity-40")}>
+            <button type="submit" aria-label="Save" disabled={!ready} className={cn(ROUND_BTN, ready ? "bg-[var(--sw-main)] text-[var(--sw-on-main)]" : "opacity-40")}>
               {busy ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
               ) : (
@@ -158,7 +158,7 @@ export function GroupSettingsSheet({
                     aria-pressed={on}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl border py-3 text-[13px]",
-                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     <GroupTypeArt type={t.id} size={40} playing={on} />
@@ -209,7 +209,7 @@ export function GroupSettingsSheet({
                         value={settleBy ?? ""}
                         onChange={(e) => onSettleBy(e.target.value || null)}
                         aria-label="Settle up by"
-                        className="bg-transparent text-right text-[15px] text-[var(--sw-pos)] outline-none"
+                        className="bg-transparent text-right text-[15px] text-[var(--sw-fg)] outline-none"
                       />
                     </label>
                   </div>

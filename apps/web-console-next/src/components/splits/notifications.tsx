@@ -6,8 +6,7 @@ import {
   Bell,
   BellRing,
   ChartPie,
-  ChevronLeft,
-  HandCoins,
+    HandCoins,
   Hourglass,
   MessageCircle,
   Pencil,
@@ -16,7 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ROUND_BTN, SwitchKnob } from "./kit";
+import { BackIcon, ROUND_BTN, SwitchKnob } from "./kit";
 
 export type NotificationType =
   | "expense_added"
@@ -83,7 +82,7 @@ export function NotificationBell({ unread, onClick, className }: { unread: numbe
             animate={{ scale: 1 }}
             exit={{ scale: 0 }}
             transition={{ type: "spring", stiffness: 500, damping: 22 }}
-            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[var(--sw-bg)] bg-[#e5484d] px-1 text-[11px] font-bold leading-none text-white"
+            className="sw-badge absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[var(--sw-bg)] bg-[#e5484d] px-1 text-[11px] font-bold leading-none text-white"
           >
             {unread > 99 ? "99+" : unread}
           </motion.span>
@@ -189,18 +188,18 @@ export function NotificationsPage({
           role="dialog"
           aria-label="Notifications"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Back" onClick={onBack} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Notifications</h2>
             {unread > 0 ? (
-              <button type="button" onClick={onMarkAll} className="px-2 text-[15px] font-bold text-[var(--sw-pos)]">
+              <button type="button" onClick={onMarkAll} className="px-2 text-[15px] font-bold text-[var(--sw-fg)]">
                 Mark all read
               </button>
             ) : (
               readCount > 0 && (
-                <button type="button" onClick={onClearRead} className="px-2 text-[15px] font-bold text-[var(--sw-pos)]">
+                <button type="button" onClick={onClearRead} className="px-2 text-[15px] font-bold text-[var(--sw-fg)]">
                   Clear all
                 </button>
               )
@@ -256,7 +255,7 @@ export function NotificationsPage({
               <p className="px-4 pt-4 text-center text-[12px] text-[var(--sw-muted)]">Swipe a notification sideways to clear it.</p>
             )}
             <div className="px-4 pt-6 text-center">
-              <button type="button" onClick={onSettings} className="text-[15px] font-bold text-[var(--sw-pos)]">
+              <button type="button" onClick={onSettings} className="text-[15px] font-bold text-[var(--sw-fg)]">
                 Notification settings
               </button>
             </div>

@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import {
+  ArrowLeft,
   BedDouble,
   Car,
+  ChevronLeft,
   Clapperboard,
   ReceiptText,
   ShoppingCart,
@@ -139,12 +141,22 @@ export function CategoryTile({ category, size = 48 }: { category: SplitExpenseCa
   );
 }
 
+/** Back, as the device draws it: a chevron, or Android's arrow (OL-23; the CSS in sw-ui.tsx picks one). */
+export function BackIcon(): React.ReactElement {
+  return (
+    <>
+      <ChevronLeft className="sw-back-ios h-6 w-6" />
+      <ArrowLeft className="sw-back-android h-6 w-6" />
+    </>
+  );
+}
+
 /** Round, raised icon button used in phone headers (🔍, ✕, ‹, ⚙). */
 export const ROUND_BTN =
-  "sw-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
+  "sw-glass sw-round flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
 /** Raised pill button (e.g. "Add friends"). */
 export const PILL_BTN =
-  "sw-glass flex h-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
+  "sw-glass sw-pill flex h-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
 
 /** The iOS-style switch track and knob (put inside a role="switch" button). */
 export function SwitchKnob({ on, disabled }: { on: boolean; disabled?: boolean }) {
@@ -177,7 +189,7 @@ export const OpenTargetsContext = React.createContext<OpenTargets | null>(null);
 
 /** Flat Splitwise look: no underline, a soft tint while pressed, a focus ring for keys. */
 const TAP_CLS =
-  "-mx-0.5 inline rounded-[3px] px-0.5 text-inherit [font:inherit] cursor-pointer hover:bg-[var(--sw-bg-3)] active:bg-[var(--sw-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--sw-pos)]";
+  "-mx-0.5 inline rounded-[3px] px-0.5 text-inherit [font:inherit] cursor-pointer hover:bg-[var(--sw-bg-3)] active:bg-[var(--sw-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--sw-accent)]";
 
 function Tap({ can, open, label, className, children }: { can: boolean; open: () => void; label: string; className?: string | undefined; children: React.ReactNode }) {
   if (!can) return <span className={className}>{children}</span>;
