@@ -5,10 +5,10 @@ import { OdometerTrip } from "./odometer-trip";
 
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Camera, ChevronLeft, Crop, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
+import { Camera, Crop, Gauge, ImageUp, ListChecks, Paperclip, ReceiptText, RotateCcw, Sparkles, Split, X } from "lucide-react";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { ROUND_BTN, SwitchKnob } from "./kit";
+import { BackIcon, ROUND_BTN, SwitchKnob } from "./kit";
 import { CARD_RADIUS, CARD_SHADOW, CropEditor, LiveCamera, ReceiptPop, developSnap, type Capture, type Snap } from "./live-camera";
 
 /** What the server's AI scan returns (mirrors `SplitScanResult` in contracts). */
@@ -210,7 +210,7 @@ export function ScanSheet({
       type="button"
       onClick={() => void saveLater()}
       disabled={saving}
-      className="mx-auto mt-1 flex h-11 w-full max-w-[520px] items-center justify-center text-[15px] font-bold text-[var(--sw-pos)] disabled:opacity-50"
+      className="mx-auto mt-1 flex h-11 w-full max-w-[520px] items-center justify-center text-[15px] font-bold text-[var(--sw-fg)] disabled:opacity-50"
     >
       {saving ? "Saving…" : "Split later · save to Bills"}
     </button>
@@ -347,9 +347,9 @@ export function ScanSheet({
   const cur = rc?.currency || currency;
 
   const header = (title: string, back?: () => void) => (
-    <header className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+    <header className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
       <button type="button" aria-label={back ? "Back" : "Close"} onClick={back ?? onClose} className={ROUND_BTN}>
-        {back ? <ChevronLeft className="h-6 w-6" /> : <X className="h-6 w-6" />}
+        {back ? <BackIcon /> : <X className="h-6 w-6" />}
       </button>
       <h2 className="flex-1 text-[20px] font-bold">{title}</h2>
     </header>
@@ -382,7 +382,7 @@ export function ScanSheet({
                 animate="on"
                 exit="off"
               >
-                <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))]">
+                <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-4 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                   <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white">
                     <X className="h-6 w-6" />
                   </button>
@@ -412,7 +412,7 @@ export function ScanSheet({
                       transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
                       className="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--sw-tint)]"
                     >
-                      {hint === "odometer" ? <Gauge className="h-9 w-9 text-[var(--sw-pos)]" /> : <ReceiptText className="h-9 w-9 text-[var(--sw-pos)]" />}
+                      {hint === "odometer" ? <Gauge className="h-9 w-9 text-[var(--sw-fg)]" /> : <ReceiptText className="h-9 w-9 text-[var(--sw-fg)]" />}
                     </motion.span>
                     <p className="mt-5 text-[20px] font-bold">Snap a bill</p>
                     <p className="mt-1 max-w-[260px] text-center text-[15px] text-[var(--sw-muted)]">
@@ -457,7 +457,7 @@ export function ScanSheet({
                   <div className="mt-3 flex h-11 items-center justify-center">
                     {stage === "scanning" ? (
                       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 text-[17px] font-bold" role="status">
-                        <Sparkles className="h-5 w-5 text-[var(--sw-pos)]" /> Reading the receipt…
+                        <Sparkles className="h-5 w-5 text-[var(--sw-fg)]" /> Reading the receipt…
                       </motion.p>
                     ) : (
                       (capture || developing) && (
@@ -498,7 +498,7 @@ export function ScanSheet({
                       type="button"
                       onClick={() => void saveLater(true)}
                       disabled={saving || developing}
-                      className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[var(--sw-pos)] disabled:opacity-50"
+                      className="flex h-11 w-full items-center justify-center text-[15px] font-bold text-[var(--sw-fg)] disabled:opacity-50"
                     >
                       Split later · save to Bills
                     </button>
@@ -652,7 +652,7 @@ export function ScanSheet({
                     <RotateCcw className="h-5 w-5" /> Try again
                   </button>
                   {image && (onAttach || true) && (
-                    <button type="button" onClick={() => setStage("photo")} className="mt-3 text-[15px] font-bold text-[var(--sw-pos)]">
+                    <button type="button" onClick={() => setStage("photo")} className="mt-3 text-[15px] font-bold text-[var(--sw-fg)]">
                       Keep the photo without AI
                     </button>
                   )}

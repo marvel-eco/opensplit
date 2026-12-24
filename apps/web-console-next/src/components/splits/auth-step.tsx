@@ -7,11 +7,11 @@
  * still centred, on a phone.
  */
 import * as React from "react";
-import { ChevronDown, ChevronLeft } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { countryOf, DEFAULT_COUNTRY, flagOf, PHONE_COUNTRIES, splitInternational } from "@/lib/phone-countries";
 import { BrandMark } from "./brand-mark";
-import { ROUND_BTN } from "./kit";
+import { BackIcon, ROUND_BTN } from "./kit";
 
 export const AUTH_INPUT =
   "h-14 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-center text-[17px] outline-none placeholder:text-[var(--sw-muted)] focus:border-[var(--sw-accent)] focus:ring-1 focus:ring-[var(--sw-accent)]";
@@ -28,7 +28,7 @@ export function AuthCard({ onBack, children, footer }: { onBack?: (() => void) |
       <div className="relative w-full max-w-[448px] sm:rounded-[28px] sm:border sm:border-[var(--sw-line)] sm:px-10 sm:py-12">
         {onBack && (
           <button type="button" aria-label="Back" onClick={onBack} className={cn(ROUND_BTN, "absolute left-0 top-0 sm:left-5 sm:top-5")}>
-            <ChevronLeft className="h-6 w-6" />
+            <BackIcon />
           </button>
         )}
         {children}

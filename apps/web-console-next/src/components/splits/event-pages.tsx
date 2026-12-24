@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, MoreHorizontal, PartyPopper, Plus } from "lucide-react";
+import { ChevronRight, MoreHorizontal, PartyPopper, Plus } from "lucide-react";
 import type { SplitEvent, SplitExpense, SplitGroup } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { formatCents, formatShortDate } from "@/lib/splits-format";
-import { CategoryTile, ROUND_BTN, TapName } from "./kit";
+import { CategoryTile, BackIcon, ROUND_BTN, TapName } from "./kit";
 import { SwAvatar } from "./sw-ui";
 
 /**
@@ -71,9 +71,9 @@ function NetAmount({ net, currency }: { net: number; currency: string | null }) 
 
 function PageHeader({ title, subtitle, onBack, action }: { title: string; subtitle: string; onBack: () => void; action?: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+    <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
       <button type="button" aria-label="Back" onClick={onBack} className={ROUND_BTN}>
-        <ChevronLeft className="h-6 w-6" />
+        <BackIcon />
       </button>
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-[20px] font-bold">{title}</h2>

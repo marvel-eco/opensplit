@@ -144,7 +144,7 @@ export function PeoplePicker({
             className="flex w-full flex-col bg-[var(--sw-bg)] text-[var(--sw-fg)] sm:max-h-[80vh] sm:max-w-[480px] sm:rounded-2xl sm:shadow-2xl"
           >
             {/* Bar: cancel · title · done */}
-            <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+            <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
               <button type="button" aria-label="Cancel" onClick={onClose} className={ROUND_BTN}>
                 <X className="h-5 w-5" />
               </button>
@@ -190,7 +190,7 @@ export function PeoplePicker({
                     type="button"
                     onClick={() => toggle(p)}
                     aria-label={`Remove ${p.displayName}`}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-tint)] py-1 pl-1 pr-2.5 text-[15px] font-semibold text-[var(--sw-pos)]"
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-tint)] py-1 pl-1 pr-2.5 text-[15px] font-semibold text-[var(--sw-fg)]"
                   >
                     <PatternAvatar seed={p.userId} name={p.displayName} size={24} />
                     {p.displayName}
@@ -203,7 +203,7 @@ export function PeoplePicker({
             <div className="min-h-0 flex-1 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]">
               {q && !exact && createPerson && (
                 <Row
-                  icon={<span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]"><UserPlus className="h-5 w-5" /></span>}
+                  icon={<span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-fg)]"><UserPlus className="h-5 w-5" /></span>}
                   title={`Add “${query.trim()}”`}
                   subtitle="A new person; invite them later"
                   onClick={() => void addNew(query)}
@@ -268,7 +268,7 @@ export function PeoplePicker({
               {findContacts && contacts.status !== "ready" && !q && (
                 <div className="mx-4 my-3 rounded-2xl bg-[var(--sw-bg-2)] p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-pos)]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-tint)] text-[var(--sw-fg)]">
                       <BookUser className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 flex-1">

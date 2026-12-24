@@ -3,11 +3,11 @@
 import * as React from "react";
 import { confirmDialog } from "@/lib/confirm";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, Repeat, Trash2 } from "lucide-react";
+import { Repeat, Trash2 } from "lucide-react";
 import type { RecurringCadence, SplitRecurringRule } from "@saas/contracts/splits";
 import { formatCents } from "@/lib/splits-format";
 import { cn } from "@/lib/cn";
-import { ROUND_BTN, SwitchKnob } from "./kit";
+import { BackIcon, ROUND_BTN, SwitchKnob } from "./kit";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const LABEL = "px-1 pb-2 pt-6 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
@@ -92,9 +92,9 @@ export function RecurringSettingsSheet({
           role="dialog"
           aria-label="Recurring expense"
         >
-          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+          <header className="flex shrink-0 items-center gap-3 border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
             <button type="button" aria-label="Back" onClick={onClose} className={ROUND_BTN}>
-              <ChevronLeft className="h-6 w-6" />
+              <BackIcon />
             </button>
             <h2 className="flex-1 text-[20px] font-bold">Recurring expense</h2>
           </header>
@@ -128,7 +128,7 @@ export function RecurringSettingsSheet({
                     aria-pressed={on}
                     className={cn(
                       "rounded-2xl border py-3 text-[15px]",
-                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]" : "border-transparent bg-[var(--sw-bg-2)]",
+                      on ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]" : "border-transparent bg-[var(--sw-bg-2)]",
                     )}
                   >
                     {c.label}
@@ -150,7 +150,7 @@ export function RecurringSettingsSheet({
                   min={today}
                   onChange={(e) => e.target.value && setDate(e.target.value)}
                   aria-label="Start date"
-                  className="bg-transparent text-right text-[15px] text-[var(--sw-pos)] outline-none"
+                  className="bg-transparent text-right text-[15px] text-[var(--sw-fg)] outline-none"
                 />
               </label>
               <button

@@ -143,7 +143,7 @@ export default function OauthConsentPage() {
             <ul className="overflow-hidden rounded-2xl bg-[var(--sw-bg-2)]">
               {scopeLines(view.info.scopes).map((line) => (
                 <li key={line.scope} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 last:border-0">
-                  <Check className="h-5 w-5 shrink-0 text-[var(--sw-pos)]" />
+                  <Check className="h-5 w-5 shrink-0 text-[var(--sw-fg)]" />
                   <span className="flex-1">
                     <span className="block text-[17px]">{line.label}</span>
                     <span className="block text-[13px] text-[var(--sw-muted)]">{line.sub}</span>

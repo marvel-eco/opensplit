@@ -143,19 +143,56 @@ html[data-shell="ios"] .sw-nav-fade { display: none; }
 html[data-shell="ios"] .sw-glass-tab { border-radius: 20px; padding-top: 6px; padding-bottom: 6px; margin: 0 2px; transition: background-color 200ms; }
 html[data-shell="ios"] .sw-glass-tab[aria-current="page"] { background: var(--sw-glass-pill, rgba(0, 0, 0, 0.065)); }
 html[data-shell="ios"] .sw-glass-tab:active { transform: scale(0.94); }
-/* Add: tinted glass, teal shining through. */
+/* Add keeps the app's main colour under the glass's lit edge. */
 html[data-shell="ios"] .sw-glass-add {
-  background: rgba(31, 138, 109, 0.86);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 6px 18px rgba(31, 138, 109, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 18px rgba(0, 0, 0, 0.22);
   transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
+/*
+ * OL-23: top-bar buttons as the device draws its own (html[data-look], set by
+ * SessionProvider from lib/device-look.ts). iPhone: glass, with neighbours in
+ * one capsule. Android: Material's bare 48px icons. Elsewhere: the round ones.
+ */
+.sw-back-android { display: none; }
+html[data-look="android"] .sw-back-android { display: block; }
+html[data-look="android"] .sw-back-ios { display: none; }
+html[data-look="ios"] .sw-round, html[data-look="ios"] .sw-pill, html[data-look="ios"] .sw-actions {
+  box-shadow: inset 0 0.5px 0 var(--sw-glass-hi), 0 1px 6px rgba(0, 0, 0, 0.1);
+}
+html[data-look="ios"] .sw-actions {
+  gap: 0;
+  border-radius: 999px;
+  padding: 0 2px;
+  background: var(--sw-bg-3);
+  border: 0.5px solid var(--sw-glass-edge);
+}
+html[data-shell="ios"] .sw-actions {
+  background: var(--sw-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+html[data-look="ios"] .sw-actions .sw-round {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+}
+html[data-look="ios"] .sw-actions .sw-round:active { background: var(--sw-glass-pill); }
+html[data-look] .sw-actions .sw-badge { right: 1px; top: 1px; }
+html[data-look="android"] .sw-actions { gap: 0; margin-right: -8px; }
+html[data-look="android"] .sw-round { height: 48px; background: none; box-shadow: none; }
+html[data-look="android"] .sw-round:not([class~="w-auto"]) { width: 48px; }
+html[data-look="android"] .sw-round:is([aria-label="Back"], [aria-label="Close"], [aria-label="Cancel"]) { margin-left: -12px; }
+html[data-look="android"] .sw-round:active { background: var(--sw-bg-3); filter: none; }
+html[data-look="android"] .sw-pill { box-shadow: none; }
+/* A ready tick, Save or Done is the main button, whatever the bar is made of. */
+html[data-look] .sw-round[class~="bg-[var(--sw-main)]"] { background: var(--sw-main); color: var(--sw-on-main); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* The iPhone's accessibility settings win over the glass: solid bars when
    Reduce Transparency or Increase Contrast is on, no bounce with Reduce Motion. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html[data-shell="ios"] .sw-glass {
+  html[data-shell="ios"] :is(.sw-glass, .sw-actions) {
     background: var(--sw-bg-2, #f6f6f6);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -428,7 +465,7 @@ export function Chip({
         variant === "primary" && "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]",
         variant === "plain" &&
           (active
-            ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-pos)]"
+            ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] text-[var(--sw-fg)]"
             : "border-[var(--sw-line)] bg-[var(--sw-bg)] text-[var(--sw-fg)]"),
         variant === "danger" && "border-[var(--sw-line)] bg-[var(--sw-bg)] text-[var(--sw-err-fg)]",
         className,

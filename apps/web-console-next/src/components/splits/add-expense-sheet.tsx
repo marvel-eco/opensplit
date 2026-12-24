@@ -1007,7 +1007,7 @@ export function AddExpenseSheet({
                     className="flex min-h-0 flex-1 flex-col"
                   >
                     {/* Header: round ✕ · title · static Save (Open split) + teal ✓ (Finish) */}
-                    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+                    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                       <button type="button" onClick={onClose} aria-label="Cancel" className={ROUND_BTN}>
                         <X className="h-6 w-6" />
                       </button>
@@ -1052,7 +1052,7 @@ export function AddExpenseSheet({
                             aria-label={pendingAction === "open" ? "Saving" : "Save as Open split (unfinished)"}
                             aria-busy={pendingAction === "open"}
                             title="Save as Open split — stays editable and excluded from overall balance"
-                            className={cn(ROUND_BTN, editExpense?.status === "open" && "text-[var(--sw-pos)]")}
+                            className={ROUND_BTN}
                           >
                             {pendingAction === "open" ? (
                               <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
@@ -1370,7 +1370,7 @@ export function AddExpenseSheet({
                     transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
                     className="absolute inset-0 flex flex-col bg-[var(--sw-bg)]"
                   >
-                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+                    <div className="flex shrink-0 items-center justify-between border-b border-[var(--sw-line)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))]">
                       <button
                         type="button"
                         onClick={() => {
@@ -1421,7 +1421,7 @@ export function AddExpenseSheet({
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-[15px] transition-colors",
                     on
-                      ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                      ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]"
                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] hover:bg-[var(--sw-bg-2)]",
                   )}
                 >
@@ -1439,7 +1439,7 @@ export function AddExpenseSheet({
                 className={cn(
                   "shrink-0 rounded-full border px-3 py-1 text-[15px] transition-colors",
                   multiPay
-                    ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-pos)]"
+                    ? "border-[var(--sw-accent)] bg-[var(--sw-tint)] font-bold text-[var(--sw-fg)]"
                     : "border-dashed border-[var(--sw-line-strong)] hover:bg-[var(--sw-bg-2)]",
                 )}
               >
@@ -1716,7 +1716,7 @@ export function AddExpenseSheet({
                                 }}
                                 className={cn(
                                   "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",
-                                  groupId === g.id && "font-bold text-[var(--sw-pos)]",
+                                  groupId === g.id && "font-bold text-[var(--sw-fg)]",
                                 )}
                               >
                                 <Users className="h-5 w-5 text-[var(--sw-accent)]" />
@@ -1740,7 +1740,7 @@ export function AddExpenseSheet({
                                   }}
                                   className={cn(
                                     "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",
-                                    eventId === ev.id && "font-bold text-[var(--sw-pos)]",
+                                    eventId === ev.id && "font-bold text-[var(--sw-fg)]",
                                   )}
                                 >
                                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[18px]">

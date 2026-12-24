@@ -259,7 +259,7 @@ export function BillsList({
       <button
         type="button"
         onClick={onScan}
-        className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-pos)] hover:bg-[var(--sw-bg-2)]"
+        className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left text-[17px] font-bold text-[var(--sw-fg)] hover:bg-[var(--sw-bg-2)]"
       >
         <ReceiptText className="h-5 w-5" /> Scan a receipt
       </button>

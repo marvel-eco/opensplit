@@ -133,7 +133,7 @@ export function OdometerTrip({
       <div className="mx-auto w-full max-w-[520px] min-h-0 flex-1 overflow-y-auto px-4 pb-6">
         {/* What the photo shows */}
         <div className="flex flex-col items-center rounded-[24px] bg-[var(--sw-bg-2)] px-4 py-5 text-center">
-          <Gauge className="h-8 w-8 text-[var(--sw-pos)]" />
+          <Gauge className="h-8 w-8 text-[var(--sw-fg)]" />
           <p className="mt-2 text-[13px] text-[var(--sw-muted)]">Odometer (ODO)</p>
           <input
             inputMode="decimal"

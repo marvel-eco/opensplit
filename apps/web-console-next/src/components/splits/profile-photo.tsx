@@ -73,7 +73,7 @@ export function ProfilePhotoPicker({
       </button>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
       <div className="flex gap-4 text-[15px] font-bold">
-        <button type="button" onClick={() => input.current?.click()} disabled={busy} className="text-[var(--sw-pos)]">
+        <button type="button" onClick={() => input.current?.click()} disabled={busy} className="text-[var(--sw-fg)]">
           {url ? "Change photo" : "Add photo"}
         </button>
         {url && (

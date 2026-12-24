@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-23
+  title: "Search and top-bar buttons look native, and green is only for money"
+spec:
+  goal: "Search and the top-bar buttons follow each phone's own style, nothing is cut off under the status bar, and no button, chip or link is green."
+  affects:
+    - apps/web-console-next/src/**
+    - specs/epics/own-look/**
+    - tasks/OL-23.TaskContract.yaml
+  doneWhen:
+    - "the search box shows whole on a phone with a notch, with no heavy outline"
+    - "iPhone groups its top buttons in one glass capsule; Android shows bare icons and a back arrow"
+    - "green is used only for money owed to you and done states"
+  gates: []

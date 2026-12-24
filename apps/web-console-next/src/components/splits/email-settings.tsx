@@ -147,7 +147,7 @@ export function EmailSettings({
             <button type="button" onClick={() => setTicket(null)} className="text-[var(--sw-muted)]">
               Use another email
             </button>
-            <button type="button" onClick={() => void send()} disabled={busy || wait > 0} className="text-[var(--sw-pos)] disabled:text-[var(--sw-muted)]">
+            <button type="button" onClick={() => void send()} disabled={busy || wait > 0} className="text-[var(--sw-fg)] disabled:text-[var(--sw-muted)]">
               {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
             </button>
           </div>

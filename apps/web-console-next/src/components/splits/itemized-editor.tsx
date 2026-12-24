@@ -801,7 +801,7 @@ function EntryCard({
           type="button"
           disabled={!ready}
           onClick={onDone}
-          className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[17px] font-bold disabled:opacity-40", ready && "text-[var(--sw-pos)]")}
+          className={cn(ROUND_BTN, "w-auto gap-1.5 px-5 text-[17px] font-bold disabled:opacity-40", ready && "bg-[var(--sw-main)] text-[var(--sw-on-main)]")}
         >
           <Check className="h-5 w-5" /> Add
         </button>

@@ -5,7 +5,7 @@ import Link from "next/link";
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto min-h-screen max-w-[680px] bg-white px-5 py-10 text-[16px] leading-relaxed text-neutral-800 dark:bg-neutral-950 dark:text-neutral-200">
-      <Link href="/" className="text-[14px] font-bold text-emerald-700 dark:text-emerald-400">
+      <Link href="/" className="text-[14px] font-bold underline underline-offset-4">
         ← SplitEco
       </Link>
       <h1 className="mt-6 text-[30px] font-bold leading-tight text-neutral-950 dark:text-white">{title}</h1>

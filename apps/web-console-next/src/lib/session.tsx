@@ -10,6 +10,7 @@ import {
   type ApiTarget,
 } from "./api";
 import { appConfig } from "./app-config";
+import { deviceLook } from "./device-look";
 import { isNative, mirrorToken, platform, restoreToken, updateWidget } from "./native";
 
 // Keys are built per call, not at import: the storage prefix is runtime config
@@ -85,6 +86,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // MB-10: mark the iOS app so CSS can give its bars and buttons the glass look.
   React.useEffect(() => {
     if (platform() === "ios") document.documentElement.dataset.shell = "ios";
+    document.documentElement.dataset.look = deviceLook(); // OL-23: whose top-bar buttons to draw
   }, []);
 
   // MB-3: the phone app's web view storage can be cleared (iOS storage
