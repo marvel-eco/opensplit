@@ -135,6 +135,7 @@ import { EmailSettings } from "./email-settings";
 import { GoogleSettings } from "./google-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
+import { readAppTheme, saveAppTheme, type AppTheme } from "@/lib/app-theme";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
 import { forgetPushOnSignOut, resyncPush } from "@/lib/push";
@@ -208,7 +209,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [openPaymentId, setOpenPaymentId] = React.useState<string | null>(null);
   const [showSettled, setShowSettled] = React.useState(false);
   const [oweOpen, setOweOpen] = React.useState(true);
-  const [theme, setTheme] = React.useState<"system" | "light" | "dark">("system");
+  const [theme, setTheme] = React.useState<AppTheme>(readAppTheme);
   const installApp = useInstallApp();
   const [barColor, setBarColor] = React.useState("#ffffff");
   const [installHidden, setInstallHidden] = React.useState(true);
@@ -255,14 +256,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   React.useEffect(() => {
     try {
       setDefaultCurrency(window.localStorage.getItem("opensplit.defaultCurrency"));
-    } catch {
-      // storage blocked
-    }
-  }, []);
-  React.useEffect(() => {
-    try {
-      const t = window.localStorage.getItem("opensplit.theme");
-      if (t === "light" || t === "dark") setTheme(t);
     } catch {
       // storage blocked
     }
@@ -4263,12 +4256,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       aria-pressed={theme === id}
                       onClick={() => {
                         setTheme(id);
-                        try {
-                          if (id === "system") window.localStorage.removeItem("opensplit.theme");
-                          else window.localStorage.setItem("opensplit.theme", id);
-                        } catch {
-                          // storage blocked: applies for this visit only
-                        }
+                        saveAppTheme(id);
                       }}
                       className={cn(
                         "flex flex-col items-center gap-2 rounded-[14px] border-2 p-3 text-[17px]",
