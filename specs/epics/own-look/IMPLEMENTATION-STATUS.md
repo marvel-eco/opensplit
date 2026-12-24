@@ -205,6 +205,8 @@ built screens. design.md describes what shipped; the sections below marked
 - **iPhone launch images** (`lib/startup-images.ts`, `public/splash/`): 13
   portrait sizes, light and dark, rendered from `apps/mobile/assets/mark.svg`.
   iOS picks by the phone's setting; it cannot know the choice made in the app.
+- **Their names** (OL-17) have no "@": Cloudflare served those only after a
+  redirect to "%40", which iOS might not follow when it fetches them.
 - The manifest and the service worker are unchanged: a manifest has one
   background colour, and no cached file changed.
 - **Not seen on an iPhone.** Checked in Chromium frame by frame. An app
