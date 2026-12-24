@@ -4,6 +4,9 @@
  * launch screen takes over without anything moving. iOS wants one picture per
  * screen size, at its full pixel size, in light and in dark. The PNGs in
  * `public/splash/` are `apps/mobile/assets/mark.svg` on `--sw-bg`.
+ *
+ * Plain names only: Cloudflare answers a file with "@" in its name with a
+ * redirect to "%40", and iOS may not follow one here (OL-17).
  */
 const IPHONES: ReadonlyArray<readonly [width: number, height: number, scale: number]> = [
   [320, 568, 2],
@@ -23,7 +26,7 @@ const IPHONES: ReadonlyArray<readonly [width: number, height: number, scale: num
 
 export const STARTUP_IMAGES = IPHONES.flatMap(([width, height, scale]) =>
   (["light", "dark"] as const).map((scheme) => ({
-    url: `/splash/iphone-${width}x${height}@${scale}x-${scheme}.png`,
+    url: `/splash/iphone-${width}x${height}-${scale}x-${scheme}.png`,
     media: `(prefers-color-scheme: ${scheme}) and (device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: portrait)`,
   })),
 );
