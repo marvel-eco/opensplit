@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-19
+  title: "Gray a step darker, and Black as a choice"
+spec:
+  goal: "The matte grey is closer to black, and Appearance also offers a pitch-black theme."
+  affects:
+    - apps/web-console-next/src/lib/app-theme.ts
+    - apps/web-console-next/src/app/layout.tsx
+    - apps/web-console-next/src/styles/globals.css
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/public/splash/**
+    - apps/mobile/**
+    - android/twa-manifest.json
+    - tests/web-console-next/src/app-theme.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-19.TaskContract.yaml
+  doneWhen:
+    - "Appearance offers System, Light, Gray and Black, and the choice is kept and painted from the first frame"
+    - "someone who had chosen Dark has Gray without doing anything"
+    - "text is at least 4.5:1 in both dark themes"
+    - "the dark launch pictures match Gray"
+  gates: []

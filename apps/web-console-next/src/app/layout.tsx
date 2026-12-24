@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "../styles/globals.css";
 import { Providers } from "./providers";
 import { headers } from "next/headers";
-import { APP_THEME_SCRIPT } from "@/lib/app-theme";
+import { APP_BACKGROUND, APP_THEME_SCRIPT } from "@/lib/app-theme";
 import { STARTUP_IMAGES } from "@/lib/startup-images";
 import { consoleTitle, rememberRequestHost, resolveAppConfig, type AppConfig } from "@/lib/app-config";
 
@@ -49,8 +49,8 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#222326" },
+    { media: "(prefers-color-scheme: light)", color: APP_BACKGROUND.light },
+    { media: "(prefers-color-scheme: dark)", color: APP_BACKGROUND.gray },
   ],
 };
 

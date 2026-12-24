@@ -22,7 +22,7 @@ quieter. What shipped (OL-9):
 
 | Role | Light | Dark |
 |---|---|---|
-| Page | `#FFFFFF` | `#222326` (matte grey) |
+| Page | `#FFFFFF` | `#1A1B1D` (Gray) or `#000000` (Black) |
 | Text | `#14161A` | `#EDEDED` |
 | Main button | gold with a sheen, `#14161A` text | the same |
 | Accent text, links, outline buttons | `#7A5A14` | `#E3C25E` |

@@ -139,7 +139,7 @@ import { GoogleSettings } from "./google-settings";
 import { findContactsOnSplitEco } from "@/lib/contacts";
 import { LaunchScreen } from "./launch-screen";
 import { activityDay, activityRow, needsExpense, type ActivityRow } from "@/lib/activity-rows";
-import { readAppTheme, saveAppTheme, type AppTheme } from "@/lib/app-theme";
+import { APP_BACKGROUND, APP_THEME_LABELS, appBackground, readAppTheme, saveAppTheme, type AppTheme } from "@/lib/app-theme";
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
 import { forgetPushOnSignOut, resyncPush } from "@/lib/push";
@@ -230,8 +230,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
   React.useEffect(() => {
     const apply = () => {
-      const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      const bg = dark ? "#222326" : "#ffffff";
+      const bg = appBackground(theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
       setBarColor(bg);
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
@@ -2990,7 +2989,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <AccountRow
                     icon={<IconTile color="#6366f1"><SunMoon className="h-5 w-5" /></IconTile>}
                     label="Appearance"
-                    detail={theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}
+                    detail={APP_THEME_LABELS[theme]}
                     onClick={() => setAccountPage("appearance")}
                   />
                   <AccountRow
@@ -4214,14 +4213,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               )}
 
               {accountPage === "appearance" && (
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   {(
                     [
-                      ["system", "System", "linear-gradient(135deg,#ffffff 50%,#222326 50%)"],
-                      ["light", "Light", "#ffffff"],
-                      ["dark", "Dark", "#222326"],
+                      ["system", `linear-gradient(135deg,${APP_BACKGROUND.light} 50%,${APP_BACKGROUND.gray} 50%)`],
+                      ["light", APP_BACKGROUND.light],
+                      ["dark", APP_BACKGROUND.gray],
+                      ["black", APP_BACKGROUND.black],
                     ] as const
-                  ).map(([id, label, bg]) => (
+                  ).map(([id, bg]) => (
                     <button
                       key={id}
                       type="button"
@@ -4236,7 +4236,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       )}
                     >
                       <span className="h-20 w-full rounded-[8px] border border-[var(--sw-line)]" style={{ background: bg }} />
-                      {label}
+                      {APP_THEME_LABELS[id]}
                     </button>
                   ))}
                 </div>
