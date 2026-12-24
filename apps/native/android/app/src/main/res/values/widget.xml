@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_ink">#14161A</color>
+    <color name="widget_muted">#5B6270</color>
+    <color name="widget_owed">#1E7A34</color>
+    <color name="widget_owe">#B3261E</color>
+    <string name="widget_about">What you owe and are owed overall.</string>
+    <dimen name="widget_corner">20dp</dimen>
+</resources>

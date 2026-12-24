@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// Everything on screen, in one place. It opens from the last copy on this
 /// phone, so the app is never blank, then catches up with the server.
@@ -102,6 +103,8 @@ import SwiftUI
         if !remote { await Push.shared.signOut() }
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
+        Standing.saved = nil
+        WidgetCenter.shared.reloadAllTimelines()
         try? FileManager.default.removeItem(at: Self.file)
         await api.use(token: nil)
         withAnimation(Motion.page) { phase = .signedOut }
@@ -145,12 +148,20 @@ import SwiftUI
                 failed = false
                 savedAt = .now
             }
+            tellWidget()
             save()
             await loadTransfers()
             save()
         } catch let e as APIError {
             if e.status == 401 { await signOut(remote: false) } else if !loaded { withAnimation(Motion.fade) { failed = true } } else if e.status == 0 { withAnimation(Motion.fade) { offline = true } } else { say(e) }
         } catch is CancellationError {} catch { if loaded { say(error) } else { withAnimation(Motion.fade) { failed = true } } }
+    }
+
+    private func tellWidget() {
+        guard let balances, let org = UserDefaults.standard.string(forKey: "org") else { return }
+        let old = Standing.saved, new = Standing(balances: balances.overallBalances, currency: Currency.preferred, org: org)
+        Standing.saved = new
+        if !new.says(old) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     /// Several events in a burst become one refresh.

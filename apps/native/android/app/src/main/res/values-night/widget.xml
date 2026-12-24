@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#232427</color>
+    <color name="widget_ink">#EDEDED</color>
+    <color name="widget_muted">#A0A0A0</color>
+    <color name="widget_owed">#86C49A</color>
+    <color name="widget_owe">#E8908A</color>
+</resources>
