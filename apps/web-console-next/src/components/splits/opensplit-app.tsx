@@ -146,6 +146,7 @@ import { APP_BACKGROUND, APP_THEME_LABELS, appBackground, readAppTheme, saveAppT
 import { OfflineBanner } from "./offline-banner";
 import { NotJoinedPill } from "./not-joined-pill";
 import { leavePage } from "@/lib/back-stack";
+import { settleWithin } from "@/lib/sign-out";
 import { forgetPushOnSignOut, resyncPush } from "@/lib/push";
 import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
@@ -1302,6 +1303,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   // Hooks, so above the early return below: React needs the same hooks on
   // every render, and the launch screen renders first.
+  // MB-29: log out promptly. The server gets a moment to end the session and
+  // stop this phone's notifications (MB-5); a slow or absent answer can't hold us here.
+  const [signingOut, setSigningOut] = React.useState(false);
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await settleWithin([() => forgetPushOnSignOut(client, orgId), () => client.auth.logout()]);
+    setToken(null);
+    leavePage("/login");
+  };
+
   const appReady = !orgLoading && !!org;
   // MB-10, iPhone app: the main navigation is a native UITabBar (system
   // Liquid Glass). The page's own bar stays laid out but invisible underneath,
@@ -1891,19 +1903,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             />
             <button
               type="button"
-              onClick={async () => {
-                await forgetPushOnSignOut(client, orgId);
-                try {
-                  await client.auth.logout();
-                } catch {
-                  // already signed out on the server; clear locally anyway
-                }
-                setToken(null);
-                leavePage("/login");
-              }}
+              disabled={signingOut}
+              onClick={() => void signOut()}
               className="mt-5 h-11 w-full text-[15px] text-[var(--sw-muted)]"
             >
-              Sign out
+              {signingOut ? "Signing out…" : "Sign out"}
             </button>
           </AuthCard>
         </div>
@@ -3000,20 +3004,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!(await askConfirm("Log out?", "You'll need to sign in again to see your groups.", "Log out"))) return;
-                    // MB-5: this phone stops getting this account's notifications.
-                    await forgetPushOnSignOut(client, orgId);
-                    try {
-                      await client.auth.logout();
-                    } catch {
-                      // already signed out on the server; clear locally anyway
-                    }
-                    setToken(null);
-                    leavePage("/login");
+                    if (await askConfirm("Log out?", "You'll need to sign in again to see your groups.", "Log out")) await signOut();
                   }}
+                  disabled={signingOut}
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sw-bg-2)] py-3 text-[17px] font-bold text-[var(--sw-err-fg)] active:opacity-80"
                 >
-                  <LogOut className="h-5 w-5" /> Log out
+                  <LogOut className="h-5 w-5" /> {signingOut ? "Logging out…" : "Log out"}
                 </button>
                 <button
                   type="button"

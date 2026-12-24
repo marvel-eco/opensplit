@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-29
+  title: "Log out never waits on a slow server"
+spec:
+  goal: "Logging out opens the sign-in page within about three seconds, whatever the server does, and says it is working meanwhile."
+  affects:
+    - apps/web-console-next/src/lib/sign-out.ts
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - tests/web-console-next/src/sign-out.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-29.TaskContract.yaml
+  doneWhen:
+    - "with a server that never answers, Log out still reaches the sign-in page"
+    - "the button shows that logging out is under way"
+  gates: []
