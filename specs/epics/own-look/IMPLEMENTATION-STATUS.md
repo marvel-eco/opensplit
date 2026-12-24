@@ -173,12 +173,13 @@ built screens. design.md describes what shipped; the sections below marked
 - Checked by typing a sum, deleting a digit and saving against a mocked API:
   the request carried the right amount and the same fields as before.
 
-## OL-14 as built (the owner chose "Personal", with Add centred)
+## OL-14 as built (the owner chose "Personal", with Add on the right)
 - **The bar** (`opensplit-app.tsx`): five places, with Personal in the
   middle. It opens the Personal group, made on first open as before, and is
   the marked tab there. It has no back button, and Back goes Home. The row on
   Home is gone.
-- **Add** is a round gold button centred just above the bar, on both looks.
+- **Add** is a round gold button just above the bar's right end, on both looks.
+  Rows pass under it while scrolling; the last one scrolls clear of it.
 - The iPhone app's own bar gets the fifth tab too. That was not run.
 
 ## OL-5 as built

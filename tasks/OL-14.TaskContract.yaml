@@ -11,8 +11,8 @@ spec:
     - specs/epics/own-look/**
     - tasks/OL-14.TaskContract.yaml
   doneWhen:
-    - "the tab is named Personal and Add sits centred above the bar, as the owner chose"
+    - "the tab is named Personal and Add sits above its right end, as the owner chose"
     - "the bar has Home, Groups, Personal, Activity and Account, docked or floating"
     - "Personal opens what the row on Home opened, is marked as the open tab, and Back from it goes Home"
-    - "Add is centred just above the bar and lists end clear of it"
+    - "Add is just above the bar's right end and lists end clear of it"
   gates: []

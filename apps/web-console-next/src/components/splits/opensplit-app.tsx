@@ -3768,7 +3768,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </div>
 
-      {/* Mobile (OL-9, OL-14): five places, and Add as a round button centred just above the bar.
+      {/* Mobile (OL-9, OL-14): five places, and Add as a round button just above the bar's right end.
           iPhones get a floating bar; Android and every other phone a flat one docked to the bottom edge. */}
       <div
         aria-hidden
@@ -3827,7 +3827,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           aria-label="Add expense"
           onClick={() => setAddExpenseOpen(true)}
           className={cn(
-            "sw-glass-add fixed inset-x-0 z-50 mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-transform active:scale-95 md:hidden",
+            "sw-glass-add fixed right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-transform active:scale-95 md:hidden",
             iosLook ? "bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)]" : "bottom-[calc(env(safe-area-inset-bottom)+80px)]",
           )}
         >
