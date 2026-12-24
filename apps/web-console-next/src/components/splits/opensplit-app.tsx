@@ -1364,18 +1364,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   }, [appReady]);
   // The Add button beside the bar shows its label until the page scrolls down, as in Google's apps.
   const addCompact = React.useRef(false);
+  const [webAddCompact, setWebAddCompact] = React.useState(false);
   React.useEffect(() => {
-    if (!nativeTabs || !navTab) return;
     addCompact.current = false;
-    setNativeTabBar({ selected: navTab, compact: false });
-  }, [nativeTabs, navTab]);
+    setWebAddCompact(false);
+    if (nativeTabs && navTab) setNativeTabBar({ selected: navTab, compact: false });
+  }, [nativeTabs, navTab, selectedGroupId, selectedFriendId]);
   React.useEffect(() => {
-    if (!nativeTabs) return;
     let scroller: EventTarget | null = null;
     let from = 0;
     const onScroll = (e: Event) => {
       const el = e.target === document ? document.scrollingElement : e.target;
       if (!(el instanceof Element) || el.scrollHeight <= el.clientHeight) return;
+      // The page only: a list inside a sheet or a menu says nothing about the button behind it.
+      const page = document.querySelector("main");
+      if (!page || !(el.contains(page) || page.contains(el))) return;
       const to = el.scrollTop;
       if (e.target !== scroller) {
         scroller = e.target;
@@ -1387,7 +1390,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       from = to;
       if (next !== addCompact.current) {
         addCompact.current = next;
-        setNativeTabBar({ compact: next });
+        if (nativeTabs) setNativeTabBar({ compact: next });
+        else setWebAddCompact(next);
       }
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
@@ -3768,7 +3772,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       </div>
 
-      {/* Mobile (OL-9, OL-14): five places, and Add as a round button just above the bar's right end.
+      {/* Mobile (OL-9, OL-14): five places, and Add just above the bar's right end: a labelled pill that
+          shrinks to its plus when the page scrolls down, and opens again on the way up.
           iPhones get a floating bar; Android and every other phone a flat one docked to the bottom edge. */}
       <div
         aria-hidden
@@ -3827,13 +3832,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           aria-label="Add expense"
           onClick={() => setAddExpenseOpen(true)}
           className={cn(
-            "sw-glass-add fixed right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sw-main)] text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-transform active:scale-95 md:hidden",
+            "sw-add sw-glass-add fixed right-4 z-50 flex h-14 items-center overflow-hidden rounded-full bg-[var(--sw-main)] pl-4 text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] active:scale-95 md:hidden",
+            webAddCompact ? "w-14" : "w-[152px]",
             iosLook ? "bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)]" : "bottom-[calc(env(safe-area-inset-bottom)+80px)]",
           )}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+          <svg className="shrink-0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
           </svg>
+          <span
+            className={cn(
+              "ml-1.5 whitespace-nowrap text-[15px] font-semibold transition-opacity duration-200 motion-reduce:transition-none",
+              webAddCompact && "opacity-0",
+            )}
+          >
+            Add expense
+          </span>
         </button>
       )}
 

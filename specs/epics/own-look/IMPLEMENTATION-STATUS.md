@@ -178,7 +178,9 @@ built screens. design.md describes what shipped; the sections below marked
   middle. It opens the Personal group, made on first open as before, and is
   the marked tab there. It has no back button, and Back goes Home. The row on
   Home is gone.
-- **Add** is a round gold button just above the bar's right end, on both looks.
+- **Add** is a gold "+ Add expense" pill just above the bar's right end, on
+  both looks. It shrinks to its plus when the page scrolls down and opens on
+  the way up or on another page (`compactAfterScroll`, shared with the apps' bar).
   Rows pass under it while scrolling; the last one scrolls clear of it.
 - The iPhone app's own bar gets the fifth tab too. That was not run.
 
