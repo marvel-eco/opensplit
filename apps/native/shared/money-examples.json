@@ -1,0 +1,958 @@
+{
+ "note": "Made by tests/web-console-next/src/native-money-examples.test.ts. Read by the website, iPhone and Android tests. Don't edit by hand.",
+ "now": "2026-12-24",
+ "amounts": [
+  {
+   "text": "450",
+   "cents": 45000
+  },
+  {
+   "text": "12.5",
+   "cents": 1250
+  },
+  {
+   "text": ".5",
+   "cents": 50
+  },
+  {
+   "text": "450+80",
+   "cents": 53000
+  },
+  {
+   "text": "1000−150",
+   "cents": 85000
+  },
+  {
+   "text": "3×120",
+   "cents": 36000
+  },
+  {
+   "text": "1200÷3",
+   "cents": 40000
+  },
+  {
+   "text": "100+2×50",
+   "cents": 20000
+  },
+  {
+   "text": "100−90÷3",
+   "cents": 7000
+  },
+  {
+   "text": "100÷3",
+   "cents": 3333
+  },
+  {
+   "text": "0.1+0.2",
+   "cents": 30
+  },
+  {
+   "text": "450+",
+   "cents": 45000
+  },
+  {
+   "text": "",
+   "cents": 0
+  },
+  {
+   "text": "5÷0",
+   "cents": 0
+  },
+  {
+   "text": "5−9",
+   "cents": 0
+  },
+  {
+   "text": "19.99×3",
+   "cents": 5997
+  }
+ ],
+ "splits": [
+  {
+   "total": 1000,
+   "method": "equal",
+   "people": [
+    {
+     "userId": "usr_c"
+    },
+    {
+     "userId": "usr_a"
+    },
+    {
+     "userId": "usr_b"
+    }
+   ],
+   "owed": {
+    "usr_a": 334,
+    "usr_b": 333,
+    "usr_c": 333
+   }
+  },
+  {
+   "total": 100001,
+   "method": "equal",
+   "people": [
+    {
+     "userId": "usr_a"
+    },
+    {
+     "userId": "frn_z"
+    }
+   ],
+   "owed": {
+    "frn_z": 50001,
+    "usr_a": 50000
+   }
+  },
+  {
+   "total": 1000,
+   "method": "shares",
+   "people": [
+    {
+     "userId": "usr_a",
+     "shares": 1
+    },
+    {
+     "userId": "usr_b",
+     "shares": 1
+    },
+    {
+     "userId": "usr_c",
+     "shares": 1
+    }
+   ],
+   "owed": {
+    "usr_a": 334,
+    "usr_b": 333,
+    "usr_c": 333
+   }
+  },
+  {
+   "total": 10001,
+   "method": "shares",
+   "people": [
+    {
+     "userId": "usr_a",
+     "shares": 1
+    },
+    {
+     "userId": "usr_b",
+     "shares": 2
+    },
+    {
+     "userId": "usr_c",
+     "shares": 4
+    }
+   ],
+   "owed": {
+    "usr_a": 1429,
+    "usr_b": 2857,
+    "usr_c": 5715
+   }
+  },
+  {
+   "total": 999,
+   "method": "percentage",
+   "people": [
+    {
+     "userId": "usr_a",
+     "percentage": 60
+    },
+    {
+     "userId": "usr_b",
+     "percentage": 40
+    }
+   ],
+   "owed": {
+    "usr_a": 599,
+    "usr_b": 400
+   }
+  },
+  {
+   "total": 10007,
+   "method": "percentage",
+   "people": [
+    {
+     "userId": "usr_b",
+     "percentage": 33.33
+    },
+    {
+     "userId": "usr_a",
+     "percentage": 33.33
+    },
+    {
+     "userId": "usr_c",
+     "percentage": 33.34
+    }
+   ],
+   "owed": {
+    "usr_a": 3335,
+    "usr_b": 3335,
+    "usr_c": 3337
+   }
+  },
+  {
+   "total": 1000,
+   "method": "percentage",
+   "people": [
+    {
+     "userId": "usr_a",
+     "percentage": 60
+    },
+    {
+     "userId": "usr_b",
+     "percentage": 30
+    }
+   ],
+   "owed": null
+  },
+  {
+   "total": 1000,
+   "method": "exact",
+   "people": [
+    {
+     "userId": "usr_a",
+     "exactCents": 600
+    },
+    {
+     "userId": "usr_b",
+     "exactCents": 400
+    }
+   ],
+   "owed": {
+    "usr_a": 600,
+    "usr_b": 400
+   }
+  },
+  {
+   "total": 1000,
+   "method": "exact",
+   "people": [
+    {
+     "userId": "usr_a",
+     "exactCents": 600
+    },
+    {
+     "userId": "usr_b",
+     "exactCents": 300
+    }
+   ],
+   "owed": null
+  }
+ ],
+ "bills": [
+  {
+   "items": [
+    {
+     "key": "curry",
+     "name": "curry",
+     "qtyText": "1",
+     "unitText": "620",
+     "totalText": "",
+     "shares": {
+      "me": {
+       "mode": "portion",
+       "value": 1000
+      },
+      "asha": {
+       "mode": "portion",
+       "value": 1000
+      }
+     }
+    },
+    {
+     "key": "thali",
+     "name": "thali",
+     "qtyText": "2",
+     "unitText": "390",
+     "totalText": "",
+     "shares": {
+      "ben": {
+       "mode": "portion",
+       "value": 2000
+      },
+      "me": {
+       "mode": "portion",
+       "value": 1000
+      }
+     }
+    }
+   ],
+   "adjustments": [
+    {
+     "key": "tax",
+     "kind": "tax",
+     "label": "tax",
+     "mode": "pct",
+     "valueText": "5"
+    },
+    {
+     "key": "discount",
+     "kind": "discount",
+     "label": "discount",
+     "mode": "amount",
+     "valueText": "100"
+    }
+   ],
+   "owed": {
+    "me": 55778,
+    "asha": 30336,
+    "ben": 50886
+   },
+   "subtotal": 140000,
+   "total": 137000,
+   "problems": 0
+  },
+  {
+   "items": [
+    {
+     "key": "wine",
+     "name": "wine",
+     "qtyText": "1",
+     "unitText": "",
+     "totalText": "1000",
+     "shares": {
+      "me": {
+       "mode": "pct",
+       "value": 2500
+      },
+      "asha": {
+       "mode": "exact",
+       "value": 30000
+      },
+      "ben": {
+       "mode": "portion",
+       "value": 1000
+      }
+     }
+    }
+   ],
+   "adjustments": [
+    {
+     "key": "service",
+     "kind": "service",
+     "label": "service",
+     "mode": "pct",
+     "valueText": "10"
+    }
+   ],
+   "owed": {
+    "me": 27500,
+    "asha": 33000,
+    "ben": 49500
+   },
+   "subtotal": 100000,
+   "total": 110000,
+   "problems": 0
+  },
+  {
+   "items": [
+    {
+     "key": "soda",
+     "name": "soda",
+     "qtyText": "3",
+     "unitText": "33.33",
+     "totalText": "",
+     "shares": {
+      "me": {
+       "mode": "portion",
+       "value": 1000
+      },
+      "asha": {
+       "mode": "portion",
+       "value": 500
+      },
+      "ben": {
+       "mode": "portion",
+       "value": 250
+      }
+     }
+    }
+   ],
+   "adjustments": [],
+   "owed": {
+    "me": 5714,
+    "asha": 2857,
+    "ben": 1428
+   },
+   "subtotal": 9999,
+   "total": 9999,
+   "problems": 0
+  },
+  {
+   "items": [
+    {
+     "key": "nobody",
+     "name": "nobody",
+     "qtyText": "1",
+     "unitText": "100",
+     "totalText": "",
+     "shares": {}
+    },
+    {
+     "key": "no price",
+     "name": "no price",
+     "qtyText": "1",
+     "unitText": "",
+     "totalText": "",
+     "shares": {
+      "me": {
+       "mode": "portion",
+       "value": 1000
+      }
+     }
+    }
+   ],
+   "adjustments": [],
+   "owed": {},
+   "subtotal": 10000,
+   "total": 10000,
+   "problems": 2
+  },
+  {
+   "items": [
+    {
+     "key": "too much",
+     "name": "too much",
+     "qtyText": "1",
+     "unitText": "100",
+     "totalText": "",
+     "shares": {
+      "me": {
+       "mode": "exact",
+       "value": 12000
+      }
+     }
+    }
+   ],
+   "adjustments": [],
+   "owed": {
+    "me": 12000
+   },
+   "subtotal": 10000,
+   "total": 10000,
+   "problems": 1
+  }
+ ],
+ "expenses": [
+  {
+   "id": "lunch",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "lunch",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 10000,
+   "splitMethod": "exact",
+   "paidByUserId": "me",
+   "expenseDate": "2026-12-24",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "me",
+   "deletedAt": null,
+   "createdAt": "2026-12-24T10:00:00.000Z",
+   "updatedAt": "2026-12-24T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 10000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 5000,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 5000,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "cab",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "cab",
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 7000,
+   "splitMethod": "exact",
+   "paidByUserId": "asha",
+   "expenseDate": "2026-12-02",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "asha",
+   "deletedAt": null,
+   "createdAt": "2026-12-02T10:00:00.000Z",
+   "updatedAt": "2026-12-02T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 7000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 2333,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 2334,
+     "shareInput": null
+    },
+    {
+     "userId": "ben",
+     "owedCents": 2333,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "rent",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "rent",
+   "category": "lodging",
+   "currency": "INR",
+   "amountCents": 180000,
+   "splitMethod": "exact",
+   "paidByUserId": "ben",
+   "expenseDate": "2026-11-05",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "ben",
+   "deletedAt": null,
+   "createdAt": "2026-11-05T10:00:00.000Z",
+   "updatedAt": "2026-11-05T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 180000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 90000,
+     "shareInput": null
+    },
+    {
+     "userId": "ben",
+     "owedCents": 90000,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "groceries",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "groceries",
+   "category": "groceries",
+   "currency": "INR",
+   "amountCents": 3999,
+   "splitMethod": "exact",
+   "paidByUserId": "me",
+   "expenseDate": "2026-09-30",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "me",
+   "deletedAt": null,
+   "createdAt": "2026-09-30T10:00:00.000Z",
+   "updatedAt": "2026-09-30T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 3999
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 1999,
+     "shareInput": null
+    },
+    {
+     "userId": "ben",
+     "owedCents": 2000,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "old",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "old",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 1400,
+   "splitMethod": "exact",
+   "paidByUserId": "me",
+   "expenseDate": "2025-06-15",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "me",
+   "deletedAt": null,
+   "createdAt": "2025-06-15T10:00:00.000Z",
+   "updatedAt": "2025-06-15T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 1400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 700,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 700,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "dollars",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "dollars",
+   "category": "food",
+   "currency": "USD",
+   "amountCents": 1800,
+   "splitMethod": "exact",
+   "paidByUserId": "me",
+   "expenseDate": "2026-12-10",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "me",
+   "deletedAt": null,
+   "createdAt": "2026-12-10T10:00:00.000Z",
+   "updatedAt": "2026-12-10T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 1800
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 900,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 900,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "open",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "open",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 1600,
+   "splitMethod": "exact",
+   "paidByUserId": "asha",
+   "expenseDate": "2026-12-20",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "open",
+   "createdBy": "asha",
+   "deletedAt": null,
+   "createdAt": "2026-12-20T10:00:00.000Z",
+   "updatedAt": "2026-12-20T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 1600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 800,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 800,
+     "shareInput": null
+    }
+   ]
+  },
+  {
+   "id": "two paid",
+   "orgId": "o",
+   "groupId": "g",
+   "description": "two paid",
+   "category": "entertainment",
+   "currency": "INR",
+   "amountCents": 3001,
+   "splitMethod": "exact",
+   "paidByUserId": "me",
+   "expenseDate": "2026-12-12",
+   "notes": null,
+   "receiptUrl": null,
+   "recurringRuleId": null,
+   "status": "finalized",
+   "createdBy": "me",
+   "deletedAt": null,
+   "createdAt": "2026-12-12T10:00:00.000Z",
+   "updatedAt": "2026-12-12T10:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 2000
+    },
+    {
+     "userId": "asha",
+     "paidCents": 1001
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 1000,
+     "shareInput": null
+    },
+    {
+     "userId": "asha",
+     "owedCents": 1001,
+     "shareInput": null
+    },
+    {
+     "userId": "ben",
+     "owedCents": 1000,
+     "shareInput": null
+    }
+   ]
+  }
+ ],
+ "series": [
+  {
+   "range": "1M",
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    2333,
+    3333,
+    3333,
+    3333,
+    3333,
+    3333,
+    3333,
+    3333,
+    3333,
+    4133,
+    4133,
+    4133,
+    4133,
+    9133
+   ]
+  },
+  {
+   "range": "3M",
+   "values": [
+    0,
+    90000,
+    9133
+   ]
+  },
+  {
+   "range": "6M",
+   "values": [
+    0,
+    0,
+    1999,
+    0,
+    90000,
+    9133
+   ]
+  },
+  {
+   "range": "1Y",
+   "values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1999,
+    0,
+    90000,
+    9133
+   ]
+  },
+  {
+   "range": "All",
+   "values": [
+    700,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1999,
+    0,
+    90000,
+    9133
+   ]
+  }
+ ],
+ "budgets": [
+  {
+   "category": "all",
+   "spentCents": 9133,
+   "limitCents": 10000,
+   "fraction": 0.9133,
+   "overCents": 0,
+   "projectedCents": 11797,
+   "projectedOverCents": 1797
+  },
+  {
+   "category": "food",
+   "spentCents": 5800,
+   "limitCents": 4000,
+   "fraction": 1,
+   "overCents": 1800,
+   "projectedCents": 7492,
+   "projectedOverCents": 3492
+  },
+  {
+   "category": "transport",
+   "spentCents": 2333,
+   "limitCents": 2333,
+   "fraction": 1,
+   "overCents": 0,
+   "projectedCents": 3013,
+   "projectedOverCents": 680
+  },
+  {
+   "category": "lodging",
+   "spentCents": 0,
+   "limitCents": 5000,
+   "fraction": 0,
+   "overCents": 0,
+   "projectedCents": 0,
+   "projectedOverCents": 0
+  }
+ ],
+ "limits": [
+  {
+   "text": "6000",
+   "cents": 600000
+  },
+  {
+   "text": "6,000.50",
+   "cents": 600050
+  },
+  {
+   "text": "0",
+   "cents": null
+  },
+  {
+   "text": "",
+   "cents": null
+  },
+  {
+   "text": "12.345",
+   "cents": null
+  },
+  {
+   "text": "abc",
+   "cents": null
+  }
+ ],
+ "breakdowns": [
+  {
+   "other": "asha",
+   "rows": [
+    {
+     "id": "lunch",
+     "cents": 5000
+    },
+    {
+     "id": "two paid",
+     "cents": 333
+    },
+    {
+     "id": "cab",
+     "cents": -2333
+    },
+    {
+     "id": "old",
+     "cents": 700
+    }
+   ]
+  },
+  {
+   "other": "ben",
+   "rows": [
+    {
+     "id": "two paid",
+     "cents": 666
+    },
+    {
+     "id": "rent",
+     "cents": -90000
+    },
+    {
+     "id": "groceries",
+     "cents": 2000
+    }
+   ]
+  }
+ ]
+}

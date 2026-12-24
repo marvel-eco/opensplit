@@ -12,6 +12,7 @@
 | MB7 | Release | Started: the Android app builds in CI and is ready to sign (MB-23). Store listings, signing keys and the iOS build are still to do (MB-8) | MB-23 |
 | MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
 | MB9 | Find friends by phone | Done: phone numbers (MB-11, #105), contact matching (MB-12, #106), people picker (MB-13, #107), Firebase SMS with WhatsApp as backup (MB-14); off until Firebase or Evolution API is set up | #105 |
+| MB10 | Fully native apps | Built and checked in the simulator and emulator; not released | #169 |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.
@@ -70,3 +71,4 @@
 - MB7 (MB-28): the launcher icon looked soft because its two layers were drawn at 48dp and stretched to 72dp. They are now drawn at 72dp; the steps are in `apps/mobile/README.md`, as `pnpm assets` would undo it.
 - MB8 (MB-29): Log out could still seem stuck: it waited for two server calls, one after the other, with no limit and nothing on screen. They now run together with 2.5 seconds at most (`settleWithin`), the button says "Logging out…", and the sign-in page opens either way. If the server never answered, the old session is removed from this device but stays valid on the server until it expires.
 - MB8 (MB-30): the iPhone's native bar was still the old green. Its Add button and selected tab now use OL-20's main colour: black on light, off-white on dark. The bar also follows the page's own appearance (it watches the page's `theme-color`), where it used to follow the phone and turned grey with Black chosen on a light phone. Needs a new iPhone build.
+- MB10 (MB-31): two native apps in `apps/native` (SwiftUI, iOS 18 and later; Kotlin with Compose, Android 8 and later), a departure from design §1 that the owner decided. No server change, no component, nothing deploys. They use the released app's ID, `eco.marvel.spliteco`; debug builds add `.dev`. Not built yet: push, the balance widget, share-in, phone sign-in, Sign in with Apple, contacts, creating and editing events, and universal links. Not tested: haptics on a real phone, receipt reading (no AI key locally), the iPhone scanner, iOS 18 to 25, Google sign-in, UPI payment, VoiceOver and TalkBack. CI does not build these apps yet.

@@ -26,6 +26,14 @@ after MB7, Home and the group list are the screens to rebuild natively first.
 *Rejected: a bare website wrapper.* App Store rule 4.2 rejects those; the native
 features in MB2–MB6 are also what makes the app acceptable.
 
+*Reversed by the owner in December 2026 (MB-31):* SplitEco is being rebuilt as
+two native apps in `apps/native`, SwiftUI for iPhone and Kotlin with Jetpack
+Compose for Android, for native motion, haptics and transitions. The cost above
+stands: a change to a screen now ships three times. The money rules are held
+together by examples generated from the web app's code, which both apps test
+against. `apps/mobile` stays the released app until the native ones replace it
+in both stores; the rest of this document describes that app.
+
 **§2 `lib/native.ts` is the only bridge.** Every native call (haptics, contacts,
 installed apps, push token, shared file) goes through one module that does
 nothing in a browser. The website keeps behaving exactly as today, and a

@@ -1,0 +1,234 @@
+import SwiftUI
+
+@main struct SplitEcoApp: App {
+    @State private var store = Store()
+    @AppStorage("appearance") private var appearance = Appearance.system
+    /// An invite opened from a link, kept until you are signed in.
+    @AppStorage("invite") private var invite = ""
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            Root()
+                .environment(store)
+                .environment(\.pitchBlack, appearance == .black)
+                .preferredColorScheme(appearance.scheme)
+                .tint(.ink)
+                .task { await store.launch() }
+                .onOpenURL { u in if u.host() == "join" || u.path().hasPrefix("/join") { invite = JoinGroup.code(u.absoluteString) } }
+                .onChange(of: phase) { if phase == .active { store.wake() } }
+        }
+    }
+}
+
+struct Root: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        ZStack {
+            Color.page.ignoresSafeArea()
+            switch store.phase {
+            case .launching: LaunchCoin()
+            case .signedOut: Welcome().transition(.opacity)
+            case .ready: Main().transition(.opacity)
+            }
+        }
+        .animation(Motion.fade, value: store.phase)
+    }
+}
+
+/// The launch screen's whole coin, whose halves part as the app opens.
+private struct LaunchCoin: View {
+    @State private var gap = 0.0
+    var body: some View { BrandCoin(gap: gap, size: 96).onAppear { withAnimation(Motion.coin) { gap = 1 } } }
+}
+
+/// What is open over the tabs.
+enum Compose: Identifiable, Equatable {
+    case expense(group: String?, person: String?), again(Expense), bill(Bill), edit(Expense), settle(group: String?, person: String?)
+    var id: String {
+        switch self {
+        case .expense: "new"
+        case .again(let e): "again-\(e.id)"
+        case .bill(let b): "bill-\(b.id)"
+        case .edit(let e): "edit-\(e.id)"
+        case .settle(let g, let p): "settle-\(g ?? "")-\(p ?? "")"
+        }
+    }
+    var isSettle: Bool { if case .settle = self { true } else { false } }
+}
+struct Settling: Hashable, Identifiable { var group: String?; var from: String; var to: String; var currency: String; var cents: Int; var id: String { "\(group ?? "")\(from)\(to)\(currency)" } }
+
+@Observable final class Navigator {
+    enum Tab: Hashable, CaseIterable { case home, groups, personal, activity, account }
+    var tab = Tab.home
+    var paths: [Tab: [Route]] = [:]
+    var adding: Compose?
+    var settling: Compose?
+    var newGroup = false
+    var joining = false
+    /// The Add button is just its plus while you scroll down.
+    var mini = false
+    /// What Add expense grows out of, and folds back into: the button, or the row it saved.
+    var source: AnyHashable = "new"
+
+    var top: Route.Place? { paths[tab]?.last?.place }
+    /// The group on screen, so a new expense starts there.
+    var openGroup: String? {
+        for r in (paths[tab] ?? []).reversed() { if case .group(let id) = r.place { return id } }
+        return nil
+    }
+    var openPerson: String? { if case .person(let id)? = top { id } else { nil } }
+    var onExpense: Bool { if case .expense? = top { true } else { false } }
+    func path(_ t: Tab) -> Binding<[Route]> { Binding { self.paths[t] ?? [] } set: { self.paths[t] = $0 } }
+    func push(_ place: Route.Place, from: String = "bar") { paths[tab, default: []].append(Route(place: place, from: from)) }
+
+    func compose(_ c: Compose) {
+        if c.isSettle { settling = c; return }
+        source = "new-\(tab)"
+        Haptics.bump()
+        adding = c
+    }
+    /// The page an expense is listed on, opened if it isn't already.
+    func show(_ e: Expense, personal: String?) {
+        mini = false
+        if e.groupId != nil, e.groupId == personal { tab = .personal; paths[.personal] = []; source = Route(place: .expense(e.id), from: "personal"); return }
+        guard let g = e.groupId else { return }
+        if openGroup != g || top != .group(g) {
+            if openGroup == g, let i = paths[tab]?.lastIndex(where: { $0.place == .group(g) }) { paths[tab]?.removeSubrange((i + 1)...) }
+            else { tab = .groups; paths[.groups] = [Route(place: .group(g), from: "list")] }
+        }
+        source = Route(place: .expense(e.id), from: "group")
+    }
+}
+
+struct Main: View {
+    @Environment(Store.self) private var store
+    @State private var nav = Navigator()
+    @AppStorage("invite") private var invite = ""
+    @Namespace private var zoom
+
+    var body: some View {
+        // The system's own bar: Liquid Glass from iOS 26, the standard bar before.
+        TabView(selection: Binding { nav.tab } set: { t in
+            // Tapping the tab you are on goes back to its start.
+            if t == nav.tab { nav.paths[t] = [] } else { Haptics.tick() }
+            nav.mini = false
+            nav.tab = t
+        }) {
+            Tab("Home", systemImage: "house.fill", value: .home) { Stack(tab: .home) { Home() } }
+            Tab("Groups", systemImage: "person.2.fill", value: .groups) { Stack(tab: .groups) { Groups() } }
+            Tab("Personal", systemImage: "wallet.bifold.fill", value: .personal) { Stack(tab: .personal) { Personal() } }
+            Tab("Activity", systemImage: "clock.fill", value: .activity) { Stack(tab: .activity) { ActivityFeed() } }
+            Tab("Account", systemImage: "person.crop.circle.fill", value: .account) { Stack(tab: .account) { Account() } }
+        }
+        .environment(nav)
+        .environment(\.zoom, zoom)
+        .sheet(item: $nav.adding) { c in
+            Group {
+                switch c {
+                case .expense(let group, let person): AddExpense(group: group, person: person)
+                case .again(let e): AddExpense(again: e)
+                case .bill(let b): AddExpense(bill: b)
+                case .edit(let e): AddExpense(editing: e)
+                case .settle: EmptyView()
+                }
+            }
+            .environment(nav)
+            .overlay { ToastView() }
+            .presentationDetents([.large])
+            .sheetCorners()
+            .navigationTransition(.zoom(sourceID: nav.source, in: zoom))
+        }
+        .sheet(item: $nav.settling) { c in
+            if case .settle(let group, let person) = c { SettleUp(group: group, person: person).environment(nav).sheetCorners() }
+        }
+        .sheet(isPresented: $nav.newGroup) { NewGroup().environment(nav).sheetCorners() }
+        .sheet(isPresented: $nav.joining, onDismiss: { invite = "" }) { JoinGroup(start: invite).environment(nav).sheetCorners() }
+        .task(id: invite) {
+            guard !invite.isEmpty else { return }
+            // One sheet at a time: whatever is open closes first.
+            if nav.adding != nil || nav.settling != nil || nav.newGroup { nav.adding = nil; nav.settling = nil; nav.newGroup = false; try? await Task.sleep(for: .milliseconds(600)) }
+            nav.joining = true
+        }
+        .overlay { if nav.adding == nil, nav.settling == nil, !nav.newGroup, !nav.joining { ToastView() } }
+    }
+}
+
+extension View {
+    /// 38 pt corners before iOS 26, whose sheets follow the screen's own.
+    @ViewBuilder func sheetCorners() -> some View {
+        if #available(iOS 26, *) { self } else { presentationCornerRadius(38) }
+    }
+}
+
+/// Add expense, above the bar's right end. It shrinks to its plus as you scroll down.
+struct AddButton: View {
+    @Environment(Navigator.self) private var nav
+    var body: some View {
+        Button { nav.compose(.expense(group: nav.openGroup ?? (nav.tab == .personal ? "personal" : nil), person: nav.openPerson)) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus").font(.body.weight(.bold))
+                if !nav.mini { Text("Add expense").font(.body.weight(.semibold)).lineLimit(1).fixedSize().transition(.opacity) }
+            }
+            .foregroundStyle(Color.onAction)
+            .frame(minWidth: 24, minHeight: 36)
+        }
+        .modifier(Prominent())
+        .accessibilityLabel("Add expense")
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .animation(Motion.page, value: nav.mini)
+    }
+}
+private struct Prominent: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.action) }
+        else { content.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.action).shadow(color: .black.opacity(0.18), radius: 12, y: 4) }
+    }
+}
+
+struct Stack<Content: View>: View {
+    @Environment(Navigator.self) private var nav
+    @Environment(\.zoom) private var zoom
+    var tab: Navigator.Tab
+    @ViewBuilder var content: Content
+    var body: some View {
+        NavigationStack(path: nav.path(tab)) {
+            content.navigationDestination(for: Route.self) { r in page(r) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !nav.onExpense {
+                AddButton()
+                    .modifier(ZoomSource(id: "new-\(tab)", zoom: zoom))
+                    .padding(.trailing, 20).padding(.bottom, 12)
+                    .transition(.opacity)
+            }
+        }
+        // The keyboard covers the button instead of lifting it over what you are searching.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(Motion.fade, value: nav.onExpense)
+        .onChange(of: nav.paths[tab]?.count) { nav.mini = false }
+    }
+
+    @ViewBuilder private func page(_ r: Route) -> some View {
+        switch r.place {
+        case .group(let id): GroupPage(id: id)
+        case .expense(let id):
+            if let zoom { ExpensePage(id: id).navigationTransition(.zoom(sourceID: AnyHashable(r), in: zoom)) } else { ExpensePage(id: id) }
+        case .person(let id): PersonPage(id: id)
+        case .balances(let id): BalancesPage(id: id)
+        case .all: AllExpenses()
+        case .insights: InsightsPage()
+        case .notifications: NotificationsPage()
+        case .search: SearchPage()
+        case .profile: ProfilePage()
+        case .upi: UpiPage()
+        case .budgets: BudgetsPage()
+        case .recurring: RecurringPage()
+        case .bills: BillsPage()
+        case .importing: ImportPage()
+        case .look: AppearancePage()
+        case .alerts: AlertsPage()
+        case .connectors: ConnectorsPage()
+        }
+    }
+}

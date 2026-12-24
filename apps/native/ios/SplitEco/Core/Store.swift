@@ -1,0 +1,384 @@
+import SwiftUI
+
+/// Everything on screen, in one place. It opens from the last copy on this
+/// phone, so the app is never blank, then catches up with the server.
+@Observable final class Store {
+    enum Phase { case launching, signedOut, ready }
+    private(set) var phase: Phase = .launching
+    var me: User?
+    var groups: [SplitGroup] = []
+    var balances: Balances?
+    var activity: [ActivityItem] = []
+    var expenses: [Expense] = []
+    var settlements: [Settlement] = []
+    /// Each group\'s own list of who pays whom.
+    var transfers: [String: [Transfer]] = [:]
+    var addedFriends: [Friend] = []
+    var handles: [String: String] = [:]
+    var notifications: [AppNotification] = []
+    var unread = 0
+    var loaded = false
+    var offline = false
+    /// The first load didn't work and there is nothing saved to show.
+    var failed = false
+    /// When the lists on this phone were last brought up to date.
+    var savedAt: Date?
+    /// The expense that has just been saved, so its row can glow as the sheet folds into it.
+    var fresh: String?
+    /// New expenses that didn't reach the server. They wait in the list until you retry or discard them.
+    var unsent: [Unsent] = []
+    /// Short message at the top of the screen.
+    var toast: Toast?
+
+    struct Toast: Identifiable { var text: String; var failed = false; var undo: (() -> Void)?; let id = UUID() }
+    nonisolated struct Unsent: Codable, Identifiable, Hashable, Sendable { var id: String; var body: ExpenseBody }
+
+    let api = API()
+    private var live: Realtime?
+    private var refreshTask: Task<Void, Never>?
+
+    var myId: String { me?.id ?? "" }
+
+    // MARK: Session
+
+    func launch() async {
+        guard let token = Keychain.token else { phase = .signedOut; return }
+        restore()
+        await api.use(token: token, org: UserDefaults.standard.string(forKey: "org"))
+        if me != nil, UserDefaults.standard.string(forKey: "org") != nil { phase = .ready }
+        do { try await openSpace() } catch let e as APIError where e.status == 401 { await signOut(remote: false); return } catch {
+            if me == nil { phase = .signedOut; say(error) } else { offline = true }
+            return
+        }
+        phase = .ready
+        connect()
+        await refresh()
+    }
+
+    func signedIn(token: String) async throws {
+        await api.use(token: token)
+        try await openSpace()
+        Keychain.token = token
+        withAnimation(Motion.page) { phase = .ready }
+        connect()
+        await refresh()
+    }
+
+    private nonisolated struct Profile: Decodable, Sendable { var user: User }
+    private nonisolated struct Orgs: Decodable, Sendable { nonisolated struct Org: Decodable, Sendable { var id: String }; var organizations: [Org] }
+
+    private func openSpace() async throws {
+        async let profile: Profile = api.get("/v1/auth/profile")
+        async let list: Orgs = api.get("/v1/organizations")
+        var (p, orgs) = try await (profile, list)
+        if orgs.organizations.isEmpty {
+            // The server makes your space at sign-in; this is its documented fallback, same slug rule.
+            let slug = "personal-" + p.user.id.lowercased().replacing(#/[^a-z0-9]+/#, with: "-")
+            let name = p.user.displayName ?? p.user.email?.split(separator: "@").first.map(String.init) ?? "Personal"
+            let _: API.Empty? = try? await api.send("POST", "/v1/organizations", body: ["name": name, "slug": String(slug.prefix(63))])
+            orgs = try await api.get("/v1/organizations")
+        }
+        guard let org = orgs.organizations.first else { throw APIError(code: "no_space", message: "Your account isn't ready yet. Try again in a moment.", status: 0) }
+        me = p.user
+        UserDefaults.standard.set(org.id, forKey: "org")
+        await api.use(org: org.id)
+    }
+
+    func signOut(remote: Bool = true) async {
+        live?.stop(); live = nil
+        refreshTask?.cancel()
+        if remote {
+            // Never wait long on a slow server to leave.
+            let api = api
+            await withTaskGroup(of: Void.self) { g in
+                g.addTask { let _: API.Empty? = try? await api.send("POST", "/v1/auth/logout", body: [String: String]()) }
+                g.addTask { try? await Task.sleep(for: .seconds(2.5)) }
+                await g.next()
+                g.cancelAll()
+            }
+        }
+        Keychain.token = nil
+        UserDefaults.standard.removeObject(forKey: "org")
+        try? FileManager.default.removeItem(at: Self.file)
+        await api.use(token: nil)
+        withAnimation(Motion.page) { phase = .signedOut }
+        me = nil; groups = []; balances = nil; activity = []; expenses = []; settlements = []; transfers = [:]
+        addedFriends = []; handles = [:]; notifications = []; unread = 0; loaded = false; failed = false; savedAt = nil; unsent = []
+    }
+
+    // MARK: Loading
+
+    private nonisolated struct Groups: Decodable, Sendable { var groups: [SplitGroup] }
+    private nonisolated struct Expenses: Decodable, Sendable { var expenses: [Expense] }
+    private nonisolated struct Settlements: Decodable, Sendable { var settlements: [Settlement] }
+    private nonisolated struct Activity: Decodable, Sendable { var items: [ActivityItem] }
+    private nonisolated struct Friends: Decodable, Sendable { var friends: [Friend] }
+    private nonisolated struct Handles: Decodable, Sendable { var handles: [PaymentHandle] }
+    private nonisolated struct Notes: Decodable, Sendable { var notifications: [AppNotification]; var unreadCount: Int }
+
+    func refresh() async {
+        do {
+            async let g: Groups = api.get("/splits/groups")
+            async let b: Balances = api.get("/splits/balances")
+            async let a: Activity = api.get("/splits/activity")
+            async let e: Expenses = api.get("/splits/expenses")
+            async let s: Settlements = api.get("/splits/settlements")
+            async let f: Friends = api.get("/splits/friends")
+            async let h: Handles = api.get("/splits/payment-handles")
+            async let n: Notes = api.get("/splits/notifications")
+            let (groups, balances, activity, expenses, settlements, friends, handles, notes) = try await (g, b, a, e, s, f, h, n)
+            withAnimation(Motion.roll) {
+                self.groups = groups.groups
+                self.balances = balances
+                self.activity = activity.items
+                self.expenses = expenses.expenses
+                self.settlements = settlements.settlements
+                self.addedFriends = friends.friends
+                self.handles = Dictionary(handles.handles.map { ($0.userId, $0.upiId) }, uniquingKeysWith: { a, _ in a })
+                self.notifications = notes.notifications
+                self.unread = notes.unreadCount
+                loaded = true
+                offline = false
+                failed = false
+                savedAt = .now
+            }
+            save()
+            await loadTransfers()
+            save()
+        } catch let e as APIError {
+            if e.status == 401 { await signOut(remote: false) } else if !loaded { withAnimation(Motion.fade) { failed = true } } else if e.status == 0 { withAnimation(Motion.fade) { offline = true } } else { say(e) }
+        } catch is CancellationError {} catch { if loaded { say(error) } else { withAnimation(Motion.fade) { failed = true } } }
+    }
+
+    /// Several events in a burst become one refresh.
+    func refreshSoon() {
+        refreshTask?.cancel()
+        refreshTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled { await refresh() }
+        }
+    }
+
+    private func connect() {
+        guard let token = Keychain.token else { return }
+        live?.stop()
+        live = Realtime(base: api.base, token: token) { [weak self] in self?.refreshSoon() }
+        live?.start()
+    }
+    func wake() { guard phase == .ready else { return }; live?.start(); refreshSoon() }
+
+    // MARK: Last copy on this phone
+
+    private nonisolated struct Saved: Codable, Sendable {
+        var me: User; var groups: [SplitGroup]; var balances: Balances?; var activity: [ActivityItem]
+        var expenses: [Expense]; var settlements: [Settlement]; var addedFriends: [Friend]; var handles: [String: String]; var savedAt: Date?; var unsent: [Unsent]?; var transfers: [String: [Transfer]]?
+    }
+    private static let file = URL.cachesDirectory.appending(path: "last.json")
+    private func save() {
+        guard let me else { return }
+        let s = Saved(me: me, groups: groups, balances: balances, activity: activity, expenses: expenses, settlements: settlements, addedFriends: addedFriends, handles: handles, savedAt: savedAt, unsent: unsent, transfers: transfers)
+        if let d = try? JSONEncoder().encode(s) { try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    }
+    private func restore() {
+        guard let d = try? Data(contentsOf: Self.file), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return }
+        me = s.me; groups = s.groups; balances = s.balances; activity = s.activity
+        expenses = s.expenses; settlements = s.settlements; addedFriends = s.addedFriends; handles = s.handles; savedAt = s.savedAt; unsent = s.unsent ?? []; transfers = s.transfers ?? [:]
+        loaded = true
+    }
+
+    // MARK: Looking things up
+
+    func group(_ id: String?) -> SplitGroup? { groups.first { $0.id == id } }
+    func expense(_ id: String?) -> Expense? { expenses.first { $0.id == id } }
+    var sharedGroups: [SplitGroup] { groups.filter { $0.type != .personal } }
+    var personal: SplitGroup? { groups.first { $0.type == .personal } }
+    /// Where an expense can move: a personal one into a group, one that's only yours back to Personal.
+    func homes(for e: Expense) -> [SplitGroup] {
+        guard let personal else { return [] }
+        if e.groupId == personal.id { return sharedGroups.filter { $0.orgId == personal.orgId } }
+        return e.shares.allSatisfy({ $0.userId == myId }) && e.payers.allSatisfy({ $0.userId == myId }) ? [personal] : []
+    }
+
+    func balance(of group: String) -> [Money] {
+        balances?.groups.first { $0.groupId == group }?.actorBalances.filter { $0.amountCents != 0 } ?? []
+    }
+
+    /// Everyone you split with: from balances, then people you added yourself.
+    var people: [Friend] {
+        var out = balances?.friends ?? []
+        for f in addedFriends where !out.contains(where: { $0.userId == f.userId }) { out.append(f) }
+        return out.sorted { abs($0.netBalances?.lead?.amountCents ?? 0) > abs($1.netBalances?.lead?.amountCents ?? 0) }
+    }
+
+    func name(_ id: String) -> String {
+        if id == myId { return me?.displayName ?? "You" }
+        if let f = people.first(where: { $0.userId == id }) { return f.displayName }
+        for g in groups { if let m = g.members.first(where: { $0.userId == id }) { return m.displayName } }
+        return "Someone"
+    }
+    func first(_ id: String) -> String { id == myId ? "You" : name(id).split(separator: " ").first.map(String.init) ?? "Someone" }
+
+    // MARK: Changes
+
+    private nonisolated struct OneExpense: Decodable, Sendable { var expense: Expense }
+    private nonisolated struct OneGroup: Decodable, Sendable { var group: SplitGroup }
+
+    @discardableResult
+    func save(_ body: ExpenseBody, editing id: String?, key: String) async throws -> Expense {
+        let r: OneExpense = if let id {
+            try await api.send("PATCH", "/splits/expenses/\(id)", body: body, key: key)
+        } else {
+            try await api.send("POST", "/splits/expenses", body: body, key: key)
+        }
+        if let i = expenses.firstIndex(where: { $0.id == r.expense.id }) { expenses[i] = r.expense } else { expenses.insert(r.expense, at: 0) }
+        return r.expense
+    }
+
+    func repeatExpense(_ body: ExpenseBody, first: Expense, cadence: String, key: String) async {
+        nonisolated struct R: Encodable, Sendable { var groupId: String?; var description: String; var cadence: String; var nextRunDate: String; var expenseTemplate: ExpenseBody; var firstExpenseId: String }
+        do {
+            let _: API.Empty = try await api.send("POST", "/splits/recurring", body: R(groupId: body.groupId, description: body.description, cadence: cadence,
+                nextRunDate: Day.iso(Cadence.next(after: Day.date(body.expenseDate), cadence)), expenseTemplate: body, firstExpenseId: first.id), key: "\(key)-recurring")
+        } catch { say(APIError(code: "recurring", message: "\(body.description) was added, but repeating it could not be set up.", status: 1)) }
+    }
+
+    /// The row goes at once and the list closes up; Undo stays for five seconds.
+    func delete(_ e: Expense) {
+        Haptics.delete()
+        let activityBefore = activity
+        withAnimation(Motion.page) { expenses.removeAll { $0.id == e.id }; activity.removeAll { $0.expenseId == e.id } }
+        func back() { withAnimation(Motion.page) { if expense(e.id) == nil { expenses.insert(e, at: 0) }; activity = activityBefore } }
+        let gone = Task { () -> Bool in
+            do { try await api.delete("/splits/expenses/\(e.id)"); refreshSoon(); return true } catch { back(); say(error); return false }
+        }
+        say("\(e.description) deleted") { [weak self] in
+            back()
+            Task {
+                guard let self, await gone.value else { return }
+                do { try await self.api.delete("/splits/expenses/\(e.id)", ["restore": "1"]); self.refreshSoon() } catch { self.say(error); self.refreshSoon() }
+            }
+        }
+    }
+
+    func keep(_ body: ExpenseBody, key: String) {
+        guard !unsent.contains(where: { $0.id == key }) else { return }
+        withAnimation(Motion.page) { unsent.insert(Unsent(id: key, body: body), at: 0) }
+        save()
+    }
+    func discard(_ id: String) { withAnimation(Motion.page) { unsent.removeAll { $0.id == id } }; save() }
+    func retry(_ u: Unsent) async {
+        // The same key as the first try, so it can't be added twice.
+        do { try await save(u.body, editing: nil, key: u.id); discard(u.id); Haptics.success(); say("\(u.body.description) saved"); refreshSoon() } catch { say(error) }
+    }
+
+    /// Who owes whom between you and each person in a group, by the server's own sum
+    /// (simplified when the group simplifies debts), so every screen says the same.
+    func pairs(in group: String) -> [(id: String, money: Money)] {
+        (transfers[group] ?? []).compactMap { t in
+            t.toUserId == myId ? (t.fromUserId, Money(currency: t.currency, amountCents: t.amountCents))
+                : t.fromUserId == myId ? (t.toUserId, Money(currency: t.currency, amountCents: -t.amountCents)) : nil
+        }.sorted { abs($0.money.amountCents) > abs($1.money.amountCents) }
+    }
+    private func loadTransfers() async {
+        let api = api, ids = sharedGroups.map(\.id)
+        let got = await withTaskGroup(of: (String, [Transfer]?).self) { g in
+            for id in ids { g.addTask { let b: GroupBalances? = try? await api.get("/splits/groups/\(id)/balances"); return (id, b?.transfers) } }
+            var out: [String: [Transfer]] = [:]
+            for await (id, t) in g { if let t { out[id] = t } }
+            return out
+        }
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.roll) { transfers = transfers.filter { ids.contains($0.key) }.merging(got) { $1 } }
+    }
+
+    func settle(_ body: SettlementBody, key: String) async throws {
+        let _: API.Empty = try await api.send("POST", "/splits/settlements", body: body, key: key)
+    }
+
+    func createGroup(name: String, type: GroupType, currency: String, people: [Friend], names: [String]) async throws -> SplitGroup {
+        nonisolated struct Body: Encodable, Sendable { nonisolated struct M: Encodable, Sendable { var userId: String?; var displayName: String }
+            var name: String; var type: GroupType; var defaultCurrency: String; var simplifyDebts = true; var members: [M] }
+        let r: OneGroup = try await api.send("POST", "/splits/groups", body: Body(
+            name: name, type: type, defaultCurrency: currency,
+            members: people.map { .init(userId: $0.userId, displayName: $0.displayName) } + names.map { .init(displayName: $0) }))
+        withAnimation(Motion.page) { groups.insert(r.group, at: 0) }
+        refreshSoon()
+        return r.group
+    }
+
+    /// The link that joins as one person who was added by name.
+    func personalInvite(_ user: String, in group: String) async throws -> URL {
+        nonisolated struct R: Decodable, Sendable { nonisolated struct I: Decodable, Sendable { var code: String }; var invite: I }
+        let r: R = try await api.send("POST", "/splits/groups/\(group)/members/\(user)/invite", body: [String: String]())
+        return joinLink(r.invite.code)
+    }
+
+    /// Keeps what was scanned, with its photo, and says which expense it became.
+    @discardableResult func keepBill(_ scan: Scan, photo: Data) async throws -> String {
+        nonisolated struct B: Encodable, Sendable { var scan: Scan; var image: String }
+        nonisolated struct R: Decodable, Sendable { nonisolated struct I: Decodable, Sendable { var id: String }; var bill: I }
+        let r: R = try await api.send("POST", "/splits/bills", body: B(scan: scan, image: "data:image/jpeg;base64,\(photo.base64EncodedString())"))
+        return r.bill.id
+    }
+    func link(bill: String, to expense: String) async throws { let _: API.Empty = try await api.send("PATCH", "/splits/bills/\(bill)", body: ["expenseId": expense]) }
+
+    func addMember(_ name: String, userId: String? = nil, to group: String) async throws {
+        nonisolated struct Body: Encodable, Sendable { var userId: String?; var displayName: String }
+        let _: API.Empty = try await api.send("POST", "/splits/groups/\(group)/members", body: Body(userId: userId, displayName: name))
+        await refresh()
+    }
+
+    func update(group: String, name: String? = nil, simplify: Bool? = nil) async throws {
+        nonisolated struct Body: Encodable, Sendable { var name: String?; var simplifyDebts: Bool? }
+        let _: API.Empty = try await api.send("PATCH", "/splits/groups/\(group)", body: Body(name: name, simplifyDebts: simplify))
+        await refresh()
+    }
+
+    func remove(_ user: String, from group: String) async throws { try await api.delete("/splits/groups/\(group)/members/\(user)"); await refresh() }
+    func deleteGroup(_ id: String) async throws { try await api.delete("/splits/groups/\(id)"); withAnimation(Motion.page) { groups.removeAll { $0.id == id } }; refreshSoon() }
+    func removeFriend(_ id: String) async throws { try await api.delete("/splits/friends/\(id)"); addedFriends.removeAll { $0.userId == id }; refreshSoon() }
+
+    func ensurePersonal() async throws -> SplitGroup {
+        if let personal { return personal }
+        let r: OneGroup = try await api.send("POST", "/splits/personal", body: [String: String]())
+        groups.append(r.group)
+        return r.group
+    }
+
+    func remind(_ id: String, cents: Int, currency: String) async throws -> Bool {
+        nonisolated struct Body: Encodable, Sendable { var toUserId: String; var amountCents: Int; var currency: String }
+        nonisolated struct R: Decodable, Sendable { var sent: Bool }
+        let r: R = try await api.send("POST", "/splits/reminders", body: Body(toUserId: id, amountCents: cents, currency: currency))
+        return r.sent
+    }
+
+    func markRead() async {
+        guard unread > 0 else { return }
+        withAnimation { unread = 0 }
+        let _: API.Empty? = try? await api.send("POST", "/splits/notifications/read", body: ["all": true])
+    }
+
+    func rename(_ name: String) async throws {
+        let r: Profile = try await api.send("PATCH", "/v1/auth/profile", body: ["displayName": name])
+        me = r.user
+        refreshSoon()
+    }
+
+    /// Forget first: it removes what is only yours, and needs you still signed in.
+    func deleteAccount() async throws { let _: API.Empty = try await api.send("POST", "/splits/account/forget", body: [String: String]()); let _: API.Empty = try await api.send("DELETE", "/v1/auth/profile", body: ["confirm": "DELETE"]); await signOut(remote: false) }
+
+    func setUpi(_ upi: String?) async throws {
+        nonisolated struct Body: Encodable, Sendable { var upiId: String?
+            enum K: CodingKey { case upiId }
+            func encode(to e: Encoder) throws { var c = e.container(keyedBy: K.self); try c.encode(upiId, forKey: .upiId) } }
+        let _: API.Empty = try await api.send("PUT", "/splits/payment-handles/\(myId)", body: Body(upiId: upi))
+        handles[myId] = upi
+    }
+
+    func say(_ text: String, undo: (() -> Void)? = nil) { withAnimation(Motion.menu) { toast = Toast(text: text, undo: undo) } }
+    func say(_ error: Error) {
+        if error is CancellationError { return }
+        Haptics.error()
+        withAnimation(Motion.menu) { toast = Toast(text: (error as? APIError)?.message ?? "Something went wrong. Try again.", failed: true) }
+    }
+}
