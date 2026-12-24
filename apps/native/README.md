@@ -1,0 +1,74 @@
+# SplitEco, native
+
+Two apps, one design: SwiftUI for iPhone (`ios/`, iOS 18 and later) and Kotlin
+with Jetpack Compose for Android (`android/`, Android 8 and later). They talk to
+the same API as the web app.
+
+The app in the stores is still the Capacitor one in `apps/mobile`. These use the
+same app ID, so keep `apps/mobile` until they have replaced it in both stores.
+Nothing here deploys: there is no `component.yaml`.
+
+## Run it
+
+Start the API on this machine. It needs `pnpm install` first, uses its own local
+database, and never touches stage or prod:
+
+```bash
+node apps/native/dev/local-api.mjs
+```
+
+```bash
+node apps/native/dev/seed.mjs
+```
+
+The test people are `asha@example.test`, `ben@example.test` and
+`mira@example.test`. Debug builds fill in the sign-in code themselves.
+`local-api.mjs --reset` wipes the local database.
+
+**iPhone.** Open `ios/SplitEco.xcodeproj`, or build with
+`DEST='id=<simulator>' ./build.sh`. `API_BASE` in the environment overrides the
+API address.
+
+**Android.** Open `android/` in Android Studio, or run `./build.sh`. The emulator
+reaches the local API at `10.0.2.2:8787`; `-PapiBase=` overrides it. Judge
+animation with `./build.sh :app:assembleSmooth`, which is optimised like a
+release; debug builds of Compose drop frames. It doesn't fill in sign-in codes,
+so sign in on a debug build first and install over it.
+
+## Test it
+
+```bash
+apps/native/ios/build.sh test
+```
+
+```bash
+apps/native/android/build.sh :app:testDebugUnitTest
+```
+
+`shared/money-examples.json` holds splits, balances and spending worked out by
+the web app's own code. Both apps must reach the same answers, and
+`tests/web-console-next/src/native-money-examples.test.ts` fails when the web
+app's rules move away from the file. After a deliberate change, run that test
+with `UPDATE_EXAMPLES=1`, then fix both apps.
+
+## Where things are
+
+| | iPhone | Android |
+|---|---|---|
+| Data, API, money rules | `SplitEco/Core` | `core` |
+| Colours, springs, haptics, shared pieces | `SplitEco/Design` | `design` |
+| Screens | `SplitEco/Screens` | `screens` |
+
+- Use the system's own component first. Only the coin, keypad, spending graph
+  and scanner outline are drawn by hand.
+- The iPhone bar is the system `TabView`. Don't give it a background or an
+  appearance; iOS 26 and later draw the glass.
+- Springs live in `Motion` and touches in `Haptics`, one name per moment. Don't
+  write either inline.
+- Amber belongs to the logo. Green and red are for money; red also deletes.
+
+## Not built yet
+
+Push notifications, the balance widget, sharing a receipt into the app, phone
+sign-in, Sign in with Apple, picking people from contacts, creating and editing
+events, and opening web links in the app. AI connectors open on the web.

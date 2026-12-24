@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-31
+  title: "Fully native SplitEco apps: SwiftUI for iPhone, Kotlin Compose for Android"
+spec:
+  goal: "The repo holds a native iPhone app and a native Android app built to the approved design, working against the existing API, beside the Capacitor app that is still released."
+  affects:
+    - apps/native/**
+    - tests/web-console-next/src/native-money-examples.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-31.TaskContract.yaml
+  doneWhen:
+    - "both apps build, and their unit tests pass"
+    - "signing in, adding, editing and splitting expenses, settling up, and working offline are checked by hand in the simulator and the emulator"
+    - "both apps reach the web app's own answers for splits, balances and spending"
+  gates: []

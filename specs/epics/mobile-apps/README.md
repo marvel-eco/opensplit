@@ -35,7 +35,7 @@ sharing a bill photo in, and a home-screen balance widget.**
 | MB7 | Release | TestFlight + Play internal testing | App Store review | Data safety form |
 
 ## Decided
-- Capacitor over the live site, not a SwiftUI/Kotlin rewrite (design §1).
+- Capacitor over the live site, not a SwiftUI/Kotlin rewrite (design §1). The owner reversed this in December 2026: native apps are in `apps/native` (MB10).
 - Push goes through FCM on both platforms, with one sender beside `web-push.ts` (design §5).
 - One app ID on both stores: `eco.marvel.spliteco`, named "SplitEco" (default; see risks Q1).
 
