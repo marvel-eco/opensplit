@@ -9,6 +9,8 @@ class FakeHistory implements BackHost {
   entries: unknown[] = [{ page: true }];
   at = 0;
   notified: number[] = [];
+  /** How many moves were asked for. */
+  moves = 0;
   private listener: ((state: unknown) => void) | null = null;
   private queue: Array<() => void> = [];
   timers: Array<() => void> = [];
@@ -21,6 +23,7 @@ class FakeHistory implements BackHost {
     this.at += 1;
   }
   go(delta: number) {
+    this.moves += 1;
     this.queue.push(() => {
       const next = this.at + delta;
       if (next < 0 || next >= this.entries.length) return; // nowhere to go: no popstate
@@ -219,15 +222,15 @@ describe("leaving the page", () => {
     const { h, stack } = setup();
     const releaseTab = stack.open(() => undefined);
     const releaseSheet = stack.open(() => undefined);
-    const navigate = jest.fn();
-    stack.leave(navigate);
-    expect(navigate).toHaveBeenCalledTimes(1);
+    let left = 0;
+    stack.leave(() => void (left += 1));
+    expect(left).toBe(1);
 
-    const go = jest.spyOn(h, "go");
+    const before = h.moves;
     releaseSheet();
     releaseTab();
     h.settle();
-    expect(go).not.toHaveBeenCalled();
+    expect(h.moves).toBe(before);
     expect(h.notified.at(-1)).toBe(0); // the phone shell still hears that nothing is open
   });
 
@@ -235,10 +238,10 @@ describe("leaving the page", () => {
     const { h, stack } = setup();
     const release = stack.open(() => undefined);
     release();
-    const go = jest.spyOn(h, "go");
+    const before = h.moves;
     stack.leave(() => undefined);
     h.settle();
-    expect(go).not.toHaveBeenCalled();
+    expect(h.moves).toBe(before);
   });
 
   it("lets a move already under way land first", () => {
@@ -247,13 +250,13 @@ describe("leaving the page", () => {
     const release = stack.open(() => undefined);
     release();
     h.step(); // the move has been asked for, and has not landed
-    const navigate = jest.fn();
-    stack.leave(navigate);
-    expect(navigate).not.toHaveBeenCalled();
+    let left = 0;
+    stack.leave(() => void (left += 1));
+    expect(left).toBe(0);
     h.settle();
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(left).toBe(1);
     h.timers.forEach((t) => t());
-    expect(navigate).toHaveBeenCalledTimes(1); // the fallback does not load it again
+    expect(left).toBe(1); // the fallback does not load it again
   });
 
   it("leaves anyway when a move never reports back", () => {
@@ -261,9 +264,9 @@ describe("leaving the page", () => {
     const release = stack.open(() => undefined);
     release();
     h.step();
-    const navigate = jest.fn();
-    stack.leave(navigate);
+    let left = 0;
+    stack.leave(() => void (left += 1));
     h.timers.forEach((t) => t());
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(left).toBe(1);
   });
 });
