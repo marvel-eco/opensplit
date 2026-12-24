@@ -191,7 +191,9 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
 .sw-root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; text-rendering: optimizeLegibility; letter-spacing: -0.01em; }
 .sw-root :where(.font-bold, strong, b, h1, h2, h3) { font-weight: 600; }
 :where(.sw-root) :where(input, textarea, select, button) { font-family: inherit; letter-spacing: inherit; }
-.sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+/* No -webkit-overflow-scrolling here: iOS has scrolled with momentum without it since 13, and with it every
+   scroller traps the z-index of what is inside, so a full-screen page opened there is painted under later chips (OL-15). */
+.sw-root .overflow-y-auto { overscroll-behavior-y: contain; }
 @keyframes swCalmDot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }

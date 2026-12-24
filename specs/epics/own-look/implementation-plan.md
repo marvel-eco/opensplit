@@ -17,6 +17,7 @@ One task, one pull request. None needs a migration.
 | OL-12 | Activity: compact rows and a loading state | nothing |
 | OL-13 | An email or Google account is linked once | nothing |
 | OL-14 | Personal in the bar, Add above it (draft, owner decides) | OL-5 |
+| OL-15 | Add people covers all of Add expense on an iPhone | OL-4 |
 
 ## Checking each one
 - Typecheck, lint and the console's tests.
