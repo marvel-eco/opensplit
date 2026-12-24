@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-27
+  title: "Logging out reaches the sign-in page"
+spec:
+  goal: "After logging out or deleting the account, or when the session has ended, the sign-in page opens instead of the app staying on its logo."
+  affects:
+    - apps/web-console-next/src/lib/back-stack.ts
+    - apps/web-console-next/src/lib/use-async.ts
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - tests/web-console-next/src/back-stack.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-27.TaskContract.yaml
+  doneWhen:
+    - "Log out and Delete account in Account open the sign-in page, also when the server can't be reached"
+    - "opening the app with an ended session opens the sign-in page"
+    - "Back still closes the screen in front"
+  gates: []
