@@ -207,7 +207,7 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
   text-decoration-color: var(--sw-muted);
   text-underline-offset: 3px;
 }
-.sw-root :where(button, a, [tabindex]):focus-visible {
+.sw-root :where(button, a, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--sw-accent);
   outline-offset: 2px;
 }
