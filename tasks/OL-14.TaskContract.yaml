@@ -4,14 +4,14 @@ metadata:
   name: OL-14
   title: "Personal in the bar, Add above it"
 spec:
-  goal: "Personal is a place in the phone bar, and Add is a round gold button just above it. The owner decides before this merges."
+  goal: "Personal is a place in the phone bar, and Add is a round gold button just above it."
   affects:
     - apps/web-console-next/src/components/splits/opensplit-app.tsx
     - apps/web-console-next/src/components/splits/home-insights.tsx
     - specs/epics/own-look/**
     - tasks/OL-14.TaskContract.yaml
   doneWhen:
-    - "the owner has chosen the tab's name and where Add sits"
+    - "the tab is named Personal and Add sits centred above the bar, as the owner chose"
     - "the bar has Home, Groups, Personal, Activity and Account, docked or floating"
     - "Personal opens what the row on Home opened, is marked as the open tab, and Back from it goes Home"
     - "Add is centred just above the bar and lists end clear of it"
