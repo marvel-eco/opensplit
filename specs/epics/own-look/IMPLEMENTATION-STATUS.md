@@ -163,6 +163,16 @@ built screens. design.md describes what shipped; the sections below marked
 - **Not seen on a phone.** Checked in Chromium as a touch phone with Android
   and iPhone user agents, light and dark, against a mocked API.
 
+## OL-12 as built
+- `components/splits/opensplit-app.tsx`: the money and the time share one
+  line, the tile is 34px and the padding is smaller, so a one-line row is
+  54px and was 83px.
+- `ActivitySkeleton` shows until both the activity and the expenses it
+  describes have loaded once. Before, rows came up with a receipt icon and
+  changed when the expenses arrived. A failed load has its own message.
+- Checked in Chromium against a mocked API: light, dark, 320px wide, loading,
+  empty and failed.
+
 ## OL-10 as built
 - `components/splits/add-expense-sheet.tsx`: `typingText` is true while the
   description has focus. On touch screens the keypad and the chips above it

@@ -3477,8 +3477,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {activeTab === "activity" && isPhone && (
               <h2 className="hidden px-4 pb-2 pt-5 text-[20px] font-bold md:block">Activity</h2>
             )}
+            {/* OL-12: "Nothing here yet" only once the server has said so; the rows wait for the expenses they describe, so they don't change after they appear. */}
             {activeTab === "activity" &&
-              ((activityQuery.data ?? []).length === 0 ? (
+              (activityQuery.data === null && activityQuery.error ? (
+                <div className="px-8 py-16 text-center">
+                  <p className="text-[17px] font-bold">Couldn&apos;t load your activity</p>
+                  <p className="mt-1 text-[15px] text-[var(--sw-muted)]">Check your connection and try again.</p>
+                  <button type="button" onClick={() => activityQuery.reload()} className="mt-4 h-11 rounded-full border border-[var(--sw-line-strong)] px-5 text-[15px] font-bold">
+                    Try again
+                  </button>
+                </div>
+              ) : activityQuery.data === null || (activityQuery.data.length > 0 && everyExpenseQuery.loading) ? (
+                <ActivitySkeleton />
+              ) : activityQuery.data.length === 0 ? (
                 <div className="px-8 py-16 text-center">
                   <div className="text-[48px]" aria-hidden>🗒️</div>
                   <p className="mt-2 text-[20px] font-bold">Nothing here yet</p>
@@ -3494,7 +3505,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   </button>
                 </div>
               ) : (
-                (activityQuery.data ?? []).map((item, idx, arr) => {
+                activityQuery.data.map((item, idx, arr) => {
                   const me = item.actorUserId === actorUserId;
                   const exp = item.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
                   const net = exp
@@ -3513,21 +3524,21 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         if (exp) setDetailExpense(exp);
                         else if (item.groupId) goGroup(item.groupId);
                       }}
-                      className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
+                      className="flex min-h-11 w-full items-start gap-3 px-4 py-2 text-left active:bg-[var(--sw-bg-2)] md:hover:bg-[var(--sw-bg-2)]"
                     >
-                      <div className="relative shrink-0">
+                      <div className="relative mt-0.5 shrink-0">
                         {exp ? (
-                          <CategoryTile category={exp.category} size={40} />
+                          <CategoryTile category={exp.category} size={34} />
                         ) : (
-                          <div className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-[var(--sw-tint)] text-[20px]">
+                          <div className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[var(--sw-tint)] text-[17px]" aria-hidden>
                             {item.kind === "settlement" ? "💵" : item.kind === "comment" ? "💬" : "🧾"}
                           </div>
                         )}
                         <span className="absolute -bottom-1 -right-1 rounded-full border-2 border-[var(--sw-bg)]">
-                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#8a5a00"} size={24} />
+                          <Avatar name={me ? actorName : item.actorName} seed={item.actorUserId} color={memberColors.get(item.actorUserId) ?? "#8a5a00"} size={18} />
                         </span>
                       </div>
-                      <div className="min-w-0 flex-1 text-[15px] leading-snug">
+                      <div className="min-w-0 flex-1 text-[15px] leading-5">
                         <p>
                           {item.title.startsWith(item.actorName) ? (
                             <>
@@ -3545,20 +3556,29 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           .
                         </p>
                         {item.kind === "comment" && (
-                          <p className="truncate text-[15px] text-[var(--sw-fg-2)]">&ldquo;{item.subtitle}&rdquo;</p>
+                          <p className="truncate text-[14px] text-[var(--sw-fg-2)]">&ldquo;{item.subtitle}&rdquo;</p>
                         )}
-                        {net !== null && net !== 0 && exp ? (
-                          <p className={cn("text-[15px] font-bold", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
-                            {net > 0 ? "You get back " : "You owe "}
-                            {formatCents(Math.abs(net), exp.currency)}
-                          </p>
-                        ) : item.amountCents !== null && item.currency ? (
-                          <p className={cn("text-[15px]", item.kind === "settlement" ? "text-[var(--sw-pos)]" : "text-[var(--sw-muted)]")}>
-                            {item.kind === "settlement" ? "" : "You do not owe anything · "}
-                            {formatCents(item.amountCents, item.currency)}
-                          </p>
-                        ) : null}
-                        <p className="text-[13px] text-[var(--sw-muted)]">{activityTime(item.createdAt)}</p>
+                        {/* The money and the time share one line. */}
+                        <p className="text-[13px] leading-[18px] text-[var(--sw-muted)]">
+                          {net !== null && net !== 0 && exp ? (
+                            <>
+                              <span className={cn("font-bold", net > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                                {net > 0 ? "You get back " : "You owe "}
+                                {formatCents(Math.abs(net), exp.currency)}
+                              </span>
+                              {" · "}
+                            </>
+                          ) : item.amountCents !== null && item.currency ? (
+                            <>
+                              <span className={item.kind === "settlement" ? "font-bold text-[var(--sw-pos)]" : undefined}>
+                                {item.kind === "settlement" || !exp ? "" : "You do not owe anything · "}
+                                {formatCents(item.amountCents, item.currency)}
+                              </span>
+                              {" · "}
+                            </>
+                          ) : null}
+                          {activityTime(item.createdAt)}
+                        </p>
                       </div>
                     </button>
 </React.Fragment>
@@ -5816,6 +5836,23 @@ function SkeletonRows({ square, count = 3 }: { square?: boolean; count?: number 
           <div className="flex-1 space-y-2">
             <div className="h-3.5 w-2/5 rounded bg-[var(--sw-bg-3)]" />
             <div className="h-3 w-1/4 rounded bg-[var(--sw-bg-2)]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placeholder rows the size of the activity rows, for the first load (OL-12). */
+function ActivitySkeleton() {
+  return (
+    <div role="status" aria-label="Loading activity">
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} className="flex animate-pulse items-start gap-3 px-4 py-2 motion-reduce:animate-none" aria-hidden>
+          <div className="mt-0.5 h-[34px] w-[34px] shrink-0 rounded-full bg-[var(--sw-bg-3)]" />
+          <div className="flex-1 pt-1">
+            <div className={cn("h-3 rounded bg-[var(--sw-bg-3)]", ["w-4/5", "w-3/5", "w-2/3"][i % 3])} />
+            <div className="mt-2.5 h-2.5 w-2/5 rounded bg-[var(--sw-bg-2)]" />
           </div>
         </div>
       ))}
