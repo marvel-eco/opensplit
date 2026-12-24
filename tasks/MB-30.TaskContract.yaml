@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-30
+  title: "The iPhone's native bar is black and follows the app's appearance"
+spec:
+  goal: "The native tab bar and Add button on iPhone use the app's main colour and are light or dark with the page, whatever the phone is set to."
+  affects:
+    - apps/mobile/plugins/native-device/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-30.TaskContract.yaml
+  doneWhen:
+    - "no green is left in the native bar"
+    - "with Gray or Black chosen on a light phone, the bar is dark and its icons are readable"
+  gates: []

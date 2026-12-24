@@ -3,6 +3,7 @@ import Contacts
 import ContactsUI
 import Foundation
 import UIKit
+import WebKit
 import WidgetKit
 
 /// SplitEco's device features (epic mobile-apps, MB-4, design §2).
@@ -178,9 +179,14 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
     private var ids: [String] = []
     private var actionId: String?
     private var selectedId: String?
+    private var actionIcon = "plus"
+    private var watching: NSKeyValueObservation?
 
-    func show(on view: UIView, tabs: [JSObject], selected: String?, action: JSObject?) -> CGFloat {
-        if container == nil { make(on: view) }
+    func show(on view: UIView, page: WKWebView?, tabs: [JSObject], selected: String?, action: JSObject?) -> CGFloat {
+        if container == nil {
+            make(on: view)
+            follow(page)
+        }
         guard let bar = bar, let button = actionButton else { return 0 }
         ids = tabs.map { $0["id"] as? String ?? "" }
         bar.items = tabs.enumerated().map { index, tab in
@@ -196,13 +202,13 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
         }
         actionId = action?["id"] as? String
         if let action = action {
-            let symbol = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
-            button.setImage(UIImage(systemName: action["icon"] as? String ?? "plus", withConfiguration: symbol), for: .normal)
+            actionIcon = action["icon"] as? String ?? "plus"
             button.accessibilityLabel = (action["label"] as? String) ?? (action["title"] as? String)
             button.isHidden = false
         } else {
             button.isHidden = true
         }
+        paint()
         select(selected)
         setHidden(false, animated: true)
         view.layoutIfNeeded()
@@ -236,6 +242,7 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
     }
 
     func remove() {
+        watching = nil
         container?.removeFromSuperview()
         container = nil
         bar = nil
@@ -244,31 +251,56 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
         selectedId = nil
     }
 
-    private static let teal = UIColor(red: 0x1F / 255, green: 0x8A / 255, blue: 0x6D / 255, alpha: 1)
+    // The page keeps its theme-color at its own background, whatever Account →
+    // Appearance says, so the bar goes light or dark with the page, not the phone.
+    private func follow(_ webView: WKWebView?) {
+        watching = webView?.observe(\.themeColor, options: [.initial, .new]) { [weak self] web, _ in
+            let color = web.themeColor
+            DispatchQueue.main.async { self?.container?.overrideUserInterfaceStyle = Self.style(for: color) }
+        }
+    }
+
+    private static func style(for page: UIColor?) -> UIUserInterfaceStyle {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        guard let page = page, page.getRed(&r, green: &g, blue: &b, alpha: nil) else { return .unspecified }
+        return 0.299 * r + 0.587 * g + 0.114 * b < 0.5 ? .dark : .light
+    }
+
+    /// OL-20's main colour, as on Android: black on light, off-white on dark.
+    private func paint() {
+        guard let container = container, let button = actionButton else { return }
+        let dark = container.traitCollection.userInterfaceStyle == .dark
+        let ink = UIColor(red: 0x14 / 255, green: 0x16 / 255, blue: 0x1A / 255, alpha: 1)
+        let main = dark ? UIColor(white: 0xED / 255, alpha: 1) : ink
+        let onMain = dark ? ink : UIColor.white
+        bar?.tintColor = main
+        button.configuration?.baseBackgroundColor = main
+        button.configuration?.baseForegroundColor = onMain
+        // Glass would tint the symbol white by itself, so it carries its own colour.
+        let size = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        button.configuration?.image = UIImage(systemName: actionIcon, withConfiguration: size)?
+            .withTintColor(onMain, renderingMode: .alwaysOriginal)
+    }
 
     private func make(on view: UIView) {
         // A pass-through strip along the bottom: only the bar and the button take touches.
         let container = PassThroughView()
+        container.onAppearance = { [weak self] in self?.paint() }
         container.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(container)
 
         let bar = UITabBar()
         bar.delegate = self
-        bar.tintColor = Self.teal
         bar.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(bar)
 
         let button = UIButton(type: .system)
         if #available(iOS 26.0, *) {
             var config = UIButton.Configuration.prominentGlass()
-            config.baseBackgroundColor = Self.teal
-            config.baseForegroundColor = .white
             config.cornerStyle = .capsule
             button.configuration = config
         } else {
             var config = UIButton.Configuration.filled()
-            config.baseBackgroundColor = Self.teal
-            config.baseForegroundColor = .white
             config.cornerStyle = .capsule
             button.configuration = config
             button.layer.shadowColor = UIColor.black.cgColor
@@ -320,6 +352,13 @@ final class NativeTabBarController: NSObject, UITabBarDelegate {
 
 /// Lets touches through everywhere but its subviews (the bar and the button).
 private final class PassThroughView: UIView {
+    var onAppearance: (() -> Void)?
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if traitCollection.userInterfaceStyle != previous?.userInterfaceStyle { onAppearance?() }
+    }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         subviews.contains { !$0.isHidden && $0.alpha > 0.01 && $0.point(inside: convert(point, to: $0), with: event) }
     }
@@ -350,7 +389,7 @@ extension NativeDevicePlugin {
                 call.reject("No view to put a tab bar on")
                 return
             }
-            let height = self.tabBarController.show(on: view, tabs: tabs, selected: selected, action: action)
+            let height = self.tabBarController.show(on: view, page: self.bridge?.webView, tabs: tabs, selected: selected, action: action)
             call.resolve(["height": height])
         }
     }
