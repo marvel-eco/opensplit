@@ -6,7 +6,7 @@
 | OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: In review | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: In review (the keypad); OL-5: In review; OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
-| OL4 | Found on the owner's phone | OL-10 to OL-14 | OL-10: In review; OL-11 to OL-14: Not started | |
+| OL4 | Found on the owner's phone | OL-10 to OL-14 | OL-10: Done (#148); OL-11: In review; OL-12 to OL-14: Not started | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -159,3 +159,22 @@ built screens. design.md describes what shipped; the sections below marked
 - Checked in Chromium as a touch phone against a mocked API: hidden while
   typing, back after tapping the amount, and Save works in one tap from the
   description. The phone's own keyboard was not seen.
+
+## OL-11 as built
+- **One picture** (`components/splits/splash-picture.tsx`): `LaunchScreen` and
+  `Splash` both draw it, with the mark at the exact centre. `BrandMark beat`
+  closes and parts the coin's halves once and leaves the tile still. `Splash`
+  decides whether to show on its first render, so no frame of the app comes
+  between the two.
+- **The chosen theme** (`lib/app-theme.ts`): a script in `<head>` copies
+  `opensplit.theme` to `<html data-sw-theme>`, and `.sw-root` follows it when
+  it has no `data-theme` of its own. Sign-in and the other pages now follow
+  the choice too. The page behind is the same colour (`globals.css`).
+- **iPhone launch images** (`lib/startup-images.ts`, `public/splash/`): 13
+  portrait sizes, light and dark, rendered from `apps/mobile/assets/mark.svg`.
+  iOS picks by the phone's setting; it cannot know the choice made in the app.
+- The manifest and the service worker are unchanged: a manifest has one
+  background colour, and no cached file changed.
+- **Not seen on an iPhone.** Checked in Chromium frame by frame. An app
+  already on a home screen may need removing and adding again to get the
+  launch image.

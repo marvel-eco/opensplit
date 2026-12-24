@@ -119,3 +119,23 @@
    zoom opts in with .allow-pinch-zoom, and only when the owner asks for it. */
 *, *::before, *::after { touch-action: pan-x pan-y; }
 .allow-pinch-zoom, .allow-pinch-zoom * { touch-action: auto; }
+
+/*
+ * OL-11: behind a SplitEco screen, and before anything at all is on the page,
+ * the page itself is the launch screen's colour (`--sw-bg` in sw-ui.tsx), in the
+ * theme the person chose. Otherwise a white or near-black frame shows as it opens.
+ */
+html:is(:has(.sw-root), :not(:has(body > :not(script)))),
+html:is(:has(.sw-root), :not(:has(body > :not(script)))) body {
+  background-color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-sw-theme="light"]):is(:has(.sw-root), :not(:has(body > :not(script)))),
+  html:not([data-sw-theme="light"]):is(:has(.sw-root), :not(:has(body > :not(script)))) body {
+    background-color: #222326;
+  }
+}
+html[data-sw-theme="dark"]:is(:has(.sw-root), :not(:has(body > :not(script)))),
+html[data-sw-theme="dark"]:is(:has(.sw-root), :not(:has(body > :not(script)))) body {
+  background-color: #222326;
+}
