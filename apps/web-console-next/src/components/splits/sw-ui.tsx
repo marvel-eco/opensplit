@@ -12,24 +12,24 @@ import { PatternAvatar } from "./kit";
 /**
  * SplitEco's shared look: the modal, the buttons and the colour tokens.
  *
- * Colours (epic own-look, OL-3) are black and amber, with green and red kept
- * for money. Amber is never text on white, where it fails contrast: it is a
- * fill with dark content on it, or the darker accent when it has to be text.
+ * Colours (epic own-look, OL-20) are black and white, with green and red kept
+ * for money: main buttons are black on Light, and white on Gray and Black. The
+ * amber is the logo's alone.
  * Each token is a role, and every text pair is at least 4.5:1.
  */
 /** Gray's values for the tokens below: what dark means unless Black is chosen. */
 const GRAY_TOKENS = `
   ${personTintTokens("dark")}
   color-scheme: dark;
-  --sw-main: #d9b04a;
+  --sw-main: #ededed;
   --sw-on-main: #14161a;
-  --sw-accent: #e3c25e;
+  --sw-accent: #ededed;
   --sw-mark: #ededed;
   --sw-accent-fill: #2e2f33; --sw-on-accent-fill: #ededed;
   --sw-pos: #86c49a;
   --sw-neg: #e8908a;
   --sw-muted: #a0a0a0;
-  --sw-link: #e3c25e;
+  --sw-link: #ededed;
   --sw-fg: #ededed;
   --sw-fg-2: #c6c6c6;
   --sw-bg: ${APP_BACKGROUND.gray};
@@ -54,6 +54,8 @@ const GRAY_TOKENS = `
 
 /** Black (OL-19) is Gray with a pitch-black page, and cards just light enough to stand out on it. */
 const BLACK_TOKENS = `
+  --sw-main: #ffffff;
+  --sw-on-main: #000000;
   --sw-accent-fill: #232326;
   --sw-bg: ${APP_BACKGROUND.black};
   --sw-bg-2: #141416;
@@ -74,18 +76,16 @@ export const SW_GLOBAL_CSS = `
   color-scheme: light;
   /* A person without a photo: initials on one of these (lib/person-avatar.ts). */
   ${personTintTokens("light")}
-  --sw-main: #d9b04a;     /* filled buttons: gold, dark text on it; the flat colour for borders and hovers */
-  /* The sheen that makes it read as gold and not yellow: light to dark across the button. Dark text is 5.5:1 on its darkest end. */
-  --sw-main-sheen: linear-gradient(160deg, #f6e3a1 0%, #e2bd55 38%, #c99a2e 72%, #b5852a 100%);
-  --sw-on-main: #14161a;
-  --sw-accent: #7a5a14;   /* accent text, links, selected borders, focus ring (6.3:1) */
+  --sw-main: #14161a;     /* filled buttons: Save, the tick, Add, Record */
+  --sw-on-main: #ffffff;
+  --sw-accent: #14161a;   /* outlined buttons, selected borders, focus ring */
   --sw-mark: #14161a;     /* accent marks without text: bars, dots, switches, chart lines (3.4:1) */
   --sw-accent-fill: #e9ebef; --sw-on-accent-fill: #14161a;
   --sw-teal: var(--sw-main); --sw-orange: var(--sw-main); /* old names, for code written before OL-3 */
   --sw-pos: #1e7a34;      /* "you are owed" text (5.4:1) */
   --sw-neg: #b3261e;      /* "you owe" text (6.5:1) */
   --sw-muted: #5b6270;    /* secondary text (6.1:1) */
-  --sw-link: #7a5a14;
+  --sw-link: #14161a;     /* underlined by the rule below, as it has no colour of its own */
   --sw-fg: #14161a;
   --sw-fg-2: #3f4550;
   --sw-bg: #ffffff;
@@ -201,9 +201,12 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
   .sw-root :where(button, [role="button"]):active { transform: none; }
   .sw-root .sw-calm-dot { animation: none; }
 }
-/* Gold is for filled main buttons (Save, the tick, Add, Record): they wear the sheen. Small buttons are outlined, and marks, tints and icons are plain. */
-.sw-root [class~="bg-[var(--sw-main)]"],
-.sw-root .sw-status-primary { background-image: var(--sw-main-sheen); }
+/* Links are the text's own colour, so an underline marks them. Bold ones and the dashed "add" tile already stand out. */
+.sw-root [class~="text-[var(--sw-link)]"]:not([class~="font-bold"], [class~="border-dashed"]) {
+  text-decoration: underline;
+  text-decoration-color: var(--sw-muted);
+  text-underline-offset: 3px;
+}
 .sw-root :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--sw-accent);
   outline-offset: 2px;
@@ -278,7 +281,7 @@ export function SwModal({
                 className="flex min-h-dvh w-full flex-col overflow-hidden bg-[var(--sw-bg)] shadow-[0_3px_7px_rgba(0,0,0,0.3)] sm:min-h-0 sm:rounded-[6px] sm:border sm:border-black/30"
               >
                 <div style={{ width: "min(100vw, " + width + "px)" }} className="flex flex-1 flex-col max-sm:!w-full">
-                  <div className="flex items-center justify-between bg-[var(--sw-main)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-[var(--sw-on-main)]">
+                  <div className="flex items-center justify-between border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-[var(--sw-fg)]">
                     {formId && (
                       <button type="button" onClick={onClose} className="text-[17px] sm:hidden">
                         Cancel
@@ -344,7 +347,7 @@ export function SwSidePanel({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between bg-[var(--sw-main)] px-4 py-[9px] text-[var(--sw-on-main)]">
+      <div className="flex items-center justify-between border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-[9px] text-[var(--sw-fg)]">
         <h3 className="text-[20px] font-bold leading-6">{title}</h3>
         <button type="button" onClick={onClose} aria-label="Close" className="opacity-80 hover:opacity-100">
           <X className="h-5 w-5 stroke-[3]" />

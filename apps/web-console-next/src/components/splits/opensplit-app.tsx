@@ -1924,7 +1924,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       )}
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
-      <header className="shrink-0 border-b border-[var(--sw-main)] bg-[var(--sw-main)] pt-safe max-md:hidden text-[var(--sw-on-main)] shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+      <header className="shrink-0 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] pt-safe max-md:hidden text-[var(--sw-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
         <div className="mx-auto flex h-[50px] max-w-[1110px] items-center justify-between px-4">
           <button
             type="button"
@@ -1942,14 +1942,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               setSearchQ("");
             }}
             aria-label="Search"
-            className="rounded-[3px] p-1.5 hover:bg-black/10"
+            className="rounded-[3px] p-1.5 hover:bg-[var(--sw-bg-3)]"
           >
             <Search className="h-5 w-5" />
           </button>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-[15px] font-bold hover:bg-black/10"
+            className="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-[15px] font-bold hover:bg-[var(--sw-bg-3)]"
           >
             <MyAvatar url={myAvatarUrl} seed={actorUserId} name={actorName} size={26} />
             <span className="hidden sm:inline">{actorName}</span>
@@ -2289,7 +2289,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
             {/* Invite box */}
             <div className="mt-5 overflow-hidden rounded-[3px] border border-[var(--sw-line)]">
-              <div className="bg-[var(--sw-main)] px-2.5 py-1.5 text-[13px] font-bold text-[var(--sw-on-main)]">
+              <div className="bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[13px] font-bold text-[var(--sw-fg)]">
                 Join a group
               </div>
               <form onSubmit={handleJoinInvite} className="space-y-2 p-2.5">

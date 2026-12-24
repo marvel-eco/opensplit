@@ -6,7 +6,7 @@
 | OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: Done (#145) | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: Done (#146); OL-5: Done (#147); OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
-| OL4 | Found on the owner's phone | OL-10 to OL-19 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Done (#152); OL-15: Done (#153); OL-16: Done (#154); OL-17: Done (#155); OL-18: Done (#156); OL-19: In review | |
+| OL4 | Found on the owner's phone | OL-10 to OL-20 | OL-10: Done (#148); OL-11: Done (#149); OL-12: Done (#150); OL-13: Done (#151); OL-14: Done (#152); OL-15: Done (#153); OL-16: Done (#154); OL-17: Done (#155); OL-18: Done (#156); OL-19: Done (#157); OL-20: In review | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -138,6 +138,16 @@ built screens. design.md describes what shipped; the sections below marked
 - Reproduced and checked in Chromium by giving scrollers the same stacking
   context. Not seen on an iPhone.
 
+## OL-20 as built
+- Main buttons are black on Light and white on Gray and Black. `--sw-main`,
+  `--sw-on-main`, `--sw-accent` and `--sw-link` changed; the sheen is gone.
+- Links have no colour of their own now, so a rule in `sw-ui.tsx` underlines
+  every `text-[var(--sw-link)]` that is not bold.
+- Pop-up and side-panel title bars, and a computer's top bar, were the main colour; they are the card
+  colour now, so a dark screen has no white strip across it.
+- The Android widget's name and the native Add button match, from the next
+  app build.
+
 ## OL-19 as built
 - Appearance offers System, Light, Gray and Black. Gray is what was Dark, a
   step darker (`#1A1B1D`, was `#222326`), and is still saved as "dark", so
@@ -151,7 +161,7 @@ built screens. design.md describes what shipped; the sections below marked
 ## OL-9 as built
 - Dark mode's page is matte grey `#222326` (until OL-19); the dark splash and the browser's
   theme colour match.
-- `--sw-main` is gold `#D9B04A`, and every element with the exact class
+- Until OL-20, `--sw-main` is gold `#D9B04A`, and every element with the exact class
   `bg-[var(--sw-main)]` wears `--sw-main-sheen`. Hover and translucent uses
   stay flat.
 - `--sw-mark`, `--sw-tint` and `--sw-accent-fill` are neutral. The two-way

@@ -46,8 +46,6 @@ final class NativeTabBar {
         }
     }
 
-    private static final int GOLD = Color.parseColor("#D9B04A");
-
     private final Activity activity;
     private final Listener listener;
     private FrameLayout root;
@@ -139,12 +137,12 @@ final class NativeTabBar {
             fab = new ExtendedFloatingActionButton(ctx);
             fab.setText(label);
             fab.setIconResource(iconFor(action.id));
-            // Gold, the app's colour for a main action, with dark content on it.
-            ColorStateList content = ColorStateList.valueOf(Color.parseColor("#14161A"));
+            // The app's main action: black on light, white on dark (OL-20).
+            ColorStateList content = ColorStateList.valueOf(Color.parseColor(dark() ? "#14161A" : "#FFFFFF"));
             fab.setIconTint(content);
             fab.setTextColor(content);
-            fab.setBackgroundTintList(ColorStateList.valueOf(GOLD));
-            fab.setRippleColor(ColorStateList.valueOf(0x33000000));
+            fab.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(dark() ? "#EDEDED" : "#14161A")));
+            fab.setRippleColor(ColorStateList.valueOf(dark() ? 0x33000000 : 0x33FFFFFF));
             fab.setAllCaps(false);
             fab.setContentDescription(label);
             fab.setOnClickListener(v -> {
