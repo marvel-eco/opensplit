@@ -6,6 +6,7 @@
 | OL1 | Icon and colours | OL-2, OL-3, OL-9 | OL-2: Done (#141); OL-3: Done (#143), then replaced by OL-9; OL-9: In review | |
 | OL2 | Screens | OL-4, OL-5, OL-7 | OL-4: In review (the keypad); OL-5: In review; OL-7: Not started | |
 | OL3 | Words | OL-6, OL-8 | OL-6: Done (#139); OL-8: Not started | |
+| OL4 | Found on the owner's phone | OL-10 to OL-14 | OL-10: In review; OL-11 to OL-14: Not started | |
 
 The owner chose the final design on 23 December 2026 from screenshots of the
 built screens. design.md describes what shipped; the sections below marked
@@ -150,3 +151,11 @@ built screens. design.md describes what shipped; the sections below marked
   `PatternAvatar` is a gradient circle.
 - **Not seen on a phone.** Checked in Chromium as a touch phone with Android
   and iPhone user agents, light and dark, against a mocked API.
+
+## OL-10 as built
+- `components/splits/add-expense-sheet.tsx`: `typingText` is true while the
+  description has focus. On touch screens the keypad and the chips above it
+  are hidden then, and "Save expense" stays.
+- Checked in Chromium as a touch phone against a mocked API: hidden while
+  typing, back after tapping the amount, and Save works in one tap from the
+  description. The phone's own keyboard was not seen.

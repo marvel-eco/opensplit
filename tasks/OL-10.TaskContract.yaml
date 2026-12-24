@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-10
+  title: "The keypad steps aside while the description is typed"
+spec:
+  goal: "While 'What was it for?' has focus on a touch screen, only the phone's own keyboard is up; the amount keypad comes back when the field is left."
+  affects:
+    - apps/web-console-next/src/components/splits/add-expense-sheet.tsx
+    - specs/epics/own-look/**
+    - tasks/OL-10.TaskContract.yaml
+  doneWhen:
+    - "focusing the description hides the amount keypad and the chips above it on touch screens"
+    - "Save expense stays on screen and saves in one tap while the description has focus"
+    - "leaving the description brings the keypad and the chips back"
+  gates: []
