@@ -6,6 +6,7 @@
  * POST   /v1/auth/oauth/google/link   {credential}: link the Google account in this ID token
  * DELETE /v1/auth/oauth/google/link   → unlink Google (the phone always remains)
  *
+ * An account is linked to one Google account: a second gets `google_linked`.
  * Linking a Google account with a verified email also gives an account with no
  * email that address, when no other account has it: Google has proved it.
  */
@@ -91,6 +92,12 @@ export async function handleGoogleLink(request: Request, env: Env, requestId: st
       return errorResponse("google_taken", "This Google account already signs in to another SplitEco account.", 409, requestId);
     }
     if (!existing.ok) {
+      // One Google account per SplitEco account (OL-13). Linking the same one again is fine.
+      const mine = await repo.listAuthIdentitiesByUser(user.id);
+      if (!mine.ok) return errorResponse("internal_error", "Couldn't link Google. Please try again.", 500, requestId);
+      if (mine.value.some((i) => i.provider === "google")) {
+        return errorResponse("google_linked", "Your account is already linked to a Google account. It can't be linked to another.", 409, requestId);
+      }
       const created = await repo.createAuthIdentity({
         id: generateAuthIdentityId(),
         userId: user.id,

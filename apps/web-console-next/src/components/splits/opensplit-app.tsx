@@ -4439,6 +4439,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   <EmailSettings
                     client={client}
                     current={profileQuery.data?.email ?? null}
+                    loading={!profileQuery.data}
                     onToast={showToast}
                     onSaved={() => profileQuery.reload()}
                   />

@@ -1,5 +1,5 @@
 /**
- * Add or change your email, proved by a code (epic phone-sign-in, PS-6).
+ * Add your email, once, proved by a code (epic phone-sign-in, PS-6).
  *
  * POST /v1/auth/email/start    {email}         → a signed ticket; the code goes by email
  * POST /v1/auth/email/complete {ticket, code}  → the email is yours; the profile comes back
@@ -76,7 +76,7 @@ export async function handleEmailStart(request: Request, env: Env, requestId: st
         res.headers.set("retry-after", String(r.retryAfterSeconds));
         return res;
       }
-      const status = r.error === "email_taken" ? 409 : r.error === "internal_error" ? 500 : 400;
+      const status = r.error === "email_taken" || r.error === "email_linked" ? 409 : r.error === "internal_error" ? 500 : 400;
       return errorResponse(r.error, r.message, status, requestId);
     }
     const debug = env.DEBUG_DELIVERY === "true";
@@ -129,6 +129,7 @@ export async function handleEmailComplete(request: Request, env: Env, requestId:
         code_used: 422,
         too_many_attempts: 429,
         email_taken: 409,
+        email_linked: 409,
         internal_error: 500,
       };
       const details = r.attemptsLeft !== undefined ? { attemptsLeft: r.attemptsLeft } : undefined;

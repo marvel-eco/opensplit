@@ -134,6 +134,17 @@ built screens. design.md describes what shipped; the sections below marked
 - Icon tiles on notifications, payments, invites and joining are one colour.
 - The Android bar, add button, widget and push accent follow.
 
+## OL-13 as built
+- **Screen** (`email-settings.tsx`, `google-settings.tsx`): an email that is
+  on the account is shown with no field for another, and nothing is offered
+  while it isn't known yet whether one is linked.
+- **Server** (`identity-worker`): both email steps answer 409 `email_linked`
+  when the account has an email; linking a second Google account answers 409
+  `google_linked`. "Continue with Google" with another Google account that has
+  the account's verified email still signs in, and links nothing.
+- **Still possible:** unlinking Google, and then linking another. An email
+  can't be removed or changed by the person.
+
 ## OL-4 as built (the keypad)
 - `components/splits/add-expense-sheet.tsx`: the amount field has
   `inputMode="none"` and is typed from `AMOUNT_KEYS` through

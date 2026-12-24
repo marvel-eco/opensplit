@@ -1,5 +1,6 @@
 /**
- * Add or change your email, proved by a code (epic phone-sign-in, PS-6).
+ * Add your email, proved by a code (epic phone-sign-in, PS-6). Once an account
+ * has an email, that is its email: neither step takes another (OL-13).
  *
  * No table: the server hands back a signed ticket (HMAC with OAUTH_STATE_SECRET)
  * holding who asked, the address, a hash of the code and its expiry. Limits
@@ -71,8 +72,11 @@ async function open(ticket: string, secret: string): Promise<Ticket | null> {
   }
 }
 
+const LINKED = { error: "email_linked" as const, message: "Your account already has an email. It can't be replaced with another." };
+const hasEmail = (user: User) => !isPlaceholderEmail(user.email);
+
 export type EmailStartError =
-  | { error: "invalid_email" | "email_taken" | "unchanged" | "internal_error"; message: string }
+  | { error: "invalid_email" | "email_taken" | "email_linked" | "unchanged" | "internal_error"; message: string }
   | { error: "rate_limited"; message: string; retryAfterSeconds: number };
 
 export interface EmailStartResult {
@@ -83,7 +87,7 @@ export interface EmailStartResult {
 }
 
 export type EmailCompleteError = {
-  error: "invalid_ticket" | "code_expired" | "code_used" | "too_many_attempts" | "invalid_code" | "email_taken" | "internal_error";
+  error: "invalid_ticket" | "code_expired" | "code_used" | "too_many_attempts" | "invalid_code" | "email_taken" | "email_linked" | "internal_error";
   message: string;
   attemptsLeft?: number;
 };
@@ -109,6 +113,7 @@ export function createEmailVerification(deps: { repo: IdentityRepository; now: (
       }
       const lower = email.toLowerCase();
       if (lower === user.emailLower) return { error: "unchanged", message: "That's already your email." };
+      if (hasEmail(user)) return LINKED;
       const other = await repo.getUserByEmail(lower);
       if (other.ok && other.value.id !== user.id) {
         return { error: "email_taken", message: "Another SplitEco account already uses this email." };
@@ -138,6 +143,8 @@ export function createEmailVerification(deps: { repo: IdentityRepository; now: (
       if (t.x <= now().getTime()) return { error: "code_expired", message: "This code has expired. Please send a new code." };
       const used = await repo.countSecurityEvents({ eventType: DONE, challengeId: t.i, since });
       if (used.ok && used.value > 0) return { error: "code_used", message: "This code was already used." };
+      // A code asked for before the account got its email, by another code or from Google.
+      if (hasEmail(user)) return LINKED;
       const failed = await repo.countSecurityEvents({ eventType: FAILED, challengeId: t.i, outcome: "wrong_code", since });
       if (!failed.ok) return { error: "internal_error", message: "Couldn't check the code. Please try again." };
       if (failed.value >= EMAIL_CODE_MAX_ATTEMPTS) {

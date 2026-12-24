@@ -174,7 +174,8 @@ export type PhoneSignInResponse =
       user: { id: string; displayName: string | null };
     };
 
-// ── Add or change your email, proved by a code (phone-sign-in PS-6) ─────────
+// ── Add your email, proved by a code (phone-sign-in PS-6) ───────────────────
+// An account gets one email. Both steps answer 409 `email_linked` when it has one.
 
 /** POST /v1/auth/email/start */
 export interface EmailVerifyStartRequest {
@@ -206,7 +207,7 @@ export interface LinkedIdentitiesResponse {
   providers: string[];
 }
 
-/** POST /v1/auth/oauth/google/link */
+/** POST /v1/auth/oauth/google/link. 409 `google_linked` when another Google account is linked, `google_taken` when this one is someone else's. */
 export interface GoogleLinkRequest {
   /** A Google ID token from Google's sign-in button. */
   credential: string;
