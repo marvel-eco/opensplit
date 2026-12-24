@@ -213,7 +213,7 @@ export function NewEventForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const INPUT =
-    "w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]";
+    "w-full rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]";
   return (
     <form
       className="space-y-3 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-4"
@@ -241,7 +241,7 @@ export function NewEventForm({
             aria-pressed={emoji === em}
             onClick={() => setEmoji(em)}
             className={cn(
-              "flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[20px]",
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[20px]",
               emoji === em ? "bg-[var(--sw-tint)] ring-2 ring-[var(--sw-accent)]" : "bg-[var(--sw-bg)]",
             )}
           >
@@ -340,7 +340,7 @@ export function EventPage({
               <MoreHorizontal className="h-6 w-6" />
             </button>
             {menu && (
-              <div className="absolute right-0 top-11 z-10 w-48 overflow-hidden rounded-[8px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] shadow-lg">
+              <div className="absolute right-0 top-11 z-10 w-48 overflow-hidden rounded-2xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] shadow-lg">
                 <button type="button" onClick={() => { setMenu(false); setEditing(true); }} className="block w-full px-4 py-3 text-left text-[15px] hover:bg-[var(--sw-bg-2)]">
                   Edit event
                 </button>

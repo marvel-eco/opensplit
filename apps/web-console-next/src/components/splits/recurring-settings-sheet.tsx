@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { confirmDialog } from "@/lib/confirm";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Repeat, Trash2 } from "lucide-react";
 import type { RecurringCadence, SplitRecurringRule } from "@saas/contracts/splits";
@@ -39,7 +40,6 @@ export function RecurringSettingsSheet({
   const [cadence, setCadence] = React.useState<RecurringCadence>("monthly");
   const [date, setDate] = React.useState("");
   const [active, setActive] = React.useState(true);
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -48,7 +48,6 @@ export function RecurringSettingsSheet({
     setCadence(rule.cadence);
     setDate(rule.nextRunDate);
     setActive(rule.active);
-    setConfirmDelete(false);
     setError(null);
   }, [rule]);
 
@@ -171,36 +170,17 @@ export function RecurringSettingsSheet({
 
             <p className={LABEL}>Danger zone</p>
             <div className={CARD}>
-              {!confirmDelete ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] text-[var(--sw-neg)]"
-                >
-                  <Trash2 className="h-5 w-5" /> Delete recurring expense
-                </button>
-              ) : (
-                <div className="px-4 py-3">
-                  <p className="text-[15px]">Stop adding this for good? Expenses it already added stay.</p>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="h-11 flex-1 rounded-full bg-[var(--sw-bg)] text-[15px] font-bold"
-                    >
-                      Keep
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void run(() => onDelete(rule.id))}
-                      className="h-11 flex-1 rounded-full bg-[var(--sw-neg)] text-[15px] font-bold text-[var(--sw-bg)] disabled:opacity-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (await confirmDialog({ title: "Delete this recurring expense?", body: "It stops adding itself. Expenses it already added stay.", action: "Delete" }))
+                    void run(() => onDelete(rule.id));
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] text-[var(--sw-err-fg)] disabled:opacity-50"
+              >
+                <Trash2 className="h-5 w-5" /> Delete recurring expense
+              </button>
             </div>
             {error && <p className="px-1 pt-4 text-[15px] text-[var(--sw-err-fg)]">{error}</p>}
           </div>

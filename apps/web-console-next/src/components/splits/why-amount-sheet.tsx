@@ -86,7 +86,7 @@ export function WhyAmountSheet({
                       {r.kind === "expense" && r.expense ? (
                         <CategoryTile category={r.expense.category} size={40} />
                       ) : (
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--sw-tint)] text-[20px]" aria-hidden>
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[20px]" aria-hidden>
                           {r.kind === "payment" ? "💵" : "…"}
                         </div>
                       )}

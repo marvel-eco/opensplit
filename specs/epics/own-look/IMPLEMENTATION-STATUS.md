@@ -271,3 +271,4 @@ built screens. design.md describes what shipped; the sections below marked
 - **Not seen on an iPhone.** Checked in Chromium frame by frame. An app
   already on a home screen may need removing and adding again to get the
   launch image.
+- OL-21: every "Are you sure?" goes through `confirmDialog()` (`lib/confirm.ts`), drawn by one `ConfirmHost`: an iPhone alert, a Material dialog on Android, a card on a desktop. It replaces the boxes that opened inside pages and the browser's prompt for deleting an account. `SwModal` is a bottom sheet you can pull down on a phone and a centred card on a wider window. Messages are a floating pill at the top, clear of the bars and the keyboard. The bevelled 4px buttons, fields and menus are rounded.

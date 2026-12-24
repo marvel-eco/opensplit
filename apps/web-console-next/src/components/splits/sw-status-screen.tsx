@@ -20,7 +20,7 @@ const CSS = `
 .sw-status h1 { margin: 0 0 8px; font-size: 22px; line-height: 28px; }
 .sw-status p { margin: 0; font-size: 16px; line-height: 22px; color: var(--sw-muted); }
 .sw-status-actions { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
-.sw-status-btn { display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 6px;
+.sw-status-btn { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 9999px;
   font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; border: 1px solid transparent; font-family: inherit; }
 .sw-status-primary { background: var(--sw-main); border-color: var(--sw-main); color: var(--sw-on-main); }
 .sw-status-secondary { background: transparent; border-color: var(--sw-line-strong, var(--sw-line)); color: var(--sw-fg); }

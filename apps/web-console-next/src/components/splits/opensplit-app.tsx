@@ -7,6 +7,7 @@ import {
   Banknote,
   MessageCircle,
   AlertTriangle,
+  X,
   BookUser,
   Activity as ActivityIcon,
   Calendar,
@@ -151,6 +152,8 @@ import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { once } from "@/lib/once";
 import { useRealtime } from "@/lib/realtime";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
+import { ConfirmHost, useOpenConfirm } from "./confirm-dialog";
+import { answerConfirm, confirmDialog } from "@/lib/confirm";
 import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount, feedFilterOptions, paymentMatchesFilter } from "@/lib/feed-filter";
 import { balanceBreakdown } from "@/lib/balance-breakdown";
 import { FeedFilterSheet, monthLabel } from "./feed-filter-sheet";
@@ -348,18 +351,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     undoExpenseId?: string;
     undoPaymentId?: string;
   } | null>(null);
-  const [confirmState, setConfirmState] = React.useState<{
-    title: string;
-    body: string;
-    confirmLabel: string;
-    resolve: (ok: boolean) => void;
-  } | null>(null);
-  /** In-app replacement for window.confirm. */
+  /** Every "Are you sure?" goes through the one native-style alert (OL-21). */
   const askConfirm = React.useCallback(
-    (title: string, body: string, confirmLabel: string) =>
-      new Promise<boolean>((resolve) => setConfirmState({ title, body, confirmLabel, resolve })),
+    (title: string, body: string, action: string, typed?: string) => confirmDialog({ title, body, action, ...(typed ? { typed } : {}) }),
     [],
   );
+  const confirming = useOpenConfirm();
 
   const showToast = React.useCallback((text: string, undoExpenseId?: string) => {
     setToast({ text, ...(undoExpenseId ? { undoExpenseId } : {}) });
@@ -1299,13 +1296,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     [upiPromptOpen, () => setUpiPromptOpen(false)],
     [menuOpen, () => setMenuOpen(false)],
     [shortcutsOpen, () => setShortcutsOpen(false)],
-    [
-      !!confirmState,
-      () => {
-        confirmState?.resolve(false);
-        setConfirmState(null);
-      },
-    ],
+    [!!confirming, () => answerConfirm(false)],
   ]);
 
   // Hooks, so above the early return below: React needs the same hooks on
@@ -1936,14 +1927,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               setSearchQ("");
             }}
             aria-label="Search"
-            className="rounded-[3px] p-1.5 hover:bg-[var(--sw-bg-3)]"
+            className="rounded-xl p-1.5 hover:bg-[var(--sw-bg-3)]"
           >
             <Search className="h-5 w-5" />
           </button>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-2 rounded-[3px] px-1.5 py-1 text-[15px] font-bold hover:bg-[var(--sw-bg-3)]"
+            className="flex items-center gap-2 rounded-md px-1.5 py-1 text-[15px] font-bold hover:bg-[var(--sw-bg-3)]"
           >
             <MyAvatar url={myAvatarUrl} seed={actorUserId} name={actorName} size={26} />
             <span className="hidden sm:inline">{actorName}</span>
@@ -1958,7 +1949,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.12 }}
-                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-[200px] rounded-[4px] border border-black/20 bg-[var(--sw-bg)] py-1 text-[15px] font-normal text-[var(--sw-fg)] shadow-[0_5px_10px_rgba(0,0,0,0.2)] before:absolute before:-top-[7px] before:right-4 before:border-x-[7px] before:border-b-[7px] before:border-x-transparent before:border-b-[var(--sw-bg)]"
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-[200px] rounded-2xl border border-black/20 bg-[var(--sw-bg)] py-1 text-[15px] font-normal text-[var(--sw-fg)] shadow-[0_5px_10px_rgba(0,0,0,0.2)] before:absolute before:-top-[7px] before:right-4 before:border-x-[7px] before:border-b-[7px] before:border-x-transparent before:border-b-[var(--sw-bg)]"
                 >
                   {(
                     [
@@ -2117,7 +2108,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         }}
                         className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 text-left hover:bg-[var(--sw-bg-2)]"
                       >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-[3px] bg-[var(--sw-bg-3)] text-[20px]">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--sw-bg-3)] text-[20px]">
                           {(CATEGORY_META[e.category] ?? CATEGORY_META.general).emoji}
                         </span>
                         <span className="min-w-0 flex-1">
@@ -2146,55 +2137,46 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </div>
       )}
 
-      {/* Splitwise flash message */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            key={toast.text}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="shrink-0 overflow-hidden"
-          >
-            <div
+      {/* A message: a pill over the top of whatever is open, clear of the bars and the keyboard. */}
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+10px)] z-[95] flex justify-center px-4">
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast.text}
               role={toast.tone === "error" ? "alert" : "status"}
-              className={cn(
-                "flex items-center justify-between gap-3 border-b px-4 py-2 text-[15px]",
-                toast.tone === "error"
-                  ? "border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] text-[var(--sw-err-fg)]"
-                  : "border-[var(--sw-ok-line)] bg-[var(--sw-ok-bg)] text-[var(--sw-ok-fg)]",
-              )}
+              initial={{ y: -24, opacity: 0, scale: 0.96 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: -16, opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+              className="pointer-events-auto flex min-h-12 max-w-[460px] items-center gap-3 rounded-[24px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] py-2 pl-3 pr-2 text-[15px] leading-5 text-[var(--sw-fg)] shadow-[0_8px_32px_rgba(0,0,0,0.22)]"
             >
-              <span className="mx-auto flex max-w-[1110px] flex-1 items-center gap-2">
-                {toast.tone === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
-                {toast.text}
-                {toast.undoPaymentId && (
-                  <button
-                    type="button"
-                    onClick={() => handleRestorePayment(toast.undoPaymentId!)}
-                    className="font-bold underline"
-                  >
-                    Undo
-                  </button>
+              <span
+                className={cn(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                  toast.tone === "error" ? "bg-[var(--sw-err-bg)] text-[var(--sw-err-fg)]" : "bg-[var(--sw-ok-bg)] text-[var(--sw-ok-fg)]",
                 )}
-                {toast.undoExpenseId && (
-                  <button
-                    type="button"
-                    onClick={() => handleRestoreExpense(toast.undoExpenseId!)}
-                    className="font-bold underline"
-                  >
-                    Undo
-                  </button>
-                )}
+              >
+                {toast.tone === "error" ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
               </span>
-              <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="text-[20px] leading-none opacity-50 hover:opacity-100">
-                ×
+              <span className="min-w-0 flex-1">{toast.text}</span>
+              {(toast.undoPaymentId || toast.undoExpenseId) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.undoPaymentId ? handleRestorePayment(toast.undoPaymentId) : handleRestoreExpense(toast.undoExpenseId!)
+                  }
+                  className="min-h-9 shrink-0 rounded-full bg-[var(--sw-bg-3)] px-3 font-bold"
+                >
+                  Undo
+                </button>
+              )}
+              <button type="button" onClick={() => setToast(null)} aria-label="Dismiss" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--sw-muted)]">
+                <X className="h-4 w-4" />
               </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       <div
         ref={scrollerRef}
@@ -2282,7 +2264,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             )}
 
             {/* Invite box */}
-            <div className="mt-5 overflow-hidden rounded-[3px] border border-[var(--sw-line)]">
+            <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--sw-line)]">
               <div className="bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[13px] font-bold text-[var(--sw-fg)]">
                 Join a group
               </div>
@@ -2292,7 +2274,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   value={inviteCodeInput}
                   onChange={(e) => setInviteCodeInput(e.target.value)}
                   placeholder="Invite code or link"
-                  className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none focus:border-[var(--sw-accent)]"
+                  className="w-full rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none focus:border-[var(--sw-accent)]"
                 />
                 <button type="submit" className={cn(SW_BTN, SW_BTN_GREY, "w-full text-[13px]")}>
                   Join
@@ -2771,7 +2753,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             <button
                               type="button"
                               onClick={() => setShowSettled(true)}
-                              className="mt-2 rounded-[6px] border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-pos)]"
+                              className="mt-2 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold text-[var(--sw-pos)]"
                             >
                               Show {settled.length} settled-up group{settled.length === 1 ? "" : "s"}
                             </button>
@@ -3039,12 +3021,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       !(await askConfirm(
                         "Delete your account?",
                         "Your profile, devices, notifications, UPI ID and saved bills are removed and you're signed out everywhere. Expenses you share stay in those groups under \"Deleted user\" so balances still add up. This can't be undone.",
-                        "Continue",
+                        "Delete account",
+                        "DELETE",
                       ))
                     )
                       return;
-                    const typed = window.prompt('Type DELETE to delete your SplitEco account');
-                    if (typed?.trim().toUpperCase() !== "DELETE") return;
                     try {
                       await client.splits.forgetAccount(orgId);
                       await client.auth.deleteAccount();
@@ -3250,7 +3231,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                 <div className="text-[13px] uppercase">{month}</div>
                                 <div className="text-[20px]">{day}</div>
                               </div>
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-[var(--sw-tint)] text-[20px]">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[20px]">
                                 💵
                               </div>
                               <p className="min-w-0 flex-1 truncate text-[15px] text-[var(--sw-fg-2)]">
@@ -3334,7 +3315,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             <div className="flex items-center gap-1.5">
                               <p className="truncate text-[17px] md:font-bold">{exp.description}</p>
                               {isOpenSplit && (
-                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
+                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
                                   <span className="sw-calm-dot h-1.5 w-1.5 rounded-full bg-[var(--sw-pos)]" />
                                   Open
                                 </span>
@@ -3376,7 +3357,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               </p>
                             )}
                             {groupName && (
-                              <span className="mt-0.5 inline-block rounded-[3px] bg-[var(--sw-bg-3)] px-1.5 text-[13px] text-[var(--sw-fg-2)]">
+                              <span className="mt-0.5 inline-block rounded-md bg-[var(--sw-bg-3)] px-1.5 text-[13px] text-[var(--sw-fg-2)]">
                                 {groupName}
                               </span>
                             )}
@@ -3395,7 +3376,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                     setOpenEventId(exp.eventId!);
                                   }
                                 }}
-                                className="ml-1 mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-[3px] bg-[var(--sw-tint)] px-1.5 text-[13px] font-bold text-[var(--sw-pos)] first:ml-0"
+                                className="ml-1 mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-md bg-[var(--sw-tint)] px-1.5 text-[13px] font-bold text-[var(--sw-pos)] first:ml-0"
                               >
                                 {eventsById.get(exp.eventId)!.emoji} {eventsById.get(exp.eventId)!.name}
                               </span>
@@ -3640,7 +3621,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       value={addMemberName}
                       onChange={(e) => setAddMemberName(e.target.value)}
                       placeholder="Name"
-                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] outline-none focus:border-[var(--sw-accent)]"
+                      className="w-full rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[15px] outline-none focus:border-[var(--sw-accent)]"
                     />
                     <button type="submit" className={cn(SW_BTN, SW_BTN_MAIN, "w-full")}>
                       Add person
@@ -3719,7 +3700,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   onClick={() => setShortcutsOpen(true)}
                   className="mb-2 text-[13px] text-[var(--sw-link)] hover:underline"
                 >
-                  Keyboard shortcuts <kbd className="rounded-[3px] border border-[var(--sw-line-strong)] px-1 text-[13px]">?</kbd>
+                  Keyboard shortcuts <kbd className="rounded-md border border-[var(--sw-line-strong)] px-1 text-[13px]">?</kbd>
                 </button>
                 <p className="text-[13px] leading-relaxed text-[var(--sw-muted)]">
                   Unlimited expenses, debt simplification, and CSV export — no daily limits.
@@ -3752,7 +3733,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       value={inviteCodeInput}
                       onChange={(e) => setInviteCodeInput(e.target.value)}
                       placeholder="Invite code"
-                      className="w-full rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none"
+                      className="w-full rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-[13px] outline-none"
                     />
                     <button type="submit" className={cn(SW_BTN, SW_BTN_MAIN, "w-full")}>
                       Join group
@@ -4229,7 +4210,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         theme === id ? "border-[var(--sw-accent)] font-bold" : "border-[var(--sw-line)]",
                       )}
                     >
-                      <span className="h-20 w-full rounded-[8px] border border-[var(--sw-line)]" style={{ background: bg }} />
+                      <span className="h-20 w-full rounded-xl border border-[var(--sw-line)]" style={{ background: bg }} />
                       {APP_THEME_LABELS[id]}
                     </button>
                   ))}
@@ -4714,7 +4695,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             <React.Fragment key={k}>
               <dt>
                 {k.split(" ").map((part) => (
-                  <kbd key={part} className="mr-1 rounded-[3px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-0.5 font-mono text-[13px] shadow-[inset_0_-1px_0_#ccc]">
+                  <kbd key={part} className="mr-1 rounded-md border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-1.5 py-0.5 font-mono text-[13px] shadow-[inset_0_-1px_0_#ccc]">
                     {part}
                   </kbd>
                 ))}
@@ -4725,42 +4706,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </dl>
       </SwModal>
 
-      <SwModal
-        open={!!confirmState}
-        onClose={() => {
-          confirmState?.resolve(false);
-          setConfirmState(null);
-        }}
-        title={confirmState?.title ?? ""}
-        width={380}
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                confirmState?.resolve(false);
-                setConfirmState(null);
-              }}
-              className={cn(SW_BTN, SW_BTN_GREY)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => {
-                confirmState?.resolve(true);
-                setConfirmState(null);
-              }}
-              className={cn(SW_BTN, SW_BTN_MAIN)}
-            >
-              {confirmState?.confirmLabel}
-            </button>
-          </>
-        }
-      >
-        <p className="px-5 py-4 text-[15px]">{confirmState?.body}</p>
-      </SwModal>
+      <ConfirmHost />
 
       <AdminAnalyticsSheet
         open={analyticsOpen}
@@ -4925,7 +4871,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         title={`Settle up · ${settleChoices?.length ?? 0} open balances`}
         width={400}
       >
-        <p className="border-b border-[var(--sw-line)] px-4 py-2 text-[15px] text-[var(--sw-muted)]">
+        <p className="px-5 pb-2 text-[15px] text-[var(--sw-muted)] sm:px-6">
           Pick a balance to record a payment. Largest first.
         </p>
         <ul>
@@ -4941,7 +4887,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     setSettleChoices(null);
                     setSettlePrefill(o);
                   }}
-                  className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left hover:bg-[var(--sw-bg-2)]"
+                  className="flex w-full items-center gap-3 border-t border-[var(--sw-line)] px-5 py-3 text-left hover:bg-[var(--sw-bg-2)] sm:px-6"
                 >
                   <Avatar name={other} seed={otherId} size={40} />
                   <span className="min-w-0 flex-1 truncate text-[17px] font-bold">
@@ -5039,21 +4985,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         open={upiPromptOpen}
         onClose={() => setUpiPromptOpen(false)}
         title="Get paid by UPI"
-        width={400}
-        footer={
-          <>
-            <button type="button" onClick={() => setUpiPromptOpen(false)} className={cn(SW_BTN, SW_BTN_GREY)}>
-              Skip for now
-            </button>
-            <button type="submit" form="upi-setup-form" className={cn(SW_BTN, SW_BTN_MAIN)}>
-              Save
-            </button>
-          </>
-        }
+        width={420}
       >
         <form
           id="upi-setup-form"
-          className="space-y-3 px-5 py-4 text-[15px]"
+          className="flex flex-col gap-4 px-5 pt-1 text-[15px] sm:px-6 sm:pb-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const v = upiDraft.trim();
@@ -5068,23 +5004,39 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             }
           }}
         >
-          <p>
-            Add your UPI ID and friends who owe you can settle up in one tap: SplitEco opens their UPI app with your ID and the
-            amount filled in.
+          <p className="text-[var(--sw-muted)]">
+            Friends who owe you can pay in one tap: their UPI app opens with your ID and the amount filled in. Only people in your
+            groups see it.
           </p>
           <input
             autoFocus
             value={upiDraft}
-            onChange={(e) => setUpiDraft(e.target.value)}
+            onChange={(e) => {
+              setUpiDraft(e.target.value);
+              setUpiError(null);
+            }}
             placeholder="yourname@okhdfcbank"
             aria-label="Your UPI ID"
             autoComplete="off"
-            className="w-full rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
+            autoCapitalize="none"
+            autoCorrect="off"
+            className="h-14 w-full rounded-xl border border-[var(--sw-line-strong)] bg-transparent px-4 text-center text-[17px] outline-none focus:border-[var(--sw-accent)] focus:ring-1 focus:ring-[var(--sw-accent)]"
           />
-          {upiError && <p className="text-[var(--sw-err-fg)]">{upiError}</p>}
-          <p className="text-[13px] text-[var(--sw-muted)]">
-            Optional. Only people in your groups see it. Change or remove it any time in Account.
-          </p>
+          {upiError && (
+            <p role="alert" className="text-center text-[var(--sw-err-fg)]">
+              {upiError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={!upiDraft.trim()}
+            className="h-12 w-full rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-40"
+          >
+            Save
+          </button>
+          <button type="button" onClick={() => setUpiPromptOpen(false)} className="h-11 w-full text-[15px] font-bold text-[var(--sw-link)]">
+            Not now
+          </button>
         </form>
       </SwModal>
       <CreateGroupSheet
@@ -5141,7 +5093,7 @@ function SideLink({
 
 function SideHeader({ label, onAdd }: { label: string; onAdd: () => void }) {
   return (
-    <div className="mt-4 flex items-center justify-between rounded-[2px] bg-[var(--sw-bg-3)] px-2 py-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">
+    <div className="mt-4 flex items-center justify-between rounded-xl bg-[var(--sw-bg-3)] px-2 py-1 text-[13px] font-bold uppercase text-[var(--sw-muted)]">
       {label}
       <button
         type="button"
@@ -5356,7 +5308,7 @@ function EmptyTab({
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 rounded-[6px] bg-[var(--sw-main)] px-5 py-2.5 text-[17px] font-bold text-[var(--sw-on-main)]"
+        className="mt-5 rounded-full bg-[var(--sw-main)] px-5 py-2.5 text-[17px] font-bold text-[var(--sw-on-main)]"
       >
         {action}
       </button>
