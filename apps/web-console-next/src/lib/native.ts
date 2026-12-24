@@ -43,6 +43,8 @@ export function platform(): NativePlatform {
 interface NativeAuthPlugin {
   /** Open `url` in the system sign-in sheet; resolves with the spliteco:// URL it returns to. */
   signIn(opts: { url: string }): Promise<{ url: string }>;
+  /** Android, from MB-26: Google's account card over the app; resolves with an ID token. */
+  googleCard?(opts: { clientId: string }): Promise<{ credential: string }>;
   setToken(opts: { token: string | null }): Promise<void>;
   getToken(): Promise<{ token: string | null }>;
 }
@@ -99,6 +101,22 @@ export async function nativeSignIn(startUrl: string): Promise<NativeSignInResult
     return body.data?.token ? { token: body.data.token } : { error: "exchange_failed" };
   } catch {
     return { error: "exchange_failed" };
+  }
+}
+
+/**
+ * Google's own account card, shown over the Android app (MB-26). "unavailable"
+ * covers a browser, iOS, an app built before MB-26 and a phone where Google
+ * can't show it; the caller then uses `nativeSignIn`.
+ */
+export async function nativeGoogleCard(clientId: string): Promise<{ credential: string } | "cancelled" | "unavailable"> {
+  const auth = nativeAuth();
+  if (platform() !== "android" || !auth?.googleCard) return "unavailable";
+  try {
+    const { credential } = await auth.googleCard({ clientId });
+    return credential ? { credential } : "unavailable";
+  } catch (e) {
+    return (e as { code?: string } | null)?.code === "CANCELLED" ? "cancelled" : "unavailable";
   }
 }
 

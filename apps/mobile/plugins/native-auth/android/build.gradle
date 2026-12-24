@@ -41,4 +41,8 @@ dependencies {
     // The system sign-in sheet (Chrome Custom Tabs) and the encrypted session copy.
     implementation "androidx.browser:browser:1.8.0"
     implementation "androidx.security:security-crypto:1.0.0"
+    // Google's account card over the app (MB-26).
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"
 }

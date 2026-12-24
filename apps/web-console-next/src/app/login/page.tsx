@@ -10,7 +10,7 @@ import { resolvePostAuthDestination } from "@/lib/last-org";
 import { wrap, createClient } from "@/lib/api";
 import { UPI_ID_RE } from "@/lib/upi";
 import { rememberReturnPath, takeReturnPath } from "@/lib/return-path";
-import { isNative, nativeSignIn } from "@/lib/native";
+import { isNative, nativeGoogleCard, nativeSignIn } from "@/lib/native";
 import { SW_GLOBAL_CSS } from "@/components/splits/sw-ui";
 import { ROUND_BTN } from "@/components/splits/kit";
 import { BrandMark } from "@/components/splits/brand-mark";
@@ -200,7 +200,7 @@ export default function LoginPage() {
     void finish(r.data.token);
   };
 
-  const startGoogle = () => {
+  const startGoogle = async () => {
     if (googleBusy) return;
     if (!google) {
       setError("Google sign-in isn't switched on for this server yet. Use your email for now.");
@@ -211,6 +211,16 @@ export default function LoginPage() {
       setGoogleBusy(true);
       window.location.href = startUrl;
       return;
+    }
+    // MB-26: Google's account card, over the app. Its ID token takes the same
+    // path as the website's.
+    if (google.clientId) {
+      setError(null);
+      setGoogleBusy(true);
+      const card = await nativeGoogleCard(google.clientId);
+      setGoogleBusy(false);
+      if (card === "cancelled") return;
+      if (card !== "unavailable") return void signInWithIdToken(card.credential);
     }
     // MB-3: Google refuses sign-in inside the app's web view, so the app runs
     // it in the system sheet and trades the returned code for the session.
@@ -384,7 +394,7 @@ export default function LoginPage() {
                       onUnavailable={() => setGisFailed(true)}
                     />
                   ) : (
-                    <button type="button" onClick={startGoogle} disabled={googleBusy} className={SECONDARY}>
+                    <button type="button" onClick={() => void startGoogle()} disabled={googleBusy} className={SECONDARY}>
                       {GOOGLE} Continue with Google
                     </button>
                   )}

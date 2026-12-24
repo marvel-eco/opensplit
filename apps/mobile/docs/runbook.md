@@ -14,6 +14,21 @@ Store each with `orun secrets set <KEY> --org <workspace> --env prod`. Keep the
 keystore and its password somewhere of your own as well: every update has to be
 signed with the same key.
 
+## Register the signing key with Google (once)
+
+Continue with Google opens Google's account card only for a build Google knows.
+In the Google Cloud project that holds the web client (project number
+437655333636; not the Firebase project), create an OAuth client of type
+**Android**:
+
+- package name `eco.marvel.spliteco`
+- SHA-1 `57:57:53:D6:4E:BD:E6:0C:3A:E2:83:54:C8:AB:DC:AC:E7:43:CF:5A`, the
+  release key's certificate (public)
+
+Google Play signs what it delivers with a key of its own. Once the app is there,
+add a second Android client with the SHA-1 from Play Console's app signing
+page. Nothing in the code changes: the app keeps using the web client's id.
+
 ## Release
 
 1. GitHub Actions → **Android app (Capacitor)** → **Run workflow**, on `main`.
@@ -39,3 +54,5 @@ code again with a higher one.
 - **"keystore password was incorrect"**: the password does not belong to that
   keystore.
 - **"No key with alias 'spliteco'"**: the keystore holds a different alias.
+- **Continue with Google opens a browser page**: Google doesn't know the key
+  this build is signed with; see "Register the signing key with Google".

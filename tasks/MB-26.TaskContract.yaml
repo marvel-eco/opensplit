@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-26
+  title: "Google sign-in is a card over the Android app"
+spec:
+  goal: "Tapping Continue with Google in the Android app opens Google's own account card over the app, not a browser page."
+  affects:
+    - apps/mobile/plugins/native-auth/android/**
+    - apps/mobile/docs/runbook.md
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/app/login/page.tsx
+    - tests/web-console-next/src/native-bridge.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-26.TaskContract.yaml
+  doneWhen:
+    - "on a build registered with Google, choosing an account in the card signs you in without leaving the app"
+    - "closing the card leaves you on the sign-in page with no error"
+    - "where the card can't be shown, and in older app builds, sign-in still works through the Custom Tab"
+  gates: []

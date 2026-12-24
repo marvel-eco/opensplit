@@ -10,6 +10,7 @@ import {
   hasNativePush,
   haptic,
   installedUpiApps,
+  nativeGoogleCard,
   nativePushToken,
   onPushOpened,
   onSharedImage,
@@ -443,5 +444,43 @@ describe("system Back (MB-22, Android)", () => {
     setEnv(null, null, calls); // a browser
     expect(() => setNativeBackLayers(3)).not.toThrow();
     expect(calls.filter((c) => c.startsWith("back"))).toEqual([]);
+  });
+});
+
+describe("Google's account card (MB-26)", () => {
+  // Each case loads the module afresh: it keeps the plugin it first finds.
+  const withAuth = async (platform: "ios" | "android" | null, auth: unknown) => {
+    setEnv(platform, null, []);
+    const cap = (g.window as { Capacitor?: { Plugins: Record<string, unknown> } }).Capacitor;
+    if (cap && auth) cap.Plugins.NativeAuth = auth;
+    let card!: typeof nativeGoogleCard;
+    await jest.isolateModulesAsync(async () => {
+      card = (await import("@/lib/native")).nativeGoogleCard;
+    });
+    return card("web-client");
+  };
+  const rejects = (code?: string) => ({
+    googleCard: async () => {
+      throw Object.assign(new Error("x"), code ? { code } : {});
+    },
+  });
+
+  it("returns the ID token, asked for with the web client id", async () => {
+    const asked: unknown[] = [];
+    const googleCard = async (o: unknown) => (asked.push(o), { credential: "id.token.sig" });
+    expect(await withAuth("android", { googleCard })).toEqual({ credential: "id.token.sig" });
+    expect(asked).toEqual([{ clientId: "web-client" }]);
+  });
+
+  it("tells closing the card from not being able to show it", async () => {
+    expect(await withAuth("android", rejects("CANCELLED"))).toBe("cancelled");
+    expect(await withAuth("android", rejects("UNAVAILABLE"))).toBe("unavailable");
+    expect(await withAuth("android", rejects())).toBe("unavailable");
+  });
+
+  it("is unavailable in a browser, on iOS and in an app built before it", async () => {
+    expect(await withAuth(null, null)).toBe("unavailable");
+    expect(await withAuth("ios", rejects("CANCELLED"))).toBe("unavailable");
+    expect(await withAuth("android", { signIn: async () => ({ url: "" }) })).toBe("unavailable");
   });
 });
