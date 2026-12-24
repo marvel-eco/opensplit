@@ -1,0 +1,14 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-32
+  title: "The web console's tests pass again"
+spec:
+  goal: "Every test in tests/web-console-next passes and matches what the console does today."
+  affects:
+    - tests/web-console-next/src/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-32.TaskContract.yaml
+  doneWhen:
+    - "pnpm test in tests/web-console-next passes with no test skipped or removed"
+  gates: []
