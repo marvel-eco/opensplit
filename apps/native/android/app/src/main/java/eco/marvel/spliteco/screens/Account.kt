@@ -162,7 +162,17 @@ private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
 private val alerts = listOf("expense_added" to "New expenses", "payment_recorded" to "Payments", "comment_added" to "Comments", "reminder" to "Settle-up reminders", "monthly_summary" to "Monthly summary")
 @Composable fun AlertsPage() {
     val s = LocalStore.current; val l = rememberLoad { s.api.get<PrefsR>("/splits/notification-preferences").preferences }
-    Page("Notifications", grouped = true, pulls = false) { loaded(l) { on ->
+    val push = s.push; val context = LocalContext.current; val scope = rememberCoroutineScope()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) scope.launch { push.set(true) } else s.syncPush() }
+    Page("Notifications", grouped = true, pulls = false) {
+        if (push.ready) item("phone") {
+            Cell { Body("Notifications on this phone", Modifier.weight(1f), lines = 2); Toggle(push.on, !push.blocked, Modifier.semantics { contentDescription = "Notifications on this phone" }) { v ->
+                if (v && push.asks) { Prefs.pushAsked = true; ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else scope.launch { push.set(v) }
+            } }
+            if (push.blocked) { LinkButton("Open settings", Modifier.padding(horizontal = 12.dp)) { context.startActivity(push.settings()) }; Footer("They're turned off for SplitEco in your phone's settings.") }
+            Spacer(Modifier.height(16.dp))
+        }
+        loaded(l) { on ->
         cells(alerts, { it.first }) { i, (id, label) -> Cell(i, alerts.size) { Body(label, Modifier.weight(1f), lines = 2); Toggle(on[id] ?: true, modifier = Modifier.semantics { contentDescription = label }) { v -> l.value = on + (id to v); s.attempt({ l.value = on }) { l.value = s.setPref(id, v) } } } }
         item { Footer("These cover every device you're signed in on.") }
     } }

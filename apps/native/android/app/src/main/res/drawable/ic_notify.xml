@@ -1,0 +1,5 @@
+<!-- The split coin, flat: Android paints it one colour in the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M12.49,6.13A7.6,7.6 0 0 0 8.81,20.87Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M15.19,3.13A7.6,7.6 0 0 1 11.51,17.87Z" />
+</vector>

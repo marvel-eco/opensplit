@@ -56,6 +56,7 @@ class Store(context: Context) {
     private val file = File(context.cacheDir, "last.json")
     val scope: CoroutineScope = MainScope()
     val api = Api()
+    val push = Push(context, api)
     var phase by mutableStateOf(Phase.Launching); private set
     var data by mutableStateOf(Data(User(""))); private set
     var offline by mutableStateOf(false); private set
@@ -76,7 +77,9 @@ class Store(context: Context) {
 
     // Session
 
-    fun launch() { scope.launch {
+    private var launched = false
+    /** Called when the app is opened, not when a notification wakes it. */
+    fun launch() { if (launched) return; launched = true; scope.launch {
         val token = Prefs.token ?: run { phase = Phase.SignedOut; return@launch }
         withContext(Dispatchers.IO) { runCatching { json.decodeFromString<Data>(file.readText()) }.getOrNull() }?.let { data = it }
         api.token = token; api.org = Prefs.org
@@ -121,7 +124,9 @@ class Store(context: Context) {
     fun signOut(remote: Boolean = true) { scope.launch {
         live?.stop(); live = null; soon?.cancel()
         // Never wait long on a slow server to leave.
-        if (remote) withTimeoutOrNull(2_500) { runCatching { api.run("POST", "/v1/auth/logout") } }
+        if (remote) withTimeoutOrNull(2_500) { push.signOut(); runCatching { api.run("POST", "/v1/auth/logout") } }
+        // Still set when the server couldn't be told: the address goes all the same.
+        api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
@@ -156,7 +161,8 @@ class Store(context: Context) {
     /** Several events in a burst become one refresh. */
     fun refreshSoon(after: Long = 250) { soon?.cancel(); soon = scope.launch { delay(after); refresh() } }
     private fun connect(token: String) { live?.stop(); live = Realtime(api.http, api.base, token, scope) { refreshSoon() }.also { it.start() } }
-    fun wake() { if (phase == Phase.Ready) { live?.start(); refreshSoon() } }
+    fun wake() { if (phase == Phase.Ready) { live?.start(); refreshSoon(); syncPush() } }
+    fun syncPush() { scope.launch { push.sync() } }
 
     // Looking things up
 

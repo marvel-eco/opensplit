@@ -31,6 +31,11 @@ object Prefs {
     /** Kept while the browser is open: Android may drop the app from memory meanwhile. */
     var verifier: String? get() = store?.getString("verifier", null); set(v) { store?.edit { putString("verifier", v) } }
 
+    /** Push: this phone's address as the server has it, whether you switched it off here, and whether you were asked. */
+    var pushToken: String? get() = store?.getString("pushToken", null); set(v) { store?.edit { putString("pushToken", v) } }
+    var pushOff: Boolean get() = store?.getBoolean("pushOff", false) ?: false; set(v) { store?.edit { putBoolean("pushOff", v) } }
+    var pushAsked: Boolean get() = store?.getBoolean("pushAsked", false) ?: false; set(v) { store?.edit { putBoolean("pushAsked", v) } }
+
     /** The session, sealed with a key that never leaves the phone's keystore. */
     var token: String?
         get() = runCatching {

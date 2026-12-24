@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main struct SplitEcoApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store = Store()
     @AppStorage("appearance") private var appearance = Appearance.system
     /// An invite opened from a link, kept until you are signed in.
@@ -88,6 +89,19 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
         Haptics.bump()
         adding = c
     }
+    /// What a tapped notification is about, with its group behind it. Anything half typed stays open on top.
+    func open(_ l: PushLink, personal: String?, known: Bool) {
+        mini = false
+        switch l {
+        case .inbox: tab = .home; paths[.home] = [Route(place: .notifications, from: "push")]
+        case .insights: tab = .home; paths[.home] = [Route(place: .insights, from: "push")]
+        case .group(let g), .expense(_, let g):
+            tab = g == personal ? .personal : .groups
+            var path = known && g != personal ? [Route(place: .group(g), from: "list")] : []
+            if case .expense(let e, _) = l { path.append(Route(place: .expense(e), from: "push")) }
+            paths[tab] = path
+        }
+    }
     /// The page an expense is listed on, opened if it isn't already.
     func show(_ e: Expense, personal: String?) {
         mini = false
@@ -149,6 +163,14 @@ struct Main: View {
             // One sheet at a time: whatever is open closes first.
             if nav.adding != nil || nav.settling != nil || nav.newGroup { nav.adding = nil; nav.settling = nil; nav.newGroup = false; try? await Task.sleep(for: .milliseconds(600)) }
             nav.joining = true
+        }
+        .task(id: Push.shared.tapped) {
+            guard let l = Push.shared.tapped else { return }
+            // A group you were just added to isn't on this phone yet.
+            if let g = l.group, store.group(g) == nil { await store.refresh() }
+            guard !Task.isCancelled else { return }
+            nav.open(l, personal: store.personal?.id, known: store.group(l.group) != nil)
+            Push.shared.tapped = nil
         }
         .overlay { if nav.adding == nil, nav.settling == nil, !nav.newGroup, !nav.joining { ToastView() } }
     }

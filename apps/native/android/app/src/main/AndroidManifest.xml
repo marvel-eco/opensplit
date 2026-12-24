@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <queries>
         <intent>
@@ -42,5 +43,13 @@
                 <data android:host="join" />
             </intent-filter>
         </activity>
+        <service android:name=".core.PushService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <!-- No address is made for this phone until you are signed in and notifications are on. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notify" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/coin" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="activity" />
     </application>
 </manifest>

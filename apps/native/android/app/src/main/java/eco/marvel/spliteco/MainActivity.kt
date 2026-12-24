@@ -19,7 +19,7 @@ import eco.marvel.spliteco.screens.Welcome
 
 class App : Application() {
     lateinit var store: Store
-    override fun onCreate() { super.onCreate(); Prefs.open(this); store = Store(this); store.launch() }
+    override fun onCreate() { super.onCreate(); Prefs.open(this); store = Store(this) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) opened(intent)
+        store.launch()
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) opened(intent)
         setContent { SplitEcoTheme(Prefs.appearance) { CompositionLocalProvider(LocalStore provides store) {
             val dark = P.dark; val view = LocalView.current
             LaunchedEffect(view) { Haptics.attach(view) }
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
 
     /** The browser hands a Google sign-in back as spliteco://auth?code=…, and an invite opens as spliteco://join?code=… */
     private fun opened(i: Intent?) {
+        // A notification: Android's own copy and ours both carry the message's url.
+        i?.getStringExtra("url")?.let { store.push.tapped = PushLink.of(it); return }
         val u = i?.data ?: return
         if (u.scheme != "spliteco") return
         if (u.host == "auth") store.returned.tryEmit(u.getQueryParameter("code"))

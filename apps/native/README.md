@@ -35,6 +35,26 @@ animation with `./build.sh :app:assembleSmooth`, which is optimised like a
 release; debug builds of Compose drop frames. It doesn't fill in sign-in codes,
 so sign in on a debug build first and install over it.
 
+## Push notifications
+
+Push goes through Firebase, like the Capacitor app. The config files are kept out
+of git; without them the apps build and run with push off, and nobody is asked.
+Copy them from the Firebase console, or from `apps/mobile`:
+
+- iPhone: `ios/SplitEco/GoogleService-Info.plist`
+- Android: `android/app/google-services.json`, or `-PgoogleServices=<path>`
+
+The local API stores a phone's address but can't send. To see a notification in
+the iPhone simulator, put `aps.alert` and a `url` such as
+`/orgs?group=<id>&expense=<id>` in a JSON file, then:
+
+```bash
+xcrun simctl push booted eco.marvel.spliteco.dev notification.json
+```
+
+Before iPhones get any for real, Firebase needs the app's APNs key, and the App
+ID needs the Push Notifications capability.
+
 ## Test it
 
 ```bash
@@ -69,6 +89,6 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Push notifications, the balance widget, sharing a receipt into the app, phone
+The balance widget, sharing a receipt into the app, phone
 sign-in, Sign in with Apple, picking people from contacts, creating and editing
 events, and opening web links in the app. AI connectors open on the web.

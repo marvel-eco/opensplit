@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-33
+  title: "Push notifications in the native apps"
+spec:
+  goal: "Both native apps register for push with the existing server route, open what a notification is about when it is tapped, and stop getting them on log out."
+  affects:
+    - apps/native/**
+    - apps/api-edge/src/project-facade.ts
+    - tests/api-edge/src/project-facade.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-33.TaskContract.yaml
+  doneWhen:
+    - "each app asks once after sign-in, and its address reaches the local API"
+    - "a delivered notification opens its expense with the group behind it, from closed and from open"
+    - "the switch in Notifications and logging out both remove the address from the server"
+    - "both apps build and run without the Firebase config files, with push off"
+  gates: []
