@@ -8,7 +8,7 @@ import { maskPhone } from "@saas/contracts/splits";
 import type { ContactsResult } from "@/lib/contacts";
 import { cn } from "@/lib/cn";
 import { GroupTypeArt } from "./group-type-art";
-import { PatternAvatar, ROUND_BTN } from "./kit";
+import { PatternAvatar, PersonIcon, ROUND_BTN } from "./kit";
 
 export interface PickablePerson {
   userId: string;
@@ -128,6 +128,11 @@ export function PeoplePicker({
           role="dialog"
           aria-modal="true"
           aria-label="Add people"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            onClose();
+          }}
         >
           <motion.div
             initial={{ y: 40, opacity: 0.6 }}
@@ -185,7 +190,7 @@ export function PeoplePicker({
                     aria-label={`Remove ${p.displayName}`}
                     className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-tint)] py-1 pl-1 pr-2.5 text-[15px] font-semibold text-[var(--sw-pos)]"
                   >
-                    <PatternAvatar seed={p.userId} color={p.avatarColor} size={24} />
+                    <PatternAvatar seed={p.userId} name={p.displayName} size={24} />
                     {p.displayName}
                     <X className="h-3.5 w-3.5 opacity-70" />
                   </button>
@@ -208,7 +213,7 @@ export function PeoplePicker({
               {!q && personal && (
                 <Section title="Quick">
                   <Row
-                    icon={<PatternAvatar seed="personal" color="#64748b" size={40} />}
+                    icon={<PersonIcon size={40} />}
                     title="Just me"
                     subtitle="Personal spending, no balances"
                     onClick={() => onPickGroup(personal)}
@@ -235,7 +240,7 @@ export function PeoplePicker({
                   {shownPeople.map((p) => (
                     <Row
                       key={p.userId}
-                      icon={<PatternAvatar seed={p.userId} color={p.avatarColor} size={40} />}
+                      icon={<PatternAvatar seed={p.userId} name={p.displayName} size={40} />}
                       title={p.displayName}
                       onClick={() => toggle(p)}
                       trailing={<Tick on={isPicked(p.userId)} />}
@@ -284,7 +289,7 @@ export function PeoplePicker({
                           c.avatarUrl ? (
                             <img src={c.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
                           ) : (
-                            <PatternAvatar seed={c.userId} color={c.avatarColor} size={40} />
+                            <PatternAvatar seed={c.userId} name={c.displayName} size={40} />
                           )
                         }
                         title={c.displayName}
@@ -303,7 +308,7 @@ export function PeoplePicker({
                   {otherContacts.slice(0, q ? 50 : 30).map((c) => (
                     <Row
                       key={`${c.name}|${c.e164}`}
-                      icon={<PatternAvatar seed={c.e164} color="#94a3b8" size={40} />}
+                      icon={<PatternAvatar seed={c.e164} name={c.name} size={40} />}
                       title={c.name}
                       subtitle={maskPhone(c.e164)}
                       onClick={() => void addNew(c.name)}

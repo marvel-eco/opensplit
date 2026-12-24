@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-17
+  title: "The iPhone launch images are served without a redirect"
+spec:
+  goal: "Every launch image the page links answers 200 at that address, so showing one never depends on iOS following a redirect."
+  affects:
+    - apps/web-console-next/public/splash/**
+    - apps/web-console-next/src/lib/startup-images.ts
+    - tests/web-console-next/src/startup-images.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-17.TaskContract.yaml
+  doneWhen:
+    - "no launch image has a character in its name that needs escaping"
+    - "on the live site each linked launch image answers 200 with no redirect"
+  gates: []

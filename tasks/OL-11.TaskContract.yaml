@@ -1,0 +1,27 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-11
+  title: "One splash when the installed app opens"
+spec:
+  goal: "Opening the app shows one unmoving picture, in the theme the person chose, from the iPhone's launch image to the splash fading away."
+  affects:
+    - apps/web-console-next/src/app/layout.tsx
+    - apps/web-console-next/src/components/splits/brand-mark.tsx
+    - apps/web-console-next/src/components/splits/launch-screen.tsx
+    - apps/web-console-next/src/components/splits/opensplit-app.tsx
+    - apps/web-console-next/src/components/splits/splash-picture.tsx
+    - apps/web-console-next/src/components/splits/splash.tsx
+    - apps/web-console-next/src/components/splits/sw-ui.tsx
+    - apps/web-console-next/src/lib/app-theme.ts
+    - apps/web-console-next/src/lib/startup-images.ts
+    - apps/web-console-next/src/styles/globals.css
+    - apps/web-console-next/public/splash/**
+    - tests/web-console-next/src/app-theme.test.ts
+    - specs/epics/own-look/**
+    - tasks/OL-11.TaskContract.yaml
+  doneWhen:
+    - "the launch screen and the splash put the mark, the name and the tagline in the same place, and only the coin's halves move"
+    - "the theme chosen in Account is applied before the first paint, on every screen"
+    - "iPhones have a launch image for their screen size, light and dark, with the mark where the launch screen has it"
+  gates: []

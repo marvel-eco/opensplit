@@ -19,7 +19,7 @@ const AUTH_ROUTES: Record<string, string> = {
   // phone-sign-in PS-2: sign in or sign up with a phone number.
   "/v1/auth/phone/methods": "GET",
   "/v1/auth/phone/sms": "POST",
-  // phone-sign-in PS-6: add or change your email, proved by a code.
+  // phone-sign-in PS-6: add your email, proved by a code.
   "/v1/auth/email/start": "POST",
   "/v1/auth/email/complete": "POST",
   // phone-sign-in PS-7: linked sign-in providers.

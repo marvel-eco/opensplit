@@ -17,6 +17,10 @@ One task, one pull request. None needs a migration.
 | OL-12 | Activity: compact rows and a loading state | nothing |
 | OL-13 | An email or Google account is linked once | nothing |
 | OL-14 | Personal in the bar, Add above it (draft, owner decides) | OL-5 |
+| OL-15 | Add people covers all of Add expense on an iPhone | OL-4 |
+| OL-16 | People without a photo are their initials on a soft tint | OL-5 |
+| OL-17 | The iPhone launch images are served without a redirect | OL-11 |
+| OL-18 | Activity like the group page, with the right people on payments and comments | OL-12, OL-16 |
 
 ## Checking each one
 - Typecheck, lint and the console's tests.

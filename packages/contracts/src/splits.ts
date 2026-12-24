@@ -239,9 +239,23 @@ export interface SplitActivityItem {
   subtitle: string;
   currency: string | null;
   amountCents: number | null;
+  /** Who added it, who commented, or, for a payment, who paid (not who recorded it). */
   actorUserId: string;
   actorName: string;
   createdAt: string;
+  // OL-18: what a row needs, so it never depends on the expense being loaded.
+  // Optional: a server from before them doesn't send them.
+  /** Expenses and comments: the expense's own name. */
+  expenseTitle?: string;
+  /** Expenses and comments: the expense's category. */
+  category?: SplitExpenseCategory;
+  /** Expenses: what you paid less your share. 0 on an open split, which counts in no balance yet. */
+  myNetCents?: number;
+  /** Payments: who paid and who received. */
+  fromUserId?: string;
+  fromName?: string;
+  toUserId?: string;
+  toName?: string;
 }
 
 export interface CreateSplitGroupRequest {

@@ -22,14 +22,14 @@ const CHIP = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-b
 
 export function UnjoinedPersonRow({
   name,
-  avatarColor,
+  userId,
   friends,
   onLinkFriend,
   onBindPhone,
   onShareInvite,
 }: {
   name: string;
-  avatarColor: string;
+  userId: string;
   /** Friends with an account you could match this person to. */
   friends: FriendOption[];
   onLinkFriend: (friendUserId: string) => Promise<void>;
@@ -85,7 +85,7 @@ export function UnjoinedPersonRow({
   return (
     <div className="border-b border-[var(--sw-line)] px-4 py-3 last:border-b-0">
       <div className="flex items-center gap-3">
-        <SwAvatar name={name} color={avatarColor} size={36} />
+        <SwAvatar name={name} seed={userId} size={36} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[17px]">{name}</p>
           <p className={cn("truncate text-[13px]", joined ? "text-[var(--sw-pos)]" : "text-[var(--sw-muted)]")}>{status}</p>

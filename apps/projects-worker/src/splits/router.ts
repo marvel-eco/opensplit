@@ -1537,7 +1537,7 @@ async function routeSplits(
   // ── Activity ───────────────────────────────────────────────────────────
   if (subPath === "/activity") {
     if (request.method === "GET") {
-      return listActivity(db, orgUuid, await shared(), requestId);
+      return listActivity(db, orgUuid, await shared(), actor.subjectId, requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -3127,11 +3127,13 @@ async function listActivity(
   db: D1Database,
   orgUuid: string,
   shared: string[],
+  me: string,
   requestId: string,
 ): Promise<Response> {
   const g = scoped(orgUuid, shared, "id");
   const m = scoped(orgUuid, shared);
-  const [groupsRes, membersRes, expensesRes, settlementsRes, commentsRes] = await Promise.all([
+  const c = scoped(orgUuid, shared, "e.group_id", "e.org_id");
+  const [groupsRes, membersRes, expensesRes, settlementsRes, commentsRes, friendsRes] = await Promise.all([
     db.prepare(`SELECT id, name FROM split_groups WHERE ${g.sql}`).bind(...g.binds).all<{ id: string; name: string }>(),
     db.prepare(`SELECT user_id, display_name FROM split_group_members WHERE ${m.sql}`).bind(...m.binds).all<{ user_id: string; display_name: string }>(),
     db
@@ -3148,17 +3150,38 @@ async function listActivity(
       .all<SettlementRow>(),
     db
       .prepare(
-        `SELECT * FROM split_comments WHERE org_id = ? ORDER BY created_at DESC LIMIT 50`,
+        // OL-18: also in groups that live in someone else's org, as for expenses
+        // and payments, and only in groups you are in now.
+        `SELECT c.*, e.description AS expense_title, e.category, e.group_id
+         FROM split_comments c JOIN split_expenses e ON e.id = c.expense_id
+         WHERE ${c.sql} AND e.deleted_at IS NULL
+           AND (e.group_id IS NULL OR EXISTS (SELECT 1 FROM split_group_members gm WHERE gm.group_id = e.group_id AND gm.user_id = ?))
+         ORDER BY c.created_at DESC LIMIT 50`,
       )
-      .bind(orgUuid)
-      .all<CommentRow>(),
+      .bind(...c.binds, me)
+      .all<CommentRow & { expense_title: string; category: SplitExpenseCategory; group_id: string | null }>(),
+    db.prepare(`SELECT user_id, display_name FROM split_friends WHERE org_id = ?`).bind(orgUuid).all<{ user_id: string; display_name: string }>(),
   ]);
 
   const groupNames = new Map<string, string>();
   for (const g of groupsRes.results ?? []) groupNames.set(g.id, g.name);
 
   const userNames = new Map<string, string>();
+  for (const f of friendsRes.results ?? []) userNames.set(f.user_id, f.display_name);
   for (const m of membersRes.results ?? []) userNames.set(m.user_id, m.display_name);
+
+  // What you paid less your share, for each expense listed.
+  const myNet = new Map<string, number>();
+  const ids = (expensesRes.results ?? []).map((e) => e.id);
+  if (ids.length > 0) {
+    const marks = ids.map(() => "?").join(", ");
+    const [paid, owed] = await Promise.all([
+      db.prepare(`SELECT expense_id, paid_cents AS cents FROM split_expense_payers WHERE user_id = ? AND expense_id IN (${marks})`).bind(me, ...ids).all<{ expense_id: string; cents: number }>(),
+      db.prepare(`SELECT expense_id, owed_cents AS cents FROM split_expense_shares WHERE user_id = ? AND expense_id IN (${marks})`).bind(me, ...ids).all<{ expense_id: string; cents: number }>(),
+    ]);
+    for (const p of paid.results ?? []) myNet.set(p.expense_id, (myNet.get(p.expense_id) ?? 0) + p.cents);
+    for (const o of owed.results ?? []) myNet.set(o.expense_id, (myNet.get(o.expense_id) ?? 0) - o.cents);
+  }
 
   const items: SplitActivityItem[] = [];
 
@@ -3178,12 +3201,15 @@ async function listActivity(
       actorUserId: e.created_by,
       actorName,
       createdAt: e.created_at,
+      expenseTitle: e.description,
+      category: e.category,
+      myNetCents: e.status === "open" ? 0 : (myNet.get(e.id) ?? 0),
     });
   }
 
   for (const s of settlementsRes.results ?? []) {
-    const fromName = userNames.get(s.from_user_id) ?? s.from_user_id;
-    const toName = userNames.get(s.to_user_id) ?? s.to_user_id;
+    const fromName = userNames.get(s.from_user_id) ?? "Someone";
+    const toName = userNames.get(s.to_user_id) ?? "Someone";
     const gName = s.group_id ? groupNames.get(s.group_id) ?? null : null;
     items.push({
       id: `act_${s.id}`,
@@ -3195,9 +3221,14 @@ async function listActivity(
       subtitle: gName ? `Settled in ${gName} via ${s.payment_method}` : `Settled via ${s.payment_method}`,
       currency: s.currency,
       amountCents: s.amount_cents,
-      actorUserId: s.created_by,
+      // The payer: the title names them. Whoever recorded it is not the one who paid.
+      actorUserId: s.from_user_id,
       actorName: fromName,
       createdAt: s.settled_at,
+      fromUserId: s.from_user_id,
+      fromName,
+      toUserId: s.to_user_id,
+      toName,
     });
   }
 
@@ -3205,8 +3236,8 @@ async function listActivity(
     items.push({
       id: `act_${c.id}`,
       kind: "comment",
-      groupId: null,
-      groupName: null,
+      groupId: c.group_id,
+      groupName: c.group_id ? groupNames.get(c.group_id) ?? null : null,
       expenseId: c.expense_id,
       title: `${c.author_name} commented`,
       subtitle: c.body,
@@ -3215,6 +3246,8 @@ async function listActivity(
       actorUserId: c.author_user_id,
       actorName: c.author_name,
       createdAt: c.created_at,
+      expenseTitle: c.expense_title,
+      category: c.category,
     });
   }
 

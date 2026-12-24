@@ -7,51 +7,55 @@ import {
   Clapperboard,
   ReceiptText,
   ShoppingCart,
+  User,
   UtensilsCrossed,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { SplitExpenseCategory } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
+import { personInitials, personTint } from "@/lib/person-avatar";
 
-// ── Deterministic geometric patterns (avatars) ─────────────────────────────
-
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-/** Shift a #rrggbb colour lighter (amt>0) or darker (amt<0). */
-function shade(hex: string, amt: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  const n = m ? Number.parseInt(m[1]!, 16) : 0x1f8a6d;
-  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v + (amt > 0 ? (255 - v) * amt : v * amt))));
-  const r = ch((n >> 16) & 255);
-  const g = ch((n >> 8) & 255);
-  const b = ch(n & 255);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-}
+// ── People ─────────────────────────────────────────────────────────────────
 
 /** Profile photos by user id; PatternAvatar shows one when its seed is in here. */
 export const PersonPhotosContext = React.createContext<ReadonlyMap<string, string>>(new Map());
 
+/** Full names by user id. A screen may say "You" or "Ben S."; the picture always has the initials of the real name. */
+export const PersonNamesContext = React.createContext<ReadonlyMap<string, string>>(new Map());
+
 /** Photo URLs that failed to load this session, so we don't retry them on every render. */
 const brokenPhotos = new Set<string>();
 
+/** A plain person on grey: "Just me", and anyone whose name has no letters to show. */
+export function PersonIcon({ size, className }: { size: number; className?: string | undefined }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] text-[var(--sw-fg-2)]", className)}
+      style={{ width: size, height: size }}
+    >
+      <User style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={2} />
+    </span>
+  );
+}
+
+/** Below this size one initial is readable and two are not. */
+const TWO_INITIALS_FROM = 30;
+
+/** A person's photo, or their initials on their own soft tint (OL-16). */
 export function PatternAvatar({
   seed,
-  color,
+  name,
   size,
   className,
   label,
   photoUrl,
 }: {
+  /** The person's user id: it finds their photo and name and decides their tint. */
   seed: string;
-  color: string;
+  /** Used when the app doesn't know the id: someone just typed in, or a contact. */
+  name: string;
   size: number;
   className?: string | undefined;
   /** Accessible name; omit when the name is printed beside it. */
@@ -60,6 +64,7 @@ export function PatternAvatar({
   photoUrl?: string | null | undefined;
 }) {
   const photos = React.useContext(PersonPhotosContext);
+  const names = React.useContext(PersonNamesContext);
   const url = photoUrl ?? photos.get(seed) ?? null;
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   if (url && failedUrl !== url && !brokenPhotos.has(url)) {
@@ -82,63 +87,27 @@ export function PatternAvatar({
       />
     );
   }
-  const o = orb(seed, color);
-  const gid = `o${hash(seed + color)}`;
+  const two = size >= TWO_INITIALS_FROM;
+  const initials = personInitials(names.get(seed) ?? name, two ? 2 : 1);
+  if (!initials) return <PersonIcon size={size} className={className} />;
+  const tint = personTint(seed);
   return (
-    <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      className={cn("shrink-0 rounded-full", className)}
+    <span
+      className={cn("inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold leading-none", className)}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * (two ? 0.375 : 0.5)),
+        background: `var(--sw-person-${tint})`,
+        color: `var(--sw-person-${tint}-fg)`,
+      }}
     >
-      <defs>
-        <linearGradient id={`${gid}a`} gradientTransform={`rotate(${o.angle} 0.5 0.5)`}>
-          <stop offset="0" stopColor={o.from} />
-          <stop offset="1" stopColor={o.to} />
-        </linearGradient>
-        <radialGradient id={`${gid}b`} cx={o.cx} cy={o.cy} r="0.55">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="50" cy="50" r="50" fill={`url(#${gid}a)`} />
-      <circle cx="50" cy="50" r="50" fill={`url(#${gid}b)`} />
-    </svg>
+      {initials}
+    </span>
   );
-}
-
-/**
- * A person's picture when they have no photo (OL-5): a soft gradient circle in
- * their own colour, with a glow whose place the seed decides, so two people
- * with the same colour still differ. The colour is taken a step towards grey
- * so a list of people sits quietly beside the rest of the app.
- */
-function orb(seed: string, color: string) {
-  const h = hash(seed);
-  const base = mix(color, "#8a8f94", 0.2);
-  return {
-    from: shade(base, 0.34),
-    to: shade(base, -0.3),
-    angle: 20 + (h % 140),
-    cx: (0.22 + ((h >>> 9) % 40) / 100).toFixed(2),
-    cy: (0.18 + ((h >>> 15) % 30) / 100).toFixed(2),
-  };
-}
-
-/** Blend two #rrggbb colours; `t` is how much of `b`. */
-function mix(a: string, b: string, t: number): string {
-  const p = (hex: string) => {
-    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-    const n = m ? Number.parseInt(m[1]!, 16) : 0x8a8f94;
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
-  };
-  const x = p(a);
-  const y = p(b);
-  const c = (i: 0 | 1 | 2) => Math.round(x[i] + (y[i] - x[i]) * t);
-  return `#${((c(0) << 16) | (c(1) << 8) | c(2)).toString(16).padStart(6, "0")}`;
 }
 
 // ── Category icons: a round disc in the category's own colour ────────────
@@ -176,51 +145,6 @@ export const ROUND_BTN =
 /** Raised pill button (e.g. "Add friends"). */
 export const PILL_BTN =
   "sw-glass flex h-10 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)] px-4 text-[15px] font-bold text-[var(--sw-fg)] shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-[filter] hover:brightness-110 active:brightness-90";
-
-/**
- * Avatar inside a balance ring: teal arc when they're owed, orange when they
- * owe, filled in proportion to `fraction` (0–1); grey full ring when settled.
- */
-export function BalanceRing({
-  seed,
-  color,
-  size,
-  cents,
-  fraction,
-}: {
-  seed: string;
-  color: string;
-  size: number;
-  cents: number;
-  fraction: number;
-}) {
-  const stroke = 4;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const f = cents === 0 ? 1 : Math.max(0.08, Math.min(1, fraction));
-  const tone = cents > 0 ? "var(--sw-pos)" : cents < 0 ? "var(--sw-neg)" : "var(--sw-line-strong)";
-  return (
-    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sw-line)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={tone}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={`${c * f} ${c}`}
-          style={{ transition: "stroke-dasharray 600ms ease" }}
-        />
-      </svg>
-      <span className="absolute inset-[6px]">
-        <PatternAvatar seed={seed} color={color} size={size - 12} />
-      </span>
-    </span>
-  );
-}
 
 /** The iOS-style switch track and knob (put inside a role="switch" button). */
 export function SwitchKnob({ on, disabled }: { on: boolean; disabled?: boolean }) {

@@ -59,7 +59,7 @@ export function FriendSettingsSheet({
 
           <div className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+32px)]">
             <div className={cn(ROW, "py-4")}>
-              <PatternAvatar seed={friend.userId} color={friend.avatarColor} size={56} />
+              <PatternAvatar seed={friend.userId} name={friend.displayName} size={56} />
               <div className="min-w-0">
                 <p className="truncate text-[20px] font-bold">{friend.displayName}</p>
                 {friend.email && <p className="truncate text-[15px] text-[var(--sw-muted)]">{friend.email}</p>}

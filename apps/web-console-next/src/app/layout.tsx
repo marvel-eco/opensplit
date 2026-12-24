@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "../styles/globals.css";
 import { Providers } from "./providers";
 import { headers } from "next/headers";
+import { APP_THEME_SCRIPT } from "@/lib/app-theme";
+import { STARTUP_IMAGES } from "@/lib/startup-images";
 import { consoleTitle, rememberRequestHost, resolveAppConfig, type AppConfig } from "@/lib/app-config";
 
 // The product's identity for this request, from the Worker's `vars` (OpenNext
@@ -29,7 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
       capable: true,
       title: config.productName,
       statusBarStyle: "black-translucent",
+      startupImage: STARTUP_IMAGES,
     },
+    // Next writes only the new `mobile-web-app-capable`; iOS reads the launch images above when this one is there too.
+    other: { "apple-mobile-web-app-capable": "yes" },
   };
 }
 
@@ -62,6 +67,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const config = await requestConfig();
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* The person's light or dark choice, before the body exists and anything can be painted. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_THEME_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         {/*
           esbuild's `keepNames` helper (`__name`) is referenced by the

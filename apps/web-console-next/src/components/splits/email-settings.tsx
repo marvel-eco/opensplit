@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Account → Email (epic phone-sign-in, PS-6): add or change your email. The
- * address only becomes yours once you type back the code sent to it.
+ * Account → Email (epic phone-sign-in, PS-6): add your email, once (OL-13). The
+ * address only becomes yours once you type back the code sent to it, and from
+ * then on this shows it and nothing else.
  */
 import * as React from "react";
 import type { OpenSplit } from "@saas/sdk";
@@ -16,12 +17,15 @@ const PRIMARY =
 export function EmailSettings({
   client,
   current,
+  loading,
   onSaved,
   onToast,
 }: {
   client: OpenSplit;
   /** The account's email, or null when it has none. */
   current: string | null;
+  /** The account isn't here yet, so whether it has an email isn't known. */
+  loading: boolean;
   onSaved: () => void;
   onToast: (msg: string) => void;
 }) {
@@ -78,7 +82,7 @@ export function EmailSettings({
     }
     setTicket(null);
     setDraft("");
-    onToast(current ? "Email changed" : "Email added");
+    onToast("Email added");
     onSaved();
   };
 
@@ -86,13 +90,13 @@ export function EmailSettings({
     <div className="space-y-4">
       <div className="rounded-2xl bg-[var(--sw-bg-2)] p-4">
         <p className="text-[13px] text-[var(--sw-muted)]">Your email</p>
-        <p className="mt-1 text-[17px] font-bold">{current ?? "Not added"}</p>
+        <p className="mt-1 text-[17px] font-bold">{current ?? (loading ? "…" : "Not added")}</p>
         <p className="mt-2 text-[13px] text-[var(--sw-muted)]">
-          Optional. With an email you can also sign in with a code sent to it.
+          {current ? "You can also sign in with a code sent to it." : "Optional. With an email you can also sign in with a code sent to it. Once added, it can't be changed."}
         </p>
       </div>
 
-      {!ticket ? (
+      {current || loading ? null : !ticket ? (
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -104,7 +108,7 @@ export function EmailSettings({
             type="email"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={current ? "New email" : "Email"}
+            placeholder="Email"
             autoComplete="email"
             className={INPUT}
           />

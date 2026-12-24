@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { personTintTokens } from "@/lib/person-avatar";
 import { formatCents } from "@/lib/splits-format";
 import { PatternAvatar } from "./kit";
 
@@ -15,6 +16,41 @@ import { PatternAvatar } from "./kit";
  * fill with dark content on it, or the darker accent when it has to be text.
  * Each token is a role, and every text pair is at least 4.5:1.
  */
+/** Dark mode's values for the tokens below. */
+const DARK_TOKENS = `
+  ${personTintTokens("dark")}
+  color-scheme: dark;
+  --sw-main: #d9b04a;
+  --sw-on-main: #14161a;
+  --sw-accent: #e3c25e;
+  --sw-mark: #ededed;
+  --sw-accent-fill: #34353a; --sw-on-accent-fill: #ededed;
+  --sw-pos: #86c49a;
+  --sw-neg: #e8908a;
+  --sw-muted: #a0a0a0;
+  --sw-link: #e3c25e;
+  --sw-fg: #ededed;
+  --sw-fg-2: #c6c6c6;
+  --sw-bg: #222326;
+  --sw-bg-2: #2b2c30;
+  --sw-bg-3: #34353a;
+  --sw-line: #3b3c41;
+  --sw-line-strong: #57585e;
+  --sw-tint: #303136;
+  --sw-btn-grey: linear-gradient(#2c3031, #232627);
+  --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
+  --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
+  --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
+  --sw-glass-bg: rgba(44, 48, 50, 0.52);
+  --sw-glass-edge: rgba(255, 255, 255, 0.12);
+  --sw-glass-hi: rgba(255, 255, 255, 0.16);
+  --sw-glass-shadow: rgba(0, 0, 0, 0.55);
+  --sw-glass-pill: rgba(255, 255, 255, 0.11);
+  --sw-cat-transport: #338ced; --sw-cat-food: #e76624; --sw-cat-groceries: #00a888;
+  --sw-cat-utilities: #d28e05; --sw-cat-entertainment: #e24d8b; --sw-cat-lodging: #0aac23;
+  --sw-cat-general: #8a8f94;
+`;
+
 /**
  * Global styles for the SplitEco root: colour tokens (light + dark), keyboard
  * focus ring and aligned digits. Values live here, not inline, so the dark
@@ -23,6 +59,8 @@ import { PatternAvatar } from "./kit";
 export const SW_GLOBAL_CSS = `
 .sw-root {
   color-scheme: light;
+  /* A person without a photo: initials on one of these (lib/person-avatar.ts). */
+  ${personTintTokens("light")}
   --sw-main: #d9b04a;     /* filled buttons: gold, dark text on it; the flat colour for borders and hovers */
   /* The sheen that makes it read as gold and not yellow: light to dark across the button. Dark text is 5.5:1 on its darkest end. */
   --sw-main-sheen: linear-gradient(160deg, #f6e3a1 0%, #e2bd55 38%, #c99a2e 72%, #b5852a 100%);
@@ -62,72 +100,12 @@ export const SW_GLOBAL_CSS = `
   background: var(--sw-bg);
   color: var(--sw-fg);
 }
+/* Dark: the choice on the root itself, else the one on <html data-sw-theme> (lib/app-theme.ts, set before the first paint), else the phone's. */
 @media (prefers-color-scheme: dark) {
-  .sw-root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --sw-main: #d9b04a;
-    --sw-on-main: #14161a;
-    --sw-accent: #e3c25e;
-    --sw-mark: #ededed;
-    --sw-accent-fill: #34353a; --sw-on-accent-fill: #ededed;
-    --sw-pos: #86c49a;
-    --sw-neg: #e8908a;
-    --sw-muted: #a0a0a0;
-    --sw-link: #e3c25e;
-    --sw-fg: #ededed;
-    --sw-fg-2: #c6c6c6;
-    --sw-bg: #222326;
-    --sw-bg-2: #2b2c30;
-    --sw-bg-3: #34353a;
-    --sw-line: #3b3c41;
-    --sw-line-strong: #57585e;
-    --sw-tint: #303136;
-    --sw-btn-grey: linear-gradient(#2c3031, #232627);
-    --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
-    --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
-    --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
-    --sw-glass-bg: rgba(44, 48, 50, 0.52);
-    --sw-glass-edge: rgba(255, 255, 255, 0.12);
-    --sw-glass-hi: rgba(255, 255, 255, 0.16);
-    --sw-glass-shadow: rgba(0, 0, 0, 0.55);
-    --sw-glass-pill: rgba(255, 255, 255, 0.11);
-    --sw-cat-transport: #338ced; --sw-cat-food: #e76624; --sw-cat-groceries: #00a888;
-    --sw-cat-utilities: #d28e05; --sw-cat-entertainment: #e24d8b; --sw-cat-lodging: #0aac23;
-    --sw-cat-general: #8a8f94;
-  }
+  html:not([data-sw-theme="light"]) .sw-root:not([data-theme="light"]) {${DARK_TOKENS}}
 }
-.sw-root[data-theme="dark"] {
-    color-scheme: dark;
-    --sw-main: #d9b04a;
-    --sw-on-main: #14161a;
-    --sw-accent: #e3c25e;
-    --sw-mark: #ededed;
-    --sw-accent-fill: #34353a; --sw-on-accent-fill: #ededed;
-    --sw-pos: #86c49a;
-    --sw-neg: #e8908a;
-    --sw-muted: #a0a0a0;
-    --sw-link: #e3c25e;
-    --sw-fg: #ededed;
-    --sw-fg-2: #c6c6c6;
-    --sw-bg: #222326;
-    --sw-bg-2: #2b2c30;
-    --sw-bg-3: #34353a;
-    --sw-line: #3b3c41;
-    --sw-line-strong: #57585e;
-    --sw-tint: #303136;
-    --sw-btn-grey: linear-gradient(#2c3031, #232627);
-    --sw-note-bg: #3a3320; --sw-note-fg: #e6d39a;
-    --sw-err-bg: #3b2222; --sw-err-line: #5a2f2f; --sw-err-fg: #ff9b98;
-    --sw-ok-bg: #1e3522; --sw-ok-line: #2c4a30; --sw-ok-fg: #9fdca5;
-    --sw-glass-bg: rgba(44, 48, 50, 0.52);
-    --sw-glass-edge: rgba(255, 255, 255, 0.12);
-    --sw-glass-hi: rgba(255, 255, 255, 0.16);
-    --sw-glass-shadow: rgba(0, 0, 0, 0.55);
-    --sw-glass-pill: rgba(255, 255, 255, 0.11);
-    --sw-cat-transport: #338ced; --sw-cat-food: #e76624; --sw-cat-groceries: #00a888;
-    --sw-cat-utilities: #d28e05; --sw-cat-entertainment: #e24d8b; --sw-cat-lodging: #0aac23;
-    --sw-cat-general: #8a8f94;
-}
+html[data-sw-theme="dark"] .sw-root:not([data-theme="light"]),
+.sw-root[data-theme="dark"] {${DARK_TOKENS}}
 /*
  * MB-10: inside the iOS app (html[data-shell="ios"], set by SessionProvider),
  * the floating tab bar and the round header buttons are frosted "liquid
@@ -191,7 +169,9 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
 .sw-root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; text-rendering: optimizeLegibility; letter-spacing: -0.01em; }
 .sw-root :where(.font-bold, strong, b, h1, h2, h3) { font-weight: 600; }
 :where(.sw-root) :where(input, textarea, select, button) { font-family: inherit; letter-spacing: inherit; }
-.sw-root .overflow-y-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+/* No -webkit-overflow-scrolling here: iOS has scrolled with momentum without it since 13, and with it every
+   scroller traps the z-index of what is inside, so a full-screen page opened there is painted under later chips (OL-15). */
+.sw-root .overflow-y-auto { overscroll-behavior-y: contain; }
 @keyframes swCalmDot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
@@ -359,18 +339,17 @@ export function SwSidePanel({
 
 export function SwAvatar({
   name,
-  color,
   size = 32,
   className,
   seed,
 }: {
   name: string;
-  color: string;
   size?: number;
   className?: string;
-  seed?: string;
+  /** The person's user id (their photo and tint go by it). */
+  seed: string;
 }) {
-  return <PatternAvatar seed={seed ?? name} color={color} size={size} className={className} />;
+  return <PatternAvatar seed={seed} name={name} size={size} className={className} />;
 }
 
 /** Underlined, borderless Splitwise text input. */

@@ -245,7 +245,7 @@ export function GroupSettingsSheet({
                     <UnjoinedPersonRow
                       key={m.userId}
                       name={m.displayName}
-                      avatarColor={m.avatarColor ?? "#8a5a00"}
+                      userId={m.userId}
                       friends={friends.filter((f) => !members.some((x) => x.userId === f.userId))}
                       onLinkFriend={(friendUserId) => onLinkFriend(group.id, m.userId, friendUserId)}
                       onBindPhone={(phone) => onBindPhone(group.id, m.userId, phone)}
@@ -255,7 +255,7 @@ export function GroupSettingsSheet({
                 }
                 return (
                   <div key={m.userId} className="flex items-center gap-3 border-b border-[var(--sw-line)] px-4 py-2.5 last:border-0">
-                    <SwAvatar name={m.displayName} color={m.avatarColor ?? "#8a5a00"} size={36} />
+                    <SwAvatar name={m.displayName} seed={m.userId} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px]">
                         {m.displayName}

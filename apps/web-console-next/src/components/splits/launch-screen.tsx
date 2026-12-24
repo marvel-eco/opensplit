@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BrandMark } from "./brand-mark";
+import { SplashPicture } from "./splash-picture";
 import { SW_GLOBAL_CSS } from "./sw-ui";
 
 /**
@@ -11,11 +11,9 @@ import { SW_GLOBAL_CSS } from "./sw-ui";
  */
 export function LaunchScreen() {
   return (
-    <div className="sw-root fixed inset-0 z-[150] flex flex-col items-center justify-center bg-[var(--sw-bg)] text-[var(--sw-fg)]" aria-busy="true">
+    <div className="sw-root fixed inset-0 z-[150] bg-[var(--sw-bg)] text-[var(--sw-fg)]" aria-busy="true">
       <style>{SW_GLOBAL_CSS}</style>
-      <BrandMark size={96} />
-      <p className="mt-5 text-[20px] font-bold">SplitEco</p>
-      <p className="mt-1 text-[15px] text-[var(--sw-muted)]">Split fairly. Settle simply.</p>
+      <SplashPicture />
     </div>
   );
 }

@@ -4,9 +4,9 @@ import * as React from "react";
 import { Camera } from "lucide-react";
 import { PatternAvatar } from "./kit";
 
-/** The signed-in person's photo, or their pattern avatar when there is none (or it fails to load). */
-export function MyAvatar({ url, seed, size }: { url: string | null | undefined; seed: string; size: number }) {
-  return <PatternAvatar seed={seed} color="#ff7a45" size={size} photoUrl={url ?? null} />;
+/** The signed-in person's photo, or their initials when there is none (or it fails to load). */
+export function MyAvatar({ url, seed, name, size }: { url: string | null | undefined; seed: string; name: string; size: number }) {
+  return <PatternAvatar seed={seed} name={name} size={size} photoUrl={url ?? null} />;
 }
 
 /** Shrinks a picked photo to a 256px square JPEG data URL (well under the 300 KB limit). */
@@ -26,10 +26,12 @@ async function toAvatarDataUrl(file: File): Promise<string> {
 export function ProfilePhotoPicker({
   url,
   seed,
+  name,
   onSave,
 }: {
   url: string | null | undefined;
   seed: string;
+  name: string;
   onSave: (avatarUrl: string | null) => Promise<void>;
 }) {
   const input = React.useRef<HTMLInputElement>(null);
@@ -60,7 +62,7 @@ export function ProfilePhotoPicker({
         className="relative rounded-full"
         disabled={busy}
       >
-        <MyAvatar url={url} seed={seed} size={96} />
+        <MyAvatar url={url} seed={seed} name={name} size={96} />
         <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--sw-bg)] bg-[var(--sw-main)] text-[var(--sw-on-main)]">
           {busy ? (
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
