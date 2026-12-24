@@ -621,7 +621,7 @@ function Adjustments({
                     role="radio"
                     aria-checked={a.mode === m}
                     onClick={() => update(a.key, (x) => ({ ...x, mode: m }))}
-                    className={cn("h-9 rounded-[8px] text-[17px] font-bold", a.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
+                    className={cn("h-9 rounded-xl text-[17px] font-bold", a.mode === m ? "bg-[var(--sw-bg)] shadow" : "text-[var(--sw-muted)]")}
                   >
                     {m === "pct" ? "%" : "Amt"}
                   </button>

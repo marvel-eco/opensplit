@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { confirmDialog } from "@/lib/confirm";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronLeft, Copy, KeyRound, Link2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
 import type { SplitGroup } from "@saas/contracts/splits";
@@ -31,12 +32,10 @@ export function InviteSheet({
   onReset: (groupId: string) => Promise<void>;
 }) {
   const [copied, setCopied] = React.useState<"link" | "code" | null>(null);
-  const [confirmReset, setConfirmReset] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     setCopied(null);
-    setConfirmReset(false);
   }, [group?.id]);
 
   const link = group ? joinUrl(group.inviteCode) : "";
@@ -59,10 +58,10 @@ export function InviteSheet({
   };
   const reset = async () => {
     if (!group) return;
+    if (!(await confirmDialog({ title: "Make a new link?", body: "Anyone holding the old link or code won't be able to join.", action: "Reset", tone: "main" }))) return;
     setBusy(true);
     try {
       await onReset(group.id);
-      setConfirmReset(false);
     } finally {
       setBusy(false);
     }
@@ -132,32 +131,13 @@ export function InviteSheet({
 
             <p className={LABEL}>Manage</p>
             <div className={CARD}>
-              {!confirmReset ? (
-                <button type="button" onClick={() => setConfirmReset(true)} className={ROW}>
-                  <Tile color="#f97316"><RefreshCw className="h-[18px] w-[18px]" /></Tile>
-                  <span className="flex-1">
-                    <span className="block text-[17px]">Reset link and code</span>
-                    <span className="block text-[13px] text-[var(--sw-muted)]">The old ones stop working. Members stay.</span>
-                  </span>
-                </button>
-              ) : (
-                <div className="px-4 py-3">
-                  <p className="text-[15px]">Make a new link? Anyone holding the old one won&rsquo;t be able to join.</p>
-                  <div className="mt-3 flex gap-2">
-                    <button type="button" onClick={() => setConfirmReset(false)} className="h-11 flex-1 rounded-full bg-[var(--sw-bg)] text-[15px] font-bold">
-                      Keep
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void reset()}
-                      className="h-11 flex-1 rounded-full bg-[var(--sw-main)] text-[15px] font-bold text-[var(--sw-on-main)] disabled:opacity-50"
-                    >
-                      {busy ? "Resetting…" : "Reset"}
-                    </button>
-                  </div>
-                </div>
-              )}
+              <button type="button" disabled={busy} onClick={() => void reset()} className={ROW}>
+                <Tile color="#f97316"><RefreshCw className={busy ? "h-[18px] w-[18px] animate-spin" : "h-[18px] w-[18px]"} /></Tile>
+                <span className="flex-1">
+                  <span className="block text-[17px]">Reset link and code</span>
+                  <span className="block text-[13px] text-[var(--sw-muted)]">The old ones stop working. Members stay.</span>
+                </span>
+              </button>
             </div>
           </div>
         </motion.div>

@@ -4,6 +4,7 @@ import type { BindSplitPersonPhoneResponse } from "@saas/contracts/splits";
 import { UnjoinedPersonRow, type FriendOption } from "./unjoined-person-row";
 import { GroupTypeArt } from "./group-type-art";
 import * as React from "react";
+import { confirmDialog } from "@/lib/confirm";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarClock, Check, ChevronLeft, ChevronRight, LogOut, Trash2 } from "lucide-react";
 import type { SplitGroup, SplitGroupType, UpdateSplitGroupRequest } from "@saas/contracts/splits";
@@ -60,7 +61,6 @@ export function GroupSettingsSheet({
   const [type, setType] = React.useState<SplitGroupType>("other");
   const [currency, setCurrency] = React.useState("USD");
   const [simplify, setSimplify] = React.useState(true);
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -70,7 +70,6 @@ export function GroupSettingsSheet({
     setType(group.type);
     setCurrency(group.defaultCurrency);
     setSimplify(group.simplifyDebts);
-    setConfirmDelete(false);
     setError(null);
   }, [group]);
 
@@ -95,6 +94,7 @@ export function GroupSettingsSheet({
 
   const remove = async () => {
     if (!group) return;
+    if (!(await confirmDialog({ title: `Delete "${group.name}"?`, body: "Its expenses will no longer count in anyone's balances.", action: "Delete group" }))) return;
     setBusy(true);
     try {
       await onDelete(group.id);
@@ -332,51 +332,14 @@ export function GroupSettingsSheet({
               >
                 <LogOut className="h-5 w-5" /> Leave this group
               </button>
-              <AnimatePresence initial={false} mode="wait">
-                {confirmDelete ? (
-                  <motion.div
-                    key="confirm"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="space-y-3 px-4 py-3">
-                      <p className="text-[15px]">
-                        Delete &ldquo;{group.name}&rdquo;? Its expenses will no longer count in anyone&rsquo;s balances.
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={remove}
-                          disabled={busy}
-                          className="h-10 flex-1 rounded-full bg-[var(--sw-err-fg)] text-[15px] font-bold text-[var(--sw-bg)]"
-                        >
-                          Delete group
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDelete(false)}
-                          className="h-10 flex-1 rounded-full bg-[var(--sw-bg-3)] text-[15px] font-bold"
-                        >
-                          Keep it
-                        </button>
-                      </div>
-                    </div>
-                  </motion.div>
-                ) : (
-                  <motion.button
-                    key="delete"
-                    type="button"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    onClick={() => setConfirmDelete(true)}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] text-[var(--sw-err-fg)]"
-                  >
-                    <Trash2 className="h-5 w-5" /> Delete this group
-                  </motion.button>
-                )}
-              </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => void remove()}
+                disabled={busy}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] text-[var(--sw-err-fg)] disabled:opacity-50"
+              >
+                <Trash2 className="h-5 w-5" /> Delete this group
+              </button>
             </div>
           </div>
         </motion.form>

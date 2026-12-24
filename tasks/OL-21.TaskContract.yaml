@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: OL-21
+  title: "Pop-ups, messages and buttons in one native-looking style"
+spec:
+  goal: "Confirmations, pop-up cards and messages look like the device's own, and nothing is left in the old square, bevelled style."
+  affects:
+    - apps/web-console-next/src/components/splits/**
+    - apps/web-console-next/src/lib/confirm.ts
+    - apps/web-console-next/src/lib/device-look.ts
+    - tests/web-console-next/**
+    - specs/epics/own-look/**
+    - tasks/OL-21.TaskContract.yaml
+  doneWhen:
+    - "log out, delete, remove, leave, reset and disconnect all ask through one alert, in the iPhone, Android or desktop style"
+    - "the UPI, settle-up and shortcuts cards are bottom sheets on a phone and centred cards on a desktop"
+    - "messages are a floating pill"
+    - "no button, field or menu keeps the square bevelled style"
+  gates: []

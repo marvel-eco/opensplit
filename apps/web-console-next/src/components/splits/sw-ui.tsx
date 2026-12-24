@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { APP_BACKGROUND } from "@/lib/app-theme";
 import { cn } from "@/lib/cn";
@@ -207,46 +207,64 @@ html[data-shell="ios"] .sw-glass-add:active { transform: scale(0.9); }
   text-decoration-color: var(--sw-muted);
   text-underline-offset: 3px;
 }
-.sw-root :where(button, a, [tabindex]):focus-visible {
+.sw-root :where(button, a, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--sw-accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 `;
 
 export const SW_BTN =
-  "inline-flex items-center justify-center rounded-[4px] border px-3.5 py-[6px] text-[15px] font-bold leading-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_2px_rgba(0,0,0,0.05)] transition-[filter,background-color] hover:brightness-95 active:brightness-90 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.15)] disabled:opacity-60";
-export const SW_BTN_MAIN = "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]";
-export const SW_BTN_GREY =
-  "border-[var(--sw-line-strong)] border-b-[var(--sw-line-strong)] bg-[var(--sw-btn-grey)] text-[var(--sw-fg)] font-normal";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-4 py-1.5 text-[15px] font-semibold leading-5 transition-[transform,background-color,opacity] active:scale-[0.98] disabled:opacity-50";
+export const SW_BTN_MAIN = "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)] hover:opacity-90";
+export const SW_BTN_GREY = "border-[var(--sw-line-strong)] bg-transparent text-[var(--sw-fg)] hover:bg-[var(--sw-bg-2)]";
 
-/** A bordered "pill" link-button used inline in sentences: "Paid by [you] and split [equally]". */
-export const SW_PILL =
-  "mx-0.5 inline-flex items-center rounded-full border border-[var(--sw-line-strong)] bg-[var(--sw-bg-2)] px-2.5 py-[1px] text-[15px] font-bold text-[var(--sw-pos)] transition-colors hover:bg-[var(--sw-bg-3)]";
+/** How much of the window the on-screen keyboard covers: a sheet sits above it. */
+function useKeyboardInset(on: boolean): number {
+  const [inset, setInset] = React.useState(0);
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!on || !vv) return;
+    const read = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    read();
+    vv.addEventListener("resize", read);
+    vv.addEventListener("scroll", read);
+    return () => {
+      vv.removeEventListener("resize", read);
+      vv.removeEventListener("scroll", read);
+      setInset(0);
+    };
+  }, [on]);
+  return inset;
+}
 
+/**
+ * A pop-up card (OL-21): on a phone a bottom sheet with a handle you can pull
+ * down, on a wider window a centred card.
+ */
 export function SwModal({
   open,
   onClose,
   title,
   width = 420,
-  footer,
-  side,
-  formId,
-  saveLabel = "Save",
   children,
 }: {
-  /** When set, phones get a full-page layout with "Cancel · title · Save" in the bar (Splitwise app). */
-  formId?: string;
-  saveLabel?: string;
   open: boolean;
   onClose: () => void;
   title: string;
   width?: number;
-  footer?: React.ReactNode;
-  /** Optional second panel docked to the right (Splitwise "Choose payer" / "Split options"). */
-  side?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const keyboard = useKeyboardInset(open);
+  const drag = useDragControls();
+  const [phone, setPhone] = React.useState(false);
+  const titleId = React.useId();
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const read = () => setPhone(mq.matches);
+    read();
+    mq.addEventListener("change", read);
+    return () => mq.removeEventListener("change", read);
+  }, []);
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -258,103 +276,61 @@ export function SwModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[70] overflow-y-auto text-[var(--sw-fg)]"
-          style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif' }}
+          className="fixed inset-0 z-[70] flex items-end justify-center text-[var(--sw-fg)] sm:items-center sm:p-6"
+          style={{
+            fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif',
+            paddingBottom: keyboard || undefined,
+          }}
         >
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0.5 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15, ease: "linear" }}
+            transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black"
+            className="absolute inset-0 bg-black/45"
           />
-          <div className="pointer-events-none relative flex min-h-full items-start justify-center sm:px-4 sm:pt-[8vh]">
-            <motion.div
-              initial={{ opacity: 0, y: "-25%" }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: "-25%" }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-              className="pointer-events-auto flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-start"
-            >
-              <div
-                className="flex min-h-dvh w-full flex-col overflow-hidden bg-[var(--sw-bg)] shadow-[0_3px_7px_rgba(0,0,0,0.3)] sm:min-h-0 sm:rounded-[6px] sm:border sm:border-black/30"
-              >
-                <div style={{ width: "min(100vw, " + width + "px)" }} className="flex flex-1 flex-col max-sm:!w-full">
-                  <div className="flex items-center justify-between border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-[9px] pt-[max(9px,env(safe-area-inset-top))] text-[var(--sw-fg)]">
-                    {formId && (
-                      <button type="button" onClick={onClose} className="text-[17px] sm:hidden">
-                        Cancel
-                      </button>
-                    )}
-                    <h3 className="text-[20px] font-bold leading-6">{title}</h3>
-                    {formId && (
-                      <button type="submit" form={formId} className="text-[17px] font-bold sm:hidden">
-                        {saveLabel}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      aria-label="Close"
-                      className={cn("opacity-80 transition-opacity hover:opacity-100", formId && "max-sm:hidden")}
-                    >
-                      <X className="h-5 w-5 stroke-[3]" />
-                    </button>
-                  </div>
-                  <div className="flex-1">{children}</div>
-                  {footer && (
-                    <div
-                      className={cn(
-                        "flex justify-end gap-1.5 border-t border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-3 shadow-none",
-                        formId && "max-sm:hidden",
-                      )}
-                    >
-                      {footer}
-                    </div>
-                  )}
-                </div>
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            initial={phone ? { y: "100%" } : { opacity: 0, scale: 0.96 }}
+            animate={phone ? { y: 0 } : { opacity: 1, scale: 1 }}
+            exit={phone ? { y: "100%" } : { opacity: 0, scale: 0.98 }}
+            transition={phone ? { type: "spring", stiffness: 420, damping: 40 } : { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            drag={phone ? "y" : false}
+            dragControls={drag}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 1 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+            }}
+            style={phone ? {} : { maxWidth: width }}
+            className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-[var(--sw-bg)] shadow-[0_-8px_40px_rgba(0,0,0,0.25)] sm:max-h-[84dvh] sm:rounded-[28px] sm:border sm:border-[var(--sw-line)] sm:shadow-[0_16px_48px_rgba(0,0,0,0.28)]"
+          >
+            <div onPointerDown={(e) => phone && drag.start(e)} className="shrink-0 touch-none sm:touch-auto">
+              <span aria-hidden="true" className="mx-auto mt-2.5 block h-1 w-9 rounded-full bg-[var(--sw-line-strong)] sm:hidden" />
+              <div className="flex items-center gap-3 px-5 pb-2 pt-3 sm:px-6 sm:pt-5">
+                <h3 id={titleId} className="min-w-0 flex-1 text-[20px] font-bold leading-7">
+                  {title}
+                </h3>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-label="Close"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--sw-bg-3)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <AnimatePresence>
-                {side && (
-                  <motion.div
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="fixed inset-x-0 bottom-0 z-10 max-h-[70dvh] overflow-y-auto rounded-t-[6px] bg-[var(--sw-bg)] shadow-[0_-3px_12px_rgba(0,0,0,0.3)] sm:static sm:max-h-none sm:w-[300px] sm:rounded-[6px] sm:border sm:border-black/30 sm:shadow-[0_3px_7px_rgba(0,0,0,0.3)]"
-                  >
-                    {side}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          </div>
+            </div>
+            <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", keyboard ? "pb-3" : "pb-[max(16px,env(safe-area-inset-bottom))]")}>{children}</div>
+          </motion.div>
         </div>
       )}
     </AnimatePresence>
-  );
-}
-
-export function SwSidePanel({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="flex items-center justify-between border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-[9px] text-[var(--sw-fg)]">
-        <h3 className="text-[20px] font-bold leading-6">{title}</h3>
-        <button type="button" onClick={onClose} aria-label="Close" className="opacity-80 hover:opacity-100">
-          <X className="h-5 w-5 stroke-[3]" />
-        </button>
-      </div>
-      {children}
-    </div>
   );
 }
 
@@ -448,7 +424,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-[6px] border px-4 py-2 text-[15px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors",
+        "shrink-0 rounded-2xl border px-4 py-2 text-[15px] font-bold shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors",
         variant === "primary" && "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]",
         variant === "plain" &&
           (active

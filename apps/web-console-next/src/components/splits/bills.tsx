@@ -58,7 +58,7 @@ function BillThumb({ bill, loadImage }: { bill: SplitBill; loadImage: (id: strin
   }, [bill.id, loadImage]);
   const Icon = bill.kind === "odometer" ? Gauge : ReceiptText;
   return (
-    <span ref={ref} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[var(--sw-bg-3)] text-[var(--sw-muted)]">
+    <span ref={ref} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--sw-bg-3)] text-[var(--sw-muted)]">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" className="h-full w-full object-cover" />

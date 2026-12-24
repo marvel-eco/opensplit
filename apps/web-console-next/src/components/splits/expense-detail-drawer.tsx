@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { askConfirmation } from "@/lib/confirm";
 import { motion } from "framer-motion";
 import { ChevronLeft, CopyPlus, ImageIcon, Pencil, Send, Trash2 } from "lucide-react";
 import { ReceiptViewer } from "./receipt-viewer";
@@ -60,52 +61,15 @@ function MoveTo({ targets, onMove }: { targets?: Array<{ id: string; name: strin
   );
 }
 
-/** Delete confirmation. With a receipt attached, a box (ticked by default) also deletes it; unticked, it goes back to Bills as unsplit. */
-function DeleteConfirm({
-  hasReceipt,
-  onDelete,
-  onCancel,
-}: {
-  hasReceipt: boolean;
-  onDelete: (opts: { deleteReceipt: boolean }) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [withReceipt, setWithReceipt] = React.useState(true);
-  const [busy, setBusy] = React.useState(false);
-  return (
-    <div className="space-y-2 rounded-[4px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] p-3 text-[15px] text-[var(--sw-err-fg)]">
-      <p>Are you sure you want to delete this expense?</p>
-      {hasReceipt && (
-        <label className="flex items-start gap-2 text-[var(--sw-fg)]">
-          <input type="checkbox" checked={withReceipt} onChange={(e) => setWithReceipt(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--sw-neg)]" />
-          <span>
-            Also delete the receipt
-            {!withReceipt && <span className="block text-[13px] text-[var(--sw-muted)]">It goes back to Bills as unsplit.</span>}
-          </span>
-        </label>
-      )}
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await onDelete({ deleteReceipt: hasReceipt && withReceipt });
-            } finally {
-              setBusy(false);
-            }
-          }}
-          className={cn(SW_BTN, SW_BTN_MAIN, "px-3 py-1 text-[15px]")}
-        >
-          {busy ? "Deleting…" : "Delete"}
-        </button>
-        <button type="button" onClick={onCancel} className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
+/** Ask before deleting. With a receipt attached, a tick box (on at first) deletes it too; off, it goes back to Bills as unsplit. */
+async function confirmDeleteExpense(hasReceipt: boolean, onDelete: (opts: { deleteReceipt: boolean }) => Promise<void>) {
+  const { ok, option } = await askConfirmation({
+    title: "Delete this expense?",
+    body: "Everyone's balances go back to what they were without it.",
+    action: "Delete",
+    ...(hasReceipt ? { option: { label: "Also delete the receipt", whenOff: "It goes back to Bills as unsplit.", initial: true } } : {}),
+  });
+  if (ok) await onDelete({ deleteReceipt: hasReceipt && option });
 }
 
 /**
@@ -159,7 +123,6 @@ export function ExpenseDetailInline({
     }
   };
 
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [nudging, setNudging] = React.useState(false);
 
   const created = new Date(expense.createdAt).toLocaleDateString(undefined, {
@@ -177,14 +140,14 @@ export function ExpenseDetailInline({
       className="overflow-hidden border-b border-[var(--sw-line)] bg-[var(--sw-bg)]"
     >
       <div className="flex gap-4 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-4 py-4 sm:pl-14">
-        <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--sw-line)] bg-[var(--sw-bg)] text-[38px]">
+        <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-2xl border border-[var(--sw-line)] bg-[var(--sw-bg)] text-[38px]">
           {cat.emoji}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-[17px]">{expense.description}</p>
             {expense.status === "open" && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-1.5 py-[1px] text-[11px] font-medium text-[var(--sw-fg-2)]">
                 <span className="sw-calm-dot h-1.5 w-1.5 rounded-full bg-[var(--sw-pos)]" />
                 Open
               </span>
@@ -236,17 +199,12 @@ export function ExpenseDetailInline({
             <MoveTo targets={moveTargets} onMove={onMove} />
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => void confirmDeleteExpense(!!receiptImage, (o) => onDeleteExpense(expense.id, o))}
               className={cn(SW_BTN, SW_BTN_GREY, "px-3 py-1 text-[15px]")}
             >
               Delete expense
             </button>
           </div>
-          {confirmDelete && (
-            <div className="mt-2">
-              <DeleteConfirm hasReceipt={!!receiptImage} onDelete={(o) => onDeleteExpense(expense.id, o)} onCancel={() => setConfirmDelete(false)} />
-            </div>
-          )}
         </div>
       </div>
 
@@ -281,14 +239,14 @@ export function ExpenseDetailInline({
             Notes and comments
           </p>
           {expense.notes && (
-            <p className="mt-2 whitespace-pre-line rounded-[3px] bg-[var(--sw-note-bg)] px-2.5 py-1.5 text-[15px] text-[var(--sw-note-fg)]">
+            <p className="mt-2 whitespace-pre-line rounded-xl bg-[var(--sw-note-bg)] px-2.5 py-1.5 text-[15px] text-[var(--sw-note-fg)]">
               {expense.notes}
             </p>
           )}
           {receiptImage && (
             <button type="button" onClick={() => setReceiptOpen(true)} className="mt-2 flex items-center gap-2 text-left text-[15px] text-[var(--sw-link)] hover:underline">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={receiptImage} alt="" className="h-12 w-10 rounded-[3px] object-cover" />
+              <img src={receiptImage} alt="" className="h-12 w-10 rounded-xl object-cover" />
               <ImageIcon className="h-4 w-4" /> View receipt
             </button>
           )}
@@ -303,7 +261,7 @@ export function ExpenseDetailInline({
               <p className="text-[13px] text-[var(--sw-muted)]">Loading…</p>
             ) : (
               comments.map((c) => (
-                <div key={c.id} className="rounded-[3px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[15px]">
+                <div key={c.id} className="rounded-xl border border-[var(--sw-line)] bg-[var(--sw-bg-2)] px-2.5 py-1.5 text-[15px]">
                   <p className="text-[13px]">
                     <strong>{c.authorName}</strong>{" "}
                     <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>
@@ -320,7 +278,7 @@ export function ExpenseDetailInline({
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Add a comment"
               rows={2}
-              className="w-full rounded-[3px] border border-[var(--sw-line-strong)] px-2 py-1.5 text-[15px] outline-none focus:border-[var(--sw-accent)]"
+              className="w-full rounded-xl border border-[var(--sw-line-strong)] px-2 py-1.5 text-[15px] outline-none focus:border-[var(--sw-accent)]"
             />
             <div className="mt-1 text-right">
               <button
@@ -362,7 +320,6 @@ export function ExpenseDetailPage({
   const [receiptOpen, setReceiptOpen] = React.useState(false);
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [nudging, setNudging] = React.useState(false);
   const nameOf = (uid: string) => memberNames.get(uid) ?? uid.slice(0, 8);
   const cat = CATEGORY_META[expense.category] ?? CATEGORY_META.general;
@@ -410,7 +367,7 @@ export function ExpenseDetailPage({
               <ImageIcon className="h-5 w-5" />
             </button>
           )}
-          <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete expense" className={ROUND_BTN}>
+          <button type="button" onClick={() => void confirmDeleteExpense(!!receiptImage, (o) => onDeleteExpense(expense.id, o))} aria-label="Delete expense" className={ROUND_BTN}>
             <Trash2 className="h-5 w-5" />
           </button>
           <button type="button" onClick={onCopy} aria-label="Add again" className={ROUND_BTN}>
@@ -424,7 +381,7 @@ export function ExpenseDetailPage({
 
       <div className="flex-1 overflow-y-auto">
         <div className="flex gap-4 px-4 py-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[6px] border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[24px]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--sw-line)] bg-[var(--sw-bg-2)] text-[24px]">
             {cat.emoji}
           </div>
           <div className="min-w-0">
@@ -434,7 +391,7 @@ export function ExpenseDetailPage({
               Added by <TapName userId={expense.createdBy}>{nameOf(expense.createdBy)}</TapName> on {created}
             </p>
             {groupName && (
-              <TapGroup groupId={expense.groupId} className="mt-1 !mx-0 inline-block rounded-[3px] bg-[var(--sw-bg-3)] !px-1.5 text-[13px] text-[var(--sw-fg-2)]">{groupName}</TapGroup>
+              <TapGroup groupId={expense.groupId} className="mt-1 !mx-0 inline-block rounded-md bg-[var(--sw-bg-3)] !px-1.5 text-[13px] text-[var(--sw-fg-2)]">{groupName}</TapGroup>
             )}
             <div className="mt-2">
               <MoveTo targets={moveTargets} onMove={onMove} />
@@ -442,11 +399,6 @@ export function ExpenseDetailPage({
           </div>
         </div>
 
-        {confirmDelete && (
-          <div className="mx-4 mb-3">
-            <DeleteConfirm hasReceipt={!!receiptImage} onDelete={(o) => onDeleteExpense(expense.id, o)} onCancel={() => setConfirmDelete(false)} />
-          </div>
-        )}
 
         <ul className="border-t border-[var(--sw-line)] px-4 py-3">
           {people.map((p) => (
@@ -506,7 +458,7 @@ export function ExpenseDetailPage({
             <p className="mt-2 text-[15px] text-[var(--sw-muted)]">No comments yet.</p>
           ) : (
             comments.map((c) => (
-              <div key={c.id} className="mt-2 rounded-[8px] bg-[var(--sw-bg-2)] px-3 py-2 text-[15px]">
+              <div key={c.id} className="mt-2 rounded-xl bg-[var(--sw-bg-2)] px-3 py-2 text-[15px]">
                 <p className="text-[13px]">
                   <strong>{c.authorName}</strong>{" "}
                   <span className="text-[var(--sw-muted)]">{new Date(c.createdAt).toLocaleDateString()}</span>

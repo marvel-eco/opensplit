@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { confirmDialog } from "@/lib/confirm";
 import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
@@ -150,12 +151,7 @@ export function AddExpenseSheet({
   // Both disable while either runs; only the tapped one spins.
   const [pendingAction, setPendingAction] = React.useState<null | "open" | "final">(null);
   const submitting = pendingAction !== null;
-  // Delete asks once: first tap arms it, second tap deletes.
-  const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
-  React.useEffect(() => {
-    if (!open) setConfirmDelete(false);
-  }, [open]);
   const [error, setError] = React.useState<string | null>(null);
 
   const selectedGroup = React.useMemo(
@@ -839,7 +835,7 @@ export function AddExpenseSheet({
   const SECTION = "border-t border-[var(--sw-line)] px-4 py-3";
   const LABEL = "mb-2 flex items-center justify-between text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]";
   const SMALL_INPUT =
-    "w-20 rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[15px] tabular-nums outline-none focus:border-[var(--sw-accent)]";
+    "w-20 rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-2 py-1 text-right text-[15px] tabular-nums outline-none focus:border-[var(--sw-accent)]";
 
   const today = new Date().toISOString().slice(0, 10);
   const shortDate =
@@ -1024,10 +1020,7 @@ export function AddExpenseSheet({
                             type="button"
                             disabled={submitting || deleting}
                             onClick={async () => {
-                              if (!confirmDelete) {
-                                setConfirmDelete(true);
-                                return;
-                              }
+                              if (!(await confirmDialog({ title: "Delete this expense?", body: "Everyone's balances go back to what they were without it.", action: "Delete" }))) return;
                               setDeleting(true);
                               setError(null);
                               try {
@@ -1037,21 +1030,15 @@ export function AddExpenseSheet({
                                 setError(err instanceof Error ? err.message : "Failed to delete expense");
                               } finally {
                                 setDeleting(false);
-                                setConfirmDelete(false);
                               }
                             }}
-                            aria-label={confirmDelete ? "Tap again to delete" : "Delete expense"}
-                            title={confirmDelete ? "Tap again to delete" : "Delete expense"}
+                            aria-label="Delete expense"
+                            title="Delete expense"
                             aria-busy={deleting}
-                            className={cn(
-                              ROUND_BTN,
-                              confirmDelete && "w-auto px-3 text-[14px] font-semibold text-[var(--sw-neg)]",
-                            )}
+                            className={ROUND_BTN}
                           >
                             {deleting ? (
                               <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-                            ) : confirmDelete ? (
-                              "Delete?"
                             ) : (
                               <Trash2 className="h-5 w-5" />
                             )}
@@ -1196,7 +1183,7 @@ export function AddExpenseSheet({
                       >
                         {attachedImage ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-[4px] object-cover ring-2 ring-[var(--sw-accent)]" />
+                          <img src={attachedImage} alt="Receipt attached" className="h-6 w-6 rounded-md object-cover ring-2 ring-[var(--sw-accent)]" />
                         ) : (
                           <Camera className="h-5 w-5" />
                         )}
@@ -1208,7 +1195,7 @@ export function AddExpenseSheet({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.15 }}
-                className="absolute left-0 top-[64px] z-20 w-[260px] rounded-[4px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
+                className="absolute left-0 top-[64px] z-20 w-[260px] rounded-2xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] p-1 shadow-[0_5px_10px_rgba(0,0,0,0.2)]"
               >
                 {(Object.keys(CATEGORY_META) as SplitExpenseCategory[]).map((cat) => (
                   <button
@@ -1220,7 +1207,7 @@ export function AddExpenseSheet({
                       setShowCategories(false);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]",
+                      "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[15px] hover:bg-[var(--sw-main)] hover:text-[var(--sw-on-main)]",
                       category === cat && "font-bold",
                     )}
                   >
@@ -1261,7 +1248,7 @@ export function AddExpenseSheet({
                         </p>
                       )}
                       {error && (
-                        <p role="alert" className="w-full max-w-[420px] rounded-[6px] border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
+                        <p role="alert" className="w-full max-w-[420px] rounded-xl border border-[var(--sw-err-line)] bg-[var(--sw-err-bg)] px-3 py-2 text-[15px] text-[var(--sw-err-fg)]">
                           {error}
                         </p>
                       )}
@@ -1511,7 +1498,7 @@ export function AddExpenseSheet({
                                   aria-label={METHOD_INFO[m].title}
                                   onClick={() => chooseMethod(m)}
                                   className={cn(
-                                    "flex h-12 items-center justify-center rounded-[3px] border-2 text-[17px] font-bold transition-colors",
+                                    "flex h-12 items-center justify-center rounded-xl border-2 text-[17px] font-bold transition-colors",
                                     on
                                       ? "border-[var(--sw-main)] bg-[var(--sw-main)] text-[var(--sw-on-main)]"
                                       : "border-[var(--sw-line-strong)] bg-[var(--sw-bg)] text-[var(--sw-muted)]",
@@ -1756,7 +1743,7 @@ export function AddExpenseSheet({
                                     eventId === ev.id && "font-bold text-[var(--sw-pos)]",
                                   )}
                                 >
-                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--sw-tint)] text-[18px]">
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--sw-tint)] text-[18px]">
                                     {ev.emoji || <X className="h-4 w-4 text-[var(--sw-muted)]" />}
                                   </span>
                                   <span className="flex-1 truncate">{ev.name}</span>
@@ -1816,7 +1803,7 @@ export function AddExpenseSheet({
                               onChange={(e) => setNotes(e.target.value)}
                               placeholder="Add notes"
                               rows={4}
-                              className="mt-1 w-full rounded-[6px] border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
+                              className="mt-1 w-full rounded-xl border border-[var(--sw-line-strong)] bg-[var(--sw-bg)] px-3 py-2 text-[17px] outline-none focus:border-[var(--sw-accent)]"
                             />
                           </label>
                         </div>
