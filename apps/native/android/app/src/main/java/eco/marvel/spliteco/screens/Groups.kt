@@ -121,7 +121,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
         item("chips") { ChipRow {
             Chip("Settle up", true) { nav.settle = Asked(id, null) }
             open.firstOrNull()?.let { Chip("Open split (${open.size})", live = true) { nav.go("expense/${it.id}", "group") } }
-            Chip("Balances") { nav.go("balances/$id") }; Chip("Insights") { nav.go("insights") }
+            Chip("Balances") { nav.go("balances/$id") }; Chip("Events") { nav.go("events/$id") }; Chip("Insights") { nav.go("insights") }
             Chip("${g.members.size}", icon = R.drawable.ic_group) { nav.go("group-settings/$id") }
         } }
         feed(s, list, s.data.settlements.filter { it.groupId == id }, s.data.unsent.filter { it.body.groupId == id }, "group")

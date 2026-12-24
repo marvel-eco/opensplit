@@ -90,7 +90,7 @@ private val type @Composable @ReadOnlyComposable get() = MaterialTheme.typograph
 
 @Composable fun Glyph(icon: Int, label: String? = null, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = LocalContentColor.current) =
     Icon(painterResource(icon), label, modifier.size(size), tint)
-@Composable private fun Dp.fixedSp() = with(LocalDensity.current) { toSp() }
+@Composable fun Dp.fixedSp() = with(LocalDensity.current) { toSp() }
 @Composable fun Avatar(id: String, name: String, size: Dp = 42.dp, modifier: Modifier = Modifier) {
     val (bg, fg) = Tint.colors(id); val letters = Tint.initials(name)
     // Letters in a picture don't grow with the text size.

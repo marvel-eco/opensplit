@@ -185,6 +185,7 @@ struct GroupPage: View {
                         Button { nav.push(.expense(first.id), from: "group") } label: { HStack(spacing: 7) { LiveDot(); Text("Open split (\(open.count))") } }.buttonStyle(ChipStyle())
                     }
                     Button("Balances") { nav.push(.balances(id)) }.buttonStyle(ChipStyle())
+                    Button("Events") { nav.push(.events(id)) }.buttonStyle(ChipStyle())
                     Button("Insights") { nav.push(.insights) }.buttonStyle(ChipStyle())
                     Button { settings = true } label: { Label("\(g.members.count)", systemImage: "person.2.fill") }.buttonStyle(ChipStyle()).accessibilityLabel("\(g.members.count) people")
                 }

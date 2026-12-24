@@ -127,6 +127,7 @@ val drafts = Json { encodeDefaults = true; explicitNulls = false }
 @Serializable data class BudgetsR(val budgets: List<Budget>)
 @Serializable data class RulesR(val rules: List<RecurringRule>)
 @Serializable data class EventsR(val events: List<GroupEvent>)
+@Serializable data class EventR(val event: GroupEvent)
 @Serializable data class BillsR(val bills: List<Bill>)
 @Serializable data class BillR(val bill: Id) { @Serializable data class Id(val id: String) }
 @Serializable data class ScanR(val scan: Scan)

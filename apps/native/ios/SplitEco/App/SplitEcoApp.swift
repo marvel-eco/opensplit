@@ -45,7 +45,7 @@ private struct LaunchCoin: View {
 
 /// What is open over the tabs.
 enum Compose: Identifiable, Equatable {
-    case expense(group: String?, person: String?), again(Expense), bill(Bill), edit(Expense), settle(group: String?, person: String?)
+    case expense(group: String?, person: String?, event: String? = nil), again(Expense), bill(Bill), edit(Expense), settle(group: String?, person: String?)
     var id: String {
         switch self {
         case .expense: "new"
@@ -79,6 +79,8 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
         return nil
     }
     var openPerson: String? { if case .person(let id)? = top { id } else { nil } }
+    /// The event on screen, so a new expense starts in it.
+    var openEvent: String? { if case .event(let id, _)? = top { id } else { nil } }
     var onExpense: Bool { if case .expense? = top { true } else { false } }
     func path(_ t: Tab) -> Binding<[Route]> { Binding { self.paths[t] ?? [] } set: { self.paths[t] = $0 } }
     func push(_ place: Route.Place, from: String = "bar") { paths[tab, default: []].append(Route(place: place, from: from)) }
@@ -107,6 +109,7 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
         mini = false
         if e.groupId != nil, e.groupId == personal { tab = .personal; paths[.personal] = []; source = Route(place: .expense(e.id), from: "personal"); return }
         guard let g = e.groupId else { return }
+        if let v = openEvent, v == e.eventId { source = Route(place: .expense(e.id), from: "event"); return }
         if openGroup != g || top != .group(g) {
             if openGroup == g, let i = paths[tab]?.lastIndex(where: { $0.place == .group(g) }) { paths[tab]?.removeSubrange((i + 1)...) }
             else { tab = .groups; paths[.groups] = [Route(place: .group(g), from: "list")] }
@@ -140,7 +143,7 @@ struct Main: View {
         .sheet(item: $nav.adding) { c in
             Group {
                 switch c {
-                case .expense(let group, let person): AddExpense(group: group, person: person)
+                case .expense(let group, let person, let event): AddExpense(group: group, person: person, event: event)
                 case .again(let e): AddExpense(again: e)
                 case .bill(let b): AddExpense(bill: b)
                 case .edit(let e): AddExpense(editing: e)
@@ -187,7 +190,7 @@ extension View {
 struct AddButton: View {
     @Environment(Navigator.self) private var nav
     var body: some View {
-        Button { nav.compose(.expense(group: nav.openGroup ?? (nav.tab == .personal ? "personal" : nil), person: nav.openPerson)) } label: {
+        Button { nav.compose(.expense(group: nav.openGroup ?? (nav.tab == .personal ? "personal" : nil), person: nav.openPerson, event: nav.openEvent)) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.body.weight(.bold))
                 if !nav.mini { Text("Add expense").font(.body.weight(.semibold)).lineLimit(1).fixedSize().transition(.opacity) }
@@ -238,6 +241,8 @@ struct Stack<Content: View>: View {
             if let zoom { ExpensePage(id: id).navigationTransition(.zoom(sourceID: AnyHashable(r), in: zoom)) } else { ExpensePage(id: id) }
         case .person(let id): PersonPage(id: id)
         case .balances(let id): BalancesPage(id: id)
+        case .events(let g): EventsPage(group: g)
+        case .event(let id, let g): EventPage(id: id, group: g)
         case .all: AllExpenses()
         case .insights: InsightsPage()
         case .notifications: NotificationsPage()

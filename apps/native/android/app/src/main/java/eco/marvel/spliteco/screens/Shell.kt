@@ -96,15 +96,18 @@ class Nav(val c: NavHostController) {
         Haptics.add(); fold = "new"
         val e = c.currentBackStackEntry; val before = c.previousBackStackEntry
         fun of(x: NavBackStackEntry?, kind: String) = x?.takeIf { place(it) == kind }?.arguments?.getString("id")
-        val group = of(e, "group") ?: of(before, "group") ?: if (tab() == "personal") "personal" else ""
-        go("add?mode=$mode&id=$id&group=$group&person=${of(e, "person") ?: ""}")
+        val event = of(e, "event")
+        val group = (if (event != null) e?.arg("group") else null) ?: of(e, "group") ?: of(before, "group") ?: if (tab() == "personal") "personal" else ""
+        go("add?mode=$mode&id=$id&group=$group&person=${of(e, "person") ?: ""}&event=${event ?: ""}")
     }
-    fun foldInto(e: Expense, personal: String?) { if (e.groupId != null) fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else "group"}" }
+    /** Add was opened from the event this expense is in, so that is where it goes back to. */
+    private fun fromEvent(e: Expense) = c.previousBackStackEntry.let { it != null && place(it) == "event" && it.arg("id") == e.eventId }
+    fun foldInto(e: Expense, personal: String?) { if (e.groupId != null) fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else if (fromEvent(e)) "event" else "group"}" }
     /** Add folds into the row it made, on the page that lists it. */
     fun saved(e: Expense, personal: String?) {
         mini = false
         val before = c.previousBackStackEntry
-        if (e.groupId == null) { back(); return }
+        if (e.groupId == null || fromEvent(e)) { back(); return }
         if (e.groupId == personal) { if (tab() == "personal") c.popBackStack("personal/root", false) else open("personal"); return }
         if (place(before) == "group" && before?.arguments?.getString("id") == e.groupId) back()
         else open("groups", "group/${e.groupId}")
@@ -152,10 +155,12 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
                 page("group/{id}?from={from}") { GroupPage(it.arg("id")) }
                 page("group-settings/{id}") { GroupSettings(it.arg("id")) }
                 page("balances/{id}") { BalancesPage(it.arg("id")) }
+                page("events/{id}") { EventsPage(it.arg("id")) }
+                page("event/{id}?group={group}") { EventPage(it.arg("id"), it.arg("group")) }
                 page("person/{id}?from={from}") { PersonPage(it.arg("id")) }
                 page("person-settings/{id}") { PersonSettings(it.arg("id")) }
                 page("expense/{id}?from={from}") { ExpensePage(it.arg("id"), it.arg("from")) }
-                page("add?mode={mode}&id={id}&group={group}&person={person}") { AddExpense(it.arg("mode"), it.arg("id"), it.arg("group"), it.arg("person")) }
+                page("add?mode={mode}&id={id}&group={group}&person={person}&event={event}") { AddExpense(it.arg("mode"), it.arg("id"), it.arg("group"), it.arg("person"), it.arg("event")) }
                 page("scan") { Scanner() }
                 page("newgroup") { NewGroup() }
                 page("join?code={code}") { JoinGroup(it.arg("code")) }
