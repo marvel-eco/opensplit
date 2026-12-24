@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy · SplitEco" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="23 December 2026">
+    <LegalPage title="Privacy policy" updated="24 December 2026">
       <p>
         SplitEco helps you split expenses with friends. This page says what we keep, why, who helps us run the
         service, and how to have your data removed.
@@ -24,7 +24,24 @@ export default function PrivacyPage() {
           number&rdquo; choice. While you verify it we keep the code, scrambled, for a few minutes.
         </li>
         <li>Basic request logs (time, route, errors) to keep the service working and secure.</li>
+        <li>
+          A security record of sign-ins and account changes: when, the internet (IP) address, and the browser or app
+          used. We use it only to spot and look into misuse.
+        </li>
       </ul>
+      <h2>What the phone apps ask for</h2>
+      <ul>
+        <li><b>Camera and photos</b>: only when you take or choose a picture of a receipt, or a profile photo.</li>
+        <li><b>Contacts</b>: only when you choose to find friends or pick a person. See below.</li>
+        <li><b>Notifications</b>: only if you turn them on.</li>
+        <li>
+          <b>The text with your code (Android)</b>: when we text you a code, Android asks if SplitEco may read that
+          one message. If you allow it, the app takes the 6 digits from it on your phone and fills them in. We
+          can&rsquo;t read your other messages, and the message itself is never sent to us. You can always say no and
+          type the code.
+        </li>
+      </ul>
+      <p>We don&rsquo;t ask for your location or your call history.</p>
       <h2>Your phone&rsquo;s contacts</h2>
       <p>
         In the SplitEco phone apps you can choose to find friends from your contacts. We only read them after you
@@ -50,8 +67,9 @@ export default function PrivacyPage() {
         <li>Your browser&rsquo;s push service (Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>
           Google Firebase delivers notifications to the phone apps (through Apple for iPhone), and sends the text
-          message with your code when you verify a phone number by SMS. It receives your device token or your phone
-          number for that.
+          message with your code when you sign in or verify a phone number by SMS. It receives your device token or your
+          phone number for that. Before a text is sent, Google&rsquo;s reCAPTCHA checks that the request comes from a
+          person, using details of your device and browser.
         </li>
         <li>
           WhatsApp (Meta) carries the code when you verify your number on WhatsApp instead. It sees your number and
@@ -62,7 +80,8 @@ export default function PrivacyPage() {
       <p>
         As long as your account exists. Notifications are removed after 90 days. When you delete your account, your
         profile, sign-ins, devices and phone number are removed; expenses you shared with others stay in their groups under a
-        removed name, so their balances still add up.
+        removed name, so their balances still add up. The security record is kept under an account number, without
+        your name, phone number or email address.
       </p>
       <h2>Your choices</h2>
       <ul>

@@ -8,6 +8,7 @@ import { prettyPhone, toE164 } from "@/lib/phone-countries";
 import { AUTH_LINK, AUTH_PRIMARY, AuthError, AuthHeader, CodeField, EMPTY_PHONE, PhoneField, Spinner, type PhoneDraft } from "./auth-step";
 import { SwitchKnob } from "./kit";
 import { sendSmsCode, SmsError, type SmsCode } from "@/lib/firebase-sms";
+import { useSmsCode } from "@/lib/use-sms-code";
 
 const SMS_RESEND_S = 30;
 
@@ -109,9 +110,11 @@ export function PhoneSettings({
       if (method === "sms" && state?.firebase) {
         try {
           smsRef.current?.cancel();
+          sms.start();
           smsRef.current = await sendSmsCode(state.firebase, e164);
           waiting(maskPhone(e164), "sms", SMS_RESEND_S);
         } catch (err) {
+          sms.stop();
           // The SMS couldn't go out (Firebase, quota, network): WhatsApp is the backup.
           if (err instanceof SmsError && err.serviceFault && canWhatsApp) {
             await sendWhatsApp(e164);
@@ -132,6 +135,7 @@ export function PhoneSettings({
 
   const verify = async (value = code) => {
     if (!/^\d{6}$/.test(value)) return;
+    sms.stop();
     setBusy(true);
     setError(null);
     try {
@@ -155,6 +159,12 @@ export function PhoneSettings({
     }
   };
 
+  // The Android app reads the code from the text itself, once the person allows it (MB-28).
+  const sms = useSmsCode(!!sentTo && via === "sms" && !busy, (v) => {
+    setCode(v);
+    void verify(v);
+  });
+
   if (!state) return <p className="text-center text-[15px] text-[var(--sw-muted)]">Loading…</p>;
   const phone = state.phone;
 
@@ -162,6 +172,7 @@ export function PhoneSettings({
   if (sentTo) {
     const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
     const changeNumber = () => {
+      sms.stop();
       smsRef.current?.cancel();
       smsRef.current = null;
       setNotice(null);

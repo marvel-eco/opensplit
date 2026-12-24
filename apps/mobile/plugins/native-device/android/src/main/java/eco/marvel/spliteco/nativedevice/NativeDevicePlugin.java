@@ -2,12 +2,16 @@ package eco.marvel.spliteco.nativedevice;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.provider.OpenableColumns;
 import android.util.Base64;
@@ -17,6 +21,10 @@ import android.view.View;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
+import com.google.android.gms.auth.api.phone.SmsRetriever;
+import com.google.android.gms.common.api.CommonStatusCodes;
+import com.google.android.gms.common.api.Status;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -35,6 +43,8 @@ import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * SplitEco's device features (epic mobile-apps, MB-4, design §2).
@@ -49,6 +59,10 @@ import java.util.Set;
  * pickContact: the system contacts picker for phone numbers. It grants read
  * access to the one row the person picks, so no READ_CONTACTS permission is
  * asked for. Resolves { name, phone }; backing out rejects with "cancelled".
+ *
+ * readSmsCode (MB-28): waits for the text with a sign-in code. Android shows its
+ * own "Allow SplitEco to read this message?" sheet for that one text, so the app
+ * needs no SMS permission, and only the six digits reach the page.
  *
  * setBackLayers (MB-22): the page says how many sheets and pages it has open.
  * While that is above zero the system Back goes to the page as history.back(),
@@ -380,6 +394,115 @@ public class NativeDevicePlugin extends Plugin {
         } catch (Exception ex) {
             call.reject("That contact could not be read", ex);
         }
+    }
+
+    // ── MB-28: a texted code, read with the person's consent ──────────────────
+
+    private static final Pattern SMS_CODE = Pattern.compile("(?<!\\d)\\d{6}(?!\\d)");
+
+    private PluginCall smsCall;
+    private BroadcastReceiver smsReceiver;
+
+    /**
+     * Waits (Google Play services gives it five minutes) for a text with a code.
+     * Resolves { code }, or { code: null } when none came, the person said no,
+     * or the page stopped waiting. Rejects only when the phone can't do it.
+     */
+    @PluginMethod
+    public void readSmsCode(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            finishSms(null);
+            smsCall = call;
+            smsReceiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (smsCall == call) onSmsBroadcast(call, intent);
+                    }
+                };
+            // Only Google Play services holds SEND_PERMISSION, so no other app can send this.
+            ContextCompat.registerReceiver(
+                getContext(),
+                smsReceiver,
+                new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION),
+                SmsRetriever.SEND_PERMISSION,
+                null,
+                ContextCompat.RECEIVER_EXPORTED
+            );
+            SmsRetriever.getClient(getActivity())
+                .startSmsUserConsent(null)
+                .addOnFailureListener(e -> {
+                    if (smsCall != call) return;
+                    smsCall = null;
+                    dropSmsReceiver();
+                    call.reject("This phone can't read the code", "UNAVAILABLE");
+                });
+        });
+    }
+
+    @PluginMethod
+    public void stopSmsCode(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            finishSms(null);
+            call.resolve();
+        });
+    }
+
+    private void onSmsBroadcast(PluginCall call, Intent intent) {
+        Bundle extras = intent.getExtras();
+        Status status = extras == null ? null : (Status) extras.get(SmsRetriever.EXTRA_STATUS);
+        Intent consent = null;
+        if (status != null && status.getStatusCode() == CommonStatusCodes.SUCCESS) {
+            consent = extras.getParcelable(SmsRetriever.EXTRA_CONSENT_INTENT);
+        }
+        if (consent == null) {
+            finishSms(null);
+            return;
+        }
+        dropSmsReceiver();
+        try {
+            startActivityForResult(call, consent, "onSmsConsent");
+        } catch (ActivityNotFoundException ex) {
+            finishSms(null);
+        }
+    }
+
+    @ActivityCallback
+    private void onSmsConsent(PluginCall call, ActivityResult result) {
+        if (call == null || call != smsCall) return;
+        Intent data = result.getData();
+        String text = result.getResultCode() == Activity.RESULT_OK && data != null
+            ? data.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE)
+            : null;
+        Matcher m = text == null ? null : SMS_CODE.matcher(text);
+        finishSms(m != null && m.find() ? m.group() : null);
+    }
+
+    private void finishSms(String code) {
+        dropSmsReceiver();
+        PluginCall call = smsCall;
+        smsCall = null;
+        if (call == null) return;
+        JSObject ret = new JSObject();
+        ret.put("code", code == null ? JSObject.NULL : code);
+        call.resolve(ret);
+    }
+
+    private void dropSmsReceiver() {
+        if (smsReceiver == null) return;
+        try {
+            getContext().unregisterReceiver(smsReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // already gone
+        }
+        smsReceiver = null;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        dropSmsReceiver();
+        smsCall = null;
+        super.handleOnDestroy();
     }
 
     /**

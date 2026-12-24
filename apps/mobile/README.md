@@ -90,7 +90,7 @@ from it and are what `pnpm assets` (`capacitor-assets generate`) turns into
 the Android mipmaps and splash screens, the iOS app icon and launch images,
 and the `icons/*.webp` set.
 
-Two things `pnpm assets` does not do, so redo them after running it:
+Three things `pnpm assets` does not get right, so redo them after running it:
 
 - It rewrites `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
   and `ic_launcher_round.xml` without the `<monochrome>` line that gives
@@ -98,6 +98,18 @@ Two things `pnpm assets` does not do, so redo them after running it:
   `ic_launcher_monochrome.png` files it points at are not generated either:
   they are the mark alone in white on a transparent 108dp canvas.
 - It reformats `AndroidManifest.xml`. Discard that change.
+- It draws the two layers of the Android icon at 48dp, but they fill 72dp of the
+  108dp canvas (the 16.7% inset), so the launcher stretches them and the icon
+  looks soft (MB-28). Render them at 72dp:
+
+  ```bash
+  R=android/app/src/main/res
+  for p in ldpi:54 mdpi:72 hdpi:108 xhdpi:144 xxhdpi:216 xxxhdpi:288; do
+    for l in foreground background; do
+      sips -z ${p##*:} ${p##*:} assets/icon-$l.png --out $R/mipmap-${p%%:*}/ic_launcher_$l.png
+    done
+  done
+  ```
 
 The site's own icons live in `apps/web-console-next/public/icons/`, and the
 mark drawn inside the app is `components/splits/brand-mark.tsx`: keep all of

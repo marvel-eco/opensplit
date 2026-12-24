@@ -1,0 +1,24 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-28
+  title: "Android fills in the texted code, and the answers for Play Console"
+spec:
+  goal: "The Android app reads a texted code after one tap and without an SMS permission, and the privacy policy and Play Console answers match what the app does."
+  affects:
+    - apps/mobile/**
+    - apps/web-console-next/src/app/login/page.tsx
+    - apps/web-console-next/src/app/privacy/page.tsx
+    - apps/web-console-next/src/components/splits/phone-settings.tsx
+    - apps/web-console-next/src/lib/native.ts
+    - apps/web-console-next/src/lib/use-sms-code.ts
+    - tests/web-console-next/src/native-bridge.test.ts
+    - specs/epics/mobile-apps/**
+    - tasks/MB-28.TaskContract.yaml
+  doneWhen:
+    - "on Android, allowing the system prompt fills in and submits the code, in sign-in and in Account"
+    - "the app asks for no SMS permission"
+    - "the privacy policy says what the apps ask for and why"
+    - "apps/mobile/docs/play-console.md answers the Play Console forms"
+    - "the launcher icon is drawn at full size"
+  gates: []
