@@ -67,8 +67,14 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     var settling: Compose?
     var newGroup = false
     var joining = false
-    /// The Add button is just its plus while you scroll down.
-    var mini = false
+    /// The pages where the Add button has shrunk to its plus. It stays a plus there for as long as the page is open.
+    private var shrunk: [Tab: Set<[Route]>] = [:]
+    var mini: Bool { shrunk[tab]?.contains(paths[tab] ?? []) ?? false }
+    func shrink() { if !mini { shrunk[tab, default: []].insert(paths[tab] ?? []) } }
+    /// Pages that have closed open with the full button next time.
+    func forget(_ t: Tab) { let p = paths[t] ?? []; shrunk[t] = shrunk[t]?.filter { p.starts(with: $0) } }
+    /// Whether the page on screen has the Add button.
+    var adds: Bool { top?.adds ?? (tab != .account) }
     /// What Add expense grows out of, and folds back into: the button, or the row it saved.
     var source: AnyHashable = "new"
 
@@ -81,7 +87,6 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     var openPerson: String? { if case .person(let id)? = top { id } else { nil } }
     /// The event on screen, so a new expense starts in it.
     var openEvent: String? { if case .event(let id, _)? = top { id } else { nil } }
-    var onExpense: Bool { if case .expense? = top { true } else { false } }
     func path(_ t: Tab) -> Binding<[Route]> { Binding { self.paths[t] ?? [] } set: { self.paths[t] = $0 } }
     func push(_ place: Route.Place, from: String = "bar") { paths[tab, default: []].append(Route(place: place, from: from)) }
 
@@ -93,7 +98,6 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     }
     /// What a tapped notification is about, with its group behind it. Anything half typed stays open on top.
     func open(_ l: PushLink, personal: String?, known: Bool) {
-        mini = false
         switch l {
         case .inbox: tab = .home; paths[.home] = [Route(place: .notifications, from: "push")]
         case .insights: tab = .home; paths[.home] = [Route(place: .insights, from: "push")]
@@ -106,7 +110,6 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     }
     /// The page an expense is listed on, opened if it isn't already.
     func show(_ e: Expense, personal: String?) {
-        mini = false
         if e.groupId != nil, e.groupId == personal { tab = .personal; paths[.personal] = []; source = Route(place: .expense(e.id), from: "personal"); return }
         guard let g = e.groupId else { return }
         if let v = openEvent, v == e.eventId { source = Route(place: .expense(e.id), from: "event"); return }
@@ -130,7 +133,6 @@ struct Main: View {
         TabView(selection: Binding { nav.tab } set: { t in
             // Tapping the tab you are on goes back to its start.
             if t == nav.tab { nav.paths[t] = [] } else { Haptics.tick() }
-            nav.mini = false
             nav.tab = t
         }) {
             Tab("Home", systemImage: "house.fill", value: .home) { Stack(tab: .home) { Home() } }
@@ -195,7 +197,7 @@ extension View {
     }
 }
 
-/// Add expense, above the bar's right end. It shrinks to its plus as you scroll down.
+/// Add expense, above the bar's right end. It shrinks to its plus once you scroll down.
 struct AddButton: View {
     @Environment(Navigator.self) private var nav
     var body: some View {
@@ -227,20 +229,21 @@ struct Stack<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         NavigationStack(path: nav.path(tab)) {
-            content.navigationDestination(for: Route.self) { r in page(r) }
+            content.environment(\.adds, tab != .account).navigationDestination(for: Route.self) { r in page(r).environment(\.adds, r.place.adds) }
         }
         .overlay(alignment: .bottomTrailing) {
-            if !nav.onExpense {
+            // It follows the tab on screen, not this one, so a tab without it is seen to lose it.
+            if nav.adds {
                 AddButton()
                     .modifier(ZoomSource(id: "new-\(tab)", zoom: zoom))
                     .padding(.trailing, 20).padding(.bottom, 12)
-                    .transition(.opacity)
+                    .transition(Motion.still ? .opacity : .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
             }
         }
         // The keyboard covers the button instead of lifting it over what you are searching.
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(Motion.fade, value: nav.onExpense)
-        .onChange(of: nav.paths[tab]?.count) { nav.mini = false }
+        .animation(Motion.menu, value: nav.adds)
+        .onChange(of: nav.paths[tab]) { nav.forget(tab) }
     }
 
     @ViewBuilder private func page(_ r: Route) -> some View {

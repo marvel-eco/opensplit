@@ -6,15 +6,10 @@ extension View {
     func groupedPage(_ title: String? = nil) -> some View { modifier(GroupedPage(title: title)) }
 }
 private struct GroupedPage: ViewModifier {
-    @Environment(Navigator.self) private var nav
     var title: String?
-    @State private var anchor = 0.0
     func body(content: Content) -> some View {
         content.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Color.grouped).tint(Color.ink)
-            .contentMargins(.bottom, 84, for: .scrollContent)
-            .onScrollGeometryChange(for: Double.self) { g in min(g.contentOffset.y + g.contentInsets.top, max(0, g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height)) } action: { _, y in
-                if y <= 24 { nav.mini = false; anchor = y } else if abs(y - anchor) > 7 { nav.mini = y > anchor; anchor = y }
-            }
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .navigationTitle(title ?? "Account").navigationBarTitleDisplayMode(title == nil ? .large : .inline)
     }
 }

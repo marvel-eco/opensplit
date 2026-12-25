@@ -14,6 +14,7 @@ import androidx.compose.material3.pulltorefresh.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalDensity
@@ -31,7 +32,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -45,14 +45,22 @@ private val tabs = listOf(
 private val over = setOf("expense", "add", "scan")
 /** Forms with their own button at the bottom, where the bar would be. */
 private val forms = setOf("newgroup", "join", "import")
+/** Pages where adding an expense makes sense, with every tab's first page but Account's. */
+private val adding = setOf("group", "person", "event", "all")
+/** The page has the Add button, so its list ends above it. */
+private val LocalAdds = compositionLocalOf { true }
 
 data class Settling(val group: String?, val from: String, val to: String, val currency: String, val cents: Long)
 class Asked(val group: String?, val person: String?)
 
 /** Where you are, and how to get elsewhere. Each tab keeps its own pages, and each page its own tab's prefix. */
 class Nav(val c: NavHostController) {
-    /** The Add button is just its plus while you scroll down. */
-    var mini by mutableStateOf(false)
+    /** The pages where the Add button has shrunk to its plus. It stays a plus there for as long as the page is open. */
+    private val shrunk = mutableStateMapOf<String, Unit>()
+    fun mini(e: NavBackStackEntry?) = e != null && e.id in shrunk
+    fun shrink() { c.currentBackStackEntry?.let { if (it.id !in shrunk) shrunk[it.id] = Unit } }
+    /** Whether this page has the Add button. */
+    fun adds(e: NavBackStackEntry?) = e == null || place(e).let { it in adding || it == "root" && tab(e) != "account" }
     var settle by mutableStateOf<Asked?>(null)
     /** What Add expense folds back into: the button, or the row it saved. */
     var fold by mutableStateOf("new")
@@ -66,19 +74,17 @@ class Nav(val c: NavHostController) {
     fun go(place: String, from: String = "") {
         val now = System.currentTimeMillis()
         if (last.first == place && now - last.second < 400) return // Two quick taps open one page.
-        last = place to now; mini = false
+        last = place to now
         c.navigate("${tab()}/$place" + (if (from.isEmpty()) "" else (if ('?' in place) "&" else "?") + "from=${Uri.encode(from)}"))
     }
     fun back() { c.popBackStack() }
     fun show(tab: String) {
-        mini = false
         // Tapping the tab you are on goes back to its first page.
         if (tab == tab()) { c.popBackStack("$tab/root", false); return }
         c.navigate("tab-$tab") { popUpTo(c.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
     }
     /** A tab with one page open on it, from anywhere. */
     fun open(tab: String, place: String? = null, from: String = "list") {
-        mini = false
         c.navigate("tab-$tab") { popUpTo(c.graph.findStartDestination().id) { saveState = false }; launchSingleTop = true }
         if (place != null) c.navigate("$tab/$place?from=$from")
     }
@@ -106,7 +112,6 @@ class Nav(val c: NavHostController) {
     fun foldInto(e: Expense, personal: String?) { if (e.groupId != null) fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else if (fromEvent(e)) "event" else "group"}" }
     /** Add folds into the row it made, on the page that lists it. */
     fun saved(e: Expense, personal: String?) {
-        mini = false
         val before = c.previousBackStackEntry
         if (e.groupId == null || fromEvent(e)) { back(); return }
         if (e.groupId == personal) { if (tab() == "personal") c.popBackStack("personal/root", false) else open("personal"); return }
@@ -123,14 +128,13 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
     val entry by c.currentBackStackEntryAsState()
     val covered = nav.place(entry).let { it in over || it in forms }; val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val step = with(LocalDensity.current) { 7.dp.toPx() }
-    // 7 dp one way or the other decides, so a resting thumb doesn't flicker it.
+    // 7 dp down decides, so a resting thumb doesn't shrink it.
     val watch = remember { object : NestedScrollConnection {
         var run = 0f
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            if (consumed.y == 0f) { if (available.y > 0) nav.mini = false; return Offset.Zero }
             if (run * consumed.y < 0) run = 0f
             run += consumed.y
-            if (abs(run) > step) nav.mini = run < 0
+            if (run < -step) nav.shrink()
             return Offset.Zero
         }
     } }
@@ -158,7 +162,7 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
             enterTransition = { enter(nav, initialState, targetState, false) }, exitTransition = { leave(nav, initialState, targetState, false) },
             popEnterTransition = { enter(nav, initialState, targetState, true) }, popExitTransition = { leave(nav, initialState, targetState, true) }) {
             for (t in tabs) navigation("${t.route}/root", "tab-${t.route}") {
-                fun page(route: String, content: @Composable (NavBackStackEntry) -> Unit) = composable("${t.route}/$route", args(route)) { e -> CompositionLocalProvider(LocalVisible provides this) { content(e) } }
+                fun page(route: String, content: @Composable (NavBackStackEntry) -> Unit) = composable("${t.route}/$route", args(route)) { e -> CompositionLocalProvider(LocalVisible provides this, LocalAdds provides nav.adds(e)) { content(e) } }
                 page("root") { when (t.route) { "home" -> Home(); "groups" -> Groups(); "personal" -> Personal(); "activity" -> ActivityFeed(); else -> Account() } }
                 page("group/{id}?from={from}") { GroupPage(it.arg("id")) }
                 page("group-settings/{id}") { GroupSettings(it.arg("id")) }
@@ -178,10 +182,14 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
             }
         }
         AnimatedVisibility(!covered, with(shared) { Modifier.align(Alignment.BottomCenter).renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f) }, enter = slideInVertically(Motion.page()) { it } + fadeIn(Motion.fade()), exit = slideOutVertically(Motion.page()) { it } + fadeOut(Motion.fade())) { Bar(nav, nav.tab(entry)) }
-        AnimatedVisibility(!covered && !typing, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 80.dp), enter = fadeIn(Motion.fade()), exit = fadeOut(Motion.fade())) {
-            CompositionLocalProvider(LocalVisible provides this) { AddButton(nav) }
+        // Add expense and an expense's page grow out of what opened them, so there it only fades.
+        val adds = nav.adds(entry); val was = remember { booleanArrayOf(false) }; val plain = remember(adds, covered) { covered || was[0] || Motion.still }; SideEffect { was[0] = covered }
+        val corner = TransformOrigin(1f, 1f)
+        AnimatedVisibility(adds && !typing, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 80.dp),
+            enter = if (plain) fadeIn(Motion.fade()) else fadeIn(Motion.fade()) + scaleIn(Motion.menu(), 0.6f, corner), exit = if (plain) fadeOut(Motion.fade()) else fadeOut(Motion.fade()) + scaleOut(Motion.fade(), 0.6f, corner)) {
+            CompositionLocalProvider(LocalVisible provides this) { AddButton(nav, entry) }
         }
-        if (nav.place(entry) !in over) Toasts(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (typing) 12.dp else if (covered) 84.dp else 146.dp))
+        if (nav.place(entry) !in over) Toasts(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (typing) 12.dp else if (covered || !adds) 84.dp else 146.dp))
         nav.settle?.let { a -> SettleUp(a) { nav.settle = null } }
     } } } }
 }
@@ -211,14 +219,14 @@ private fun args(route: String): List<NamedNavArgument> = Regex("\\{(\\w+)\\}").
         colors = ShortNavigationBarItemDefaults.colors(P.ink, P.ink, P.raised, P.muted, P.muted))
 } }
 
-@Composable private fun AddButton(nav: Nav) = ExtendedFloatingActionButton({ Text("Add expense", style = MaterialTheme.typography.titleMedium, maxLines = 1) }, { Glyph(R.drawable.ic_add) }, { nav.add() },
-    Modifier.morph("new", 18.dp).semantics { contentDescription = "Add expense" }, !nav.mini, RoundedCornerShape(18.dp), P.action, P.onAction)
+@Composable private fun AddButton(nav: Nav, on: NavBackStackEntry?) = ExtendedFloatingActionButton({ Text("Add expense", style = MaterialTheme.typography.titleMedium, maxLines = 1) }, { Glyph(R.drawable.ic_add) }, { nav.add() },
+    Modifier.morph("new", 18.dp).semantics { contentDescription = "Add expense" }, !nav.mini(on), RoundedCornerShape(18.dp), P.action, P.onAction)
 
 /** The frame every reading page shares: a bar that tints as you scroll, a list, and the coin that closes as you pull. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun Page(
     title: String, modifier: Modifier = Modifier, root: Boolean = false, brand: Boolean = false, grouped: Boolean = false, pulls: Boolean = true, onRefresh: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}, bar: (@Composable () -> Unit)? = null, bottom: Dp = 168.dp, footer: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit,
+    actions: @Composable RowScope.() -> Unit = {}, bar: (@Composable () -> Unit)? = null, bottom: Dp = if (LocalAdds.current) 168.dp else 100.dp, footer: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit,
 ) {
     val store = LocalStore.current; val nav = LocalNav.current; val scope = rememberCoroutineScope()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior(); val bg = if (grouped) P.grouped else P.page

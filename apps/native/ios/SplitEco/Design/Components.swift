@@ -3,6 +3,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Where zoom transitions start from, shared by a whole tab.
     @Entry var zoom: Namespace.ID?
+    /// The page has the Add button, so its list ends above it.
+    @Entry var adds = true
 }
 
 /// A place in a tab. `from` is the list that opened it, so an expense can grow out of its row and shrink back.
@@ -10,6 +12,8 @@ nonisolated struct Route: Hashable {
     enum Place: Hashable {
         case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, insights, notifications, search
         case profile, upi, budgets, recurring, bills, importing, look, alerts, connectors
+        /// Pages where adding an expense makes sense.
+        var adds: Bool { switch self { case .group, .person, .event, .all: true; default: false } }
     }
     var place: Place
     var from: String
@@ -382,6 +386,7 @@ extension View {
 struct MainPage: ViewModifier {
     @Environment(Store.self) private var store
     @Environment(Navigator.self) private var nav
+    @Environment(\.adds) private var adds
     var pulls: Bool
     @State private var pull = 0.0
     @State private var armed = false
@@ -395,14 +400,14 @@ struct MainPage: ViewModifier {
         content
             .scrollIndicators(.hidden)
             .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, 84, for: .scrollContent)
+            .contentMargins(.bottom, adds ? 84 : 24, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: loading ? 48 : 0) }
             .background(Color.page)
             .onScrollGeometryChange(for: Double.self) { g in
                 // The bounce at the end of a list is not scrolling back up.
                 min(g.contentOffset.y + g.contentInsets.top, max(0, g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height))
             } action: { _, y in
-                if y <= 24 { nav.mini = false; anchor = y } else if abs(y - anchor) > 7 { nav.mini = y > anchor; anchor = y }
+                if y <= 24 || y < anchor { anchor = y } else if y - anchor > 7 { anchor = y; if adds { nav.shrink() } }
                 guard pulls, !loading else { return }
                 pull = max(0, -y)
                 if pull >= reach, !armed { armed = true; Haptics.bump() } else if pull < reach { armed = false }

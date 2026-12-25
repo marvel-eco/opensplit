@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-41
+  title: "Add expense only where it belongs, in the native apps"
+spec:
+  goal: "The Add expense button shows only on pages where adding an expense makes sense, and once it shrinks to a plus on a page it stays a plus there."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-41.TaskContract.yaml
+  doneWhen:
+    - "it is on Home, Groups, Personal, Activity, All expenses, and a group, friend or event, and nowhere else"
+    - "scrolling back up leaves it a plus; another page starts with the full button"
+    - "it leaves and comes back with an animation, or a fade with Reduce Motion"
+  gates: []
