@@ -67,12 +67,6 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     var settling: Compose?
     var newGroup = false
     var joining = false
-    /// The pages where the Add button has shrunk to its plus. It stays a plus there for as long as the page is open.
-    private var shrunk: [Tab: Set<[Route]>] = [:]
-    var mini: Bool { shrunk[tab]?.contains(paths[tab] ?? []) ?? false }
-    func shrink() { if !mini { shrunk[tab, default: []].insert(paths[tab] ?? []) } }
-    /// Pages that have closed open with the full button next time.
-    func forget(_ t: Tab) { let p = paths[t] ?? []; shrunk[t] = shrunk[t]?.filter { p.starts(with: $0) } }
     /// Whether the page on screen has the Add button.
     var adds: Bool { top?.adds ?? (tab != .account) }
     /// What Add expense grows out of, and folds back into: the button, or the row it saved.
@@ -197,28 +191,22 @@ extension View {
     }
 }
 
-/// Add expense, above the bar's right end. It shrinks to its plus once you scroll down.
+/// Add expense, above the bar's right end: a plus in the system's own round button.
 struct AddButton: View {
     @Environment(Navigator.self) private var nav
     var body: some View {
         Button { nav.compose(.expense(group: nav.openGroup ?? (nav.tab == .personal ? "personal" : nil), person: nav.openPerson, event: nav.openEvent)) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "plus").font(.body.weight(.bold))
-                if !nav.mini { Text("Add expense").font(.body.weight(.semibold)).lineLimit(1).fixedSize().transition(.opacity) }
-            }
-            .foregroundStyle(Color.onAction)
-            .frame(minWidth: 24, minHeight: 36)
+            Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Color.ink).frame(width: 22, height: 22)
         }
-        .modifier(Prominent())
+        .modifier(RoundGlass())
         .accessibilityLabel("Add expense")
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .animation(Motion.page, value: nav.mini)
     }
 }
-private struct Prominent: ViewModifier {
+private struct RoundGlass: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(.action) }
-        else { content.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(.action).shadow(color: .black.opacity(0.18), radius: 12, y: 4) }
+        if #available(iOS 26, *) { content.buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large) }
+        else { content.buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large).background(.regularMaterial, in: .circle) }
     }
 }
 
@@ -243,7 +231,6 @@ struct Stack<Content: View>: View {
         // The keyboard covers the button instead of lifting it over what you are searching.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(Motion.menu, value: nav.adds)
-        .onChange(of: nav.paths[tab]) { nav.forget(tab) }
     }
 
     @ViewBuilder private func page(_ r: Route) -> some View {

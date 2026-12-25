@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-42
+  title: "Add expense as a plain glass plus in the native iPhone app"
+spec:
+  goal: "On iPhone, Add expense is always just a plus in the system's round glass button, with no text and no fill."
+  affects:
+    - apps/native/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-42.TaskContract.yaml
+  doneWhen:
+    - "the button is a round plus on every page that has it, before and after scrolling"
+    - "it is the system's clear glass from iOS 26 and its round bordered button before, in light and dark"
+    - "VoiceOver still reads Add expense; its pages, place and animation are as in MB-41"
+  gates: []
