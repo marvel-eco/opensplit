@@ -5,11 +5,13 @@
 //   node apps/native/dev/local-api.mjs            start on :8787
 //   node apps/native/dev/local-api.mjs --reset    wipe the local database first
 //
-// Sign-in codes come back in the login response (DEBUG_DELIVERY).
+// Sign-in codes come back in the login response (DEBUG_DELIVERY). Texted codes
+// come from local-sms.mjs, on the next port up, and are always 123456.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { jwk, PROJECT, serveSms } from "./local-sms.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -45,6 +47,18 @@ const configs = WORKERS.map((w) => {
   if (stage.d1_databases) cfg.d1_databases = [{ binding: "PLATFORM_DB", database_name: "native-local", database_id: "native-local" }];
   if (stage.kv_namespaces) cfg.kv_namespaces = [{ binding: "IDEMPOTENCY_KV", id: "native-local" }];
   if (stage.r2_buckets) cfg.r2_buckets = [{ binding: "RECEIPTS", bucket_name: "native-local" }];
+  if (w === "identity-worker") {
+    // Trust the local stand-in's key instead of Google's. The Worker itself is unchanged.
+    const entry = join(out, "identity-entry.ts");
+    writeFileSync(entry, `import worker from ${JSON.stringify(cfg.main)};
+const real = globalThis.fetch;
+globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  String(input).includes("/jwk/securetoken@system.gserviceaccount.com") ? Promise.resolve(Response.json(${JSON.stringify({ keys: [jwk] })})) : real.call(globalThis, input, init)) as typeof fetch;
+export default worker;
+`);
+    cfg.main = entry;
+    cfg.vars = { ...cfg.vars, FIREBASE_PROJECT_ID: PROJECT, FIREBASE_WEB_API_KEY: "local", FIREBASE_WEB_APP_ID: "1:1:android:1" };
+  }
   const services = (stage.services ?? [])
     .map((s) => ({ binding: s.binding, service: s.service.replace(/-stage$/, "") }))
     .filter((s) => have.has(s.service));
@@ -68,6 +82,9 @@ for (const id of readdirSync(migrations).sort()) {
   writeFileSync(marker, JSON.stringify([...done]));
 }
 console.log(`local database ready (${done.size} migrations)`);
+
+const sms = serveSms(Number(port) + 1);
+sms.on("error", (e) => console.error(`texted codes are off: ${e.message}`));
 
 const child = spawn(wrangler, ["dev", ...configs.flatMap((c) => ["-c", c]), "--persist-to", state, "--port", port, "--ip", "127.0.0.1", "--show-interactive-dev-session=false"], { stdio: "inherit", cwd: out });
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => child.kill(s));

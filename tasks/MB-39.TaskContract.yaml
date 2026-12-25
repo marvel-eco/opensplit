@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-39
+  title: "Phone sign-in in the native Android app"
+spec:
+  goal: "You can sign in, or make an account, with your mobile number and a texted code in the native Android app."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-39.TaskContract.yaml
+  doneWhen:
+    - "a number with an account signs in with the texted code"
+    - "a new number goes on to a name, which makes the account"
+    - "the phone button shows only when the server and the build can send a text"
+    - "it can be tried locally without sending a text"
+  gates: []
