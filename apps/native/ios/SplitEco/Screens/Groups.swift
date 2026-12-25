@@ -32,7 +32,7 @@ struct Groups: View {
         .listStyle(.plain)
         .mainPage()
         .navigationTitle("Groups")
-        .toolbar { Button("Create group", systemImage: "plus") { nav.newGroup = true } }
+        .toolbar { Button("Create group", systemImage: "person.2.badge.plus") { nav.newGroup = true } }
     }
 
     private func row(_ g: SplitGroup) -> some View {

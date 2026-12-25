@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-43
+  title: "Add expense beside the tabs in the native iPhone app"
+spec:
+  goal: "On iPhone, Add expense is a round glass plus at the right end of the tab bar, and Account opens from your picture on Home."
+  affects:
+    - apps/native/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-43.TaskContract.yaml
+  doneWhen:
+    - "from iOS 27 the plus sits beside four tabs, on the pages MB-41 gave it, and the bar widens smoothly without it"
+    - "Add expense grows out of the plus and folds back into it, and the tab you were on stays"
+    - "Account is a page opened from your picture at the top of Home"
+    - "Groups has one plus; before iOS 27 the plus floats above the bar in dark glass"
+  gates: []

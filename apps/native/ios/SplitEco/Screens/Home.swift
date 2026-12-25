@@ -29,10 +29,18 @@ struct Home: View {
                     .accessibilityValue(store.unread > 0 ? "\(store.unread) unread" : "")
                 Button("Search", systemImage: "magnifyingglass") { nav.push(.search) }
             }
+            if #available(iOS 26, *) {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { account }.sharedBackgroundVisibility(.hidden)
+            } else { ToolbarItem(placement: .topBarTrailing) { account } }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var account: some View {
+        Button { nav.push(.account) } label: { Avatar(id: store.myId, name: store.me?.displayName ?? "", url: store.me?.avatarUrl, size: 36) }
+            .buttonStyle(.plain).accessibilityLabel("Account")
+    }
     private var brand: some View {
         HStack(spacing: 8) { BrandCoin(size: 26); Text("SplitEco").font(.headline).foregroundStyle(Color.ink) }.fixedSize().accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }

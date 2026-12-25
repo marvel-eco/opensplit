@@ -10,7 +10,7 @@ extension EnvironmentValues {
 /// A place in a tab. `from` is the list that opened it, so an expense can grow out of its row and shrink back.
 nonisolated struct Route: Hashable {
     enum Place: Hashable {
-        case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, insights, notifications, search
+        case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, account, insights, notifications, search
         case profile, upi, budgets, recurring, bills, importing, look, alerts, connectors
         /// Pages where adding an expense makes sense.
         var adds: Bool { switch self { case .group, .person, .event, .all: true; default: false } }
@@ -374,7 +374,7 @@ extension View {
     func plainRow(_ inset: CGFloat = 20) -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)).listRowSeparator(.hidden).listRowBackground(Color.clear)
     }
-    /// A main page: room for the Add button, and the coin when you pull down.
+    /// A main page: room for the Add button where it floats, and the coin when you pull down.
     func mainPage(pulls: Bool = true) -> some View { modifier(MainPage(pulls: pulls)) }
     /// Glass where the phone has it, a solid surface before.
     @ViewBuilder func glassy(_ shape: some Shape) -> some View {
@@ -398,7 +398,7 @@ struct MainPage: ViewModifier {
         content
             .scrollIndicators(.hidden)
             .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, adds ? 84 : 24, for: .scrollContent)
+            .contentMargins(.bottom, adds && !Navigator.addsInBar ? 84 : 24, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: loading ? 48 : 0) }
             .background(Color.page)
             .onScrollGeometryChange(for: Double.self) { g in
