@@ -69,8 +69,9 @@ private val type @Composable @ReadOnlyComposable get() = MaterialTheme.typograph
     SideEffect { up[0] = value }
     // Long amounts shrink to fit rather than lose a digit.
     BoxWithConstraints(modifier) {
-        val measure = androidx.compose.ui.text.rememberTextMeasurer(); val full = style.merge(Digits)
-        val wide = remember(text, full) { measure.measure(text, full, maxLines = 1, softWrap = false).size.width }
+        val measure = androidx.compose.ui.text.rememberTextMeasurer(); val full = LocalTextStyle.current.merge(style).merge(Digits)
+        // Measured a character at a time, as they are drawn: together they are wider than the line.
+        val wide = remember(text, full) { text.groupingBy { it }.eachCount().entries.sumOf { (c, n) -> n * measure.measure("$c", full, maxLines = 1, softWrap = false).size.width } }
         val fit = if (wide > constraints.maxWidth && constraints.hasBoundedWidth) full.copy(fontSize = full.fontSize * (constraints.maxWidth.toFloat() / wide * 0.98f), lineHeight = TextUnit.Unspecified) else full
         Row(Modifier.clearAndSetSemantics { contentDescription = text }) {
             // Counted from the right, so the paise stay the paise when a digit is added in front.
