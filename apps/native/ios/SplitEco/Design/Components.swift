@@ -374,7 +374,7 @@ extension View {
     func plainRow(_ inset: CGFloat = 20) -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)).listRowSeparator(.hidden).listRowBackground(Color.clear)
     }
-    /// A main page: room for the Add button, which shrinks as you scroll, and the coin when you pull down.
+    /// A main page: room for the Add button, and the coin when you pull down.
     func mainPage(pulls: Bool = true) -> some View { modifier(MainPage(pulls: pulls)) }
     /// Glass where the phone has it, a solid surface before.
     @ViewBuilder func glassy(_ shape: some Shape) -> some View {
@@ -385,14 +385,12 @@ extension View {
 /// Pull to refresh with the coin: its halves close as you pull, and beat while it loads.
 struct MainPage: ViewModifier {
     @Environment(Store.self) private var store
-    @Environment(Navigator.self) private var nav
     @Environment(\.adds) private var adds
     var pulls: Bool
     @State private var pull = 0.0
     @State private var armed = false
     @State private var loading = false
     @State private var beat = 0.0
-    @State private var anchor = 0.0
     /// 150 pt of finger travel, after the scroll view's own resistance.
     private let reach = 74.0
 
@@ -407,7 +405,6 @@ struct MainPage: ViewModifier {
                 // The bounce at the end of a list is not scrolling back up.
                 min(g.contentOffset.y + g.contentInsets.top, max(0, g.contentSize.height + g.contentInsets.top + g.contentInsets.bottom - g.containerSize.height))
             } action: { _, y in
-                if y <= 24 || y < anchor { anchor = y } else if y - anchor > 7 { anchor = y; if adds { nav.shrink() } }
                 guard pulls, !loading else { return }
                 pull = max(0, -y)
                 if pull >= reach, !armed { armed = true; Haptics.bump() } else if pull < reach { armed = false }
