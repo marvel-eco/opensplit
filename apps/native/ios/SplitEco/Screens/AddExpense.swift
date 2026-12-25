@@ -17,6 +17,8 @@ struct AddExpense: View {
     @State private var group: String?
     @State private var person: String?
     @State private var amount = ""
+    /// ÷ × − + are out only when asked for.
+    @State private var sums = false
     @State private var currency = Currency.preferred
     @State private var title = ""
     @State private var category = Category.general
@@ -71,7 +73,7 @@ struct AddExpense: View {
                     if !typing {
                         VStack(spacing: 0) {
                             chips.dynamicTypeSize(...DynamicTypeSize.xxLarge).padding(.bottom, 8)
-                            Keypad(height: min(50, max(40, g.size.height * 0.07)), press: press).padding(.horizontal, 16)
+                            Keypad(height: min(50, max(40, g.size.height * 0.07)), sums: sums, press: press).padding(.horizontal, 16)
                         }
                         .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.08))))
                     }
@@ -159,9 +161,21 @@ struct AddExpense: View {
                 .font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(amount.isEmpty ? Color.strong : .ink)
                 .lineLimit(1).minimumScaleFactor(0.4).contentTransition(.numericText(value: Double(cents)))
         }
-        .padding(.horizontal, 20).padding(.trailing, 24).frame(height: 76)
+        .padding(.leading, 40).padding(.trailing, 64).frame(maxWidth: .infinity).frame(height: 76)
         .modifier(Nudge(times: CGFloat(nudge)))
         .contentShape(.rect).onTapGesture { typing = false }
+        .overlay(alignment: .trailing) { sumsButton.padding(.trailing, 16) }
+    }
+
+    /// Closing it keeps the sum that was typed.
+    private var sumsButton: some View {
+        let on = sums && !typing
+        return Button { Haptics.tick(); withAnimation(Motion.snap) { sums = !on }; typing = false } label: {
+            Image(systemName: "plus.forwardslash.minus").font(.system(size: 15, weight: .semibold)).foregroundStyle(on ? Color.sheet : .ink)
+                .frame(width: 36, height: 36).background(on ? Color.ink : .raised, in: .circle)
+                .frame(width: 44, height: 44).contentShape(.rect)
+        }
+        .buttonStyle(.row).accessibilityLabel(on ? "Hide plus and minus" : "Show plus and minus")
     }
 
     private var line: some View {
@@ -169,7 +183,7 @@ struct AddExpense: View {
         let sum = Amount.isSum(amount) && cents > 0 ? "= \(cents.moneyExact(currency))" : ""
         let dot = sum.isEmpty ? "" : " · "
         return Group {
-            if cents == 0 { Text("Type an amount or a sum") }
+            if cents == 0 { Text(sums ? "Type an amount or a sum" : "Type an amount") }
             else if solo { Text(sum.isEmpty ? " " : sum) }
             else if let problem { Text("\(sum)\(dot)\(Text(problem).foregroundStyle(Color.owe))") }
             else if mine == 0 { Text("\(sum)\(dot)No change for you") }
@@ -399,11 +413,18 @@ nonisolated struct Nudge: GeometryEffect {
 
 struct Keypad: View {
     var height: CGFloat = 50
+    /// The fourth column, ÷ × − +. It slides in from the right as the number keys narrow.
+    var sums = false
     var press: (String) -> Void
     private let rows = [["1", "2", "3", "÷"], ["4", "5", "6", "×"], ["7", "8", "9", "−"], [".", "0", "⌫", "+"]]
     var body: some View {
         VStack(spacing: 7) {
-            ForEach(rows, id: \.self) { row in HStack(spacing: 7) { ForEach(row, id: \.self) { KeyCap(label: $0, press: press).frame(height: height) } } }
+            ForEach(rows, id: \.self) { row in HStack(spacing: 7) {
+                    ForEach(row.prefix(3), id: \.self) { KeyCap(label: $0, press: press) }
+                    if sums { KeyCap(label: row[3], press: press).transition(Motion.still ? .opacity : .move(edge: .trailing).combined(with: .opacity)) }
+                }
+                .frame(height: height)
+            }
         }
     }
 }

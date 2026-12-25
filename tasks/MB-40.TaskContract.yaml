@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-40
+  title: "Keep the sum keys out of the way in the native apps"
+spec:
+  goal: "Add expense opens with a plain number pad; divide, times, minus and plus come out only when you ask for them."
+  affects:
+    - apps/native/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-40.TaskContract.yaml
+  doneWhen:
+    - "the pad starts as three columns on both apps"
+    - "a button beside the amount shows and hides the sum keys, and hiding them keeps the sum"
+    - "with Reduce Motion the keys fade instead of sliding"
+  gates: []

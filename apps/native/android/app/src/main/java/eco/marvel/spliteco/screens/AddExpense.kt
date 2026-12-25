@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import eco.marvel.spliteco.R
@@ -50,6 +52,8 @@ class Form : ViewModel() {
     var group by mutableStateOf<String?>(null)
     var person by mutableStateOf<String?>(null)
     var amount by mutableStateOf("")
+    /** ÷ × − + are out only when asked for. */
+    var sums by mutableStateOf(false)
     var currency by mutableStateOf(Currency.preferred)
     var title by mutableStateOf("")
     var category by mutableStateOf(Category.General)
@@ -185,12 +189,19 @@ class Form : ViewModel() {
                     }
                 }
                 val size = if (f.amount.length > 9) 32.sp else if (f.amount.length > 6) 46.sp else 62.sp
-                Row(Modifier.padding(start = 16.dp, end = 32.dp, top = if (short()) 0.dp else 6.dp).heightIn(min = if (short()) 56.dp else 76.dp).graphicsLayer { translationX = nudge.value * density }.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                Row(Modifier.padding(start = 48.dp, end = 64.dp, top = if (short()) 0.dp else 6.dp).heightIn(min = if (short()) 56.dp else 76.dp).graphicsLayer { translationX = nudge.value * density }.pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }, verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         Box(Modifier.sizeIn(48.dp, 48.dp).clip(CircleShape).clickable(role = Role.Button) { menu = "currency" }.semantics { contentDescription = "Currency: ${f.currency}" }, Alignment.Center) { Text(Currency.symbol(f.currency).trim(), Modifier.clearAndSetSemantics { }, P.muted, fontSize = size * 0.55f, fontWeight = FontWeight.Medium) }
                         Menu(menu == "currency", { menu = "" }) { Currency.all.forEach { c -> MenuRow("$c  ${Currency.symbol(c)}", chosen = c == f.currency) { Haptics.tick(); menu = ""; f.currency = c } } }
                     }
                     Rolling(if (f.amount.isEmpty()) "0" else Amount.pretty(f.amount), cents, TextStyle(fontSize = size, fontWeight = FontWeight.Medium, letterSpacing = (-0.02).em), if (f.amount.isEmpty()) P.strong else P.ink, typed = true)
+                }
+                // Closing it keeps the sum that was typed.
+                val on = f.sums && !typing
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button) { Haptics.tick(); f.sums = !on; focus.clearFocus() }.semantics { contentDescription = if (on) "Hide plus and minus" else "Show plus and minus" }, Alignment.Center) {
+                    Box(Modifier.size(38.dp).background(if (on) P.action else P.card, CircleShape), Alignment.Center) { Glyph(R.drawable.ic_plus_minus, size = 20.dp, tint = if (on) P.onAction else P.ink) }
+                }
                 }
                 Line(f, solo, problem, s.myId)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -227,7 +238,7 @@ class Form : ViewModel() {
                     }
                     Chip(f.notes.ifEmpty { "Notes" }, f.notes.isNotEmpty(), R.drawable.ic_notes) { sheet = "notes" }
                 }
-                Keypad(::press)
+                Keypad(f.sums, ::press)
             }
             MainButton(if (f.editing == null) "Save expense" else "Save changes", Modifier.padding(16.dp, 10.dp).widthIn(max = 520.dp).graphicsLayer { translationX = shake.value * density }, busy = saving) { save() }
         }
@@ -247,7 +258,7 @@ suspend fun Animatable<Float, *>.shiver(by: Float = 1f) { snapTo(0f); animateTo(
     val cents = f.cents; val mine = (if (f.payer == me) cents else 0) - (f.split.parts(cents)[me] ?: 0)
     val sum = if (Amount.isSum(f.amount) && cents > 0) "= ${cents.moneyExact(f.currency)}" else ""; val dot = if (sum.isEmpty()) "" else " · "; val red = P.owe; val colour = P.money(mine)
     Text(buildAnnotatedString {
-        if (cents == 0L) append("Type an amount or a sum") else if (solo) append(sum.ifEmpty { " " }) else {
+        if (cents == 0L) append(if (f.sums) "Type an amount or a sum" else "Type an amount") else if (solo) append(sum.ifEmpty { " " }) else {
             append(sum + dot)
             if (problem != null) withStyle(SpanStyle(red)) { append(problem) } else if (mine == 0L) append("No change for you")
             else { append(if (mine > 0) "You get back " else "You owe "); withStyle(SpanStyle(colour, fontWeight = FontWeight.SemiBold)) { append(mine.moneyExact(f.currency)) } }
@@ -270,9 +281,16 @@ private val rows = listOf(listOf("1", "2", "3", "÷"), listOf("4", "5", "6", "×
 private val keyNames = mapOf("⌫" to "Delete", "÷" to "Divided by", "×" to "Times", "−" to "Minus", "+" to "Plus", "." to "Point")
 /** Small phones: everything above the keypad still has to be in view. */
 @Composable private fun short() = LocalConfiguration.current.screenHeightDp < 760
-@Composable private fun Keypad(press: (String) -> Unit) {
-    val h = if (short()) 44.dp else 50.dp
-    Column(Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp), Arrangement.spacedBy(7.dp)) { rows.forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { r.forEach { Key(it, h, Modifier.weight(1f), press) } } } }
+/** [sums] is the fourth column, ÷ × − +. It slides in from the right as the number keys narrow. */
+@Composable private fun Keypad(sums: Boolean, press: (String) -> Unit) {
+    val h = if (short()) 44.dp else 50.dp; val open = animateFloatAsState(if (sums) 1f else 0f, Motion.snap(), label = "sums"); val shown by remember { derivedStateOf { open.value > 0.01f } }
+    Layout({ rows.forEach { r -> r.take(3).forEach { Key(it, h, Modifier, press) } }; if (sums || shown) rows.forEach { r -> Key(r[3], h, Modifier.graphicsLayer { alpha = open.value.coerceIn(0f, 1f) }, press) } },
+        Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp)) { keys, c ->
+        val gap = 7.dp.roundToPx(); val tall = h.roundToPx(); val wide = c.maxWidth; val narrow = (wide - 3 * gap) / 4
+        val digit = lerp((wide - 2 * gap) / 3, narrow, open.value)
+        val placed = keys.mapIndexed { i, k -> k.measure(Constraints.fixed(if (i < 12) digit else narrow, tall)) }
+        layout(wide, 4 * tall + 3 * gap) { placed.forEachIndexed { i, k -> if (i < 12) k.place(i % 3 * (digit + gap), i / 3 * (tall + gap)) else k.place(3 * (digit + gap), (i - 12) * (tall + gap)) } }
+    }
 }
 /** Round, and square for as long as a finger is on it. It counts on touch-down, as a phone's own keypad does. */
 @Composable private fun Key(k: String, h: Dp, modifier: Modifier, press: (String) -> Unit) {
