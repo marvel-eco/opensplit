@@ -22,7 +22,10 @@ node apps/native/dev/seed.mjs
 ```
 
 The test people are `asha@example.test`, `ben@example.test` and
-`mira@example.test`. Debug builds fill in the sign-in code themselves.
+`mira@example.test`. Debug builds fill in the emailed code themselves.
+On Android you can also sign in with any made-up mobile number: `local-sms.mjs`,
+which `local-api.mjs` starts on the next port up, stands in for Firebase. No text
+is sent, and the code is always `123456`.
 `local-api.mjs --reset` wipes the local database.
 
 **iPhone.** Open `ios/SplitEco.xcodeproj`, or build with
@@ -57,6 +60,18 @@ ID needs the Push Notifications capability. The widget and the share
 sheet need the App Group `group.eco.marvel.spliteco`, which the Capacitor app also
 uses, on the app, `eco.marvel.spliteco.BalanceWidget` and
 `eco.marvel.spliteco.ShareExtension`.
+
+## Phone sign-in (Android)
+
+Firebase texts the code and the server checks Firebase's proof, as on the web.
+The button shows only when the server has texts on and the build has a
+`google-services.json` for the same Firebase project.
+
+Firebase texts only for apps it knows. In the Firebase console → Project settings →
+Your apps → `eco.marvel.spliteco`, add the SHA-1 and SHA-256 of every key that signs the
+app: the release key, and Google Play's own from Play Console → App integrity. To
+get real texts in a debug build, also register `eco.marvel.spliteco.dev` with the
+debug key's.
 
 ## Test it
 
@@ -97,4 +112,4 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Phone sign-in, Sign in with Apple, and opening web links in the app. AI connectors open on the web.
+Phone sign-in on the iPhone, Sign in with Apple, and opening web links in the app. AI connectors open on the web.

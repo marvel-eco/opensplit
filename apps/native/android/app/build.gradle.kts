@@ -68,5 +68,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.firebase:firebase-messaging:26.0.3")
+    implementation("com.google.firebase:firebase-auth:25.0.0")
     testImplementation("junit:junit:4.13.2")
 }
