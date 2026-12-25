@@ -60,7 +60,8 @@ enum Compose: Identifiable, Equatable {
 struct Settling: Hashable, Identifiable { var group: String?; var from: String; var to: String; var currency: String; var cents: Int; var id: String { "\(group ?? "")\(from)\(to)\(currency)" } }
 
 @Observable final class Navigator {
-    enum Tab: Hashable, CaseIterable { case home, groups, personal, activity, account }
+    /// `add` is the plus beside the tabs from iOS 27. It opens Add expense and is never the tab you are on.
+    enum Tab: Hashable, CaseIterable { case home, groups, personal, activity, add }
     var tab = Tab.home
     var paths: [Tab: [Route]] = [:]
     var adding: Compose?
@@ -68,7 +69,9 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     var newGroup = false
     var joining = false
     /// Whether the page on screen has the Add button.
-    var adds: Bool { top?.adds ?? (tab != .account) }
+    var adds: Bool { top?.adds ?? true }
+    /// Whether the plus sits in the tab bar, rather than above it.
+    static var addsInBar: Bool { if #available(iOS 27, *) { true } else { false } }
     /// What Add expense grows out of, and folds back into: the button, or the row it saved.
     var source: AnyHashable = "new"
 
@@ -86,10 +89,12 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
 
     func compose(_ c: Compose) {
         if c.isSettle { settling = c; return }
-        source = "new-\(tab)"
+        source = Self.addsInBar ? "new" : "new-\(tab)"
         Haptics.bump()
         adding = c
     }
+    /// The plus: a new expense, started where you are.
+    func add() { compose(.expense(group: openGroup ?? (tab == .personal ? "personal" : nil), person: openPerson, event: openEvent)) }
     /// What a tapped notification is about, with its group behind it. Anything half typed stays open on top.
     func open(_ l: PushLink, personal: String?, known: Bool) {
         switch l {
@@ -121,10 +126,13 @@ struct Main: View {
     @AppStorage("invite") private var invite = ""
     @Environment(\.scenePhase) private var phase
     @Namespace private var zoom
+    /// The plus in the bar, which widens into its place without it.
+    @State private var shows = true
 
     var body: some View {
         // The system's own bar: Liquid Glass from iOS 26, the standard bar before.
         TabView(selection: Binding { nav.tab } set: { t in
+            if t == .add { nav.add(); return }
             // Tapping the tab you are on goes back to its start.
             if t == nav.tab { nav.paths[t] = [] } else { Haptics.tick() }
             nav.tab = t
@@ -133,7 +141,19 @@ struct Main: View {
             Tab("Groups", systemImage: "person.2.fill", value: .groups) { Stack(tab: .groups) { Groups() } }
             Tab("Personal", systemImage: "wallet.bifold.fill", value: .personal) { Stack(tab: .personal) { Personal() } }
             Tab("Activity", systemImage: "clock.fill", value: .activity) { Stack(tab: .activity) { ActivityFeed() } }
-            Tab("Account", systemImage: "person.crop.circle.fill", value: .account) { Stack(tab: .account) { Account() } }
+            if #available(iOS 27, *) {
+                Tab("Add expense", systemImage: "plus", value: Navigator.Tab.add, role: .prominent) { Color.page }.hidden(!shows)
+            }
+        }
+        .onChange(of: nav.adds) {
+            Task { @MainActor in TabBarMotion.run { shows = nav.adds } }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // A tab can't be zoomed out of, so an unseen circle over the plus stands in for it.
+            if Navigator.addsInBar {
+                Circle().fill(Color.page.opacity(0.02)).frame(width: 62, height: 62).modifier(ZoomSource(id: "new", zoom: zoom))
+                    .padding(21).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         .environment(nav)
         .environment(\.zoom, zoom)
@@ -184,6 +204,30 @@ struct Main: View {
     }
 }
 
+/// The system lays its bar out in one step when a tab comes or goes. Changed inside a UIKit animation, the bar makes room smoothly.
+@MainActor enum TabBarMotion {
+    static func run(_ change: @escaping () -> Void) {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let window, let bar = all(in: window).first(where: { $0 is UITabBar }) else { return change() }
+        let before = Set(all(in: bar).map(ObjectIdentifier.init))
+        UIView.animate(springDuration: Motion.still ? 0.15 : 0.4, bounce: Motion.still ? 0 : 0.15, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            change()
+            window.layoutIfNeeded()
+        }
+        // What is new would fly in from the bar's corner: it appears in its own place instead.
+        let new = all(in: bar).filter { !before.contains(ObjectIdentifier($0)) }
+        new.forEach { $0.layer.removeAllAnimations() }
+        for v in new where v.superview.map({ before.contains(ObjectIdentifier($0)) }) == true {
+            let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 0; fade.duration = 0.2
+            v.layer.add(fade, forKey: "appear")
+            guard !Motion.still else { continue }
+            let grow = CASpringAnimation(perceptualDuration: 0.34, bounce: 0.2); grow.keyPath = "transform.scale"; grow.fromValue = 0.6; grow.toValue = 1; grow.duration = grow.settlingDuration
+            v.layer.add(grow, forKey: "grow")
+        }
+    }
+    private static func all(in v: UIView) -> [UIView] { [v] + v.subviews.flatMap(all) }
+}
+
 extension View {
     /// 38 pt corners before iOS 26, whose sheets follow the screen's own.
     @ViewBuilder func sheetCorners() -> some View {
@@ -191,21 +235,23 @@ extension View {
     }
 }
 
-/// Add expense, above the bar's right end: a plus in the system's own round button.
+/// Add expense before iOS 27, above the bar's right end: a plus in the system's own round button.
 struct AddButton: View {
     @Environment(Navigator.self) private var nav
     var body: some View {
-        Button { nav.compose(.expense(group: nav.openGroup ?? (nav.tab == .personal ? "personal" : nil), person: nav.openPerson, event: nav.openEvent)) } label: {
-            Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Color.ink).frame(width: 22, height: 22)
+        Button { nav.add() } label: {
+            Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Self.dark ? .white : Color.ink).frame(width: 22, height: 22)
         }
         .modifier(RoundGlass())
         .accessibilityLabel("Add expense")
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
+    private static var dark: Bool { if #available(iOS 26, *) { true } else { false } }
 }
+/// Dark glass, so the plus stands out on a white page.
 private struct RoundGlass: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large) }
+        if #available(iOS 26, *) { content.buttonStyle(.glass(.regular.tint(Color(0x2A2B2F, 0x3A3B40)).interactive())).buttonBorderShape(.circle).controlSize(.large) }
         else { content.buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large).background(.regularMaterial, in: .circle) }
     }
 }
@@ -217,11 +263,11 @@ struct Stack<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         NavigationStack(path: nav.path(tab)) {
-            content.environment(\.adds, tab != .account).navigationDestination(for: Route.self) { r in page(r).environment(\.adds, r.place.adds) }
+            content.environment(\.adds, true).navigationDestination(for: Route.self) { r in page(r).environment(\.adds, r.place.adds) }
         }
         .overlay(alignment: .bottomTrailing) {
             // It follows the tab on screen, not this one, so a tab without it is seen to lose it.
-            if nav.adds {
+            if nav.adds, !Navigator.addsInBar {
                 AddButton()
                     .modifier(ZoomSource(id: "new-\(tab)", zoom: zoom))
                     .padding(.trailing, 20).padding(.bottom, 12)
@@ -243,6 +289,7 @@ struct Stack<Content: View>: View {
         case .events(let g): EventsPage(group: g)
         case .event(let id, let g): EventPage(id: id, group: g)
         case .all: AllExpenses()
+        case .account: Account()
         case .insights: InsightsPage()
         case .notifications: NotificationsPage()
         case .search: SearchPage()

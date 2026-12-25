@@ -303,7 +303,7 @@ struct ImportPage: View {
             do {
                 let r: Done = try await store.api.send("POST", "/splits/import/splitwise", body: Ask(csv: csv, groupName: name, mapping: who.mapValues { $0 == "me" ? To(kind: "me") : $0.isEmpty ? To(kind: "new") : To(kind: "user", userId: $0) }))
                 await store.refresh(); Haptics.success()
-                nav.paths[.account] = []; nav.tab = .groups; nav.paths[.groups] = [Route(place: .group(r.group.id), from: "list")]
+                nav.paths[nav.tab] = []; nav.tab = .groups; nav.paths[.groups] = [Route(place: .group(r.group.id), from: "list")]
                 store.say("\(count(r.expensesImported, "expense")) imported")
             } catch { store.say(error) }
         }
