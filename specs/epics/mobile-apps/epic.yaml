@@ -61,4 +61,4 @@ spec:
     - name: "MB10 — fully native apps"
       exitCriteria:
         - "a SwiftUI iPhone app and a Kotlin Compose Android app cover the main flows of the approved design, run in the simulator and emulator, and share one tested set of money rules with the web app"
-      tasks: [MB-31, MB-33, MB-34, MB-35, MB-36, MB-37, MB-38, MB-40]
+      tasks: [MB-31, MB-33, MB-34, MB-35, MB-36, MB-37, MB-38, MB-40, MB-41]
