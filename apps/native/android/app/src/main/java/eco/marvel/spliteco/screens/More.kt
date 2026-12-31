@@ -65,7 +65,9 @@ import kotlin.math.*
     Page("Notifications") {
         if (all.isEmpty()) item { EmptyNote("Nothing new", "You'll hear when someone adds an expense with you in it, pays you or comments.") }
         cells(all, { it.id }) { i, n ->
-            val go: (() -> Unit)? = if (n.expenseId != null && n.type != "expense_deleted") ({ nav.go("expense/${n.expenseId}", n.id) }) else if (s.group(n.groupId) != null) ({ nav.go("group/${n.groupId}") }) else null; val new = n.readAt == null
+            val go: (() -> Unit)? = if (n.expenseId != null && n.type != "expense_deleted") ({ nav.go("expense/${n.expenseId}", n.id) }) else if (s.group(n.groupId) != null) ({ nav.go("group/${n.groupId}") })
+                // They say they've paid, and nothing is recorded yet: the answer is on their page.
+                else if (n.type == "payment_recorded" && n.groupId == null && s.people.any { it.userId == n.actorUserId }) ({ nav.go("person/${n.actorUserId}") }) else null; val new = n.readAt == null
             Cell(i, all.size, if (n.expenseId != null) Modifier.morph("expense/${n.expenseId}/${n.id}", 20.dp) else Modifier, go) {
                 Avatar(n.actorUserId ?: "", n.actorName ?: ""); Column(Modifier.weight(1f)) { Body(n.title.tidyAmounts, weight = if (new) FontWeight.Medium else null, lines = 3); Small("${n.body.tidyAmounts} · ${Day.label(Day.date(n.createdAt))}", lines = 3) }
                 if (new && s.data.unread > 0) Box(Modifier.size(8.dp).background(P.ink, CircleShape).semantics { contentDescription = "Unread" })

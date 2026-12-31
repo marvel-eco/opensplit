@@ -121,17 +121,19 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
 @Composable fun GroupPage(id: String) {
     val s = LocalStore.current; val nav = LocalNav.current
     val g = s.group(id) ?: return Page("Group") { item { EmptyNote("This group isn't here any more", "It may have been deleted, or you may have left it.") } }
-    val list = s.expenses.filter { it.groupId == id }; val open = list.filter { it.isOpen }; val b = s.balances(id)
+    val list = s.expenses.filter { it.groupId == id }; val open = list.filter { it.isOpen }; val b = s.balances(id); var reminding by remember { mutableStateOf(false) }
     Page("", actions = { RoundButton(R.drawable.ic_settings, "Group settings") { nav.go("group-settings/$id") } }) {
         item("head") { Head(g.name, { GroupTile(g.type, 56.dp) }, if (b.isEmpty()) listOf(AnnotatedString("You are all settled up in this group.")) else b.map { lined(if (it.amountCents > 0) "You are owed " else "You owe ", it, true, " overall") }) }
         item("chips") { ChipRow {
             Chip("Settle up", true) { nav.settle = Asked(id, null) }
             open.firstOrNull()?.let { Chip("Open split (${open.size})", live = true) { nav.go("expense/${it.id}", "group") } }
+            if (s.owers(id).first.isNotEmpty()) Chip("Remind everyone") { reminding = true }
             Chip("Balances") { nav.go("balances/$id") }; Chip("Events") { nav.go("events/$id") }; Chip("Insights") { nav.go("insights?group=$id") }
             Chip("${g.members.size}", icon = R.drawable.ic_group) { nav.go("group-settings/$id") }
         } }
         feed(s, list, s.data.settlements.filter { it.groupId == id }, "group")
     }
+    if (reminding) RemindEveryone(id) { reminding = false }
 }
 
 @Composable fun BalancesPage(id: String) {
@@ -149,7 +151,8 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
 @Composable fun PersonPage(id: String) {
     val s = LocalStore.current; val nav = LocalNav.current; val f = s.people.firstOrNull { it.userId == id }; val nets = f?.netBalances.orEmpty().filter { it.amountCents != 0L }; val first = s.first(id)
     val shared = s.sharedGroups.filter { g -> g.members.any { it.userId == id } }; val owed = nets.lead?.takeIf { it.amountCents > 0 }
-    var asking by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }; var sharing by remember { mutableStateOf(false) }; val joined = id.startsWith("usr_")
+    if (!joined) LaunchedEffect(id, s.data.savedAt) { runCatching { s.fetchRequests() } }
     // The lists on this phone hold the newest hundred, so the rest of what you share is asked for.
     var all by remember(id) { mutableStateOf(s.expenses.size < 100) }
     LaunchedEffect(id, s.data.savedAt) { if (runCatching { s.fetchWith(id) }.isSuccess) all = true }
@@ -158,8 +161,10 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
         item("head") { Head(s.name(id), { Avatar(id, s.name(id), 56.dp) }, if (nets.isEmpty()) listOf(AnnotatedString("You are all settled up.")) else nets.map { lined(if (it.amountCents > 0) "$first owes you " else "You owe $first ", it, true, " overall") }) }
         if (nets.isNotEmpty()) item("chips") { ChipRow {
             Chip("Settle up", true) { nav.settle = Asked(null, id) }
-            if (owed != null && id.startsWith("usr_")) Chip("Remind") { if (!asking) { asking = true; s.attempt { try { s.say(if (s.remind(id, owed)) "Reminder sent to $first" else "$first isn't getting reminders") } finally { asking = false } } } }
+            if (!joined) Chip("Share") { sharing = true }
+            else if (owed != null) Chip("Remind") { if (!asking) { asking = true; s.attempt { try { s.say(if (s.remind(id, owed)) "Reminder sent to $first" else "$first isn't getting reminders") } finally { asking = false } } } }
         } }
+        s.requests.filter { it.personUserId == id }.forEach { r -> item("request-${r.id}") { RequestPanel(r) } }
         if (shared.isNotEmpty()) {
             val outside = loose.map { (c, n) -> Money(c, n) }; val lines = shared.size + outside.size
             item("sh") { Heading("Shared groups") }
@@ -170,6 +175,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
         }
         feed(s, between, paid, "person", id)
     }
+    if (sharing) ShareRequest(id, null) { sharing = false }
 }
 @Composable fun PersonSettings(id: String) {
     val s = LocalStore.current; val nav = LocalNav.current; var sure by remember { mutableStateOf(false) }; val f = s.people.firstOrNull { it.userId == id }; val shared = s.sharedGroups.filter { g -> g.members.any { it.userId == id } }
