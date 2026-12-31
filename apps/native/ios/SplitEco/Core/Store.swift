@@ -1,19 +1,22 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// Everything on screen, in one place. It opens from the last copy on this
 /// phone, so the app is never blank, then catches up with the server.
-@Observable final class Store {
+@Observable final class Store: SendSteps {
     enum Phase { case launching, signedOut, ready }
     private(set) var phase: Phase = .launching
     var me: User?
     var groups: [SplitGroup] = []
-    var balances: Balances?
+    /// With what this phone is still saving. `said` is the server's.
+    private(set) var balances: Balances?
     var activity: [ActivityItem] = []
-    var expenses: [Expense] = []
+    /// The newest hundred, with what this phone is still saving. `listed` is the server's.
+    private(set) var expenses: [Expense] = []
     var settlements: [Settlement] = []
     /// Each group\'s own list of who pays whom.
-    var transfers: [String: [Transfer]] = [:]
+    private(set) var transfers: [String: [Transfer]] = [:]
     var addedFriends: [Friend] = []
     var handles: [String: String] = [:]
     var notifications: [AppNotification] = []
@@ -28,8 +31,20 @@ import WidgetKit
     var fresh: String?
     /// Where the last split went, for the next one.
     @ObservationIgnored var lastSplit: LastSplit?
-    /// New expenses that didn't reach the server. They wait in the list until you retry or discard them.
-    var unsent: [Unsent] = []
+    /// The splits this phone is still saving, laid over what the server sent.
+    private(set) var sendings: [Sending] = [] { didSet { lay() } }
+    /// Saved a moment ago: their rows show a tick.
+    private(set) var ticked: Set<String> = []
+    /// The rows on screen now, so a save that ends somewhere else can say so in words.
+    @ObservationIgnored var onScreen: Set<String> = []
+    @ObservationIgnored private(set) lazy var outbox = makeOutbox()
+    /// Something was saved, or a refresh was held back, while saves were on their way.
+    @ObservationIgnored private var behind = false
+    @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
+
+    private var said: Balances? { didSet { lay() } }
+    private var listed: [Expense] = [] { didSet { lay() } }
+    private var ledgers: [String: GroupBalances] = [:] { didSet { lay() } }
     /// A picture shared from another app, on its way to the scanner.
     var shared: Data?
     /// Who in this phone's contacts is on SplitEco. Kept only while the app is open.
@@ -37,12 +52,11 @@ import WidgetKit
     /// Names of people picked from contacts, until the server lists them.
     private var met: [String: String] = [:]
     /// Expenses older than the newest hundred, fetched for a page that needed them.
-    private var older: [String: Expense] = [:]
+    private var older: [String: Expense] = [:] { didSet { lay() } }
     /// Short message at the top of the screen.
     var toast: Toast?
 
     struct Toast: Identifiable { var text: String; var failed = false; var undo: (() -> Void)?; let id = UUID() }
-    nonisolated struct Unsent: Codable, Identifiable, Hashable, Sendable { var id: String; var body: ExpenseBody }
 
     let api = API()
     private var live: Realtime?
@@ -56,12 +70,13 @@ import WidgetKit
         guard let token = Keychain.token else { phase = .signedOut; return }
         restore()
         await api.use(token: token, org: UserDefaults.standard.string(forKey: "org"))
-        if me != nil, UserDefaults.standard.string(forKey: "org") != nil { phase = .ready }
+        if me != nil, UserDefaults.standard.string(forKey: "org") != nil { phase = .ready; loadOutbox() }
         do { try await openSpace() } catch let e as APIError where e.status == 401 { await signOut(remote: false); return } catch {
             if me == nil { phase = .signedOut; say(error) } else { offline = true }
             return
         }
         phase = .ready
+        loadOutbox()
         connect()
         await refresh()
         await Push.shared.sync(api)
@@ -72,6 +87,7 @@ import WidgetKit
         try await openSpace()
         Keychain.token = token
         withAnimation(Motion.page) { phase = .ready }
+        loadOutbox()
         connect()
         await refresh()
         await Push.shared.sync(api)
@@ -100,6 +116,7 @@ import WidgetKit
     func signOut(remote: Bool = true) async {
         live?.stop(); live = nil
         refreshTask?.cancel()
+        outbox.stop()
         if remote {
             // Never wait long on a slow server to leave.
             let api = api
@@ -120,8 +137,8 @@ import WidgetKit
         try? FileManager.default.removeItem(at: Self.file)
         await api.use(token: nil)
         withAnimation(Motion.page) { phase = .signedOut }
-        me = nil; groups = []; balances = nil; activity = []; expenses = []; settlements = []; transfers = [:]
-        addedFriends = []; handles = [:]; notifications = []; unread = 0; loaded = false; failed = false; savedAt = nil; unsent = []
+        me = nil; groups = []; said = nil; activity = []; listed = []; settlements = []; ledgers = [:]; ticked = []; behind = false
+        addedFriends = []; handles = [:]; notifications = []; unread = 0; loaded = false; failed = false; savedAt = nil
     }
 
     // MARK: Loading
@@ -135,6 +152,9 @@ import WidgetKit
     private nonisolated struct Notes: Decodable, Sendable { var notifications: [AppNotification]; var unreadCount: Int }
 
     func refresh() async {
+        // An answer that comes in while a save is on its way may or may not have it, so it waits its turn.
+        if outbox.sending { behind = true; return }
+        let saved = Set(sendings.filter { $0.saved != nil }.map(\.id))
         do {
             async let g: Groups = api.get("/splits/groups")
             async let b: Balances = api.get("/splits/balances")
@@ -145,11 +165,15 @@ import WidgetKit
             async let h: Handles = api.get("/splits/payment-handles")
             async let n: Notes = api.get("/splits/notifications")
             let (groups, balances, activity, expenses, settlements, friends, handles, notes) = try await (g, b, a, e, s, f, h, n)
+            // The first time, what there is shows at once. After that, a group's own list changes with the rest.
+            let sums = loaded ? await fetchLedgers(groups.groups) : nil
+            if outbox.sending { behind = true; return }
             withAnimation(Motion.roll) {
                 self.groups = groups.groups
-                self.balances = balances
+                said = balances
                 self.activity = activity.items
-                self.expenses = expenses.expenses
+                listed = expenses.expenses
+                if let sums { ledgers = sums }
                 self.settlements = settlements.settlements
                 self.addedFriends = friends.friends
                 self.handles = Dictionary(handles.handles.map { ($0.userId, $0.upiId) }, uniquingKeysWith: { a, _ in a })
@@ -159,18 +183,22 @@ import WidgetKit
                 offline = false
                 failed = false
                 savedAt = .now
+                // One dated further back than the lists go stays on this phone.
+                let have = Set(listed.map(\.id))
+                for i in sendings where saved.contains(i.id) && !have.contains(i.shown.id) { older[i.shown.id] = i.shown }
+                outbox.settled(saved)
             }
+            behind = false
             tellWidget()
             save()
-            await loadTransfers()
-            save()
+            if sums == nil { let l = await fetchLedgers(self.groups); if outbox.sending { behind = true } else { withAnimation(Motion.roll) { ledgers = l }; save() } }
         } catch let e as APIError {
             if e.status == 401 { await signOut(remote: false) } else if !loaded { withAnimation(Motion.fade) { failed = true } } else if e.status == 0 { withAnimation(Motion.fade) { offline = true } } else { say(e) }
         } catch is CancellationError {} catch { if loaded { say(error) } else { withAnimation(Motion.fade) { failed = true } } }
     }
 
     private func tellWidget() {
-        guard let balances, let org = UserDefaults.standard.string(forKey: "org") else { return }
+        guard let balances = said, let org = UserDefaults.standard.string(forKey: "org") else { return }
         let old = Standing.saved, new = Standing(balances: balances.overallBalances, currency: Currency.preferred, org: org)
         Standing.saved = new
         if !new.says(old) { WidgetCenter.shared.reloadAllTimelines() }
@@ -191,35 +219,74 @@ import WidgetKit
         live = Realtime(base: api.base, token: token) { [weak self] in self?.refreshSoon() }
         live?.start()
     }
-    func wake() { guard phase == .ready else { return }; live?.start(); refreshSoon(); if loaded { Task { await Push.shared.sync(api) } } }
+    func wake() { guard phase == .ready else { return }; live?.start(); outbox.wake(); refreshSoon(); if loaded { Task { await Push.shared.sync(api) } } }
 
     // MARK: Last copy on this phone
 
+    /// Before the outbox: a new expense that didn't reach the server.
+    private nonisolated struct Unsent: Codable, Sendable { var id: String; var body: ExpenseBody }
     private nonisolated struct Saved: Codable, Sendable {
         var me: User; var groups: [SplitGroup]; var balances: Balances?; var activity: [ActivityItem]
-        var expenses: [Expense]; var settlements: [Settlement]; var addedFriends: [Friend]; var handles: [String: String]; var savedAt: Date?; var unsent: [Unsent]?; var transfers: [String: [Transfer]]?
+        var expenses: [Expense]; var settlements: [Settlement]; var addedFriends: [Friend]; var handles: [String: String]; var savedAt: Date?; var unsent: [Unsent]?; var ledgers: [String: GroupBalances]?
     }
     private static let file = URL.cachesDirectory.appending(path: "last.json")
     private func save() {
         guard let me else { return }
-        let s = Saved(me: me, groups: groups, balances: balances, activity: activity, expenses: expenses, settlements: settlements, addedFriends: addedFriends, handles: handles, savedAt: savedAt, unsent: unsent, transfers: transfers)
+        let s = Saved(me: me, groups: groups, balances: said, activity: activity, expenses: listed, settlements: settlements, addedFriends: addedFriends, handles: handles, savedAt: savedAt, ledgers: ledgers)
         if let d = try? JSONEncoder().encode(s) { try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     }
     private func restore() {
         guard let d = try? Data(contentsOf: Self.file), let s = try? JSONDecoder().decode(Saved.self, from: d) else { return }
-        me = s.me; groups = s.groups; balances = s.balances; activity = s.activity
-        expenses = s.expenses; settlements = s.settlements; addedFriends = s.addedFriends; handles = s.handles; savedAt = s.savedAt; unsent = s.unsent ?? []; transfers = s.transfers ?? [:]
+        me = s.me; groups = s.groups; said = s.balances; activity = s.activity
+        listed = s.expenses; settlements = s.settlements; addedFriends = s.addedFriends; handles = s.handles; savedAt = s.savedAt; ledgers = s.ledgers ?? [:]
         loaded = true
+        // Left by the version before the outbox. They keep the key they were first sent with.
+        for u in s.unsent ?? [] {
+            let b = u.body, weights = b.participants.map { $0.exactCents.map(Double.init) ?? $0.percentage ?? $0.shares ?? 1 }
+            let row = Expense(id: u.id, groupId: b.groupId, description: b.description, category: b.category, currency: b.currency, amountCents: b.amountCents, splitMethod: b.splitMethod, paidByUserId: b.paidByUserId, expenseDate: b.expenseDate,
+                notes: b.notes, status: b.status, createdBy: s.me.id, createdAt: Self.stamp(), payers: b.payers ?? [Payer(userId: b.paidByUserId, paidCents: b.amountCents)],
+                shares: zip(b.participants, allocate(b.amountCents, weights)).map { Share(userId: $0.userId, owedCents: $1) }, eventId: b.eventId, receiptUrl: b.receiptUrl)
+            outbox.add(Sending(id: u.id, user: s.me.id, body: b, row: row, key: u.id, at: .now))
+        }
+        if s.unsent?.isEmpty == false { save() }
     }
 
     // MARK: Looking things up
 
     func group(_ id: String?) -> SplitGroup? { groups.first { $0.id == id } }
-    func expense(_ id: String?) -> Expense? { expenses.first { $0.id == id } ?? id.flatMap { older[$0] } }
+    func expense(_ id: String?) -> Expense? { expenses.first { $0.id == id } ?? id.flatMap { older[$0] }.map(now) }
+    /// As the server last had it, without a change that is on its way.
+    func server(_ id: String) -> Expense? { listed.first { $0.id == id } ?? older[id] }
+    /// The split behind a row that is still being saved.
+    func sending(_ id: String) -> Sending? { sendings.last { !$0.gone && $0.shown.id == id && !$0.complete } }
+    /// What the spending graphs add up: not what the server refused.
+    var counted: [Expense] {
+        let no = Set(sendings.filter { !$0.change && $0.state == .refused }.map(\.row.id))
+        return no.isEmpty ? expenses : expenses.filter { !no.contains($0.id) }
+    }
+    /// As it will be once a change on its way is saved.
+    private func now(_ e: Expense) -> Expense { sendings.last { $0.change && !$0.known && $0.state != .refused && $0.shown.id == e.id }?.shown ?? e }
+    /// Lays the splits still being saved over the server's lists and balances.
+    private func lay() {
+        let have = Set(listed.map(\.id))
+        let new = sendings.filter { !$0.change && !$0.gone && !$0.known && !have.contains($0.shown.id) }.map(\.shown)
+        let left = sendings.filter { !$0.known && !$0.gone && $0.state != .refused }
+        var entered = left.filter { !$0.change && !have.contains($0.shown.id) }.map { Entered(e: $0.shown) }
+        for id in Set(left.filter(\.change).map(\.shown.id)) {
+            guard let old = server(id), let new = left.last(where: { $0.change && $0.shown.id == id }) else { continue }
+            entered += [Entered(e: old, out: true), Entered(e: new.shown)]
+        }
+        let e: [Expense] = Array(new.reversed()) + listed.map(now)
+        let b = said?.with(entered, me: myId)
+        let t = ledgers.reduce(into: [String: [Transfer]]()) { out, g in out[g.key] = g.value.with(entered.filter { $0.e.groupId == g.key }).transfers }
+        if e != expenses { expenses = e }
+        if b != balances { balances = b }
+        if t != transfers { transfers = t }
+    }
     /// Every split you are both in, as far as this phone knows.
     func with(_ id: String) -> [Expense] {
         let known = Set(expenses.map(\.id))
-        return (expenses + older.values.filter { !known.contains($0.id) }).filter { $0.has(id) && $0.has(myId) }
+        return (expenses + older.values.filter { !known.contains($0.id) }.map(now)).filter { $0.has(id) && $0.has(myId) }
     }
     /// As far back as one answer goes.
     func fetchWith(_ id: String) async throws {
@@ -228,7 +295,7 @@ import WidgetKit
     }
     /// One that may be on no list here: an older one, or one a notification is about.
     func fetch(_ id: String) async throws {
-        guard !expenses.contains(where: { $0.id == id }) else { return }
+        guard !expenses.contains(where: { $0.id == id }), sending(id) == nil else { return }
         do { let r: OneExpense = try await api.get("/splits/expenses/\(id)"); withAnimation(Motion.fade) { older[id] = r.expense } }
         catch let e as APIError { if e.status == 404 { older[id] = nil }; throw e }
     }
@@ -256,7 +323,7 @@ import WidgetKit
 
     func name(_ id: String) -> String {
         if id == myId { return me?.displayName ?? "You" }
-        if let f = people.first(where: { $0.userId == id }) { return f.displayName }
+        if let f = said?.friends.first(where: { $0.userId == id }) ?? addedFriends.first(where: { $0.userId == id }) { return f.displayName }
         for g in groups { if let m = g.members.first(where: { $0.userId == id }) { return m.displayName } }
         return met[id] ?? "Someone"
     }
@@ -274,25 +341,81 @@ import WidgetKit
         } else {
             try await api.send("POST", "/splits/expenses", body: body, key: key)
         }
-        if let i = expenses.firstIndex(where: { $0.id == r.expense.id }) { expenses[i] = r.expense } else if older[r.expense.id] != nil { older[r.expense.id] = r.expense } else { expenses.insert(r.expense, at: 0) }
+        if let i = listed.firstIndex(where: { $0.id == r.expense.id }) { listed[i] = r.expense } else if older[r.expense.id] != nil { older[r.expense.id] = r.expense } else { listed.insert(r.expense, at: 0) }
         return r.expense
     }
 
-    func repeatExpense(_ body: ExpenseBody, first: Expense, cadence: String, key: String) async {
+    /// On screen and written down before this returns; the outbox does the rest. iOS gives it a while longer when you leave the app.
+    func send(_ i: Sending, photo: Data? = nil) {
+        withAnimation(Motion.page) { outbox.add(i, photo: photo) }
+        if background == .invalid { background = UIApplication.shared.beginBackgroundTask(withName: "Saving a split") { [weak self] in self?.rest() } }
+    }
+    private func rest() { if background != .invalid { UIApplication.shared.endBackgroundTask(background); background = .invalid } }
+    private func loadOutbox() { outbox.load(myId) }
+    static func stamp() -> String { Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
+
+    private func makeOutbox() -> Outbox {
+        let o = Outbox(folder: URL.applicationSupportDirectory.appending(path: "outbox"), steps: self) { [weak self] l in withAnimation(Motion.roll) { self?.sendings = l } }
+        o.onSaved = { [weak self] i in
+            guard let self else { return }
+            let id = i.shown.id
+            behind = true
+            ticked.insert(id)
+            Task { try? await Task.sleep(for: .milliseconds(2600)); self.ticked.remove(id) }
+            if onScreen.contains(id) { Haptics.success() } else { say("\(i.body.description) saved") }
+        }
+        o.onStopped = { [weak self] i in
+            guard let self else { return }
+            if i.saved != nil {
+                if i.state == .refused { fail("\(i.body.description) is saved, but \(i.scan != nil || i.bill != nil ? "its receipt photo isn't" : "repeating it could not be set up")") }
+            } else if i.tries == 1 || i.state == .refused {
+                Haptics.error()
+                if !onScreen.contains(i.shown.id) { fail("\(i.body.description) isn't saved yet: \(i.why)") }
+            }
+            if i.why == "signed out" { behind = true }
+        }
+        o.onQuiet = { [weak self] in
+            guard let self else { return }
+            rest()
+            if behind { refreshSoon() }
+        }
+        return o
+    }
+
+    // The outbox's steps
+
+    func post(_ i: Sending) async throws -> Expense {
+        var b = i.body
+        // Spending of your own goes to Personal, which is made with the first one.
+        if !i.change, b.groupId == nil, i.row.others(than: myId).isEmpty { b.groupId = try await ensurePersonal().id }
+        b.omitGroup = i.change && !i.moved
+        // One left by an older version has no id of its own to bring.
+        if !i.change, i.id.hasPrefix("exp_") { b.id = i.id }
+        let r: OneExpense = if i.change { try await api.send("PATCH", "/splits/expenses/\(i.row.id)", body: b, key: i.key) } else { try await api.send("POST", "/splits/expenses", body: b, key: i.key) }
+        return r.expense
+    }
+    func keep(_ i: Sending, photo: Data) async throws -> String { try await keepBill(i.scan!, photo: photo, key: "\(i.key)-photo") }
+    func follow(_ i: Sending, first: Expense) async throws {
+        var b = i.body
+        b.groupId = first.groupId
+        try await repeatExpense(b, first: first, cadence: i.repeats!, key: i.key)
+    }
+    func remove(expense: String) async throws { do { try await api.delete("/splits/expenses/\(expense)") } catch let e as APIError where e.status == 404 {} }
+
+    func repeatExpense(_ body: ExpenseBody, first: Expense, cadence: String, key: String) async throws {
         nonisolated struct R: Encodable, Sendable { var groupId: String?; var description: String; var cadence: String; var nextRunDate: String; var expenseTemplate: ExpenseBody; var firstExpenseId: String }
-        do {
-            let _: API.Empty = try await api.send("POST", "/splits/recurring", body: R(groupId: body.groupId, description: body.description, cadence: cadence,
-                nextRunDate: Day.iso(Cadence.next(after: Day.date(body.expenseDate), cadence)), expenseTemplate: body, firstExpenseId: first.id), key: "\(key)-recurring")
-        } catch { say(APIError(code: "recurring", message: "\(body.description) was added, but repeating it could not be set up.", status: 1)) }
+        let _: API.Empty = try await api.send("POST", "/splits/recurring", body: R(groupId: body.groupId, description: body.description, cadence: cadence,
+            nextRunDate: Day.iso(Cadence.next(after: Day.date(body.expenseDate), cadence)), expenseTemplate: body, firstExpenseId: first.id), key: "\(key)-recurring")
     }
 
     /// The row goes at once and the list closes up; Undo stays for five seconds.
     func delete(_ e: Expense) {
         Haptics.delete()
+        for i in sendings where i.change && i.shown.id == e.id { outbox.discard(i.id) }
         let activityBefore = activity, old = older[e.id]
         older[e.id] = nil
-        withAnimation(Motion.page) { expenses.removeAll { $0.id == e.id }; activity.removeAll { $0.expenseId == e.id } }
-        func back() { withAnimation(Motion.page) { older[e.id] = old; if expense(e.id) == nil { expenses.insert(e, at: 0) }; activity = activityBefore } }
+        withAnimation(Motion.page) { listed.removeAll { $0.id == e.id }; activity.removeAll { $0.expenseId == e.id } }
+        func back() { withAnimation(Motion.page) { older[e.id] = old; if server(e.id) == nil { listed.insert(e, at: 0) }; activity = activityBefore } }
         let gone = Task { () -> Bool in
             do { try await api.delete("/splits/expenses/\(e.id)"); refreshSoon(); return true } catch { back(); say(error); return false }
         }
@@ -305,17 +428,6 @@ import WidgetKit
         }
     }
 
-    func keep(_ body: ExpenseBody, key: String) {
-        guard !unsent.contains(where: { $0.id == key }) else { return }
-        withAnimation(Motion.page) { unsent.insert(Unsent(id: key, body: body), at: 0) }
-        save()
-    }
-    func discard(_ id: String) { withAnimation(Motion.page) { unsent.removeAll { $0.id == id } }; save() }
-    func retry(_ u: Unsent) async {
-        // The same key as the first try, so it can't be added twice.
-        do { try await save(u.body, editing: nil, key: u.id); discard(u.id); Haptics.success(); say("\(u.body.description) saved"); refreshSoon() } catch { say(error) }
-    }
-
     /// Who owes whom between you and each person in a group, by the server's own sum
     /// (simplified when the group simplifies debts), so every screen says the same.
     func pairs(in group: String) -> [(id: String, money: Money)] {
@@ -324,16 +436,15 @@ import WidgetKit
                 : t.fromUserId == myId ? (t.toUserId, Money(currency: t.currency, amountCents: -t.amountCents)) : nil
         }.sorted { abs($0.money.amountCents) > abs($1.money.amountCents) }
     }
-    private func loadTransfers() async {
-        let api = api, ids = sharedGroups.map(\.id)
-        let got = await withTaskGroup(of: (String, [Transfer]?).self) { g in
-            for id in ids { g.addTask { let b: GroupBalances? = try? await api.get("/splits/groups/\(id)/balances"); return (id, b?.transfers) } }
-            var out: [String: [Transfer]] = [:]
+    private func fetchLedgers(_ groups: [SplitGroup]) async -> [String: GroupBalances] {
+        let api = api, ids = groups.filter { $0.type != .personal }.map(\.id)
+        let got = await withTaskGroup(of: (String, GroupBalances?).self) { g in
+            for id in ids { g.addTask { let b: GroupBalances? = try? await api.get("/splits/groups/\(id)/balances"); return (id, b) } }
+            var out: [String: GroupBalances] = [:]
             for await (id, t) in g { if let t { out[id] = t } }
             return out
         }
-        guard !Task.isCancelled else { return }
-        withAnimation(Motion.roll) { transfers = transfers.filter { ids.contains($0.key) }.merging(got) { $1 } }
+        return ledgers.filter { ids.contains($0.key) }.merging(got) { $1 }
     }
 
     func settle(_ body: SettlementBody, key: String) async throws {
@@ -359,10 +470,10 @@ import WidgetKit
     }
 
     /// Keeps what was scanned, with its photo, and says which expense it became.
-    @discardableResult func keepBill(_ scan: Scan, photo: Data) async throws -> String {
+    @discardableResult func keepBill(_ scan: Scan, photo: Data, key: String = UUID().uuidString) async throws -> String {
         nonisolated struct B: Encodable, Sendable { var scan: Scan; var image: String }
         nonisolated struct R: Decodable, Sendable { nonisolated struct I: Decodable, Sendable { var id: String }; var bill: I }
-        let r: R = try await api.send("POST", "/splits/bills", body: B(scan: scan, image: "data:image/jpeg;base64,\(photo.base64EncodedString())"))
+        let r: R = try await api.send("POST", "/splits/bills", body: B(scan: scan, image: "data:image/jpeg;base64,\(photo.base64EncodedString())"), key: key)
         return r.bill.id
     }
     func link(bill: String, to expense: String) async throws { let _: API.Empty = try await api.send("PATCH", "/splits/bills/\(bill)", body: ["expenseId": expense]) }
@@ -434,7 +545,7 @@ import WidgetKit
     }
 
     /// Forget first: it removes what is only yours, and needs you still signed in.
-    func deleteAccount() async throws { let _: API.Empty = try await api.send("POST", "/splits/account/forget", body: [String: String]()); let _: API.Empty = try await api.send("DELETE", "/v1/auth/profile", body: ["confirm": "DELETE"]); await signOut(remote: false) }
+    func deleteAccount() async throws { let _: API.Empty = try await api.send("POST", "/splits/account/forget", body: [String: String]()); let _: API.Empty = try await api.send("DELETE", "/v1/auth/profile", body: ["confirm": "DELETE"]); outbox.forget(); await signOut(remote: false) }
 
     func setUpi(_ upi: String?) async throws {
         nonisolated struct Body: Encodable, Sendable { var upiId: String?
@@ -445,6 +556,7 @@ import WidgetKit
     }
 
     func say(_ text: String, undo: (() -> Void)? = nil) { withAnimation(Motion.menu) { toast = Toast(text: text, undo: undo) } }
+    private func fail(_ text: String) { withAnimation(Motion.menu) { toast = Toast(text: text, failed: true) } }
     func say(_ error: Error) {
         if error is CancellationError { return }
         Haptics.error()

@@ -56,7 +56,10 @@ struct Account: View {
                 }
                 Section {
                     Button("Log out", role: .destructive) { leaving = true }.frame(maxWidth: .infinity).foregroundStyle(Color.owe)
-                        .confirmationDialog("Log out of SplitEco?", isPresented: $leaving, titleVisibility: .visible) { Button("Log out", role: .destructive) { Task { await store.signOut() } } }
+                        .confirmationDialog("Log out of SplitEco?", isPresented: $leaving, titleVisibility: .visible) { Button("Log out", role: .destructive) { Task { await store.signOut() } } } message: {
+                            let n = store.sendings.filter { $0.saved == nil && !$0.gone }.count
+                            if n > 0 { Text(n == 1 ? "One split isn't saved yet. It stays on this phone and goes out when you sign in again." : "\(n) splits aren't saved yet. They stay on this phone and go out when you sign in again.") }
+                        }
                 }
             }
             .listRowBackground(Color.cell)
@@ -141,7 +144,7 @@ struct BudgetsPage: View {
 
     var body: some View {
         let mine = (budgets ?? []).filter { $0.currency == currency }.sorted { order.firstIndex(of: $0.category) ?? 9 < order.firstIndex(of: $1.category) ?? 9 }
-        let rows = spendRows(store.expenses, me: store.myId, currency: currency)
+        let rows = spendRows(store.counted, me: store.myId, currency: currency)
         List {
             Group {
             if budgets != nil {

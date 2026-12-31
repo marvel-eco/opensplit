@@ -11,6 +11,8 @@ struct AddExpense: View {
     private let bill: Bill?
     private let startGroup: String?
     private let startPerson: String?
+    /// Opened again from the outbox, which holds it until this one is saved.
+    private var unsent: Sending?
     /// The event Add was opened from.
     private var startEvent: String?
 
@@ -45,8 +47,10 @@ struct AddExpense: View {
     @State private var nudge = 0
     @State private var key = UUID().uuidString
     @State private var ready = false
-    /// A new expense the server never got; closing the sheet leaves it in the list.
-    @State private var failed: ExpenseBody?
+    /// The bill it was scanned from, kept on the server already.
+    @State private var billId: String?
+    /// An open split the server never got; closing the sheet leaves it in the outbox.
+    @State private var failed: Sending?
     @FocusState private var typing: Bool
 
     enum Sheet: String, Identifiable { case split, notes, day, event, who; var id: String { rawValue } }
@@ -55,6 +59,10 @@ struct AddExpense: View {
     init(bill: Bill) { self.bill = bill; startGroup = nil; startPerson = nil; editing = nil; copying = nil }
     init(editing: Expense) { self.editing = editing; copying = nil; bill = nil; startGroup = editing.groupId; startPerson = nil }
     init(again: Expense) { editing = nil; copying = again; bill = nil; startGroup = again.groupId; startPerson = nil }
+
+    init(unsent i: Sending, server: Expense?) {
+        unsent = i; editing = i.change ? server ?? i.row : nil; copying = nil; bill = nil; startGroup = nil; startPerson = nil
+    }
 
     private var cents: Int { Amount.cents(amount) }
     private var problem: String? { cents > 0 ? division.problem(total: cents, currency: currency) : nil }
@@ -99,7 +107,7 @@ struct AddExpense: View {
             }
         }
         .onAppear(perform: start)
-        .onDisappear { if let failed { store.keep(failed, key: key) } }
+        .onDisappear { if let failed { store.send(failed) } }
         .onChange(of: title) { if !pickedCategory, let c = guessCategory(title), c != category { withAnimation(Motion.menu) { category = c } } }
         .task(id: group) { await loadEvents() }
         .task(id: store.shared != nil) {
@@ -287,12 +295,18 @@ struct AddExpense: View {
         ready = true
         Haptics.warm()
         payer = store.myId
-        if let e = editing ?? copying {
+        var typed = unsent?.row
+        typed?.draftState = unsent?.draft
+        if let e = typed ?? editing ?? copying {
             group = e.groupId
             amount = Amount.text(e.amountCents); currency = e.currency; title = e.description; category = e.category; pickedCategory = true
             if e.groupId == nil { for p in e.shares.map(\.userId) + e.payers.map(\.userId) where p != store.myId && !others.contains(p) { others.append(p) } }
             division = Division(of: e, people: ordered(store.group(e.groupId)?.members.map(\.userId) ?? [store.myId] + others))
-            if editing != nil { day = Day.date(e.expenseDate); notes = e.notes ?? ""; payer = e.paidByUserId; receipt = e.receiptUrl }
+            if editing != nil || unsent != nil { day = Day.date(e.expenseDate); notes = e.notes ?? ""; payer = e.paidByUserId; receipt = e.receiptUrl }
+            if let unsent {
+                repeats = unsent.repeats; billId = unsent.bill
+                if let scan = unsent.scan, let photo = store.outbox.picture(unsent.id) { shot = (scan, photo) }
+            }
         } else if startGroup == "personal" { choosePersonal() }
         else {
             let at = startPlace(group: store.group(startGroup)?.id, person: startPerson, last: store.lastSplit.flatMap { $0.group == nil || store.group($0.group) != nil ? $0 : nil }, now: .now)
@@ -329,7 +343,7 @@ struct AddExpense: View {
         events = []
         guard let group, !solo, let r: R = try? await store.api.get("/splits/groups/\(group)/events") else { return }
         events = r.events
-        if let id = editing?.eventId ?? startEvent { event = r.events.first { $0.id == id } }
+        if let id = unsent?.body.eventId ?? editing?.eventId ?? startEvent { event = r.events.first { $0.id == id } }
     }
 
     private func use(_ scan: Scan, items: Bool) {
@@ -376,36 +390,58 @@ struct AddExpense: View {
         let body = ExpenseBody(groupId: group, description: name.isEmpty ? category.label : name, category: category, currency: currency, amountCents: cents,
             splitMethod: division.mode.method, paidByUserId: payer, payers: payers, participants: people, expenseDate: Day.iso(day), notes: note.isEmpty ? nil : note,
             eventId: event?.id, receiptUrl: receipt, status: open ? "open" : "finalized", draftState: open ? division.draft : nil, omitGroup: editing != nil && !moved)
-        let makes = editing == nil && solo && group == nil
+        let parts = division.parts(of: cents), paid = body.payers ?? [Payer(userId: payer, paidCents: cents)]
+        let row = Expense(id: editing?.id ?? newExpenseId(), groupId: group, description: body.description, category: category, currency: currency, amountCents: cents, splitMethod: body.splitMethod,
+            paidByUserId: paid.max { $0.paidCents < $1.paidCents }!.userId, expenseDate: body.expenseDate, notes: body.notes, status: body.status, createdBy: editing?.createdBy ?? store.myId, createdAt: editing?.createdAt ?? Store.stamp(),
+            payers: paid, shares: people.map { Share(userId: $0.userId, owedCents: parts[$0.userId] ?? 0) }, commentCount: editing?.commentCount, eventId: body.eventId, recurringRuleId: editing?.recurringRuleId, receiptUrl: receipt,
+            draftState: body.draftState, orgId: editing?.orgId ?? (store.group(group) ?? store.personal)?.orgId)
+        var item = Sending(id: editing == nil ? row.id : "\(row.id)~\(key.prefix(8))", user: store.myId, body: body, row: row, key: key, at: .now, change: editing != nil, moved: moved, draft: division.draft,
+            bill: bill?.id ?? billId, scan: shot?.scan, repeats: repeats)
+        item.body.omitGroup = false
+        guard open else {
+            // The sheet goes now; the outbox sends it. What was opened again from there gives way to this one.
+            if let unsent { store.outbox.discard(unsent.id) }
+            store.send(item, photo: shot?.photo)
+            failed = nil
+            if editing == nil { store.lastSplit = LastSplit(at: .now, group: row.groupId, people: row.groupId == nil ? row.others(than: store.myId) : []) }
+            Task { await land(row) }
+            return
+        }
+        // An open split waits for the server, because others join it.
         Task {
-            var body = body
             do {
-                if makes { body.groupId = try await store.ensurePersonal().id }
                 let e = try await store.save(body, editing: editing?.id, key: key)
+                if let unsent { store.outbox.discard(unsent.id) }
                 failed = nil
                 if editing == nil { store.lastSplit = LastSplit(at: .now, group: e.groupId, people: e.groupId == nil ? e.others(than: store.myId) : []) }
                 Haptics.success()
-                store.fresh = e.id
-                nav.show(e, personal: store.personal?.id)
-                // One beat for the list to have the new row, then the sheet folds into it.
-                try? await Task.sleep(for: .milliseconds(60))
-                dismiss()
                 store.say("\(e.description) saved")
-                if let repeats { await store.repeatExpense(body, first: e, cadence: repeats, key: key) }
+                await land(e)
+                if let repeats { do { try await store.repeatExpense(body, first: e, cadence: repeats, key: key) } catch { store.say("\(e.description) was added, but repeating it could not be set up.") } }
                 do {
-                    if let bill { try await store.link(bill: bill.id, to: e.id) } else if let shot { try await store.link(bill: store.keepBill(shot.scan, photo: shot.photo), to: e.id) }
+                    if let kept = bill?.id ?? billId { try await store.link(bill: kept, to: e.id) } else if let shot { try await store.link(bill: store.keepBill(shot.scan, photo: shot.photo), to: e.id) }
                 } catch { store.say("\(e.description) saved, but its receipt photo wasn't") }
-                try? await Task.sleep(for: .milliseconds(400))
-                await store.refresh()
-                try? await Task.sleep(for: .milliseconds(900))
-                withAnimation(.easeOut(duration: 0.5)) { if store.fresh == e.id { store.fresh = nil } }
+                store.refreshSoon()
             } catch {
                 saving = false
                 let status = (error as? APIError)?.status ?? 0
                 // The same key means a retry can't add it twice, but a changed form is a new request.
-                if status >= 400 { key = UUID().uuidString } else if editing == nil { failed = body }
+                if status >= 400 { key = UUID().uuidString } else if editing == nil { failed = item }
                 refuse(status == 0 ? "Not saved. You're offline" : (error as? APIError)?.message ?? "Something went wrong. Try again.")
             }
+        }
+    }
+    /// The page that lists it comes up behind the sheet, which then folds into its row.
+    private func land(_ e: Expense) async {
+        store.fresh = e.id
+        nav.show(e, personal: store.personal?.id, me: store.myId)
+        // One beat for the list to have the new row.
+        try? await Task.sleep(for: .milliseconds(60))
+        dismiss()
+        let store = store
+        Task {
+            try? await Task.sleep(for: .milliseconds(1300))
+            withAnimation(.easeOut(duration: 0.5)) { if store.fresh == e.id { store.fresh = nil } }
         }
     }
 }

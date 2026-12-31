@@ -125,7 +125,10 @@ nonisolated struct Balances: Codable, Hashable, Sendable {
     var youAreOwed: [Money]
     var friends: [Friend]
     var groups: [GroupSummary]
+    /// Everyone's own sum, over everything you can see. The server says it since saving became instant.
+    var nets: [Net]?
 }
+nonisolated struct Net: Codable, Hashable, Sendable { var userId: String; var currency: String; var amountCents: Int }
 
 nonisolated struct Transfer: Codable, Hashable, Sendable {
     var fromUserId: String
@@ -136,7 +139,9 @@ nonisolated struct Transfer: Codable, Hashable, Sendable {
 
 nonisolated struct GroupBalances: Codable, Hashable, Sendable {
     var transfers: [Transfer]
-    var totalSpent: [Money]
+    var members: [Sum]?
+    var simplifyDebts: Bool?
+    nonisolated struct Sum: Codable, Hashable, Sendable { var userId: String; var balances: [Money] }
 }
 
 nonisolated struct ActivityItem: Codable, Hashable, Identifiable, Sendable {
@@ -205,6 +210,8 @@ nonisolated struct ParticipantInput: Codable, Hashable, Sendable {
 }
 
 nonisolated struct ExpenseBody: Codable, Hashable, Sendable {
+    /// A new one brings its own, so sending it again can't add it twice.
+    var id: String?
     var groupId: String?
     var description: String
     var category: Category
@@ -223,9 +230,10 @@ nonisolated struct ExpenseBody: Codable, Hashable, Sendable {
     /// An edit leaves the group out, so the expense stays where it is.
     var omitGroup = false
 
-    enum CodingKeys: String, CodingKey { case groupId, description, category, currency, amountCents, splitMethod, paidByUserId, payers, participants, expenseDate, notes, eventId, receiptUrl, status, draftState }
+    enum CodingKeys: String, CodingKey { case id, groupId, description, category, currency, amountCents, splitMethod, paidByUserId, payers, participants, expenseDate, notes, eventId, receiptUrl, status, draftState }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(id, forKey: .id)
         if !omitGroup { try c.encode(groupId, forKey: .groupId) }
         try c.encode(description, forKey: .description)
         try c.encode(category, forKey: .category)

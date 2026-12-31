@@ -78,7 +78,7 @@ struct Home: View {
 
     @ViewBuilder private var spending: some View {
         let currency = store.balances?.overallBalances.lead?.currency ?? Currency.preferred
-        let points = spendSeries(spendRows(store.expenses, me: store.myId, currency: currency), range: range)
+        let points = spendSeries(spendRows(store.counted, me: store.myId, currency: currency), range: range)
         let i = picked.map { min($0, points.count - 1) } ?? points.count - 1, now = points[i]
         VStack(alignment: .leading, spacing: 2) {
             Text(range == .m1 ? (picked == nil ? "Your share, last 30 days" : "Your share, \(points[0].label) to \(now.label)") : "Your share in \(now.label)")
@@ -108,7 +108,7 @@ struct Home: View {
         let currency = store.balances?.overallBalances.lead?.currency ?? Currency.preferred
         let start = Calendar.current.date(byAdding: .month, value: 1 - p.count, to: .now)!
         let from = String(Day.iso(start).prefix(7))
-        let by = Dictionary(grouping: spendRows(store.expenses, me: store.myId, currency: currency).filter { $0.day >= from }, by: \.category).mapValues { $0.reduce(0) { $0 + $1.cents } }
+        let by = Dictionary(grouping: spendRows(store.counted, me: store.myId, currency: currency).filter { $0.day >= from }, by: \.category).mapValues { $0.reduce(0) { $0 + $1.cents } }
         return by.max { ($0.value, $1.key.rawValue) < ($1.value, $0.key.rawValue) }?.key
     }
     private func figure(_ value: String, _ label: String) -> some View {
