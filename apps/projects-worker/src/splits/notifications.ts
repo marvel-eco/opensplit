@@ -40,8 +40,18 @@ export function configurePush(
 }
 
 /** Where a tap on a notification opens: the group, and the expense when there is one. A monthly summary (AU-4) opens Insights. */
-export function notificationUrl(n: { type?: string; groupId?: string | null; expenseId?: string | null }): string {
+export function notificationUrl(n: {
+  type?: string;
+  groupId?: string | null;
+  expenseId?: string | null;
+  settlementId?: string | null;
+  actorUserId?: string | null;
+}): string {
   if (n.type === "monthly_summary") return "/orgs?insights=1";
+  // PQ-1: someone says they've paid, and nothing is recorded yet. The answer is on their page.
+  if (n.type === "payment_recorded" && !n.settlementId && !n.groupId && n.actorUserId) {
+    return `/orgs?${new URLSearchParams({ friend: n.actorUserId }).toString()}`;
+  }
   // UG-3: a split without a group opens by itself; one that was deleted has no page.
   if (!n.groupId) return n.expenseId && n.type !== "expense_deleted" ? `/orgs?${new URLSearchParams({ expense: n.expenseId }).toString()}` : "/orgs";
   const q = new URLSearchParams({ group: n.groupId });

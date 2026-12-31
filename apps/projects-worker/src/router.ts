@@ -11,7 +11,8 @@ import { handleGetEnvironment } from "./handlers/get-environment.js";
 import { handleArchiveEnvironment } from "./handlers/archive-environment.js";
 import { errorResponse, notFound, methodNotAllowed } from "./http.js";
 import { generateRequestId, parseOrgPublicId, parseProjectPublicId, parseEnvironmentPublicId } from "./ids.js";
-import { isSplitsPath, handleSplitsRoute } from "./splits/router.js";
+import { isSplitsPath, handlePayRoute, handleSplitsRoute } from "./splits/router.js";
+import { isPayPath } from "./splits/payment-requests.js";
 
 const REQUEST_ID_RE = /^[\w-]{1,128}$/;
 
@@ -64,6 +65,9 @@ export async function route(request: Request, env: Env, ctx?: ExecutionContext):
       const hub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(actor.subjectId));
       return hub.fetch(request);
     }
+
+    // PQ-1: a payment request's link. No session on purpose; the code is the key.
+    if (isPayPath(url.pathname)) return handlePayRoute(request, env, requestId, ctx);
 
     // OpenSplit ledger routes (/v1/organizations/{org}/splits/...)
     if (isSplitsPath(url.pathname)) {

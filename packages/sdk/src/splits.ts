@@ -1,4 +1,10 @@
 import type {
+  ConfirmSplitPaymentRequestResponse,
+  CreateSplitPaymentRequestRequest,
+  ListSplitPaymentRequestsResponse,
+  PublicSplitPaymentRequest,
+  SplitPaymentRequestResponse,
+  SplitPaymentRequestSumsResponse,
   SaveSplitBillRequest,
   SplitBillResponse,
   ListSplitBillsResponse,
@@ -906,6 +912,76 @@ export class SplitsClient {
   ): Promise<SplitNotificationPreferencesResponse> {
     return this.transport.request<SplitNotificationPreferencesResponse>(
       { method: "PUT", path: `${this.base(orgId)}/notification-preferences`, body: { preferences } },
+      opts,
+    );
+  }
+
+  // ── Payment requests for people without an account ──
+
+  /** The open cards you shared. */
+  listPaymentRequests(orgId: string, opts: RequestOptions = {}): Promise<ListSplitPaymentRequestsResponse> {
+    return this.transport.request<ListSplitPaymentRequestsResponse>({ method: "GET", path: `${this.base(orgId)}/payment-requests` }, opts);
+  }
+
+  /** What a card for this person would say, one sum per currency that isn't settled. */
+  paymentRequestSums(orgId: string, personUserId: string, opts: RequestOptions = {}): Promise<SplitPaymentRequestSumsResponse> {
+    return this.transport.request<SplitPaymentRequestSumsResponse>(
+      { method: "GET", path: `${this.base(orgId)}/payment-requests/sums?person=${encodeURIComponent(personUserId)}` },
+      opts,
+    );
+  }
+
+  /** Share a card. Again with the same person and currency: the same link, with the new amount. */
+  createPaymentRequest(orgId: string, body: CreateSplitPaymentRequestRequest, opts: RequestOptions = {}): Promise<SplitPaymentRequestResponse> {
+    return this.transport.request<SplitPaymentRequestResponse>(
+      { method: "POST", path: `${this.base(orgId)}/payment-requests`, body },
+      opts,
+    );
+  }
+
+  /** The link stops working. */
+  cancelPaymentRequest(orgId: string, id: string, opts: RequestOptions = {}): Promise<SplitPaymentRequestResponse> {
+    return this.transport.request<SplitPaymentRequestResponse>(
+      { method: "DELETE", path: `${this.base(orgId)}/payment-requests/${encodeURIComponent(id)}` },
+      opts,
+    );
+  }
+
+  /** "Yes, it came": records the payment they said they made. Safe to repeat. */
+  confirmPaymentRequest(orgId: string, id: string, opts: RequestOptions = {}): Promise<ConfirmSplitPaymentRequestResponse> {
+    return this.transport.request<ConfirmSplitPaymentRequestResponse>(
+      { method: "POST", path: `${this.base(orgId)}/payment-requests/${encodeURIComponent(id)}/confirm` },
+      opts,
+    );
+  }
+
+  /** "Not yet": the money they said they paid hasn't come. */
+  paymentNotArrived(orgId: string, id: string, opts: RequestOptions = {}): Promise<SplitPaymentRequestResponse> {
+    return this.transport.request<SplitPaymentRequestResponse>(
+      { method: "POST", path: `${this.base(orgId)}/payment-requests/${encodeURIComponent(id)}/not-yet` },
+      opts,
+    );
+  }
+
+  /** The link page, without an account. Reading changes nothing. */
+  readPayLink(code: string, opts: RequestOptions = {}): Promise<PublicSplitPaymentRequest> {
+    return this.transport.request<PublicSplitPaymentRequest>({ method: "GET", path: `/v1/pay/${encodeURIComponent(code)}` }, opts);
+  }
+
+  /** The link page is on somebody's screen. */
+  openPayLink(code: string, opts: RequestOptions = {}): Promise<{ opened: boolean }> {
+    return this.transport.request<{ opened: boolean }>({ method: "POST", path: `/v1/pay/${encodeURIComponent(code)}/opened` }, opts);
+  }
+
+  /** The friend's answer: they paid (all of it, or `amountCents`), your money came, or it hasn't yet. */
+  answerPayLink(
+    code: string,
+    answer: "paid" | "received" | "not-received",
+    body: { amountCents?: number } = {},
+    opts: RequestOptions = {},
+  ): Promise<PublicSplitPaymentRequest> {
+    return this.transport.request<PublicSplitPaymentRequest>(
+      { method: "POST", path: `/v1/pay/${encodeURIComponent(code)}/${answer}`, body },
       opts,
     );
   }

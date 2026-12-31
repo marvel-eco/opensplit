@@ -732,6 +732,123 @@ export interface JoinSplitInviteRequest {
   claimUserId?: string | null;
 }
 
+// ── Payment requests for people without an account (epic payment-requests) ───
+
+/** `ask`: they owe you. `sent`: you say you sent them money. */
+export type SplitPaymentRequestKind = "ask" | "sent";
+
+/** `said_paid` is for `ask` only: they say they've paid, and you haven't answered. */
+export type SplitPaymentRequestState = "sent" | "opened" | "said_paid" | "confirmed" | "cancelled";
+
+/** A card you shared with someone who hasn't joined. */
+export interface SplitPaymentRequest {
+  id: string;
+  /** The secret in the link, `/pay/{code}`. */
+  code: string;
+  personUserId: string;
+  kind: SplitPaymentRequestKind;
+  currency: string;
+  amountCents: number;
+  state: SplitPaymentRequestState;
+  /** What they say they paid. */
+  saidCents: number | null;
+  sharedAt: string;
+  openedAt: string | null;
+  saidAt: string | null;
+  /** When whoever should have got the money last said it hasn't come. */
+  notYetAt: string | null;
+  closedAt: string | null;
+  expiresAt: string;
+}
+
+/**
+ * How the balance between two people adds up, from the side of the one who
+ * shares: `balance = lent - borrowed - settled + evened`.
+ */
+export interface SplitPairSum {
+  currency: string;
+  /** Positive when the other person owes. */
+  balanceCents: number;
+  /** What you paid for them. */
+  lentCents: number;
+  /** What they paid for you. */
+  borrowedCents: number;
+  /** What they have paid you back, less what you paid them. */
+  settledCents: number;
+  /** The part that was evened out through other people in a group. */
+  evenedCents: number;
+  expenseCount: number;
+  /** The whole bills of those expenses. */
+  expenseTotalCents: number;
+  /** Names of the groups they are in. */
+  groups: string[];
+  /** Some of them are in no group. */
+  withoutGroup: boolean;
+}
+
+export interface ListSplitPaymentRequestsResponse {
+  requests: SplitPaymentRequest[];
+}
+
+export interface SplitPaymentRequestSumsResponse {
+  /** One per currency that isn't settled. */
+  sums: SplitPairSum[];
+}
+
+export interface CreateSplitPaymentRequestRequest {
+  personUserId: string;
+  currency: string;
+  /** Up to what is owed. Which of you owes decides the kind. */
+  amountCents: number;
+}
+
+export interface SplitPaymentRequestResponse {
+  request: SplitPaymentRequest;
+}
+
+export interface ConfirmSplitPaymentRequestResponse extends SplitPaymentRequestResponse {
+  /** The payment this recorded; null when it was confirmed before, or you had settled up another way. */
+  settlement: SplitSettlement | null;
+}
+
+/** One expense between the two people on the link page. Names nobody else. */
+export interface PublicSplitPaymentExpense {
+  description: string;
+  category: string;
+  /** YYYY-MM-DD */
+  date: string;
+  groupName: string | null;
+  /** The whole bill, and between how many people it was split. */
+  billCents: number;
+  splitBetween: number;
+  /** Positive: the person who shared paid it for you. Negative: you paid it for them. */
+  cents: number;
+}
+
+/** What `/pay/{code}` shows without signing in: only what is between the two people. */
+export interface PublicSplitPaymentRequest {
+  kind: SplitPaymentRequestKind;
+  state: Exclude<SplitPaymentRequestState, "cancelled">;
+  /** Who shared the link, and who it is for. */
+  fromName: string;
+  toName: string;
+  currency: string;
+  /** What is due today; what they said they paid, once they have; 0 when nothing is owed any more. */
+  amountCents: number;
+  /** What the card said. */
+  askedCents: number;
+  /** The balance changed since the card was sent, so `amountCents` isn't `askedCents`. */
+  changed: boolean;
+  /** Null once it is confirmed. */
+  sum: SplitPairSum | null;
+  expenses: PublicSplitPaymentExpense[];
+  /** Where to pay; null without one, or when the currency isn't INR. */
+  upiId: string | null;
+  sharedAt: string;
+  /** Whoever should have got the money said it hasn't come yet. */
+  notYet: boolean;
+}
+
 // ── Payment handles (UPI) ────────────────────────────────────────────────────
 
 /** Where to send money to a person. Only UPI today. */

@@ -1,4 +1,5 @@
 import type { SplitExpense, SplitSettlement } from "@saas/contracts/splits";
+import { pairEffect } from "@saas/contracts/splits-math";
 
 /**
  * "Why this amount?" — the expenses and payments behind one balance line.
@@ -21,31 +22,10 @@ export interface BreakdownRow {
   expense?: SplitExpense;
 }
 
+/** What one expense comes to between two people, by the server's own rule. */
+export { owesFromExpense, pairEffect } from "@saas/contracts/splits-math";
+
 type Ledger = Pick<SplitExpense, "payers" | "shares">;
-
-/** What `debtor` owes `creditor` from one expense, by the server's pairwise rule. */
-export function owesFromExpense(exp: Ledger, debtor: string, creditor: string): number {
-  if (debtor === creditor) return 0;
-  const payers = exp.payers.filter((p) => p.paidCents > 0);
-  const paidTotal = payers.reduce((s, p) => s + p.paidCents, 0);
-  if (paidTotal <= 0) return 0;
-  let owed = 0;
-  for (const share of exp.shares) {
-    if (share.userId !== debtor || share.owedCents <= 0) continue;
-    let left = share.owedCents;
-    payers.forEach((p, i) => {
-      const part = i === payers.length - 1 ? left : Math.round((share.owedCents * p.paidCents) / paidTotal);
-      left -= part;
-      if (p.userId === creditor) owed += part;
-    });
-  }
-  return owed;
-}
-
-/** One expense between two people: what they owe you minus what you owe them. */
-export function pairEffect(exp: Ledger, me: string, other: string): number {
-  return owesFromExpense(exp, other, me) - owesFromExpense(exp, me, other);
-}
 
 /** One expense against your total: what you paid minus your share. */
 export function netEffect(exp: Ledger, me: string): number {
