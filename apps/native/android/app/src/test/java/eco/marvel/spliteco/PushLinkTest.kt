@@ -11,6 +11,8 @@ class PushLinkTest {
         assertEquals(PushLink("spg_1"), PushLink.of("/orgs?group=spg_1"))
         assertEquals(PushLink(insights = true), PushLink.of("/orgs?insights=1"))
         assertEquals(PushLink(), PushLink.of("/orgs"))
+        assertEquals(PushLink(expense = "exp_2"), PushLink.of("/orgs?expense=exp_2"))
+        assertEquals(PushLink(friend = "frn_dev"), PushLink.of("/orgs?friend=frn_dev"))
     }
     @Test fun ignoresAnythingElse() {
         assertEquals(PushLink(), PushLink.of(""))

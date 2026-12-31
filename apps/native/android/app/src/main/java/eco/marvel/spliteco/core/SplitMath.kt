@@ -292,6 +292,22 @@ private fun Expense.owes(debtor: String, creditor: String): Long {
 /** What they owe you, less what you owe them. */
 fun Expense.between(me: String, other: String) = owes(other, me) - owes(me, other)
 
+/** "Asha", "Asha and Ben", "Asha and 2 others". */
+fun withNames(names: List<String>) = when (names.size) { 0 -> ""; 1 -> names[0]; 2 -> "${names[0]} and ${names[1]}"; else -> "${names[0]} and ${names.size - 1} others" }
+
+// A person's page (lib/person-page.ts)
+
+/** They paid for it or have a share in it. */
+fun Expense.has(id: String) = payers.any { it.userId == id } || shares.any { it.userId == id }
+fun Settlement.isBetween(a: String, b: String) = (fromUserId == a && toUserId == b) || (fromUserId == b && toUserId == a)
+/** What stands between two people from everything without a group, by currency. Positive: they owe you. */
+fun withoutGroup(expenses: List<Expense>, payments: List<Settlement>, me: String, other: String): Map<String, Long> {
+    val sums = mutableMapOf<String, Long>()
+    for (e in expenses) if (e.groupId == null && !e.isOpen) sums[e.currency] = (sums[e.currency] ?: 0) + e.between(me, other)
+    for (p in payments) if (p.groupId == null && p.isBetween(me, other)) sums[p.currency] = (sums[p.currency] ?: 0) + if (p.fromUserId == me) p.amountCents else -p.amountCents
+    return sums.filterValues { it != 0L }
+}
+
 // Your spending (home-insights.tsx, lib/budgets.ts)
 
 enum class SpendRange(val label: String) { M1("1M"), M3("3M"), M6("6M"), Y1("1Y"), All("All") }

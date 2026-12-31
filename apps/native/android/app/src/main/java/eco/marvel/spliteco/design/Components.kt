@@ -234,14 +234,16 @@ inline fun <T> LazyListScope.cells(items: List<T>, crossinline key: (T) -> Any, 
 @Composable fun DateColumn(d: java.time.LocalDate) = Column(Modifier.widthIn(min = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Text(d.format(DateTimeFormatter.ofPattern("MMM")), color = P.muted, style = type.labelMedium, maxLines = 1); Text("${d.dayOfMonth}", color = P.muted, style = type.bodyLarge.merge(Digits), fontWeight = FontWeight.Medium)
 }
-@Composable fun RowScope.ExpenseLine(e: Expense) {
+/** [other]: on someone's page, the amount is what the expense means between the two of you, and the line says where it was. */
+@Composable fun RowScope.ExpenseLine(e: Expense, other: String? = null) {
     val s = LocalStore.current; val net = e.net(s.myId); val mine = e.groupId != null && e.groupId == s.personal?.id
     val involved = e.shares.any { it.userId == s.myId } || e.payers.any { it.userId == s.myId }; val amount = e.amountCents.moneyShort(e.currency)
     DateColumn(Day.date(e.expenseDate)); CategoryDisc(e.category)
-    Two(e.description, (if (mine) amount else "${s.first(e.paidByUserId)} paid $amount") + if (e.isOpen) " · unfinished" else "")
+    Two(e.description, (if (mine) amount else "${s.first(e.paidByUserId)} paid $amount") + (if (other == null) "" else " · ${s.group(e.groupId)?.name ?: "No group"}") + if (e.isOpen) " · unfinished" else "")
     when {
         e.isOpen -> Row(Modifier.heightIn(min = 28.dp).background(P.raised, CircleShape).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { LiveDot(); Text("Open", color = P.ink, style = type.labelMedium) }
         mine -> {}
+        other != null -> e.between(s.myId, other).let { if (it == 0L) Small("even") else RowMoney(it, e.currency, if (it > 0) "owes you" else "you owe") }
         !involved -> Small("not in it")
         net == 0L -> Small("settled up")
         else -> RowMoney(net, e.currency, if (net > 0) "you get" else "your share")
