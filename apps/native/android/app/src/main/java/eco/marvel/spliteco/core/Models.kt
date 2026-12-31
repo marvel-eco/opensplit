@@ -140,6 +140,7 @@ val drafts = Json { encodeDefaults = true; explicitNulls = false }
 @Serializable data class ScanR(val scan: Scan)
 @Serializable data class InviteR(val invite: Code) { @Serializable data class Code(val code: String) }
 @Serializable data class PreviewR(val preview: ImportPreview)
+@Serializable data class GivenR(val status: String, val phone: String? = null)
 @Serializable data class ImportedR(val group: Group, val expensesImported: Int = 0)
 @Serializable data class ProfileR(val user: User)
 @Serializable data class OrgsR(val organizations: List<Org>) { @Serializable data class Org(val id: String) }

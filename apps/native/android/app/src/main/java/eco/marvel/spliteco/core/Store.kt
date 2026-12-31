@@ -354,6 +354,10 @@ class Store(private val context: Context) : SendSteps {
     /** The link that joins as one person who was added by name. */
     suspend fun personalInvite(user: String, group: String) = joinLink(api.send<InviteR>("POST", "/splits/groups/$group/members/$user/invite", body {}).invite.code)
     fun joinLink(code: String) = "https://spliteco.app/join?code=$code"
+    /** Someone added by name is this friend: what they paid and owe in the group becomes the friend's. */
+    suspend fun match(person: String, friend: String, group: String) { api.run("POST", "/splits/groups/$group/people/$person/friend", body { put("friendUserId", friend) }); refresh() }
+    /** Whoever verifies this number becomes this person; at once when somebody already has it. */
+    suspend fun givePhone(person: String, number: String, group: String): GivenR { val r = api.send<GivenR>("PUT", "/splits/groups/$group/people/$person/phone", body { put("phone", number) }); if (r.status == "joined") refresh(); return r }
     suspend fun remove(user: String, group: String) { api.run("DELETE", "/splits/groups/$group/members/$user"); refresh() }
     suspend fun deleteGroup(id: String) { api.run("DELETE", "/splits/groups/$id"); data = data.copy(groups = data.groups.filter { it.id != id }); refreshSoon() }
     suspend fun removeFriend(id: String) { api.run("DELETE", "/splits/friends/$id"); data = data.copy(addedFriends = data.addedFriends.filter { it.userId != id }); refreshSoon() }
