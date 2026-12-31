@@ -32,7 +32,7 @@ import kotlin.math.max
 // owed, and cut when something is.
 
 /** The two halves of a milled coin, in the logo's 512 grid (brand-mark.tsx). */
-private val halves: Pair<Path, Path> by lazy {
+val halves: Pair<Path, Path> by lazy {
     val coin = Path().apply { addOval(Rect(128f, 128f, 384f, 384f)) }
     val notches = Path()
     repeat(14) { i ->

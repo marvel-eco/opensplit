@@ -72,6 +72,8 @@ class Store(private val context: Context) : SendSteps {
     var invite by mutableStateOf<String?>(null)
     /** Who in this phone's contacts is on SplitEco. Kept only while the app is open. */
     var contacts by mutableStateOf<FoundContacts?>(null); private set
+    /** The open payment cards you shared, as the pages that show them last read them. */
+    var requests by mutableStateOf<List<PaymentRequest>>(emptyList())
     /** Names of people picked from contacts, until the server lists them. */
     private var met by mutableStateOf(mapOf<String, String>())
     /** Expenses older than the newest hundred, fetched for a page that needed them. */
@@ -169,7 +171,7 @@ class Store(private val context: Context) : SendSteps {
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         BalanceWidgetProvider.show(context, null)
-        contacts = null; met = emptyMap(); older = emptyMap(); lastSplit = null
+        contacts = null; met = emptyMap(); older = emptyMap(); lastSplit = null; requests = emptyList()
         if (remote) forgetShared()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
@@ -399,7 +401,9 @@ class Store(private val context: Context) : SendSteps {
     }
     suspend fun ensurePersonal(): Group = data.groups.firstOrNull { it.type == GroupType.Personal }
         ?: api.send<GroupR>("POST", "/splits/personal", body {}).group.also { data = data.copy(groups = data.groups + it) }
-    suspend fun remind(id: String, m: Money) = api.send<SentR>("POST", "/splits/reminders", body { put("toUserId", id); put("amountCents", m.amountCents); put("currency", m.currency) }).sent
+    suspend fun remind(id: String, m: Money, group: String? = null, note: String? = null) = api.send<SentR>("POST", "/splits/reminders", body {
+        put("toUserId", id); group?.let { put("groupId", it) }; put("amountCents", m.amountCents); put("currency", m.currency); note?.let { put("note", it) }
+    }).sent
     fun markRead() { if (data.unread > 0) { data = data.copy(unread = 0); scope.launch { runCatching { api.run("POST", "/splits/notifications/read", body { put("all", true) }) } } } }
     suspend fun rename(name: String) { data = data.copy(me = api.send<ProfileR>("PATCH", "/v1/auth/profile", body { put("displayName", name) }).user); refreshSoon() }
     suspend fun setUpi(upi: String?) {
