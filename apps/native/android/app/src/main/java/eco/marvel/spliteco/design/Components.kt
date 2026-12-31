@@ -234,7 +234,6 @@ inline fun <T> LazyListScope.cells(items: List<T>, crossinline key: (T) -> Any, 
 @Composable fun DateColumn(d: java.time.LocalDate) = Column(Modifier.widthIn(min = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Text(d.format(DateTimeFormatter.ofPattern("MMM")), color = P.muted, style = type.labelMedium, maxLines = 1); Text("${d.dayOfMonth}", color = P.muted, style = type.bodyLarge.merge(Digits), fontWeight = FontWeight.Medium)
 }
-/** [other]: on someone's page, the amount is what the expense means between the two of you, and the line says where it was. */
 /** Round a row's picture while it is saved, and a tick over it once it is. */
 @Composable private fun Saving(category: Category, ring: Boolean, tick: Boolean) = Box(Modifier.size(42.dp), Alignment.Center) {
     CategoryDisc(category)
@@ -243,7 +242,7 @@ inline fun <T> LazyListScope.cells(items: List<T>, crossinline key: (T) -> Any, 
         Box(Modifier.size(42.dp).background(P.owed, CircleShape), Alignment.Center) { Glyph(R.drawable.ic_check, size = 24.dp, tint = P.page) }
     }
 }
-/** [sent] is how far saving it has come; [ticked] is for a moment after. */
+/** [other]: on someone's page, the amount is what the expense means between the two of you, and the line says where it was. [sent] is how far saving it has come; [ticked] is for a moment after. */
 @Composable fun RowScope.ExpenseLine(e: Expense, other: String? = null, sent: Sending? = null, ticked: Boolean = false) {
     val going = sent != null && sent.state == SendState.Saving && sent.saved == null
     // The ring comes only if the answer isn't there when the window lands, and then stays long enough to be seen.

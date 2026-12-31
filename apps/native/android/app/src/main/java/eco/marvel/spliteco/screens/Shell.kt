@@ -68,6 +68,8 @@ class Nav(val c: NavHostController) {
     var bill: Bill? = null
     var scanned by mutableStateOf<Scanned?>(null)
     private var last = "" to 0L
+    /** Home slid aside, with the quick look at Insights underneath. */
+    lateinit var peek: Peek
 
     fun tab(e: NavBackStackEntry? = c.currentBackStackEntry) = e?.destination?.hierarchy?.mapNotNull { it.route }?.firstOrNull { it.startsWith("tab-") }?.removePrefix("tab-") ?: "home"
     fun place(e: NavBackStackEntry? = c.currentBackStackEntry) = e?.destination?.route.orEmpty().substringAfter('/').substringBefore('/').substringBefore('?')
@@ -132,7 +134,7 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable fun Main() {
-    val c = rememberNavController(); val nav = remember(c) { Nav(c) }; val s = LocalStore.current
+    val c = rememberNavController(); val nav = remember(c) { Nav(c) }; val s = LocalStore.current; nav.peek = rememberPeek()
     val entry by c.currentBackStackEntryAsState()
     val covered = nav.place(entry).let { it in over || it in forms }; val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val step = with(LocalDensity.current) { 7.dp.toPx() }
@@ -165,7 +167,7 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
     } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { s.syncPush() }
     LaunchedEffect(s.data.loaded) { if (s.data.loaded) { if (s.push.asks) { Prefs.pushAsked = true; ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) } else s.syncPush() } }
-    CompositionLocalProvider(LocalNav provides nav) { SharedTransitionLayout(Modifier.fillMaxSize().background(P.page)) { val shared = this; CompositionLocalProvider(LocalShared provides shared) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalNav provides nav) { SharedTransitionLayout(Modifier.fillMaxSize().background(P.page)) { val shared = this; CompositionLocalProvider(LocalShared provides shared) { SlidesAside(nav.peek, nav.place(entry) == "root" && nav.tab(entry) == "home" && s.data.loaded) {
         NavHost(c, "tab-home", Modifier.fillMaxSize().nestedScroll(watch),
             enterTransition = { enter(nav, initialState, targetState, false) }, exitTransition = { leave(nav, initialState, targetState, false) },
             popEnterTransition = { enter(nav, initialState, targetState, true) }, popExitTransition = { leave(nav, initialState, targetState, true) }) {
@@ -184,7 +186,7 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
                 page("scan") { Scanner() }
                 page("newgroup") { NewGroup() }
                 page("join?code={code}") { JoinGroup(it.arg("code")) }
-                page("insights") { InsightsPage() }; page("notifications") { NotificationsPage() }; page("search") { SearchPage() }
+                page("insights?range={range}&group={group}&category={category}") { InsightsPage(it.arg("range"), it.arg("group"), it.arg("category")) }; page("notifications") { NotificationsPage() }; page("search") { SearchPage() }
                 page("all") { AllExpenses() }; page("profile") { ProfilePage() }; page("upi") { UpiPage() }; page("budgets") { BudgetsPage() }; page("recurring") { RecurringPage() }
                 page("bills") { BillsPage() }; page("import") { ImportPage() }; page("look") { AppearancePage() }; page("alerts") { AlertsPage() }; page("connectors") { ConnectorsPage() }
             }
@@ -206,6 +208,8 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(n: Nav, a: NavBackStackEntry, b: NavBackStackEntry, pop: Boolean): EnterTransition = when {
     n.place(b) in over && !pop -> fadeIn(Motion.fade())
     n.place(a) in over -> EnterTransition.None
+    // From the quick look: the full view comes up on the card while it slides back.
+    n.peek.showing -> fadeIn(tween(200))
     n.tab(a) != n.tab(b) -> fadeIn(tween(150, 60)) + scaleIn(tween(150, 60), 0.97f)
     pop -> fadeIn(Motion.fade()) + slideInHorizontally(Motion.page()) { -it / 8 }
     else -> fadeIn(Motion.fade()) + slideInHorizontally(Motion.page()) { it / 4 }
@@ -213,6 +217,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(n: Nav, a: N
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.leave(n: Nav, a: NavBackStackEntry, b: NavBackStackEntry, pop: Boolean): ExitTransition = when {
     n.place(b) in over && !pop -> ExitTransition.KeepUntilTransitionsFinished
     n.place(a) in over -> fadeOut(Motion.fade())
+    n.peek.showing -> fadeOut(tween(200))
     n.tab(a) != n.tab(b) -> fadeOut(tween(60))
     pop -> fadeOut(Motion.fade()) + slideOutHorizontally(Motion.page()) { it / 4 } + scaleOut(Motion.page(), 0.9f)
     else -> fadeOut(Motion.fade()) + slideOutHorizontally(Motion.page()) { -it / 8 }

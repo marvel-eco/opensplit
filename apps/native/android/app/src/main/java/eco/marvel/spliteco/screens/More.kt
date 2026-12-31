@@ -91,33 +91,3 @@ import kotlin.math.*
         if (people.isEmpty() && groups.isEmpty() && expenses.isEmpty()) item { EmptyNote("No matches", "Try a name, a group or what it was for.") }
     }
 }
-
-@Composable fun InsightsPage() {
-    val s = LocalStore.current; val currency = s.standing?.currency ?: Currency.preferred; var range by rememberSaveable { mutableStateOf(SpendRange.M1) }; var slice by remember(range) { mutableStateOf<Category?>(null) }
-    val l = rememberLoad(range, currency) { s.api.get<InsightsR>("/splits/insights", mapOf("range" to range.label, "currency" to currency, "tz" to "${TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000}", "personal" to "1")).insights }
-    fun pick(c: Category) { Haptics.tick(); slice = if (slice == c) null else c }
-    Page("Insights", pulls = false) {
-        item("title") { Small(listOf("Your share, last 30 days", "Your share, last 3 months", "Your share, last 6 months", "Your share, last 12 months", "Your share, all time")[range.ordinal], Modifier.fillMaxWidth().padding(16.dp, 8.dp), weight = FontWeight.Medium, align = androidx.compose.ui.text.style.TextAlign.Center) }
-        loaded(l) { d ->
-            if (d.count == 0) item("none") { EmptyNote("Nothing spent here", "Try a longer range.") } else {
-                item("ring") { Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) { Ring(d, slice, ::pick); val on = d.categories.firstOrNull { it.category == slice }; val c = on?.cents ?: d.totalCents
-                    Column(Modifier.widthIn(max = 160.dp), horizontalAlignment = Alignment.CenterHorizontally) { Small(on?.category?.label ?: "Total"); Rolling(c.moneyWhole(currency), c, MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp), P.ink) } } }
-                cells(d.categories, { it.category }) { i, c -> Cell(i, d.categories.size, Modifier.semantics { selected = slice == c.category }, { pick(c.category) }) { CategoryDisc(c.category, 38.dp); Two(c.category.label, "${(c.cents * 100.0 / max(d.totalCents, 1)).roundToInt()}% of your share"); Body(c.cents.moneyWhole(currency), weight = FontWeight.SemiBold) } }
-            }
-        }
-        item("range") { Segments(SpendRange.entries, range, { it.label }, Modifier.padding(16.dp)) { range = it } }
-    }
-}
-/** 236 across; a tapped slice grows and the rest step back. */
-@Composable private fun Ring(d: Insights, on: Category?, pick: (Category) -> Unit) {
-    val total = max(d.categories.sumOf { it.cents }, 1).toFloat(); val slices = d.categories.map { Triple(it.category, it.cents / total * 360, it.category.color()) }
-    val grown = slices.map { (c, _, _) -> animateFloatAsState(if (on == c) 1f else 0f, Motion.menu(), label = "slice") }; val dim = slices.map { (c, _, _) -> animateFloatAsState(if (on == null || on == c) 1f else 0.35f, Motion.fade(), label = "dim") }
-    Canvas(Modifier.size(236.dp).clearAndSetSemantics { }.pointerInput(d) { detectTapGestures { p ->
-        val x = p.x - size.width / 2; val y = p.y - size.height / 2; if (hypot(x, y) < size.width * 0.28f) return@detectTapGestures
-        val a = (Math.toDegrees(atan2(y, x).toDouble()).toFloat() + 450) % 360; var run = 0f; slices.firstOrNull { run += it.second; a <= run }?.let { pick(it.first) }
-    } }) {
-        val gap = if (slices.size > 1) 1.6f else 0f; var at = -90f
-        slices.forEachIndexed { i, (_, sweep, colour) -> val w = (26 + 8 * grown[i].value).dp.toPx(); val r = size.width / 2 - 17.dp.toPx()
-            drawArc(colour.copy(alpha = dim[i].value.coerceIn(0f, 1f)), at + gap / 2, (sweep - gap).coerceAtLeast(0.6f), false, Offset(center.x - r, center.y - r), Size(r * 2, r * 2), style = Stroke(w)); at += sweep }
-    }
-}
