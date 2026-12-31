@@ -92,7 +92,8 @@ class Nav(val c: NavHostController) {
     fun open(l: PushLink, s: Store) {
         val personal = l.group != null && l.group == s.personal?.id
         when {
-            l.group == null -> open("home", if (l.insights) "insights" else "notifications")
+            l.friend != null -> open("home", "person/${l.friend}")
+            l.group == null -> open("home", if (l.insights) "insights" else if (l.expense == null) "notifications" else null)
             personal -> open("personal")
             s.group(l.group) != null -> open("groups", "group/${l.group}")
             else -> open("groups")
@@ -109,7 +110,9 @@ class Nav(val c: NavHostController) {
     }
     /** Add was opened from the event this expense is in, so that is where it goes back to. */
     private fun fromEvent(e: Expense) = c.previousBackStackEntry.let { it != null && place(it) == "event" && it.arg("id") == e.eventId }
-    fun foldInto(e: Expense, personal: String?) { if (e.groupId != null) fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else if (fromEvent(e)) "event" else "group"}" }
+    /** Add was opened from the page of someone in it, which lists it. */
+    private fun fromPerson(e: Expense) = c.previousBackStackEntry.let { it != null && place(it) == "person" && e.has(it.arg("id")) }
+    fun foldInto(e: Expense, personal: String?) { if (e.groupId == null) { if (fromPerson(e)) fold = "expense/${e.id}/person" } else fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else if (fromEvent(e)) "event" else "group"}" }
     /** Add folds into the row it made, on the page that lists it. */
     fun saved(e: Expense, personal: String?) {
         val before = c.previousBackStackEntry

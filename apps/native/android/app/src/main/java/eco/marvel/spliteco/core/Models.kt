@@ -41,7 +41,7 @@ import kotlinx.serialization.json.put
     val amountCents: Long, val splitMethod: SplitMethod = SplitMethod.Equal, val paidByUserId: String, val expenseDate: String,
     val notes: String? = null, val status: String? = null, val createdBy: String = "", val createdAt: String = "",
     val payers: List<Payer> = emptyList(), val shares: List<Share> = emptyList(),
-    val eventId: String? = null, val recurringRuleId: String? = null, val receiptUrl: String? = null, val draftState: DraftState? = null,
+    val eventId: String? = null, val recurringRuleId: String? = null, val receiptUrl: String? = null, val draftState: DraftState? = null, val orgId: String = "",
 ) {
     val isOpen get() = status == "open"
     /** What you paid less your share: positive is in your favour. */

@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 @Composable fun ExpensePage(id: String, from: String) {
     val s = LocalStore.current; val nav = LocalNav.current; val scope = rememberCoroutineScope()
-    val known = s.expense(id); val l = rememberLoad(id) { known ?: s.api.get<ExpenseR>("/splits/expenses/$id").expense }; val e = known ?: l.value
+    val l = rememberLoad(id, s.data.savedAt) { s.fetch(id) }; val e = s.expense(id) ?: l.value
     var comments by remember { mutableStateOf<List<Comment>?>(null) }; var draft by rememberSaveable { mutableStateOf("") }; var sending by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf("") }; val shake = remember { Animatable(0f) }
     // Someone else's comment arrives with the same event that refreshes the lists.

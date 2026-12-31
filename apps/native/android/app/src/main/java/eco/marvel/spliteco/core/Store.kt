@@ -75,6 +75,8 @@ class Store(private val context: Context) {
     var contacts by mutableStateOf<FoundContacts?>(null); private set
     /** Names of people picked from contacts, until the server lists them. */
     private var met by mutableStateOf(mapOf<String, String>())
+    /** Expenses older than the newest hundred, fetched for a page that needed them. */
+    private var older by mutableStateOf(mapOf<String, Expense>())
     private val received = File(context.cacheDir, "shared-photo")
     /** A picture shared from another app, on its way to the scanner. It waits until you are signed in; one left for more than a day is forgotten. */
     var shared by mutableStateOf(received.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 86_400_000 }); private set
@@ -145,7 +147,7 @@ class Store(private val context: Context) {
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         BalanceWidgetProvider.show(context, null)
-        contacts = null; met = emptyMap()
+        contacts = null; met = emptyMap(); older = emptyMap()
         if (remote) forgetShared()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
@@ -187,7 +189,19 @@ class Store(private val context: Context) {
     // Looking things up
 
     fun group(id: String?) = data.groups.firstOrNull { it.id == id }
-    fun expense(id: String?) = data.expenses.firstOrNull { it.id == id }
+    fun expense(id: String?) = data.expenses.firstOrNull { it.id == id } ?: older[id]
+    /** Every split you are both in, as far as this phone knows. */
+    fun with(id: String) = (data.expenses + older.values).distinctBy { it.id }.filter { it.has(id) && it.has(myId) }
+    /** As far back as one answer goes. */
+    suspend fun fetchWith(id: String) {
+        val got = api.get<ExpensesR>("/splits/expenses", mapOf("friendId" to id, "limit" to "250")).expenses
+        older = older.filterValues { !(it.has(id) && it.has(myId)) } + got.associateBy { it.id }
+    }
+    /** One that may be on no list here: an older one, or one a notification is about. */
+    suspend fun fetch(id: String): Expense {
+        data.expenses.firstOrNull { it.id == id }?.let { return it }
+        try { return api.get<ExpenseR>("/splits/expenses/$id").expense.also { older = older + (id to it) } } catch (e: ApiError) { if (e.status == 404) older = older - id; throw e }
+    }
     val sharedGroups by derivedStateOf { data.groups.filter { it.type != GroupType.Personal } }
     val personal by derivedStateOf { data.groups.firstOrNull { it.type == GroupType.Personal } }
     fun balances(group: String) = data.balances.groups.firstOrNull { it.groupId == group }?.actorBalances.orEmpty().filter { it.amountCents != 0L }
@@ -212,7 +226,8 @@ class Store(private val context: Context) {
     suspend fun save(b: ExpenseBody, editing: String? = null, key: String = UUID.randomUUID().toString(), moved: Boolean = false): Expense {
         val saved = api.send<ExpenseR>(if (editing == null) "POST" else "PATCH", "/splits/expenses" + (editing?.let { "/$it" } ?: ""), b.body(editing == null || moved), key).expense
         val known = data.expenses.any { it.id == saved.id }
-        data = data.copy(expenses = if (known) data.expenses.map { if (it.id == saved.id) saved else it } else listOf(saved) + data.expenses)
+        data = data.copy(expenses = if (known) data.expenses.map { if (it.id == saved.id) saved else it } else if (saved.id in older) data.expenses else listOf(saved) + data.expenses)
+        if (saved.id in older) older = older + (saved.id to saved)
         return saved
     }
     suspend fun repeat(b: ExpenseBody, first: Expense, cadence: String, key: String) {
@@ -226,6 +241,8 @@ class Store(private val context: Context) {
     /** Where an expense can move: a personal one into a group, one that's only yours back to Personal. */
     fun homes(e: Expense): List<Group> {
         val mine = personal ?: return emptyList()
+        // An expense stays in the space it was added in, so one a friend added can't move into yours.
+        if (e.orgId.isNotEmpty() && e.orgId != mine.orgId) return emptyList()
         if (e.groupId == mine.id) return data.groups.filter { it.id != mine.id && it.orgId == mine.orgId }
         return if (e.shares.all { it.userId == myId } && e.payers.all { it.userId == myId }) listOf(mine) else emptyList()
     }
@@ -239,9 +256,10 @@ class Store(private val context: Context) {
 
     /** The row goes at once and the list closes up; Undo stays for five seconds. */
     fun delete(e: Expense) {
-        val before = data.activity
+        val before = data.activity; val old = older[e.id]
+        older = older - e.id
         data = data.copy(expenses = data.expenses.filter { it.id != e.id }, activity = before.filter { it.expenseId != e.id })
-        fun back() { data = data.copy(expenses = if (expense(e.id) == null) listOf(e) + data.expenses else data.expenses, activity = before) }
+        fun back() { if (old != null) older = older + (e.id to old); data = data.copy(expenses = if (expense(e.id) == null) listOf(e) + data.expenses else data.expenses, activity = before) }
         val gone = scope.async { try { api.run("DELETE", "/splits/expenses/${e.id}"); refreshSoon(); true } catch (x: ApiError) { back(); say(x); false } }
         toast = Notice("${e.description} deleted") {
             back()

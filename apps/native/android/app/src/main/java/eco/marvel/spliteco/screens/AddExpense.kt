@@ -50,7 +50,8 @@ class Form : ViewModel() {
     var receipt: String? = null
     var picked = false
     var group by mutableStateOf<String?>(null)
-    var person by mutableStateOf<String?>(null)
+    /** Split with these people and no group. */
+    var others by mutableStateOf<List<String>>(emptyList())
     var amount by mutableStateOf("")
     /** ÷ × − + are out only when asked for. */
     var sums by mutableStateOf(false)
@@ -70,11 +71,11 @@ class Form : ViewModel() {
 
     private fun ordered(s: Store, ids: List<String>) = ids.sortedBy { if (it == s.myId) 0 else 1 }
     fun choose(s: Store, id: String) {
-        group = id; person = null; event = null
+        group = id; others = emptyList(); event = null
         if (amount.isEmpty()) currency = if (id == s.personal?.id) s.data.expenses.firstOrNull { it.groupId == id }?.currency ?: s.standing?.currency ?: Currency.preferred else s.group(id)?.defaultCurrency ?: currency
         settle(s, s.group(id)?.members?.map { it.userId } ?: listOf(s.myId))
     }
-    fun with(s: Store, id: String) { person = id; group = null; event = null; settle(s, listOf(s.myId, id)) }
+    fun with(s: Store, ids: List<String>) { others = ids; group = null; event = null; settle(s, listOf(s.myId) + ids) }
     private fun settle(s: Store, people: List<String>) {
         // A scanned receipt's lines stay when the group changes; everyone new starts in on each.
         val old = split; val all = ordered(s, people); val everyone = all.associateWith { ItemShare() }
@@ -90,9 +91,10 @@ class Form : ViewModel() {
         val from = if (mode == "new") null else s.expense(id)
         if (from != null) {
             group = from.groupId; amount = Amount.text(from.amountCents); currency = from.currency; title = from.description; category = from.category; picked = true
-            split = Division.of(from, ordered(s, s.group(from.groupId)?.members?.map { it.userId }.orEmpty()))
+            if (from.groupId == null) others = (from.shares.map { it.userId } + from.payers.map { it.userId }).distinct() - s.myId
+            split = Division.of(from, ordered(s, s.group(from.groupId)?.members?.map { it.userId } ?: (listOf(s.myId) + others)))
             if (mode == "edit") { editing = from; day = Day.date(from.expenseDate); notes = from.notes ?: ""; payer = from.paidByUserId; receipt = from.receiptUrl }
-        } else if (startPerson.isNotEmpty()) with(s, startPerson)
+        } else if (startPerson.isNotEmpty()) with(s, listOf(startPerson))
         else if (startGroup == "personal") s.personal?.let { choose(s, it.id) } ?: personal(s)
         else {
             val last = s.data.expenses.filter { it.groupId != s.personal?.id }.maxByOrNull { it.createdAt }?.groupId
@@ -137,7 +139,7 @@ class Form : ViewModel() {
     fun save(open: Boolean = false) {
         if (saving) return
         if (cents <= 0) return refuse("Type an amount first")
-        if (f.group == null && f.person == null) return refuse("Pick a group first")
+        if (f.group == null && f.others.isEmpty() && f.editing == null) return refuse("Pick a group first")
         if (!open && problem != null) return refuse(problem)
         saving = true; focus.clearFocus()
         val e = f.editing; val moved = e != null && e.groupId != f.group; val d = f.split
@@ -175,16 +177,17 @@ class Form : ViewModel() {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     Pill({ menu = "group" }) {
-                        val g = s.group(f.group); val p = f.person
-                        if (g != null) { GroupTile(g.type, 22.dp); Body(g.name, Modifier.widthIn(max = 220.dp), weight = FontWeight.Medium) } else if (p != null) { Avatar(p, s.name(p), 22.dp); Body("With ${s.first(p)}", weight = FontWeight.Medium) } else Body("Pick a group", weight = FontWeight.Medium)
+                        val g = s.group(f.group); val p = f.others
+                        if (g != null) { GroupTile(g.type, 22.dp); Body(g.name, Modifier.widthIn(max = 220.dp), weight = FontWeight.Medium) } else if (p.isNotEmpty()) { p.take(3).forEach { Avatar(it, s.name(it), 22.dp) }; Body("With ${withNames(p.map(s::first))}", Modifier.widthIn(max = 220.dp), weight = FontWeight.Medium) } else Body("Pick a group", weight = FontWeight.Medium)
                     }
                     Menu(menu == "group" || menu == "person", { menu = "" }) {
-                        if (menu == "person") s.people.forEach { x -> MenuRow(x.displayName, picture = { Avatar(x.userId, x.displayName, 28.dp) }, chosen = x.userId == f.person) { Haptics.tick(); menu = ""; f.with(s, x.userId) } }
+                        if (menu == "person") s.people.forEach { x -> MenuRow(x.displayName, picture = { Avatar(x.userId, x.displayName, 28.dp) }, chosen = f.others == listOf(x.userId)) { Haptics.tick(); menu = ""; f.with(s, listOf(x.userId)) } }
                         else {
-                            s.sharedGroups.forEach { g -> MenuRow(g.name, picture = { GroupTile(g.type, 28.dp) }, chosen = g.id == f.group) { Haptics.tick(); menu = ""; if (g.id != f.group) f.choose(s, g.id) } }
+                            // An expense stays in the space it was added in.
+                            s.sharedGroups.filter { g -> f.editing.let { e -> e == null || e.orgId.isEmpty() || g.orgId == e.orgId || g.id == e.groupId } }.forEach { g -> MenuRow(g.name, picture = { GroupTile(g.type, 28.dp) }, chosen = g.id == f.group) { Haptics.tick(); menu = ""; if (g.id != f.group) f.choose(s, g.id) } }
                             if (s.people.isNotEmpty() && f.editing == null) MenuRow("One person", R.drawable.ic_person) { menu = "person" }
                             if (f.editing == null) MenuRow("From your contacts", R.drawable.ic_person_add) { menu = ""; focus.clearFocus(); sheet = "contacts" }
-                            MenuRow("Personal", R.drawable.ic_account_balance_wallet, chosen = solo) { Haptics.tick(); menu = ""; s.personal?.let { f.choose(s, it.id) } ?: f.personal(s) }
+                            if (f.editing.let { it == null || it.groupId == s.personal?.id || s.homes(it).isNotEmpty() }) MenuRow("Personal", R.drawable.ic_account_balance_wallet, chosen = solo) { Haptics.tick(); menu = ""; s.personal?.let { f.choose(s, it.id) } ?: f.personal(s) }
                         }
                     }
                 }
@@ -247,7 +250,7 @@ class Form : ViewModel() {
     when (sheet) {
         "split" -> SplitSheet(f, s, solo, { sheet = "" }, { sheet = ""; nav.go("scan") }) { sheet = ""; save(true) }
         "notes" -> Sheet("Notes", { sheet = "" }, "Done") { Field(f.notes, { f.notes = it }, "Anything worth remembering", Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), lines = 5, caps = KeyboardCapitalization.Sentences) }
-        "contacts" -> ContactsSheet({ sheet = "" }, once = true) { c -> s.attempt { f.with(s, s.meet(c)) } }
+        "contacts" -> ContactsSheet({ sheet = "" }, once = true) { c -> s.attempt { f.with(s, listOf(s.meet(c))) } }
         "event" -> f.group?.let { g -> EventSheet(g, null, { sheet = "" }) { e -> f.events = f.events + e; f.event = e } }
         "day" -> DayPicker(f.day, { sheet = "" }) { f.day = it }
     }

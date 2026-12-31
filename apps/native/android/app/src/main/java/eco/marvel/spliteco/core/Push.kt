@@ -30,14 +30,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Where a tapped notification opens. The server sends the website's own path, such as /orgs?group=…&expense=… */
-data class PushLink(val group: String? = null, val expense: String? = null, val insights: Boolean = false) {
+data class PushLink(val group: String? = null, val expense: String? = null, val insights: Boolean = false, val friend: String? = null) {
     companion object {
         // Only what an ID can look like: these end up in API paths.
         private val id = Regex("[A-Za-z0-9_\\-]{1,80}")
         fun of(path: String): PushLink {
             val q = path.substringAfter('?', "").split('&').associate { it.substringBefore('=') to runCatching { URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }.getOrDefault("") }
-            val g = q["group"]?.takeIf(id::matches)
-            return PushLink(g, if (g == null) null else q["expense"]?.takeIf(id::matches), g == null && "insights" in q)
+            val g = q["group"]?.takeIf(id::matches); val e = q["expense"]?.takeIf(id::matches); val f = q["friend"]?.takeIf(id::matches)
+            return PushLink(g, e, g == null && e == null && "insights" in q, if (g == null && e == null) f else null)
         }
     }
 }
