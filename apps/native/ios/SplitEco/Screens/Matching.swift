@@ -104,9 +104,7 @@ struct UnjoinedPerson: View {
     private init(_ done: @escaping (String) -> Void) { self.done = done }
 
     static func show(_ done: @escaping (String) -> Void) {
-        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        guard var top = window?.rootViewController else { return }
-        while let next = top.presentedViewController { top = next }
+        guard let top = UIApplication.shared.topmost else { return }
         let d = NumberPicker(done), p = CNContactPickerViewController()
         p.displayedPropertyKeys = [CNContactPhoneNumbersKey]
         p.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")

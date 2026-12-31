@@ -20,6 +20,8 @@ import WidgetKit
     var addedFriends: [Friend] = []
     var handles: [String: String] = [:]
     var notifications: [AppNotification] = []
+    /// The open payment cards you shared, as the pages that show them last read them.
+    var requests: [PaymentRequest] = []
     var unread = 0
     var loaded = false
     var offline = false
@@ -138,7 +140,7 @@ import WidgetKit
         await api.use(token: nil)
         withAnimation(Motion.page) { phase = .signedOut }
         me = nil; groups = []; said = nil; activity = []; listed = []; settlements = []; ledgers = [:]; ticked = []; behind = false
-        addedFriends = []; handles = [:]; notifications = []; unread = 0; loaded = false; failed = false; savedAt = nil
+        addedFriends = []; handles = [:]; notifications = []; requests = []; unread = 0; loaded = false; failed = false; savedAt = nil
     }
 
     // MARK: Loading
@@ -538,10 +540,10 @@ import WidgetKit
         return r.group
     }
 
-    func remind(_ id: String, cents: Int, currency: String) async throws -> Bool {
-        nonisolated struct Body: Encodable, Sendable { var toUserId: String; var amountCents: Int; var currency: String }
+    func remind(_ id: String, cents: Int, currency: String, group: String? = nil, note: String? = nil) async throws -> Bool {
+        nonisolated struct Body: Encodable, Sendable { var toUserId: String; var groupId: String?; var amountCents: Int; var currency: String; var note: String? }
         nonisolated struct R: Decodable, Sendable { var sent: Bool }
-        let r: R = try await api.send("POST", "/splits/reminders", body: Body(toUserId: id, amountCents: cents, currency: currency))
+        let r: R = try await api.send("POST", "/splits/reminders", body: Body(toUserId: id, groupId: group, amountCents: cents, currency: currency, note: note))
         return r.sent
     }
 

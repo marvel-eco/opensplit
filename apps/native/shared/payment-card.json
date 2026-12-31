@@ -1,0 +1,592 @@
+{
+ "note": "What a payment card says and who Remind everyone is for, worked out by the website's own code (apps/web-console-next/src/lib/payment-request.ts, payment-card.ts, remind-everyone.ts, upi.ts). For the iPhone and Android tests.",
+ "from": "Nila Menon",
+ "to": "Dev Rao",
+ "names": {
+  "usr_a": "Asha",
+  "usr_b": "Ben",
+  "frn_d": "Dev",
+  "usr_m": "Meera"
+ },
+ "cards": [
+  {
+   "kind": "ask",
+   "amountCents": 93300,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 201300,
+    "borrowedCents": 108000,
+    "settledCents": 0,
+    "evenedCents": 0,
+    "expenseCount": 7,
+    "expenseTotalCents": 1143000,
+    "groups": [
+     "Goa trip",
+     "Flat"
+    ],
+    "withoutGroup": true,
+    "balanceCents": 93300
+   },
+   "lines": [
+    {
+     "label": "Nila paid for Dev",
+     "sign": "",
+     "cents": 201300,
+     "total": false
+    },
+    {
+     "label": "Dev paid for Nila",
+     "sign": "-",
+     "cents": 108000,
+     "total": false
+    },
+    {
+     "label": "Dev pays Nila",
+     "sign": "",
+     "cents": 93300,
+     "total": true
+    }
+   ],
+   "expenses": "7 expenses"
+  },
+  {
+   "kind": "sent",
+   "amountCents": 40000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 20000,
+    "borrowedCents": 70000,
+    "settledCents": -10000,
+    "evenedCents": 0,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": -40000
+   },
+   "lines": [
+    {
+     "label": "Dev paid for Nila",
+     "sign": "",
+     "cents": 70000,
+     "total": false
+    },
+    {
+     "label": "Nila paid for Dev",
+     "sign": "-",
+     "cents": 20000,
+     "total": false
+    },
+    {
+     "label": "Already settled",
+     "sign": "-",
+     "cents": 10000,
+     "total": false
+    },
+    {
+     "label": "Nila sent Dev",
+     "sign": "",
+     "cents": 40000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  },
+  {
+   "kind": "ask",
+   "amountCents": 25000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 50000,
+    "borrowedCents": 0,
+    "settledCents": 5000,
+    "evenedCents": -20000,
+    "expenseCount": 2,
+    "expenseTotalCents": 90050,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": 25000
+   },
+   "lines": [
+    {
+     "label": "Nila paid for Dev",
+     "sign": "",
+     "cents": 50000,
+     "total": false
+    },
+    {
+     "label": "Already settled",
+     "sign": "-",
+     "cents": 5000,
+     "total": false
+    },
+    {
+     "label": "Evened out with the group",
+     "sign": "-",
+     "cents": 20000,
+     "total": false
+    },
+    {
+     "label": "Dev pays Nila",
+     "sign": "",
+     "cents": 25000,
+     "total": true
+    }
+   ],
+   "expenses": "2 expenses"
+  },
+  {
+   "kind": "ask",
+   "amountCents": 10000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 50000,
+    "borrowedCents": 0,
+    "settledCents": 5000,
+    "evenedCents": -20000,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": 25000
+   },
+   "lines": [
+    {
+     "label": "Nila paid for Dev",
+     "sign": "",
+     "cents": 50000,
+     "total": false
+    },
+    {
+     "label": "Already settled",
+     "sign": "-",
+     "cents": 5000,
+     "total": false
+    },
+    {
+     "label": "Evened out with the group",
+     "sign": "-",
+     "cents": 20000,
+     "total": false
+    },
+    {
+     "label": "Dev owes in all",
+     "sign": "",
+     "cents": 25000,
+     "total": false
+    },
+    {
+     "label": "Dev pays Nila",
+     "sign": "",
+     "cents": 10000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  },
+  {
+   "kind": "ask",
+   "amountCents": 15000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 10000,
+    "borrowedCents": 0,
+    "settledCents": -5000,
+    "evenedCents": 0,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": 15000
+   },
+   "lines": [
+    {
+     "label": "Nila paid for Dev",
+     "sign": "",
+     "cents": 10000,
+     "total": false
+    },
+    {
+     "label": "Nila already paid Dev",
+     "sign": "+",
+     "cents": 5000,
+     "total": false
+    },
+    {
+     "label": "Dev pays Nila",
+     "sign": "",
+     "cents": 15000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  },
+  {
+   "kind": "sent",
+   "amountCents": 15000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 0,
+    "borrowedCents": 10000,
+    "settledCents": 5000,
+    "evenedCents": 0,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": -15000
+   },
+   "lines": [
+    {
+     "label": "Dev paid for Nila",
+     "sign": "",
+     "cents": 10000,
+     "total": false
+    },
+    {
+     "label": "Dev already paid Nila",
+     "sign": "+",
+     "cents": 5000,
+     "total": false
+    },
+    {
+     "label": "Nila sent Dev",
+     "sign": "",
+     "cents": 15000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  },
+  {
+   "kind": "sent",
+   "amountCents": 30000,
+   "sum": {
+    "currency": "INR",
+    "lentCents": 0,
+    "borrowedCents": 90000,
+    "settledCents": 0,
+    "evenedCents": 12345,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": -77655
+   },
+   "lines": [
+    {
+     "label": "Dev paid for Nila",
+     "sign": "",
+     "cents": 90000,
+     "total": false
+    },
+    {
+     "label": "Evened out with the group",
+     "sign": "-",
+     "cents": 12345,
+     "total": false
+    },
+    {
+     "label": "Nila owes Dev in all",
+     "sign": "",
+     "cents": 77655,
+     "total": false
+    },
+    {
+     "label": "Nila sent Dev",
+     "sign": "",
+     "cents": 30000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  },
+  {
+   "kind": "ask",
+   "amountCents": 40000,
+   "sum": {
+    "currency": "EUR",
+    "lentCents": 0,
+    "borrowedCents": 30000,
+    "settledCents": 0,
+    "evenedCents": 70000,
+    "expenseCount": 1,
+    "expenseTotalCents": 0,
+    "groups": [],
+    "withoutGroup": false,
+    "balanceCents": 40000
+   },
+   "lines": [
+    {
+     "label": "Dev paid for Nila",
+     "sign": "-",
+     "cents": 30000,
+     "total": false
+    },
+    {
+     "label": "Evened out with the group",
+     "sign": "+",
+     "cents": 70000,
+     "total": false
+    },
+    {
+     "label": "Dev pays Nila",
+     "sign": "",
+     "cents": 40000,
+     "total": true
+    }
+   ],
+   "expenses": "1 expense"
+  }
+ ],
+ "words": {
+  "ask": "Hi Dev, this is {amount} between us. The details are here:",
+  "sent": "Hi Dev, I’ve sent you {amount}. Can you confirm it here?"
+ },
+ "upi": [
+  {
+   "upiId": "nila@okhdfcbank",
+   "name": "Nila Menon",
+   "amountCents": 93300,
+   "link": "upi://pay?pa=nila@okhdfcbank&pn=Nila%20Menon&am=933.00&cu=INR&tn=SplitEco"
+  },
+  {
+   "upiId": "a.b-c_1@ybl",
+   "name": "Zoë & Söhne / Ltd",
+   "amountCents": 5,
+   "link": "upi://pay?pa=a.b-c_1@ybl&pn=Zo%C3%AB%20%26%20S%C3%B6hne%20%2F%20Ltd&am=0.05&cu=INR&tn=SplitEco"
+  }
+ ],
+ "amounts": [
+  {
+   "text": "450",
+   "cents": 45000
+  },
+  {
+   "text": "1,200.50",
+   "cents": 120050
+  },
+  {
+   "text": " ₹ 90 ",
+   "cents": 9000
+  },
+  {
+   "text": "0.5",
+   "cents": 50
+  },
+  {
+   "text": "",
+   "cents": null
+  },
+  {
+   "text": "0",
+   "cents": null
+  },
+  {
+   "text": "abc",
+   "cents": null
+  },
+  {
+   "text": "-5",
+   "cents": null
+  },
+  {
+   "text": "1.234",
+   "cents": null
+  },
+  {
+   "text": "1e9",
+   "cents": null
+  }
+ ],
+ "groups": [
+  {
+   "transfers": [
+    {
+     "fromUserId": "frn_d",
+     "toUserId": "me",
+     "amountCents": 500,
+     "currency": "INR"
+    },
+    {
+     "fromUserId": "usr_b",
+     "toUserId": "me",
+     "amountCents": 300,
+     "currency": "INR"
+    },
+    {
+     "fromUserId": "me",
+     "toUserId": "usr_a",
+     "amountCents": 200,
+     "currency": "INR"
+    },
+    {
+     "fromUserId": "usr_m",
+     "toUserId": "usr_a",
+     "amountCents": 900,
+     "currency": "INR"
+    }
+   ],
+   "overall": {},
+   "owers": [
+    {
+     "userId": "usr_b",
+     "name": "Ben",
+     "owes": [
+      {
+       "currency": "INR",
+       "amountCents": 300
+      }
+     ],
+     "joined": true,
+     "ask": {
+      "currency": "INR",
+      "amountCents": 300
+     }
+    },
+    {
+     "userId": "frn_d",
+     "name": "Dev",
+     "owes": [
+      {
+       "currency": "INR",
+       "amountCents": 500
+      }
+     ],
+     "joined": false,
+     "ask": {
+      "currency": "INR",
+      "amountCents": 500
+     }
+    }
+   ],
+   "youOwe": [
+    "Asha"
+   ]
+  },
+  {
+   "transfers": [
+    {
+     "fromUserId": "usr_b",
+     "toUserId": "me",
+     "amountCents": 300,
+     "currency": "EUR"
+    },
+    {
+     "fromUserId": "usr_b",
+     "toUserId": "me",
+     "amountCents": 900,
+     "currency": "INR"
+    }
+   ],
+   "overall": {},
+   "owers": [
+    {
+     "userId": "usr_b",
+     "name": "Ben",
+     "owes": [
+      {
+       "currency": "INR",
+       "amountCents": 900
+      },
+      {
+       "currency": "EUR",
+       "amountCents": 300
+      }
+     ],
+     "joined": true,
+     "ask": {
+      "currency": "INR",
+      "amountCents": 900
+     }
+    }
+   ],
+   "youOwe": []
+  },
+  {
+   "transfers": [
+    {
+     "fromUserId": "frn_d",
+     "toUserId": "me",
+     "amountCents": 500,
+     "currency": "INR"
+    },
+    {
+     "fromUserId": "frn_d",
+     "toUserId": "me",
+     "amountCents": 200,
+     "currency": "EUR"
+    }
+   ],
+   "overall": {
+    "frn_d": [
+     {
+      "currency": "INR",
+      "amountCents": -100
+     },
+     {
+      "currency": "EUR",
+      "amountCents": 200
+     }
+    ]
+   },
+   "owers": [
+    {
+     "userId": "frn_d",
+     "name": "Dev",
+     "owes": [
+      {
+       "currency": "INR",
+       "amountCents": 500
+      },
+      {
+       "currency": "EUR",
+       "amountCents": 200
+      }
+     ],
+     "joined": false,
+     "ask": {
+      "currency": "EUR",
+      "amountCents": 200
+     }
+    }
+   ],
+   "youOwe": []
+  },
+  {
+   "transfers": [
+    {
+     "fromUserId": "frn_d",
+     "toUserId": "me",
+     "amountCents": 500,
+     "currency": "INR"
+    }
+   ],
+   "overall": {
+    "frn_d": []
+   },
+   "owers": [
+    {
+     "userId": "frn_d",
+     "name": "Dev",
+     "owes": [
+      {
+       "currency": "INR",
+       "amountCents": 500
+      }
+     ],
+     "joined": false,
+     "ask": null
+    }
+   ],
+   "youOwe": []
+  }
+ ],
+ "lists": [
+  "Asha",
+  "Asha and Ben",
+  "Asha, Ben and Meera",
+  "Asha, Ben and 2 others",
+  "Asha, Ben and 3 others"
+ ]
+}

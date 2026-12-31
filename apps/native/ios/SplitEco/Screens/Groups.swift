@@ -174,6 +174,7 @@ struct GroupPage: View {
     @Environment(Navigator.self) private var nav
     var id: String
     @State private var settings = false
+    @State private var reminding = false
 
     var body: some View {
         if let g = store.group(id) {
@@ -193,6 +194,7 @@ struct GroupPage: View {
                     if let first = open.first {
                         Button { nav.push(.expense(first.id), from: "group") } label: { HStack(spacing: 7) { LiveDot(); Text("Open split (\(open.count))") } }.buttonStyle(ChipStyle())
                     }
+                    if !store.owers(in: id).owers.isEmpty { Button("Remind everyone") { reminding = true }.buttonStyle(ChipStyle()) }
                     Button("Balances") { nav.push(.balances(id)) }.buttonStyle(ChipStyle())
                     Button("Events") { nav.push(.events(id)) }.buttonStyle(ChipStyle())
                     Button("Insights") { nav.push(.insights(group: id)) }.buttonStyle(ChipStyle())
@@ -205,6 +207,7 @@ struct GroupPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Group settings", systemImage: "gearshape") { settings = true } }
             .sheet(isPresented: $settings) { GroupSettings(id: id).environment(nav).sheetCorners() }
+            .sheet(isPresented: $reminding) { RemindEveryone(group: id).sheetCorners() }
         } else { EmptyNote(title: "This group isn't here any more", note: "It may have been deleted.").frame(maxHeight: .infinity).background(Color.page) }
     }
 }
@@ -281,6 +284,7 @@ struct PersonPage: View {
     @State private var settings = false
     /// The lists on this phone hold the newest hundred, so the rest of what you share is asked for.
     @State private var whole = false
+    @State private var sharing: CardFor?
     var body: some View {
         let shared = store.with(id), paid = store.settlements.filter { $0.isBetween(id, store.myId) }
         let loose = withoutGroup(shared, paid, me: store.myId, other: id).map { SplitEco.Money(currency: $0.key, amountCents: $0.value) }.sorted { $0.currency < $1.currency }
@@ -297,9 +301,11 @@ struct PersonPage: View {
             if let m = nets.lead {
                 ChipRow {
                     Button("Settle up") { nav.compose(.settle(group: nil, person: id)) }.buttonStyle(ChipStyle(on: true))
-                    if m.amountCents > 0, id.hasPrefix("usr_") { Button("Remind") { remind(m) }.buttonStyle(ChipStyle()) }
+                    if !id.hasPrefix("usr_") { Button("Share") { sharing = CardFor(person: id) }.buttonStyle(ChipStyle()).accessibilityHint(m.amountCents > 0 ? "Asks \(store.first(id)) to pay" : "Tells \(store.first(id)) you've paid") }
+                    else if m.amountCents > 0 { Button("Remind") { remind(m) }.buttonStyle(ChipStyle()) }
                 }
             }
+            ForEach(store.requests.filter { $0.personUserId == id }) { RequestPanel(request: $0).padding(.bottom, 10).plainRow() }
             if !groups.isEmpty {
                 Section {
                     ForEach(groups) { g in
@@ -330,6 +336,8 @@ struct PersonPage: View {
             Feed(expenses: shared, payments: paid, from: "person", other: id)
         }
         .task(id: store.savedAt) { if (try? await store.fetchWith(id)) != nil { whole = true } }
+        .task(id: store.savedAt) { if !id.hasPrefix("usr_") { try? await store.fetchRequests() } }
+        .sheet(item: $sharing) { ShareRequest(target: $0).sheetCorners() }
         .listStyle(.plain).mainPage().navigationBarTitleDisplayMode(.inline)
         .toolbar { if store.addedFriends.contains(where: { $0.userId == id }) { Button("Friend settings", systemImage: "gearshape") { settings = true } } }
         .confirmationDialog(store.name(id), isPresented: $settings, titleVisibility: .visible) {
