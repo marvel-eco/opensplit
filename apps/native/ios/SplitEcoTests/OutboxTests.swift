@@ -96,7 +96,8 @@ import Testing
         server.shut = false; outbox.add(split("b", 200, at: 2)); await rest()
         #expect(!outbox.items[0].complete); #expect(outbox.items[1].complete); #expect(outbox.sending)
         server.open(); await rest()
-        #expect(outbox.items.allSatisfy(\.complete))
+        let left = outbox.items.filter { !$0.complete }.count
+        #expect(left == 0)
     }
     @Test func aSecondChangeWaitsForTheFirst() async {
         server.shut = true
@@ -132,7 +133,8 @@ import Testing
         let next = reopened(); next.load("someone else"); #expect(next.items.isEmpty)
         next.load("me"); await rest()
         let ids: [String] = next.items.map(\.id), want: [String] = ["a", "b"]
-        #expect(ids == want); #expect(next.items.allSatisfy(\.complete))
+        let left = next.items.filter { !$0.complete }.count
+        #expect(ids == want); #expect(left == 0)
         #expect(next.items[0].body.notes == "kept"); #expect(next.items[0].draft?.uiMethod == .shares)
         server.open(); await rest()
     }
