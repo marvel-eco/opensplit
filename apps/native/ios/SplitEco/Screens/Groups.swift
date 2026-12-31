@@ -382,11 +382,9 @@ struct GroupSettings: View {
                     Section("Name") { TextField("Group name", text: $name).onSubmit { rename(g) }.submitLabel(.done) }
                     Section("People") {
                         ForEach(g.members) { m in
-                            HStack(spacing: 12) {
-                                Avatar(id: m.userId, name: m.displayName, url: m.avatarUrl, size: 34)
-                                Text(m.userId == store.myId ? "\(m.displayName) (you)" : m.displayName)
-                                Spacer()
-                                if m.userId == store.myId { EmptyView() } else if !m.userId.hasPrefix("usr_") { InvitePerson(id: m.userId, name: m.displayName, group: id) }
+                            Group {
+                                if m.userId.hasPrefix("usr_") { HStack(spacing: 12) { Avatar(id: m.userId, name: m.displayName, url: m.avatarUrl, size: 34); Text(m.userId == store.myId ? "\(m.displayName) (you)" : m.displayName); Spacer() } }
+                                else { UnjoinedPerson(id: m.userId, name: m.displayName, group: id) }
                             }
                             .swipeActions(allowsFullSwipe: false) { if m.userId != store.myId { Button("Remove", systemImage: "person.badge.minus", role: .destructive) { run { try await store.remove(m.userId, from: id) } } } }
                         }
@@ -435,21 +433,6 @@ struct GroupSettings: View {
         guard !n.isEmpty else { return }
         newPerson = ""
         run { try await store.addMember(n, to: id); Haptics.success() }
-    }
-}
-
-/// Someone added by name: a link that joins as them, so what they owe becomes theirs.
-private struct InvitePerson: View {
-    @Environment(Store.self) private var store
-    var id: String, name: String, group: String
-    @State private var link: URL?
-    var body: some View {
-        Group {
-            if let link { ShareLink(item: link, message: Text("Join as \(name) on SplitEco")) { Text("Invite").fontWeight(.semibold) } }
-            else { Text("Not joined").foregroundStyle(Color.muted) }
-        }
-        .font(.subheadline).buttonStyle(.borderless)
-        .task { link = try? await store.personalInvite(id, in: group) }
     }
 }
 

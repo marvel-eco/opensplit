@@ -306,6 +306,7 @@ struct Stack<Content: View>: View {
     @ViewBuilder private func page(_ r: Route) -> some View {
         switch r.place {
         case .group(let id): GroupPage(id: id)
+        case .matching(let id): MatchingPage(group: id)
         case .expense(let id):
             if let zoom { ExpensePage(id: id).navigationTransition(.zoom(sourceID: AnyHashable(r), in: zoom)) } else { ExpensePage(id: id) }
         case .person(let id): PersonPage(id: id)
