@@ -77,6 +77,7 @@ function toRequest(r: RequestRow): SplitPaymentRequest {
     amountCents: r.amount_cents,
     state: r.state,
     saidCents: r.said_cents,
+    createdAt: r.created_at,
     sharedAt: r.shared_at,
     openedAt: r.opened_at,
     saidAt: r.said_at,

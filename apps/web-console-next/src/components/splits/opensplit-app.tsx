@@ -94,6 +94,8 @@ import { phaseWords, rowOnScreen, SaveFlight, SaveTile, SavingRow, type Flight, 
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
+import { ShareRequestSheet, type ShareRequestTarget } from "./share-request-sheet";
+import { RequestPanel } from "./request-panel";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
 import {
   canPickContact,
@@ -621,6 +623,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.listPaymentHandles(orgId)).handles),
     { enabled: !!orgId },
   );
+  // PQ-3: the payment requests you shared with people who haven't joined.
+  const requestsQuery = useApiQuery(
+    ["splitPaymentRequests", orgId] as const,
+    () => wrap(async () => (await client.splits.listPaymentRequests(orgId)).requests),
+    { enabled: !!orgId && activeTab === "friend" },
+  );
+  const [shareRequest, setShareRequest] = React.useState<ShareRequestTarget | null>(null);
   const [upiPromptOpen, setUpiPromptOpen] = React.useState(false);
   const [upiDraft, setUpiDraft] = React.useState("");
   const [upiError, setUpiError] = React.useState<string | null>(null);
@@ -681,6 +690,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       queryClient.invalidateQueries({ queryKey: ["splitSettlements", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitExpenseHistory", orgId] }),
       queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] }),
+      queryClient.invalidateQueries({ queryKey: ["splitPaymentRequests", orgId] }),
     ]);
   }, [queryClient, orgId]);
 
@@ -721,7 +731,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       case "payment.added":
       case "payment.deleted":
         inv(["splitSettlements", orgId]);
+        inv(["splitPaymentRequests", orgId]);
         money();
+        break;
+      // PQ-3: a payment request was shared, opened or answered. No money moved.
+      case "request.changed":
+        inv(["splitPaymentRequests", orgId]);
         break;
       case "comment.added":
         if (m.id) {
@@ -1343,6 +1358,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     [createGroupOpen, () => setCreateGroupOpen(false)],
     [!!settleChoices, () => setSettleChoices(null)],
     [!!settlePrefill, () => setSettlePrefill(null)],
+    [!!shareRequest, () => setShareRequest(null)],
     [upiPromptOpen, () => setUpiPromptOpen(false)],
     [menuOpen, () => setMenuOpen(false)],
     [shortcutsOpen, () => setShortcutsOpen(false)],
@@ -1818,8 +1834,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const handleRemind = async (name: string, amountCents: number, currency: string, userId?: string, groupId?: string | null) => {
-    // A real SplitEco user gets an in-app reminder; placeholders fall back to sharing a message.
-    if (userId && !userId.startsWith("frn_")) {
+    // Someone who hasn't joined gets the card and its link (PQ-3); a SplitEco user gets an in-app reminder.
+    if (userId?.startsWith("frn_")) {
+      setSettlePrefill(null);
+      setShareRequest({ userId, name, currency });
+      return;
+    }
+    if (userId) {
       try {
         const remind = { toUserId: userId, groupId: groupId ?? null, amountCents, currency };
         const r = await once("remind", remind, (idempotencyKey) => client.splits.sendReminder(orgId, remind, { idempotencyKey }));
@@ -1838,7 +1859,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const myUpi = upiOf(actorUserId);
     const payLine =
       myUpi && currency === "INR"
-        ? `\nPay me by UPI: ${upiLink({ upiId: myUpi, name: actorName, amountCents, note: "SplitEco settle up" })}`
+        ? `\nPay me by UPI: ${myUpi}` // an ID, not a link: payment apps refuse links that pay a person
         : "";
     const text = `Hi ${name}! Just a reminder that you owe me ${formatCents(amountCents, currency)} on SplitEco. Thanks!${payLine}`;
     try {
@@ -1852,6 +1873,59 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     await navigator.clipboard.writeText(text);
     showToast(`Reminder for ${name} copied — paste it into a message`);
   };
+
+  /** PQ-3: on a person's page, what you asked them to pay or told them you sent. */
+  const friendRequests = selectedFriend ? (requestsQuery.data ?? []).filter((r) => r.personUserId === selectedFriend.userId) : [];
+  const refreshRequests = () => queryClient.invalidateQueries({ queryKey: ["splitPaymentRequests", orgId] });
+  const requestPanels = (name: string) =>
+    friendRequests.map((r) => (
+      <RequestPanel
+        key={r.id}
+        request={r}
+        name={name}
+        onConfirm={async () => {
+          try {
+            const { settlement } = await client.splits.confirmPaymentRequest(orgId, r.id);
+            const owed = selectedFriend?.netBalances.find((b) => b.currency === r.currency)?.amountCents ?? 0;
+            const left = settlement ? owed - settlement.amountCents : 0;
+            haptic(left > 0 ? "partial" : "success");
+            showToast(
+              !settlement
+                ? "This was already settled, so nothing was added"
+                : left > 0
+                  ? `${formatCents(left, r.currency)} still to come from ${shortName(name)}`
+                  : `All square with ${shortName(name)}`,
+            );
+            await invalidateAll();
+          } catch (err) {
+            showError(errText(err, "Could not record that. Try again."));
+          }
+        }}
+        onNotYet={async () => {
+          try {
+            await client.splits.paymentNotArrived(orgId, r.id);
+            showToast(`${shortName(name)} will see that it hasn’t come yet`);
+            await refreshRequests();
+          } catch (err) {
+            showError(errText(err, "Could not send that. Try again."));
+          }
+        }}
+        onCancel={async () => {
+          const ok = await confirmDialog({
+            title: "Stop this link?",
+            body: `${shortName(name)} won’t be able to open it any more. Your balance stays as it is.`,
+            action: "Stop the link",
+          });
+          if (!ok) return;
+          try {
+            await client.splits.cancelPaymentRequest(orgId, r.id);
+            await refreshRequests();
+          } catch (err) {
+            showError(errText(err, "Could not stop the link. Try again."));
+          }
+        }}
+      />
+    ));
 
   shortcutRef.current = (e: KeyboardEvent) => {
     if (isPhone || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2613,7 +2687,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     )}
                     <FilterChip count={feedFilterCount(feedFilter)} onClick={() => setFilterOpen(true)} />
                     {selectedFriend.netBalances
-                      .filter((b) => b.amountCents > 0)
+                      .filter((b) => (selectedFriend.userId.startsWith("frn_") ? b.amountCents !== 0 : b.amountCents > 0))
                       .slice(0, 1)
                       .map((b) => (
                         <button
@@ -2622,7 +2696,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                           onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency, selectedFriend.userId)}
                           className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
                         >
-                          Remind
+                          {selectedFriend.userId.startsWith("frn_") ? "Share" : "Remind"}
                         </button>
                       ))}
                     <button
@@ -2633,6 +2707,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Export
                     </button>
                   </div>
+                  {friendRequests.length > 0 && <div className="space-y-3 pb-4">{requestPanels(selectedFriend.displayName)}</div>}
                 </div>
               </div>
             )}
@@ -3789,18 +3864,23 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       <strong className="text-[20px]">
                         {formatCents(Math.abs(b.amountCents), b.currency)}
                       </strong>
-                      {b.amountCents > 0 && (
+                      {(b.amountCents > 0 || selectedFriend.userId.startsWith("frn_")) && (
                         <button
                           type="button"
                           onClick={() => handleRemind(selectedFriend.displayName, b.amountCents, b.currency, selectedFriend.userId)}
                           className="mt-1 block text-[13px] text-[var(--sw-link)] hover:underline"
                         >
-                          Send a reminder
+                          {!selectedFriend.userId.startsWith("frn_")
+                            ? "Send a reminder"
+                            : b.amountCents > 0
+                              ? `Ask ${shortName(selectedFriend.displayName)} to pay`
+                              : `Tell ${shortName(selectedFriend.displayName)} you’ve paid`}
                         </button>
                       )}
                     </p>
                   ))
                 )}
+                {friendRequests.length > 0 && <div className="mt-4 space-y-3">{requestPanels(selectedFriend.displayName)}</div>}
                 {friendLines.length > 0 && (
                   <ul className="mt-3 space-y-1 border-l-2 border-[var(--sw-line-strong)] pl-3 text-[13px] text-[var(--sw-fg-2)]">
                     {friendLines.map((l, i) => (
@@ -5083,6 +5163,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             goTab(isPhone ? "friends" : "dashboard");
             return;
           }
+          // PQ-3: they say they've paid, and nothing is recorded yet: the answer is on their page.
+          if (n.type === "payment_recorded" && !n.settlementId && n.actorUserId && friends.some((f) => f.userId === n.actorUserId)) {
+            goFriend(n.actorUserId);
+            return;
+          }
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
           if (n.settlementId) setOpenPaymentId(n.settlementId);
           else if (n.expenseId) {
@@ -5125,6 +5210,28 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               }
             : null
         }
+      />
+
+      <ShareRequestSheet
+        target={shareRequest}
+        myName={actorName}
+        myUpiId={upiOf(actorUserId)}
+        onClose={() => setShareRequest(null)}
+        loadSums={async (userId) => (await client.splits.paymentRequestSums(orgId, userId)).sums}
+        create={async (body) => {
+          // Safe to repeat without a key: the server keeps one open request per person and currency.
+          const { request } = await client.splits.createPaymentRequest(orgId, body);
+          void refreshRequests();
+          return request;
+        }}
+        cancel={async (id) => {
+          await client.splits.cancelPaymentRequest(orgId, id);
+          await refreshRequests();
+        }}
+        openRequest={(userId, currency) => (requestsQuery.data ?? []).find((r) => r.personUserId === userId && r.currency === currency) ?? null}
+        onSaveUpi={(v) => saveUpi(actorUserId, v)}
+        onSent={showToast}
+        errorText={(err) => errText(err, "That didn’t work. Try again.")}
       />
 
       <SwModal

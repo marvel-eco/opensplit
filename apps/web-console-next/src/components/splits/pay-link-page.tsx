@@ -32,6 +32,9 @@ export function PayLinkPage({ code }: { code: string }) {
   // Without the signed-in person's token: the page is the same for everybody.
   const client = React.useMemo(() => createClient(target, null), [target]);
   const [view, setView] = React.useState<View>({ is: "loading" });
+  // "See what Dev gets", from the person who shared it: it isn't an opening, and it can't answer.
+  const [looking, setLooking] = React.useState(false);
+  React.useEffect(() => setLooking(window.location.hash === "#see"), []);
 
   const load = React.useCallback(async () => {
     const res = await wrap(() => client.splits.readPayLink(code));
@@ -47,13 +50,13 @@ export function PayLinkPage({ code }: { code: string }) {
   }, [load]);
 
   // "Dev has opened it" means a person saw it: the page has to be on screen for a moment.
-  const unopened = view.is === "ready" && view.data.state === "sent";
+  const unopened = view.is === "ready" && view.data.state === "sent" && !looking;
   React.useEffect(() => {
     if (!unopened) return;
     let timer: number | undefined;
     const arm = () => {
       window.clearTimeout(timer);
-      if (document.visibilityState === "visible") timer = window.setTimeout(() => void wrap(() => client.splits.openPayLink(code)), 800);
+      if (document.visibilityState === "visible" && window.location.hash !== "#see") timer = window.setTimeout(() => void wrap(() => client.splits.openPayLink(code)), 800);
     };
     arm();
     document.addEventListener("visibilitychange", arm);
@@ -78,6 +81,7 @@ export function PayLinkPage({ code }: { code: string }) {
         {view.is === "ready" && (
           <Request
             data={view.data}
+            looking={looking}
             onAnswer={async (answer, amountCents) => {
               const res = await wrap(() => client.splits.answerPayLink(code, answer, amountCents === undefined ? {} : { amountCents }));
               if (!res.ok) return res.status === 0 ? "No connection. Nothing was sent, so try again." : res.error.message;
@@ -122,7 +126,15 @@ function Failed({ error, status, onRetry }: { error: ApiErrorBody; status: numbe
 
 type Answer = "paid" | "received" | "not-received";
 
-function Request({ data, onAnswer }: { data: PublicSplitPaymentRequest; onAnswer: (a: Answer, amountCents?: number) => Promise<string | null> }) {
+function Request({
+  data,
+  looking,
+  onAnswer,
+}: {
+  data: PublicSplitPaymentRequest;
+  looking: boolean;
+  onAnswer: (a: Answer, amountCents?: number) => Promise<string | null>;
+}) {
   const { kind, state, currency, amountCents, sum } = data;
   const from = firstName(data.fromName);
   const ask = kind === "ask";
@@ -184,7 +196,12 @@ function Request({ data, onAnswer }: { data: PublicSplitPaymentRequest; onAnswer
 
       {ask && open && <PayWith data={data} />}
 
-      {open && (
+      {open && looking && (
+        <p className="mt-6 rounded-2xl bg-[var(--sw-bg-2)] px-4 py-3 text-center text-[15px]" role="status">
+          This is what {firstName(data.toName)} sees. Their buttons to answer are here.
+        </p>
+      )}
+      {open && !looking && (
         <section className="mt-6">
           {ask ? (
             <Paid busy={busy === "paid"} currency={currency} onPaid={(cents) => void answer("paid", cents)} />
