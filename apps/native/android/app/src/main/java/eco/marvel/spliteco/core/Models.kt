@@ -32,7 +32,7 @@ import kotlinx.serialization.json.put
 @Serializable data class Member(val userId: String, val displayName: String, val email: String? = null, val avatarUrl: String? = null)
 @Serializable data class Group(
     val id: String, val name: String, val type: GroupType = GroupType.Other, val defaultCurrency: String = "INR",
-    val simplifyDebts: Boolean = true, val inviteCode: String = "", val createdBy: String = "", val members: List<Member> = emptyList(), val orgId: String = "",
+    val simplifyDebts: Boolean = true, val inviteCode: String = "", val createdBy: String = "", val members: List<Member> = emptyList(), val orgId: String = "", val archivedAt: String? = null,
 )
 @Serializable data class Payer(val userId: String, val paidCents: Long)
 @Serializable data class Share(val userId: String, val owedCents: Long, val shareInput: String? = null)
@@ -41,7 +41,7 @@ import kotlinx.serialization.json.put
     val amountCents: Long, val splitMethod: SplitMethod = SplitMethod.Equal, val paidByUserId: String, val expenseDate: String,
     val notes: String? = null, val status: String? = null, val createdBy: String = "", val createdAt: String = "",
     val payers: List<Payer> = emptyList(), val shares: List<Share> = emptyList(),
-    val eventId: String? = null, val recurringRuleId: String? = null, val receiptUrl: String? = null, val draftState: DraftState? = null, val orgId: String = "",
+    val eventId: String? = null, val recurringRuleId: String? = null, val receiptUrl: String? = null, val draftState: DraftState? = null, val orgId: String = "", val deletedAt: String? = null,
 ) {
     val isOpen get() = status == "open"
     /** What you paid less your share: positive is in your favour. */
