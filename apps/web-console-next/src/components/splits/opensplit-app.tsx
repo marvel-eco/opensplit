@@ -1208,8 +1208,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const friend = q.get("friend");
     const settle = q.get("settle") === "1";
     // MB-5: a tapped notification opens its expense inside the group.
-    const expense = group ? q.get("expense") : null;
-    deepLink.current = { group, friend, expense, settle, stage: group || friend || settle ? "open" : "done" };
+    // UG-3: one without a group is named alone.
+    const expense = q.get("expense");
+    deepLink.current = { group, friend, expense, settle, stage: group || friend || expense || settle ? "open" : "done" };
   }
   const deepLinkStep = React.useRef<() => void>(() => {});
   React.useEffect(() => deepLinkStep.current());
@@ -1758,6 +1759,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
       const groupOpened = !!link.group && !!groupsQuery.data?.some((g) => g.id === link.group);
       link.stage = link.expense && groupOpened ? "expense" : link.settle ? "settle" : "done";
+      if (link.expense && !link.group) void openExpenseById(link.expense);
       return;
     }
     if (link.stage === "expense") {
