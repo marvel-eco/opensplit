@@ -514,6 +514,19 @@ import WidgetKit
         await refresh()
     }
 
+    /// Someone added by name is this friend: what they paid and owe in the group becomes the friend's.
+    func match(_ person: String, to friend: String, in group: String) async throws {
+        let _: API.Empty = try await api.send("POST", "/splits/groups/\(group)/people/\(person)/friend", body: ["friendUserId": friend])
+        await refresh()
+    }
+    nonisolated struct Given: Decodable, Sendable { var status: String; var phone: String? }
+    /// Whoever verifies this number becomes this person; at once when somebody already has it.
+    func give(_ person: String, number: String, in group: String) async throws -> Given {
+        let r: Given = try await api.send("PUT", "/splits/groups/\(group)/people/\(person)/phone", body: ["phone": number])
+        if r.status == "joined" { await refresh() }
+        return r
+    }
+
     func remove(_ user: String, from group: String) async throws { try await api.delete("/splits/groups/\(group)/members/\(user)"); await refresh() }
     func deleteGroup(_ id: String) async throws { try await api.delete("/splits/groups/\(id)"); withAnimation(Motion.page) { groups.removeAll { $0.id == id } }; refreshSoon() }
     func removeFriend(_ id: String) async throws { try await api.delete("/splits/friends/\(id)"); addedFriends.removeAll { $0.userId == id }; refreshSoon() }

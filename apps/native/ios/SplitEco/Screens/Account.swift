@@ -307,6 +307,7 @@ struct ImportPage: View {
                 let r: Done = try await store.api.send("POST", "/splits/import/splitwise", body: Ask(csv: csv, groupName: name, mapping: who.mapValues { $0 == "me" ? To(kind: "me") : $0.isEmpty ? To(kind: "new") : To(kind: "user", userId: $0) }))
                 await store.refresh(); Haptics.success()
                 nav.paths[nav.tab] = []; nav.tab = .groups; nav.paths[.groups] = [Route(place: .group(r.group.id), from: "list")]
+                if !r.group.unjoined.isEmpty { nav.paths[.groups]?.append(Route(place: .matching(r.group.id), from: "import")) }
                 store.say("\(count(r.expensesImported, "expense")) imported")
             } catch { store.say(error) }
         }
