@@ -26,6 +26,8 @@ import WidgetKit
     var savedAt: Date?
     /// The expense that has just been saved, so its row can glow as the sheet folds into it.
     var fresh: String?
+    /// Where the last split went, for the next one.
+    @ObservationIgnored var lastSplit: LastSplit?
     /// New expenses that didn't reach the server. They wait in the list until you retry or discard them.
     var unsent: [Unsent] = []
     /// A picture shared from another app, on its way to the scanner.
@@ -112,7 +114,7 @@ import WidgetKit
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
         Standing.saved = nil
-        shared = nil; contacts = nil; met = [:]; older = [:]
+        shared = nil; contacts = nil; met = [:]; older = [:]; lastSplit = nil
         if remote { SharedPhoto.clear() }
         WidgetCenter.shared.reloadAllTimelines()
         try? FileManager.default.removeItem(at: Self.file)
