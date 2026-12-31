@@ -213,6 +213,12 @@ export interface FriendSummary {
 
 export interface OrgBalancesResponse {
   actorUserId: string;
+  /**
+   * SV-1: what each person paid less their share, after payments, over
+   * everything you can see; zero is left out. `friends` is the fewest payments
+   * that settle these. Optional: a server from before it doesn't send it.
+   */
+  nets?: Array<CurrencyAmount & { userId: string }>;
   overallBalances: CurrencyAmount[];
   youOwe: CurrencyAmount[];
   youAreOwed: CurrencyAmount[];
@@ -301,6 +307,12 @@ export interface SplitParticipantInput {
 }
 
 export interface CreateSplitExpenseRequest {
+  /**
+   * SV-1: the expense's id, made by the app: `exp_` and 20 to 32 lowercase hex
+   * digits. Sending the same id again, however much later, returns the stored
+   * expense (200) instead of adding a second one. Left out, the server makes one.
+   */
+  id?: string;
   groupId?: string | null;
   description: string;
   category?: SplitExpenseCategory;

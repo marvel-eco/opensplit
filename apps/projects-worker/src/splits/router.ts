@@ -1446,9 +1446,10 @@ async function routeSplits(
       return listExpenses(url, db, orgUuid, await shared(), actor.subjectId, requestId);
     }
     if (request.method === "POST") {
-      return afterOk(await createExpense(request, db, orgUuid, actor, requestId), (d) =>
-        notifyExpense(db, orgUuid, "expense_added", d.expense, actor, actorDisplayName),
-      );
+      const res = await createExpense(request, db, orgUuid, actor, requestId);
+      // SV-1: 200 is a split that was saved before, so everyone has been told.
+      if (res.status === 200) return res;
+      return afterOk(res, (d) => notifyExpense(db, orgUuid, "expense_added", d.expense, actor, actorDisplayName));
     }
     return methodNotAllowed(requestId);
   }
@@ -2082,6 +2083,22 @@ async function getExpense(
   return successResponse({ expense }, requestId);
 }
 
+/** SV-1: an expense's id as an app makes it: the form of `prefixedId`, or longer. */
+const CLIENT_EXPENSE_ID_RE = /^exp_[0-9a-f]{20,32}$/;
+
+/**
+ * SV-1: the answer for an id that is already taken: the stored split if this
+ * person added it (200, as it is now), otherwise only that the id can't be
+ * used. Null when the id is free.
+ */
+async function savedBefore(db: D1Database, id: string, creatorId: string, requestId: string): Promise<Response | null> {
+  const row = await db.prepare(`SELECT * FROM split_expenses WHERE id = ?`).bind(id).first<ExpenseRow>();
+  if (!row) return null;
+  if (row.created_by !== creatorId) return errorResponse("conflict", "Use another id for this expense", 409, requestId);
+  const [expense] = await hydrateExpenses(db, [row]);
+  return successResponse({ expense }, requestId, 200);
+}
+
 async function createExpense(
   request: Request,
   db: D1Database,
@@ -2100,6 +2117,15 @@ async function createExpense(
 
   if (!body || typeof body.description !== "string" || !body.description.trim()) {
     return validationError(requestId, { description: ["Description is required"] });
+  }
+
+  const clientId = body.id ?? null;
+  if (clientId !== null) {
+    if (typeof clientId !== "string" || !CLIENT_EXPENSE_ID_RE.test(clientId)) {
+      return validationError(requestId, { id: ["Use exp_ and 20 to 32 lowercase hex digits"] });
+    }
+    const before = await savedBefore(db, clientId, actor.subjectId, requestId);
+    if (before) return before;
   }
 
   const splitMethod: SplitMethod = VALID_METHODS.has(body.splitMethod)
@@ -2144,7 +2170,7 @@ async function createExpense(
   if (!eventCheck.ok) return validationError(requestId, { eventId: [eventCheck.message] });
   const eventId = eventCheck.eventId ?? null;
 
-  const expenseId = prefixedId("exp");
+  const expenseId = clientId ?? prefixedId("exp");
   const now = new Date().toISOString();
   const creatorId = actor.subjectId;
   const finalizedAt = status === "finalized" ? now : null;
@@ -2209,7 +2235,14 @@ async function createExpense(
     );
   }
 
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (err) {
+    // The same split sent twice at once: the other one got there first.
+    const before = clientId ? await savedBefore(db, clientId, creatorId, requestId) : null;
+    if (before) return before;
+    throw err;
+  }
 
   const expense: SplitExpense = {
     id: expenseId,
@@ -2269,6 +2302,7 @@ export async function saveRecurringExpense(
   const body: CreateSplitExpenseRequest = { ...template, expenseDate, status: "finalized" };
   delete body.draftState;
   delete body.sourceRef;
+  delete body.id; // SV-1: the first expense's own id; each repeat is a new one
   // A tag for an event that has since been deleted must not stop the repeat.
   if (body.eventId && !(await resolveEventId(db, orgUuid, body.groupId ?? null, body.eventId)).ok) delete body.eventId;
   const request = new Request("https://recurring.internal/expenses", { method: "POST", body: JSON.stringify(body) });
@@ -3007,8 +3041,16 @@ async function getOrgBalances(
     youOwe.push({ currency, amountCents });
   }
 
+  // SV-1: what `friends` was worked out from, so an app can add a split it is
+  // still saving and get the same answer as the server will.
+  const nets: NonNullable<OrgBalancesResponse["nets"]> = [];
+  for (const [currency, uMap] of allNet.entries()) {
+    for (const [userId, amountCents] of uMap.entries()) if (amountCents !== 0) nets.push({ userId, currency, amountCents });
+  }
+
   const payload: OrgBalancesResponse = {
     actorUserId,
+    nets,
     overallBalances,
     youOwe,
     youAreOwed,
