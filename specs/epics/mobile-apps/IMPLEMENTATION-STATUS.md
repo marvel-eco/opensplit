@@ -13,6 +13,7 @@
 | MB8 | Native chrome | Done (needs a new iOS build to show) | #104 |
 | MB9 | Find friends by phone | Done: phone numbers (MB-11, #105), contact matching (MB-12, #106), people picker (MB-13, #107), Firebase SMS with WhatsApp as backup (MB-14); off until Firebase or Evolution API is set up | #105 |
 | MB10 | Fully native apps | Built and checked in the simulator and emulator; not released | #169 |
+| MB11 | What the native apps still lack | Ready: MB-44 to MB-49 | |
 
 ## Departures from design.md
 - MB1: inside the phone apps the site no longer offers to install itself. `isStandalone()` in `lib/install-app.ts` counts the app as installed, which hides the Home "Install SplitEco" banner and the Account "Install app" row.

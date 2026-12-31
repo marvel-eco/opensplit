@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: IV-4
+  title: "The quick look and the full view on Android"
+spec:
+  goal: "The Android app has both Insights levels and the movement between them."
+  affects:
+    - apps/native/android/**
+    - apps/native/shared/**
+    - specs/epics/insights-views/**
+    - tasks/IV-4.TaskContract.yaml
+  doneWhen:
+    - "Home follows the finger and the back gesture closes it"
+    - "every section and filter of the full view"
+    - "reduced motion, TalkBack and the largest text size are handled"
+  gates: []
