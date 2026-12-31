@@ -57,7 +57,6 @@ import WidgetKit
     var toast: Toast?
 
     struct Toast: Identifiable { var text: String; var failed = false; var undo: (() -> Void)?; let id = UUID() }
-    nonisolated struct Unsent: Codable, Identifiable, Hashable, Sendable { var id: String; var body: ExpenseBody }
 
     let api = API()
     private var live: Realtime?
