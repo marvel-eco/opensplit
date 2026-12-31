@@ -100,7 +100,9 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
         switch l {
         case .inbox: tab = .home; paths[.home] = [Route(place: .notifications, from: "push")]
         case .insights: tab = .home; paths[.home] = [Route(place: .insights, from: "push")]
-        case .group(let g), .expense(_, let g):
+        case .person(let p): tab = .home; paths[.home] = [Route(place: .person(p), from: "push")]
+        case .expense(let e, nil): tab = .home; paths[.home] = [Route(place: .expense(e), from: "push")]
+        case .group(let g), .expense(_, let g?):
             tab = g == personal ? .personal : .groups
             var path = known && g != personal ? [Route(place: .group(g), from: "list")] : []
             if case .expense(let e, _) = l { path.append(Route(place: .expense(e), from: "push")) }
@@ -110,7 +112,11 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     /// The page an expense is listed on, opened if it isn't already.
     func show(_ e: Expense, personal: String?) {
         if e.groupId != nil, e.groupId == personal { tab = .personal; paths[.personal] = []; source = Route(place: .expense(e.id), from: "personal"); return }
-        guard let g = e.groupId else { return }
+        guard let g = e.groupId else {
+            // Someone's page lists what you share, with or without a group.
+            if let p = openPerson, e.has(p) { source = Route(place: .expense(e.id), from: "person") }
+            return
+        }
         if let v = openEvent, v == e.eventId { source = Route(place: .expense(e.id), from: "event"); return }
         if openGroup != g || top != .group(g) {
             if openGroup == g, let i = paths[tab]?.lastIndex(where: { $0.place == .group(g) }) { paths[tab]?.removeSubrange((i + 1)...) }

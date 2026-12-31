@@ -74,8 +74,9 @@ struct FeedRow: View {
     @Environment(Navigator.self) private var nav
     var expense: Expense
     var from: String
+    var other: String?
     var body: some View {
-        RouteLink(place: .expense(expense.id), from: from) { ExpenseRow(expense: expense) }
+        RouteLink(place: .expense(expense.id), from: from) { ExpenseRow(expense: expense, other: other) }
             .contextMenu {
                 Button("Open", systemImage: "doc.text") { nav.push(.expense(expense.id), from: from) }
                 Button("Edit", systemImage: "pencil") { nav.compose(.edit(expense)) }
@@ -101,6 +102,8 @@ struct Feed: View {
     var payments: [Settlement] = []
     var waiting: [Store.Unsent] = []
     var from: String
+    /// Whose page this is on, if it is someone's.
+    var other: String?
     var body: some View {
         ForEach(waiting) { u in
             VStack(alignment: .leading, spacing: 4) {
@@ -118,7 +121,7 @@ struct Feed: View {
             Section {
                 ForEach(items) { e in
                     switch e {
-                    case .expense(let x): FeedRow(expense: x, from: from)
+                    case .expense(let x): FeedRow(expense: x, from: from, other: other)
                     case .payment(let s): payment(s).plainRow()
                     }
                 }
@@ -270,7 +273,11 @@ struct PersonPage: View {
     @Environment(Navigator.self) private var nav
     var id: String
     @State private var settings = false
+    /// The lists on this phone hold the newest hundred, so the rest of what you share is asked for.
+    @State private var whole = false
     var body: some View {
+        let shared = store.with(id), paid = store.settlements.filter { $0.isBetween(id, store.myId) }
+        let loose = withoutGroup(shared, paid, me: store.myId, other: id).map { SplitEco.Money(currency: $0.key, amountCents: $0.value) }.sorted { $0.currency < $1.currency }
         let f = store.people.first { $0.userId == id }, nets = (f?.netBalances ?? []).filter { $0.amountCents != 0 }
         let groups = store.sharedGroups.filter { $0.members.contains { $0.userId == id } }
         List {
@@ -300,13 +307,23 @@ struct PersonPage: View {
                         }
                         .plainRow()
                     }
-                    let sum = groups.flatMap { store.pairs(in: $0.id) }.filter { $0.id == id }.reduce(into: [String: Int]()) { $0[$1.money.currency, default: 0] += $1.money.amountCents }.filter { $0.value != 0 }
-                    if sum != Dictionary(nets.map { ($0.currency, $0.amountCents) }, uniquingKeysWith: +) {
+                    ForEach(loose, id: \.currency) { m in
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.2").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 42, height: 42).background(Color.card, in: .circle)
+                            Text("Without a group").foregroundStyle(Color.ink); Spacer()
+                            Owing(money: m)
+                        }
+                        .padding(.vertical, 9).accessibilityElement(children: .combine).plainRow()
+                    }
+                    let sum = (groups.flatMap { store.pairs(in: $0.id) }.filter { $0.id == id }.map(\.money) + loose).reduce(into: [String: Int]()) { $0[$1.currency, default: 0] += $1.amountCents }.filter { $0.value != 0 }
+                    if whole || store.expenses.count < 100, sum != Dictionary(nets.map { ($0.currency, $0.amountCents) }, uniquingKeysWith: +) {
                         Text("Overall evens out debts across all your groups, so it can differ from these added up.").font(.footnote).foregroundStyle(Color.muted).padding(.vertical, 8).plainRow()
                     }
                 } header: { ListHeading("Shared groups").padding(.horizontal, 20).padding(.vertical, 6).listRowInsets(EdgeInsets()) }
-            } else { EmptyNote(title: "Nothing here yet", note: "Expenses you share show up here with what you owe each other.").plainRow() }
+            }
+            Feed(expenses: shared, payments: paid, waiting: store.unsent.filter { u in u.body.participants.contains { $0.userId == id } }, from: "person", other: id)
         }
+        .task(id: store.savedAt) { if (try? await store.fetchWith(id)) != nil { whole = true } }
         .listStyle(.plain).mainPage().navigationBarTitleDisplayMode(.inline)
         .toolbar { if store.addedFriends.contains(where: { $0.userId == id }) { Button("Friend settings", systemImage: "gearshape") { settings = true } } }
         .confirmationDialog(store.name(id), isPresented: $settings, titleVisibility: .visible) {

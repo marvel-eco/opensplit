@@ -8,6 +8,8 @@ nonisolated struct PushLinkTests {
         #expect(PushLink("/orgs?group=spg_1") == .group("spg_1"))
         #expect(PushLink("/orgs?insights=1") == .insights)
         #expect(PushLink("/orgs") == .inbox)
+        #expect(PushLink("/orgs?expense=exp_2") == .expense("exp_2", group: nil))
+        #expect(PushLink("/orgs?friend=frn_dev") == .person("frn_dev"))
     }
     @Test func ignoresAnythingElse() {
         #expect(PushLink("") == .inbox)

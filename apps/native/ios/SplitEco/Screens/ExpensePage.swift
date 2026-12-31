@@ -5,7 +5,6 @@ struct ExpensePage: View {
     @Environment(Navigator.self) private var nav
     @Environment(\.dismiss) private var dismiss
     var id: String
-    @State private var fetched: Expense?
     @State private var missing = false
     @State private var comments: [Comment]?
     @State private var draft = ""
@@ -13,24 +12,19 @@ struct ExpensePage: View {
     @State private var busy = false
     @State private var shake = 0
 
-    private nonisolated struct One: Decodable, Sendable { var expense: Expense }
     private nonisolated struct Many: Decodable, Sendable { var comments: [Comment] }
     private nonisolated struct Sent: Decodable, Sendable { var comment: Comment }
 
     var body: some View {
         ZStack {
             Color.page.ignoresSafeArea()
-            if let e = store.expense(id) ?? fetched { page(e) }
+            if let e = store.expense(id) { page(e) }
             else if missing { EmptyNote(title: "This expense isn't here any more", note: "Someone may have deleted it.") }
             else { ProgressView() }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
-        .task {
-            if store.expense(id) == nil {
-                do { let r: One = try await store.api.get("/splits/expenses/\(id)"); withAnimation(Motion.fade) { fetched = r.expense } } catch { missing = true }
-            }
-        }
+        .task(id: store.savedAt) { do { try await store.fetch(id); missing = false } catch is CancellationError {} catch { missing = true } }
         // Someone else's comment arrives with the same event that refreshes the lists.
         .task(id: store.savedAt) {
             if let r: Many = try? await store.api.get("/splits/expenses/\(id)/comments") { withAnimation(Motion.page) { comments = r.comments } }
