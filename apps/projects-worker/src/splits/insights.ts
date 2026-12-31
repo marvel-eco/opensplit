@@ -21,6 +21,7 @@ import type {
   SplitInsightsResponse,
 } from "@saas/contracts/splits";
 import { errorResponse, successResponse } from "../http.js";
+import { inSplitSql } from "./ungrouped.js";
 
 const RANGES: readonly SplitInsightsRange[] = ["1M", "3M", "6M", "1Y", "All"];
 const CATEGORIES: readonly SplitExpenseCategory[] = ["food", "transport", "lodging", "utilities", "entertainment", "groceries", "general"];
@@ -89,9 +90,10 @@ function named(db: D1Database, sql: string, params: Record<string, unknown>): D1
 /** The caller's Personal group; ids are fixed (router.ts `personalGroupId`). */
 const personalGroupId = (userId: string) => `grp_personal_${userId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
-/** Personal: in your Personal group, or in no group with nobody else on it. Needs `:personalGroup` and `:me`. */
+/** Personal: in your Personal group, or in no group with nobody else paying or sharing. Needs `:personalGroup` and `:me`. */
 const IS_PERSONAL = `(COALESCE(e.group_id = :personalGroup, 0) OR (e.group_id IS NULL AND NOT EXISTS (
-  SELECT 1 FROM split_expense_shares o WHERE o.expense_id = e.id AND o.user_id != :me)))`;
+  SELECT 1 FROM split_expense_shares o WHERE o.expense_id = e.id AND o.user_id != :me) AND NOT EXISTS (
+  SELECT 1 FROM split_expense_payers o WHERE o.expense_id = e.id AND o.user_id != :me)))`;
 
 /** One group. Personal is the same set "Include Personal" switches, so solo expenses in no group count too. */
 function groupFilter(group: string, me: string, params: Record<string, unknown>): string {
@@ -104,44 +106,63 @@ export interface Scope {
   /** `:org`, `:me`, `:shared` and `:personalGroup`, for every statement. */
   params: Record<string, unknown>;
   hasShared: boolean;
+  /** Whether someone else added a split without a group that the caller is in (UG-2). */
+  hasUngrouped: boolean;
 }
 
 /**
  * What the expense list shows: everything in the caller's own org, plus the
  * groups they joined in other orgs (the same rule as router.ts
- * `sharedGroupIds`, with each group's org so its index can be used).
+ * `sharedGroupIds`, with each group's org so its index can be used), plus the
+ * splits without a group they are in (ungrouped.ts).
  */
 export async function insightsScope(db: D1Database, homeOrg: string, me: string): Promise<Scope> {
-  const res = await db
-    .prepare(
-      `SELECT g.id AS g, g.org_id AS o FROM split_group_members m JOIN split_groups g ON g.id = m.group_id
-       WHERE m.user_id = ? AND g.org_id != ? AND g.archived_at IS NULL LIMIT 90`,
-    )
-    .bind(me, homeOrg)
-    .all<{ g: string; o: string }>();
-  const shared = res.results ?? [];
+  const [groups, ungrouped] = (await db.batch([
+    db
+      .prepare(
+        `SELECT g.id AS g, g.org_id AS o FROM split_group_members m JOIN split_groups g ON g.id = m.group_id
+         WHERE m.user_id = ? AND g.org_id != ? AND g.archived_at IS NULL LIMIT 90`,
+      )
+      .bind(me, homeOrg),
+    db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM (${inSplitSql("?")}) i JOIN split_expenses e ON e.id = i.expense_id
+         WHERE e.group_id IS NULL AND e.org_id != ? AND e.deleted_at IS NULL) AS yes`,
+      )
+      .bind(me, me, homeOrg),
+  ])) as unknown as [{ results?: Array<{ g: string; o: string }> }, { results?: Array<{ yes: number }> }];
+  const shared = groups.results ?? [];
   return {
     params: { org: homeOrg, me, shared: JSON.stringify(shared), personalGroup: personalGroupId(me) },
     hasShared: shared.length > 0,
+    hasUngrouped: Number(ungrouped.results?.[0]?.yes ?? 0) > 0,
   };
 }
 
 /**
  * `SELECT cols` over the expenses in scope that are not deleted, as one arm
- * for the caller's org and one for their shared groups. `where` is repeated
- * in both, so a day range narrows each index scan. With `mine`, only
- * expenses the caller has a share above zero in (`s.owed_cents`).
+ * for the caller's org, one for their shared groups and one for the splits
+ * without a group others added. `where` is repeated in each, so a day range
+ * narrows each index scan. With `mine`, only expenses the caller has a share
+ * above zero in (`s.owed_cents`); the `+` keeps SQLite from starting at every
+ * share they ever had instead of at the days asked for.
  */
 function expensesInScope(scope: Scope, cols: string, opts: { mine: boolean; where?: string[] }): string {
-  const share = opts.mine ? ` JOIN split_expense_shares s ON s.expense_id = e.id AND s.user_id = :me AND s.owed_cents > 0` : "";
+  const share = opts.mine ? ` JOIN split_expense_shares s ON s.expense_id = e.id AND +s.user_id = :me AND s.owed_cents > 0` : "";
   const where = ["e.deleted_at IS NULL", ...(opts.where ?? [])].join(" AND ");
   const own = `SELECT ${cols} FROM split_expenses e${share} WHERE e.org_id = :org AND ${where}`;
-  if (!scope.hasShared) return own;
-  return `${own}
-    UNION ALL
-    SELECT ${cols} FROM json_each(:shared) j
+  const arms = [own];
+  if (scope.hasShared) {
+    arms.push(`SELECT ${cols} FROM json_each(:shared) j
       JOIN split_expenses e ON e.org_id = json_extract(j.value, '$.o') AND e.group_id = json_extract(j.value, '$.g')${share}
-    WHERE ${where}`;
+    WHERE ${where}`);
+  }
+  if (scope.hasUngrouped) {
+    arms.push(`SELECT ${cols} FROM (${inSplitSql(":me")}) i
+      CROSS JOIN split_expenses e ON e.id = i.expense_id${share}
+    WHERE e.group_id IS NULL AND e.org_id != :org AND ${where}`);
+  }
+  return arms.join("\n    UNION ALL\n    ");
 }
 
 /** A day range on `expense_date`, which may carry a time after the day. */

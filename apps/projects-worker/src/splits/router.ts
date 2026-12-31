@@ -69,6 +69,7 @@ import { ACTOR_DELEGATION_ID_HEADER, ACTOR_PARTNER_CLIENT_HEADER } from "@saas/c
 import { adminAnalytics, isAdmin } from "./admin-analytics.js";
 import { withIdempotency } from "./idempotency.js";
 import { publishWrite } from "../realtime/publish.js";
+import { inSplitSql, ungroupedExpense, ungroupedOrg, ungroupedPayment } from "./ungrouped.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
 import {
@@ -701,6 +702,21 @@ function scoped(orgUuid: string, shared: string[], col = "group_id", orgCol = "o
   return { sql: `(${orgCol} = ? OR ${col} IN (${shared.map(() => "?").join(", ")}))`, binds: [orgUuid, ...shared] };
 }
 
+/**
+ * What you see in the expense list: `scoped`, plus the splits without a group
+ * you are in, whoever added them (UG-2).
+ */
+function scopedExpenses(orgUuid: string, shared: string[], me: string, t = ""): { sql: string; binds: string[] } {
+  const m = scoped(orgUuid, shared, `${t}group_id`, `${t}org_id`);
+  return { sql: `(${m.sql} OR ${ungroupedExpense("?", t)})`, binds: [...m.binds, me, me] };
+}
+
+/** The same for payments. */
+function scopedSettlements(orgUuid: string, shared: string[], me: string): { sql: string; binds: string[] } {
+  const m = scoped(orgUuid, shared);
+  return { sql: `(${m.sql} OR ${ungroupedPayment("?")})`, binds: [...m.binds, me, me] };
+}
+
 const ENTITY_TABLE: Array<[RegExp, string]> = [
   [/^\/expenses\/([^/]+)/, "split_expenses"],
   [/^\/settlements\/([^/]+)/, "split_settlements"],
@@ -743,6 +759,10 @@ async function resolveSharedOrg(
         .bind(decodeURIComponent(id))
         .first<{ org_id: string; group_id: string | null }>();
       if (!row || row.org_id === homeOrg) return null;
+      // UG-2: no group, so it is yours only if you are in it.
+      if (!row.group_id && (table === "split_expenses" || table === "split_settlements")) {
+        return ungroupedOrg(db, table, decodeURIComponent(id), userId);
+      }
       groupId = row.group_id;
       break;
     }
@@ -1423,7 +1443,7 @@ async function routeSplits(
         if ("error" in found) return found.error;
         return successResponse({ expenses: await hydrateExpenses(db, found.rows) }, requestId);
       }
-      return listExpenses(url, db, orgUuid, await shared(), requestId);
+      return listExpenses(url, db, orgUuid, await shared(), actor.subjectId, requestId);
     }
     if (request.method === "POST") {
       return afterOk(await createExpense(request, db, orgUuid, actor, requestId), (d) =>
@@ -1501,7 +1521,7 @@ async function routeSplits(
 
   if (subPath === "/settlements") {
     if (request.method === "GET") {
-      return listSettlements(url, db, orgUuid, await shared(), requestId);
+      return listSettlements(url, db, orgUuid, await shared(), actor.subjectId, requestId);
     }
     if (request.method === "POST") {
       return afterOk(await createSettlement(request, db, orgUuid, actor, requestId), (d) =>
@@ -1567,7 +1587,7 @@ async function routeSplits(
   // ── Export ─────────────────────────────────────────────────────────────
   // ── Payment handles (UPI IDs) ──────────────────────────────────────────
   if (subPath === "/payment-handles") {
-    if (request.method === "GET") return listPaymentHandles(db, orgUuid, await shared(), requestId);
+    if (request.method === "GET") return listPaymentHandles(db, orgUuid, await shared(), actor.subjectId, requestId);
     return methodNotAllowed(requestId);
   }
   const handleMatch = subPath.match(/^\/payment-handles\/([^/]+)$/);
@@ -1587,7 +1607,7 @@ async function routeSplits(
 
   if (subPath === "/export") {
     if (request.method === "GET") {
-      return exportLedger(url, db, orgUuid, requestId);
+      return exportLedger(url, db, orgUuid, actor.subjectId, requestId);
     }
     return methodNotAllowed(requestId);
   }
@@ -1988,6 +2008,7 @@ async function listExpenses(
   db: D1Database,
   orgUuid: string,
   shared: string[],
+  me: string,
   requestId: string,
 ): Promise<Response> {
   const groupId = url.searchParams.get("groupId");
@@ -2017,19 +2038,20 @@ async function listExpenses(
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else if (friendId) {
+    const m = scopedExpenses(orgUuid, shared, me, "e.");
     const res = await db
       .prepare(
-        `SELECT DISTINCT e.* FROM split_expenses e
-         LEFT JOIN split_expense_payers p ON p.expense_id = e.id
-         LEFT JOIN split_expense_shares s ON s.expense_id = e.id
-         WHERE e.org_id = ? AND e.deleted_at IS NULL AND (p.user_id = ? OR s.user_id = ?)${source ? " AND e.source = ?" : ""}
+        // UG-2: what the two of you share: you see it, and you are both in it.
+        `SELECT e.* FROM split_expenses e
+         WHERE ${m.sql} AND e.id IN (${inSplitSql("?")}) AND e.id IN (${inSplitSql("?")})
+           AND e.deleted_at IS NULL${source ? " AND e.source = ?" : ""}
          ORDER BY e.expense_date DESC, e.created_at DESC LIMIT ?`,
       )
-      .bind(orgUuid, friendId, friendId, ...sourceBind, limit)
+      .bind(...m.binds, me, me, friendId, friendId, ...sourceBind, limit)
       .all<ExpenseRow>();
     rows = res.results ?? [];
   } else {
-    const m = scoped(orgUuid, shared);
+    const m = scopedExpenses(orgUuid, shared, me);
     const res = await db
       .prepare(
         `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL${bySource} ORDER BY expense_date DESC, created_at DESC LIMIT ?`,
@@ -2765,9 +2787,11 @@ async function getOrgBalances(
   actorUserId: string,
   requestId: string,
 ): Promise<Response> {
-  // Everything in one D1 round trip: your org plus groups you joined elsewhere.
+  // Everything in one D1 round trip: your org, groups you joined elsewhere,
+  // and splits without a group that you are in (UG-2).
   const inScope = `(org_id = ?1 OR group_id IN (${SHARED_GROUPS_SQL}))`;
-  const expenseIds = `SELECT id FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`;
+  const expenseScope = `(${inScope} OR ${ungroupedExpense("?2")})`;
+  const expenseIds = `SELECT id FROM split_expenses WHERE ${expenseScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`;
   const membersSql = `SELECT * FROM split_group_members WHERE ${inScope}`;
   const stmts = (withNames: boolean) => [
     db
@@ -2781,8 +2805,8 @@ async function getOrgBalances(
           : membersSql,
       )
       .bind(orgUuid, actorUserId),
-    db.prepare(`SELECT * FROM split_expenses WHERE ${inScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`).bind(orgUuid, actorUserId),
-    db.prepare(`SELECT * FROM split_settlements WHERE ${inScope} AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_expenses WHERE ${expenseScope} AND deleted_at IS NULL AND COALESCE(status, 'finalized') = 'finalized'`).bind(orgUuid, actorUserId),
+    db.prepare(`SELECT * FROM split_settlements WHERE (${inScope} OR ${ungroupedPayment("?2")}) AND deleted_at IS NULL`).bind(orgUuid, actorUserId),
     db
       .prepare(`SELECT expense_id, user_id, paid_cents FROM split_expense_payers WHERE expense_id IN (${expenseIds})`)
       .bind(orgUuid, actorUserId),
@@ -2904,6 +2928,12 @@ async function getOrgBalances(
   // Ensure every known group member appears in friends list
   const friends: FriendSummary[] = [];
   const friendIds = new Set<string>([...memberInfo.keys(), ...friendBalances.keys()]);
+  // UG-2: and everyone in a split without a group that someone else added, even
+  // when you are even with them, so their names are known.
+  const added = new Set(rowsOf<ExpenseRow>(2).filter((e) => !e.group_id && e.org_id !== orgUuid).map((e) => e.id));
+  for (const e of expenses) {
+    if (added.has(e.id)) for (const p of [...e.payers, ...e.shares]) friendIds.add(p.userId);
+  }
   friendIds.delete(actorUserId);
 
   // Someone in a balance but not in a group or friend row here (a person
@@ -2920,7 +2950,8 @@ async function getOrgBalances(
       .all<{ user_id: string; display_name: string; email: string | null; avatar_color: string }>();
     for (const r of found.results ?? []) {
       if (!memberInfo.has(r.user_id)) {
-        memberInfo.set(r.user_id, { displayName: r.display_name, email: r.email, avatarColor: r.avatar_color, sharedGroupIds: new Set() });
+        // Only the name: the address is someone else's note of it.
+        memberInfo.set(r.user_id, { displayName: r.display_name, email: null, avatarColor: r.avatar_color, sharedGroupIds: new Set() });
       }
     }
   }
@@ -2960,7 +2991,7 @@ async function getOrgBalances(
     }
     friends.push({
       userId: friendId,
-      displayName: info?.displayName ?? friendId,
+      displayName: info?.displayName ?? realNames.get(friendId) ?? "Someone",
       email: info?.email ?? null,
       avatarColor: info?.avatarColor ?? pickColor(friendId),
       avatarUrl: friendProfiles.get(friendId)?.avatarUrl ?? null,
@@ -2993,10 +3024,11 @@ async function listSettlements(
   db: D1Database,
   orgUuid: string,
   shared: string[],
+  me: string,
   requestId: string,
 ): Promise<Response> {
   const groupId = url.searchParams.get("groupId");
-  const m = scoped(orgUuid, shared);
+  const m = scopedSettlements(orgUuid, shared, me);
   const res = groupId
     ? await db
         .prepare(
@@ -3123,6 +3155,24 @@ async function deleteSettlement(
 
 // ── Activity ────────────────────────────────────────────────────────────────
 
+/** Names of people you share a split with but have in no group or friend list: their account's, else as someone wrote it. */
+async function namesAnywhere(db: D1Database, ids: Iterable<string>): Promise<Map<string, string>> {
+  const list = [...new Set(ids)].slice(0, 45);
+  const out = new Map<string, string>();
+  if (list.length === 0) return out;
+  const marks = list.map(() => "?").join(",");
+  const found = await db
+    .prepare(
+      `SELECT user_id, display_name FROM split_group_members WHERE user_id IN (${marks})
+       UNION ALL SELECT user_id, display_name FROM split_friends WHERE user_id IN (${marks})`,
+    )
+    .bind(...list, ...list)
+    .all<{ user_id: string; display_name: string }>();
+  for (const r of found.results ?? []) if (!out.has(r.user_id)) out.set(r.user_id, r.display_name);
+  for (const [id, name] of await accountNames(db, list)) out.set(id, name);
+  return out;
+}
+
 async function listActivity(
   db: D1Database,
   orgUuid: string,
@@ -3132,21 +3182,23 @@ async function listActivity(
 ): Promise<Response> {
   const g = scoped(orgUuid, shared, "id");
   const m = scoped(orgUuid, shared);
-  const c = scoped(orgUuid, shared, "e.group_id", "e.org_id");
+  const c = scopedExpenses(orgUuid, shared, me, "e.");
+  const x = scopedExpenses(orgUuid, shared, me);
+  const p = scopedSettlements(orgUuid, shared, me);
   const [groupsRes, membersRes, expensesRes, settlementsRes, commentsRes, friendsRes] = await Promise.all([
     db.prepare(`SELECT id, name FROM split_groups WHERE ${g.sql}`).bind(...g.binds).all<{ id: string; name: string }>(),
     db.prepare(`SELECT user_id, display_name FROM split_group_members WHERE ${m.sql}`).bind(...m.binds).all<{ user_id: string; display_name: string }>(),
     db
       .prepare(
-        `SELECT * FROM split_expenses WHERE ${m.sql} AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
+        `SELECT * FROM split_expenses WHERE ${x.sql} AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
       )
-      .bind(...m.binds)
+      .bind(...x.binds)
       .all<ExpenseRow>(),
     db
       .prepare(
-        `SELECT * FROM split_settlements WHERE ${m.sql} AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 50`,
+        `SELECT * FROM split_settlements WHERE ${p.sql} AND deleted_at IS NULL ORDER BY settled_at DESC LIMIT 50`,
       )
-      .bind(...m.binds)
+      .bind(...p.binds)
       .all<SettlementRow>(),
     db
       .prepare(
@@ -3169,6 +3221,14 @@ async function listActivity(
   const userNames = new Map<string, string>();
   for (const f of friendsRes.results ?? []) userNames.set(f.user_id, f.display_name);
   for (const m of membersRes.results ?? []) userNames.set(m.user_id, m.display_name);
+  // UG-2: people in a split without a group may be in no group or friend list of yours.
+  const strangers = new Set(
+    [
+      ...(expensesRes.results ?? []).map((e) => e.created_by),
+      ...(settlementsRes.results ?? []).flatMap((s) => [s.from_user_id, s.to_user_id]),
+    ].filter((id) => !userNames.has(id)),
+  );
+  if (strangers.size > 0) for (const [id, name] of await namesAnywhere(db, strangers)) userNames.set(id, name);
 
   // What you paid less your share, for each expense listed.
   const myNet = new Map<string, number>();
@@ -3418,6 +3478,7 @@ async function exportLedger(
   url: URL,
   db: D1Database,
   orgUuid: string,
+  me: string,
   requestId: string,
 ): Promise<Response> {
   const rawFormat = url.searchParams.get("format");
@@ -3429,6 +3490,8 @@ async function exportLedger(
     }
     return exportSplitwise(db, orgUuid, groupId, requestId);
   }
+  const ownExpenses = scopedExpenses(orgUuid, [], me);
+  const ownPayments = scopedSettlements(orgUuid, [], me);
 
   const expRes = groupId
     ? await db
@@ -3439,9 +3502,9 @@ async function exportLedger(
         .all<ExpenseRow>()
     : await db
         .prepare(
-          `SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL ORDER BY expense_date DESC`,
+          `SELECT * FROM split_expenses WHERE ${ownExpenses.sql} AND deleted_at IS NULL ORDER BY expense_date DESC`,
         )
-        .bind(orgUuid)
+        .bind(...ownExpenses.binds)
         .all<ExpenseRow>();
 
   const stlRes = groupId
@@ -3453,9 +3516,9 @@ async function exportLedger(
         .all<SettlementRow>()
     : await db
         .prepare(
-          `SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL ORDER BY settled_at DESC`,
+          `SELECT * FROM split_settlements WHERE ${ownPayments.sql} AND deleted_at IS NULL ORDER BY settled_at DESC`,
         )
-        .bind(orgUuid)
+        .bind(...ownPayments.binds)
         .all<SettlementRow>();
 
   const expenses = await hydrateExpenses(db, expRes.results ?? []);
@@ -3697,14 +3760,16 @@ async function removeFriend(
   if (!friend) {
     return errorResponse("not_found", "Friend not found", 404, requestId);
   }
+  const mine = scopedExpenses(orgUuid, [], actorUserId);
+  const paid = scopedSettlements(orgUuid, [], actorUserId);
   const [expensesRes, settlementsRes] = await Promise.all([
     db
-      .prepare(`SELECT * FROM split_expenses WHERE org_id = ? AND deleted_at IS NULL`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_expenses WHERE ${mine.sql} AND deleted_at IS NULL`)
+      .bind(...mine.binds)
       .all<ExpenseRow>(),
     db
-      .prepare(`SELECT * FROM split_settlements WHERE org_id = ? AND deleted_at IS NULL`)
-      .bind(orgUuid)
+      .prepare(`SELECT * FROM split_settlements WHERE ${paid.sql} AND deleted_at IS NULL`)
+      .bind(...paid.binds)
       .all<SettlementRow>(),
   ]);
   const expenses = await hydrateExpenses(db, expensesRes.results ?? []);
@@ -4290,20 +4355,26 @@ async function claimPlaceholder(
 
 // ── Payment handles (UPI IDs) ───────────────────────────────────────────────
 
+/** Whoever paid for a live split without a group that you are in. Mentions you twice. */
+const SPLIT_PARTNERS_SQL = `SELECT pp.user_id FROM split_expense_payers pp JOIN split_expenses pe ON pe.id = pp.expense_id
+  WHERE pe.deleted_at IS NULL AND ${ungroupedExpense("?", "pe.")}`;
+
 /** UPI virtual payment address: handle@psp, e.g. rahul.v@okhdfcbank. */
 const UPI_ID_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
 
-async function listPaymentHandles(db: D1Database, orgUuid: string, shared: string[], requestId: string): Promise<Response> {
+async function listPaymentHandles(db: D1Database, orgUuid: string, shared: string[], me: string, requestId: string): Promise<Response> {
   // Your org's handles, plus any handle (from any org) of someone you share a
-  // group with: a person sets their own UPI ID in their own account.
+  // group or a split without a group with: a person sets their own UPI ID in
+  // their own account.
   const m = scoped(orgUuid, shared);
   const res = await db
     .prepare(
       `SELECT user_id, upi_id, updated_at FROM split_payment_handles
        WHERE org_id = ? OR user_id IN (SELECT user_id FROM split_group_members WHERE ${m.sql})
+          OR user_id IN (${SPLIT_PARTNERS_SQL})
        ORDER BY updated_at DESC`,
     )
-    .bind(orgUuid, ...m.binds)
+    .bind(orgUuid, ...m.binds, me, me)
     .all<{ user_id: string; upi_id: string; updated_at: string }>();
   const latest = new Map<string, SplitPaymentHandle>();
   for (const r of res.results ?? []) {

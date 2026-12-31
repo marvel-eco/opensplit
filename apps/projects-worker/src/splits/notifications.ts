@@ -18,6 +18,7 @@ import {
 import { errorResponse, successResponse, validationError } from "../http.js";
 import { parseVapidKey, sendPush, vapidPublicKey, type PushSubscriptionRow } from "./web-push.js";
 import { parseFcmAccount, sendFcm, type FcmAccount, type NativeTokenRow } from "./fcm.js";
+import { inSplitSql } from "./ungrouped.js";
 
 // ── Push (Web Push to every device a recipient turned notifications on in) ──
 let pushKey: ReturnType<typeof parseVapidKey> = null;
@@ -793,7 +794,16 @@ async function sharesWith(db: D1Database, orgUuid: string, me: string, other: st
     .prepare(`SELECT 1 AS ok FROM split_friends WHERE org_id = ? AND user_id = ? LIMIT 1`)
     .bind(orgUuid, other)
     .first<{ ok: number }>();
-  return !!friend;
+  if (friend) return true;
+  // UG-2: or you are both in a split without a group.
+  const split = await db
+    .prepare(
+      `SELECT 1 AS ok FROM split_expenses e
+       WHERE e.group_id IS NULL AND e.deleted_at IS NULL AND e.id IN (${inSplitSql("?")}) AND e.id IN (${inSplitSql("?")}) LIMIT 1`,
+    )
+    .bind(me, me, other, other)
+    .first<{ ok: number }>();
+  return !!split;
 }
 
 export async function sendReminder(
