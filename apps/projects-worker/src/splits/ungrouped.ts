@@ -45,3 +45,7 @@ export async function ungroupedOrg(
     .first<{ org_id: string }>();
   return row?.org_id ?? null;
 }
+
+/** Groups in someone else's org that you are a member of. `?1` is your own org, `?2` is you. */
+export const SHARED_GROUPS_SQL = `SELECT sm.group_id FROM split_group_members sm JOIN split_groups sg ON sg.id = sm.group_id
+  WHERE sm.user_id = ?2 AND sg.org_id != ?1 AND sg.archived_at IS NULL`;

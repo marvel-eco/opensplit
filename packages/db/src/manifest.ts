@@ -426,5 +426,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco splits without a group — indexes on expense shares, expense payers and payments by person, so everyone in such a split can find it",
     },
+    {
+      id: "460_opensplit_payment_requests",
+      context: "projects",
+      path: "460_opensplit_payment_requests/up.sql",
+      checksum:
+        "57f08a8907e6751c252fc65ab7d791c2dfe5d8c19c0fa08eb2279c92c00e2bf8",
+      description:
+        "SplitEco payment requests — split_payment_requests: what you asked someone without an account to pay, or told them you sent, with the secret code of the link they open",
+    },
   ],
 };

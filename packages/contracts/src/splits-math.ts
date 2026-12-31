@@ -465,3 +465,29 @@ export function pairwiseDebts(
   }
   return transfers;
 }
+
+type Ledger = Pick<LedgerEntryForBalance, "payers" | "shares">;
+
+/** What `debtor` owes `creditor` from one expense, by the server's pairwise rule. */
+export function owesFromExpense(exp: Ledger, debtor: string, creditor: string): number {
+  if (debtor === creditor) return 0;
+  const payers = exp.payers.filter((p) => p.paidCents > 0);
+  const paidTotal = payers.reduce((s, p) => s + p.paidCents, 0);
+  if (paidTotal <= 0) return 0;
+  let owed = 0;
+  for (const share of exp.shares) {
+    if (share.userId !== debtor || share.owedCents <= 0) continue;
+    let left = share.owedCents;
+    payers.forEach((p, i) => {
+      const part = i === payers.length - 1 ? left : Math.round((share.owedCents * p.paidCents) / paidTotal);
+      left -= part;
+      if (p.userId === creditor) owed += part;
+    });
+  }
+  return owed;
+}
+
+/** One expense between two people: what they owe you minus what you owe them. */
+export function pairEffect(exp: Ledger, me: string, other: string): number {
+  return owesFromExpense(exp, other, me) - owesFromExpense(exp, me, other);
+}

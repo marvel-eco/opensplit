@@ -57,7 +57,8 @@ export type RouteFamily =
   | "billing"
   | "audit"
   | "notifications"
-  | "integrations";
+  | "integrations"
+  | "pay";
 
 interface BucketLimits {
   /** Bucket capacity (max tokens). */
@@ -119,6 +120,11 @@ const LIMITS: Record<RouteFamily, FamilyConfig> = {
   integrations: {
     identity: { limit: 60, windowSec: 60 },
     org: { limit: 300, windowSec: 60 },
+  },
+  // PQ-1: a payment link, by address. Phones on one mobile network can share one.
+  pay: {
+    identity: { limit: 30, windowSec: 60 },
+    org: { limit: 60, windowSec: 60 },
   },
 };
 

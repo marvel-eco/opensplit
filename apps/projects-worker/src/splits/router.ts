@@ -69,7 +69,18 @@ import { ACTOR_DELEGATION_ID_HEADER, ACTOR_PARTNER_CLIENT_HEADER } from "@saas/c
 import { adminAnalytics, isAdmin } from "./admin-analytics.js";
 import { withIdempotency } from "./idempotency.js";
 import { publishWrite } from "../realtime/publish.js";
-import { inSplitSql, ungroupedExpense, ungroupedOrg, ungroupedPayment } from "./ungrouped.js";
+import { SHARED_GROUPS_SQL, inSplitSql, ungroupedExpense, ungroupedOrg, ungroupedPayment } from "./ungrouped.js";
+import {
+  cancelPaymentRequest,
+  confirmPaymentRequest,
+  createPaymentRequest,
+  forgetRequests,
+  handlePayLink,
+  listPaymentRequests,
+  moveRequestsTo,
+  paymentNotArrived,
+  paymentRequestSums,
+} from "./payment-requests.js";
 import { fetchAuthorizationContext } from "../membership-client.js";
 import { orgPublicId, parseOrgPublicId } from "../ids.js";
 import {
@@ -608,10 +619,6 @@ function assembleExpenses(
   return rows.map((row) => mapExpense(row, payersByExp.get(row.id) ?? [], sharesByExp.get(row.id) ?? [], comments.get(row.id) ?? 0));
 }
 
-/** Groups you see beyond your org (joined elsewhere), as SQL over ?1 = org, ?2 = you. */
-const SHARED_GROUPS_SQL = `SELECT sm.group_id FROM split_group_members sm JOIN split_groups sg ON sg.id = sm.group_id
-  WHERE sm.user_id = ?2 AND sg.org_id != ?1 AND sg.archived_at IS NULL`;
-
 /** Ids per `IN (...)` lookup; D1 caps a query at 100 bound parameters. */
 const MAX_IN_PARAMS = 90;
 
@@ -896,12 +903,19 @@ async function forgetAccount(db: D1Database, actor: ActorContext, requestId: str
   await db.prepare(`DELETE FROM split_monthly_summaries WHERE user_id = ?`).bind(me).run().catch(() => undefined);
   // BG-2 (migration 440), outside the batch for the same reason.
   await db.prepare(`DELETE FROM split_budgets WHERE user_id = ?`).bind(me).run().catch(() => undefined);
+  // PQ-1 (migration 460).
+  await forgetRequests(db, me);
   return successResponse({ forgotten: true }, requestId);
 }
 
 /** Codes are typed by people: ignore case, spaces and dashes. */
 function normalizeInviteCode(code: string): string {
   return code.trim().toLowerCase().replace(/[\s-]+/g, "");
+}
+
+/** PQ-1: `/v1/pay/{code}`, the link page's own routes. No session: the code is the key. */
+export function handlePayRoute(request: Request, env: Env, requestId: string, ctx?: ExecutionContext): Promise<Response> {
+  return handlePayLink(request, env, requestId, namesAnywhere, ctx);
 }
 
 const SPLITS_PREFIX_RE = /^\/v1\/organizations\/([^/]+)\/splits(\/.*)?$/;
@@ -1171,6 +1185,27 @@ async function routeSplits(
   if (subPath === "/reminders") {
     if (request.method === "POST") return sendReminder(request, db, orgUuid, actor, actorDisplayName, requestId);
     return methodNotAllowed(requestId);
+  }
+
+  // ── Payment requests (PQ-1): a card for someone who hasn't joined ─────────
+  if (subPath === "/payment-requests") {
+    if (request.method === "GET") return listPaymentRequests(db, actor, requestId);
+    if (request.method === "POST") return createPaymentRequest(request, db, homeOrg, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  if (subPath === "/payment-requests/sums") {
+    if (request.method === "GET") return paymentRequestSums(url, db, homeOrg, actor, requestId);
+    return methodNotAllowed(requestId);
+  }
+  const paymentRequestMatch = subPath.match(/^\/payment-requests\/(prq_[0-9a-f]+)(?:\/(confirm|not-yet))?$/);
+  if (paymentRequestMatch) {
+    const [, id, step] = paymentRequestMatch as unknown as [string, string, string | undefined];
+    if (request.method !== (step ? "POST" : "DELETE")) return methodNotAllowed(requestId);
+    if (!step) return cancelPaymentRequest(db, id, actor, requestId);
+    if (step === "not-yet") return paymentNotArrived(db, id, actor, requestId);
+    return afterOk(await confirmPaymentRequest(db, id, actor, requestId), async (d) => {
+      if (d.settlement) await notifyPayment(db, parseOrgPublicId(d.settlement.orgId) ?? homeOrg, d.settlement, actor, actorDisplayName);
+    });
   }
 
   // ── Scan and bills (saved scans; the caller's own, across orgs) ─────────
@@ -4392,6 +4427,7 @@ async function claimPlaceholder(
     db.prepare(`DELETE FROM split_payment_handles WHERE org_id = ? AND user_id = ?`).bind(orgUuid, placeholderId),
   );
   await db.batch(statements);
+  await moveRequestsTo(db, placeholderId, actor.subjectId);
   return null;
 }
 

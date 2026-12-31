@@ -24,6 +24,7 @@ import {
 import { isSoloMode, isSoloSuppressed } from "./solo-mode";
 import { hasDelegatedBearer, isDelegationRoute, scopeRefused } from "./delegation-scopes";
 import { resolveActor } from "./resolve-actor";
+import { isPayLinkRoute, handlePayLinkRoute } from "./pay-link-facade";
 
 // Durable Object class backing the PERF5 Stage B rate-limit counters. Must be
 // exported from the Worker entry so the runtime can instantiate it for the
@@ -73,6 +74,9 @@ export default {
       response = notFound(requestId, url.pathname);
     } else if (isOidcRoute(url.pathname)) {
       response = await handleOidcRoute(request, env, requestId, url.pathname);
+    } else if (isPayLinkRoute(url.pathname)) {
+      // A payment request's link: public, the code in the path is the key.
+      response = await handlePayLinkRoute(request, env, requestId, url.pathname);
     } else if (isAuthRoute(url.pathname)) {
       response = await handleAuthRoute(request, env, requestId, url.pathname);
     } else if (isAuditRoute(url.pathname)) {

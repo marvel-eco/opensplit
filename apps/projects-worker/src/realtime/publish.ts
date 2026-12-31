@@ -59,6 +59,12 @@ export function deriveEvent(method: string, subPath: string, data: Json | undefi
     }
     return null;
   }
+  if (seg[0] === "payment-requests" && method !== "GET") {
+    const s = data?.settlement;
+    if (s) return { event: { type: "payment.added", groupId: s.groupId ?? null, id: s.id, by }, people: [s.fromUserId, s.toUserId] };
+    const r = data?.request;
+    return r ? { event: { type: "request.changed", id: r.id, by }, people: [] } : null;
+  }
   if (seg[0] === "groups") {
     if (seg.length === 1 && method === "POST") {
       const g = data?.group;
