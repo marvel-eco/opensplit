@@ -1,6 +1,7 @@
 package eco.marvel.spliteco.screens
 
 import android.content.Intent
+import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*

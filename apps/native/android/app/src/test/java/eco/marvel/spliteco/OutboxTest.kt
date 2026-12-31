@@ -94,7 +94,7 @@ class OutboxTest {
         assertEquals(listOf("photo 5", "link bill a"), server.asked); assertTrue(next.items.single().complete)
     }
     @Test fun aRefusedPhotoLeavesTheSplitAndItsRepeat() {
-        server.failPhoto = ApiError("too_large", "Too large", 413); outbox.add(split("a", scan = Scan("receipt"), repeats = "weekly"), ByteArray(5)); waits.last().second.complete(Unit)
+        server.failPhoto = ApiError("too_large", "Too large", 413); outbox.add(split("a", scan = Scan("receipt"), repeats = "weekly"), ByteArray(5))
         assertEquals("repeat weekly", server.asked.last()); assertTrue(outbox.items.single().complete); assertEquals(emptyList<String>(), written)
     }
     @Test fun closingTheAppLosesNothing() {

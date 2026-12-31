@@ -153,7 +153,7 @@ class Outbox(private val folder: File, private val scope: CoroutineScope, privat
         // The expense is in; only its photo or its repeat was refused, and sending that again won't help.
         val rest = if (i.scan != null || i.bill != null) i.copy(scan = null, bill = null) else i.copy(repeats = null)
         photo(id).delete(); put(rest); if (rest.complete) file(id).delete()
-        return if (rest.complete) 0 else 1
+        return 0
     }
     private fun why(e: ApiError) = when { e.code == "timeout" -> "no answer yet"; e.status == 0 -> "no internet"; e.status == 401 -> "signed out"; e.passes -> "the server is busy"; else -> e.message }
 

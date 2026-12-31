@@ -297,7 +297,7 @@ class Store(private val context: Context) : SendSteps {
             put("nextRunDate", "${Cadence.next(LocalDate.parse(b.expenseDate), i.repeats)}"); put("expenseTemplate", b.body()); put("firstExpenseId", expense.id)
         }, "${i.key}-recurring")
     }
-    override suspend fun delete(expense: String) = try { api.run("DELETE", "/splits/expenses/$expense") } catch (e: ApiError) { if (e.status != 404) throw e }
+    override suspend fun delete(expense: String) { try { api.run("DELETE", "/splits/expenses/$expense") } catch (e: ApiError) { if (e.status != 404) throw e } }
 
     /** For the system's background work: everything still waiting, with the app closed. True when nothing is left. */
     suspend fun finishSending(): Boolean {

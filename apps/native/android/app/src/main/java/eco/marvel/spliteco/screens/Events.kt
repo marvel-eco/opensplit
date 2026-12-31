@@ -67,7 +67,7 @@ import kotlinx.serialization.json.*
             Avatar(p.id, s.name(p.id)); Two(if (p.id == s.myId) "You" else s.name(p.id), "Paid ${p.paid.moneyShort(cur)}, share ${p.share.moneyShort(cur)}")
             Body(if (p.net == 0L) "even" else (if (p.net > 0) "+" else "−") + abs(p.net).moneyShort(cur), color = if (p.net == 0L) P.muted else P.money(p.net), weight = FontWeight.SemiBold)
         } }
-        if (list.isEmpty()) item { EmptyNote("No expenses yet", "Add one here, or pick this event when you add or edit an expense.") } else feed(s, list, emptyList(), emptyList(), "event")
+        if (list.isEmpty()) item { EmptyNote("No expenses yet", "Add one here, or pick this event when you add or edit an expense.") } else feed(s, list, emptyList(), "event")
     } }
     if (editing && e != null) EventSheet(group, e, { editing = false }) { l.again() }
     if (deleting && e != null) Ask("Delete “${e.name}”?", { deleting = false }, "Delete event", "Its expenses stay in the group.", danger = true) {

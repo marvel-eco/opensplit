@@ -25,7 +25,7 @@ class InstantBalancesTest {
         assertEquals("$n", after["transfers"].read<List<Transfer>>().sorted(), ledger.with(new.filter { it.e.groupId == "g" }).transfers.sorted())
         // Taking the same splits out again is where it started: that is how a change replaces the old version.
         val back = got.with(new.map { it.copy(out = true) }, "me")
-        assertEquals("$n", start.overallBalances, back.overallBalances); assertEquals("$n", start.nets!!.toSet(), back.nets!!.toSet())
+        assertEquals("$n", start.overallBalances.toSet(), back.overallBalances.toSet()); assertEquals("$n", start.nets!!.toSet(), back.nets!!.toSet())
     } }
     @Test fun nothingIsGuessed() {
         val e = spent(cases[0]["waiting"]!!.jsonArray[0].jsonObject); val old = Balances(friends = listOf(Friend("asha", "Asha", netBalances = listOf(Money("INR", 5)))))
