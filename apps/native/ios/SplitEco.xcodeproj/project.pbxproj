@@ -12,10 +12,10 @@
 		A10000000000000000000070 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BalanceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000071 = {isa = PBXFileSystemSynchronizedRootGroup; path = BalanceWidget; sourceTree = "<group>"; };
 		A10000000000000000000072 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
-		A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000072, A10000000000000000000071, A10000000000000000000091, A10000000000000000000004, A10000000000000000000006, ); sourceTree = "<group>"; };
+		A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000065, A10000000000000000000003, A10000000000000000000072, A10000000000000000000071, A10000000000000000000091, A10000000000000000000004, A10000000000000000000006, ); sourceTree = "<group>"; };
 		A10000000000000000000006 = {isa = PBXGroup; children = (A10000000000000000000001, A10000000000000000000070, A10000000000000000000090, A10000000000000000000002, ); name = Products; sourceTree = "<group>"; };
 		A10000000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A10000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000062, ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000062, A10000000000000000000064, ); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000012 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000013 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A10000000000000000000014 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -27,7 +27,7 @@
 			dependencies = (A10000000000000000000077, A10000000000000000000097, );
 			fileSystemSynchronizedGroups = (A10000000000000000000003, A10000000000000000000072, );
 			name = SplitEco;
-			packageProductDependencies = (A10000000000000000000061, );
+			packageProductDependencies = (A10000000000000000000061, A10000000000000000000063, );
 			productName = SplitEco;
 			productReference = A10000000000000000000001;
 			productType = "com.apple.product-type.application";
@@ -82,12 +82,16 @@
 		A10000000000000000000060 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/firebase/firebase-ios-sdk"; requirement = {kind = upToNextMajorVersion; minimumVersion = 13.3.0; }; };
 		A10000000000000000000061 = {isa = XCSwiftPackageProductDependency; package = A10000000000000000000060; productName = FirebaseMessaging; };
 		A10000000000000000000062 = {isa = PBXBuildFile; productRef = A10000000000000000000061; };
+		A10000000000000000000063 = {isa = XCSwiftPackageProductDependency; package = A10000000000000000000060; productName = FirebaseAuth; };
+		A10000000000000000000064 = {isa = PBXBuildFile; productRef = A10000000000000000000063; };
+		A10000000000000000000065 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Firebase.xcconfig; sourceTree = "<group>"; };
 		A10000000000000000000080 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000081, A10000000000000000000082, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A10000000000000000000040 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000050, A10000000000000000000051, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A10000000000000000000041 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000052, A10000000000000000000053, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A10000000000000000000042 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000054, A10000000000000000000055, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A10000000000000000000050 = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000065;
 			buildSettings = {
 				API_SCHEME = http;
 				API_HOST = "127.0.0.1:8787";
@@ -113,6 +117,7 @@
 		};
 		A10000000000000000000051 = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000065;
 			buildSettings = {
 				API_SCHEME = https;
 				API_HOST = "opensplit-api-edge-prod.cookpool.workers.dev";

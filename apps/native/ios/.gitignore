@@ -4,3 +4,4 @@ xcuserdata/
 *.xcuserstate
 # Firebase config: put it in SplitEco/ to switch push on.
 GoogleService-Info.plist
+Firebase.local.xcconfig

@@ -19,6 +19,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>spliteco</string>
+				<string>$(FIREBASE_SCHEME)</string>
 			</array>
 		</dict>
 	</array>

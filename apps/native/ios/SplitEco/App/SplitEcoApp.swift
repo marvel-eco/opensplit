@@ -17,6 +17,7 @@ import SwiftUI
                 .tint(.ink)
                 .task { await store.launch() }
                 .onOpenURL { u in
+                    if PhoneCodes.took(u) { return }
                     switch Opened(u) {
                     case .invite(let code)?: invite = code
                     case .page(let link)?: Push.shared.tapped = link
