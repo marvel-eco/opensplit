@@ -58,6 +58,20 @@ export interface InsightFigures {
   tops: TitleFigure[];
   /** Null when there is no earlier period to compare with. */
   previous: PreviousFigure | null;
+  /** IV-2: the range by group, biggest first; null is "no group". Not narrowed by the group filter. */
+  groups: GroupFigure[];
+  /** IV-2: the range by the other people in it, each expense once for each of them. Not narrowed by the person filter. */
+  people: PersonFigure[];
+}
+export interface GroupFigure {
+  groupId: string | null;
+  cents: number;
+  count: number;
+}
+export interface PersonFigure {
+  userId: string;
+  cents: number;
+  count: number;
 }
 
 /** The phone's figures also keep the rows behind them, for the lists under a chart. */
@@ -73,6 +87,26 @@ export interface FigureQuery {
   groupId?: string;
   category?: SplitExpenseCategory;
   basis?: SplitInsightsBasis;
+  /** Only expenses this person is in. */
+  personId?: string;
+}
+
+/** The other people in an expense: they owe a part or paid one. */
+export function peopleIn(e: SplitExpense, me: string): string[] {
+  return [
+    ...new Set([...e.shares.filter((s) => s.owedCents > 0).map((s) => s.userId), ...e.payers.filter((p) => p.paidCents > 0).map((p) => p.userId)]),
+  ].filter((id) => id !== me);
+}
+
+/** Adds rows up under one or more keys each, biggest first, in the server's order. */
+function addUp<K extends string | null>(rows: readonly ShareRow[], keys: (r: ShareRow) => readonly K[]): Array<{ key: K; cents: number; count: number }> {
+  const sums = new Map<K, { cents: number; count: number }>();
+  for (const r of rows)
+    for (const k of keys(r)) {
+      const t = sums.get(k) ?? { cents: 0, count: 0 };
+      sums.set(k, { cents: t.cents + r.cents, count: t.count + 1 });
+    }
+  return [...sums].map(([key, t]) => ({ key, ...t })).sort((a, b) => b.cents - a.cents || b.count - a.count || (a.key ?? "").localeCompare(b.key ?? ""));
 }
 
 const foldTitle = (description: string) => description.trim().replace(/\s+/g, " ").toLowerCase();
@@ -91,9 +125,11 @@ export function phoneFigures(
   opts: { personalGroupId?: string | null; loadedFrom?: string | null } = {},
 ): PhoneFigures {
   const all = shareRows(expenses, me, query.currency, query.personal ? undefined : isPersonal, query.basis);
-  const { groupId, category } = query;
+  const { groupId, category, personId } = query;
+  const withPerson = (list: ShareRow[]) => (personId ? list.filter((r) => peopleIn(r.expense, me).includes(personId)) : list);
   // Choosing Personal shows what "Include Personal" switches: solo expenses in no group count too.
-  const grouped = !groupId ? all : all.filter((r) => (groupId === opts.personalGroupId ? isPersonal(r.expense) : r.expense.groupId === groupId));
+  const inGroup = !groupId ? all : all.filter((r) => (groupId === opts.personalGroupId ? isPersonal(r.expense) : r.expense.groupId === groupId));
+  const grouped = withPerson(inGroup);
   const filtered = !category ? grouped : grouped.filter((r) => r.expense.category === category);
   const window = rangeWindow(query.range, now);
   const rows = filtered.filter((r) => inWindow(r.day, window));
@@ -120,6 +156,13 @@ export function phoneFigures(
       lastDay: t.rows[0]!.day,
     })),
     previous,
+    groups: addUp(withPerson(all).filter((r) => inWindow(r.day, window) && (!category || r.expense.category === category)), (r) => [
+      isPersonal(r.expense) ? (opts.personalGroupId ?? null) : r.expense.groupId,
+    ]).map(({ key, ...t }) => ({ groupId: key, ...t })),
+    people: addUp(inGroup.filter((r) => inWindow(r.day, window) && (!category || r.expense.category === category)), (r) => peopleIn(r.expense, me)).map(({ key, ...t }) => ({
+      userId: key,
+      ...t,
+    })),
     rows,
   };
 }
@@ -137,6 +180,8 @@ export function serverFigures(i: SplitInsights): InsightFigures {
     byDay: new Map(i.days.map((d) => [d.day, { cents: d.cents, count: d.count }])),
     tops: i.titles.map((t) => ({ title: t.title, key: t.key, cents: t.cents, count: t.count, lastDay: t.lastDay })),
     previous: i.previous ? { start: i.previous.start, end: i.previous.end, total: i.previous.totalCents } : null,
+    groups: i.groups ?? [],
+    people: i.people ?? [],
   };
 }
 
@@ -163,10 +208,11 @@ export function isInsights(v: unknown): v is SplitInsights {
 
 /** Whether an answer was made with the filters asked for: an older worker leaves out the ones it doesn't know. */
 const madeWith = (i: SplitInsights, q: SplitInsightsQuery) =>
-  i.groupId === (q.groupId ?? null) && i.category === (q.category ?? null) && i.basis === (q.basis ?? "share");
+  i.groupId === (q.groupId ?? null) && i.category === (q.category ?? null) && i.basis === (q.basis ?? "share") &&
+  (i.personId ?? null) === (q.personId ?? null) && (q.totals ?? []).every((t) => Array.isArray(i[t]));
 
 export const queryKey = (q: SplitInsightsQuery) =>
-  [q.range, q.currency, q.tz, q.personal ? 1 : 0, q.basis ?? "share", q.category ?? "", q.groupId ?? ""].join("|");
+  [q.range, q.currency, q.tz, q.personal ? 1 : 0, q.basis ?? "share", q.category ?? "", q.groupId ?? "", q.personId ?? "", (q.totals ?? []).join()].join("|");
 
 export interface InsightsSource {
   /** True once the route failed or was never there: the page stays on the phone's sums. */
@@ -221,9 +267,9 @@ export function createInsightsSource(load?: (q: SplitInsightsQuery) => Promise<u
 }
 
 /** What was tapped in a chart. */
-export type Drill = { kind: "span"; from: string; to: string } | { kind: "title"; key: string };
+export type Drill = { kind: "span"; from: string; to: string } | { kind: "title"; key: string } | { kind: "largest" };
 
-export const drillKey = (d: Drill) => (d.kind === "span" ? `s:${d.from}:${d.to}` : `t:${d.key}`);
+export const drillKey = (d: Drill) => (d.kind === "span" ? `s:${d.from}:${d.to}` : d.kind === "title" ? `t:${d.key}` : "l");
 
 /** The expense list filters for what was tapped, inside the range and filters the figures cover. */
 export function drillFilters(d: Drill, window: DayWindow, query: FigureQuery): SplitExpenseFilters {
@@ -233,16 +279,20 @@ export function drillFilters(d: Drill, window: DayWindow, query: FigureQuery): S
     ...(query.personal ? {} : { personal: false }),
     ...(query.groupId ? { group: query.groupId } : {}),
     ...(query.category ? { category: query.category } : {}),
+    ...(query.personId ? { person: query.personId } : {}),
     ...(window.start ? { from: window.start } : {}),
     ...(window.end ? { to: window.end } : {}),
   };
-  if (d.kind === "span") return { ...base, from: d.from, to: d.to, sort: query.basis === "total" ? "amount" : "share" };
+  const biggest = { sort: query.basis === "total" ? "amount" : "share" } as const;
+  if (d.kind === "span") return { ...base, from: d.from, to: d.to, ...biggest };
+  if (d.kind === "largest") return { ...base, ...biggest };
   return { ...base, title: d.key };
 }
 
 /** The same list from the rows the phone has, for when it is the source. */
 export function drillRows(d: Drill, rows: readonly ShareRow[]): ShareRow[] {
   if (d.kind === "span") return rows.filter((r) => r.day >= d.from && r.day <= d.to);
+  if (d.kind === "largest") return [...rows].sort((a, b) => b.cents - a.cents || b.day.localeCompare(a.day) || b.expense.createdAt.localeCompare(a.expense.createdAt));
   return rows
     .filter((r) => foldTitle(r.expense.description) === d.key)
     .sort((a, b) => b.day.localeCompare(a.day) || b.expense.createdAt.localeCompare(a.expense.createdAt));

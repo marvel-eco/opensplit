@@ -116,8 +116,9 @@ import {
 } from "@/lib/native";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { BrandMark } from "./brand-mark";
-import { HomeInsights } from "./home-insights";
+import { HomeInsights, storedFlag } from "./home-insights";
 import { InsightsPage } from "./insights-page";
+import { QUICK_LOOK_CSS, QuickLook, useSlideAside } from "./quick-look";
 import { BudgetsPage } from "./budgets-section";
 import { useBackLayers } from "@/lib/use-back-layers";
 import { SearchBar } from "./search-bar";
@@ -347,6 +348,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [eventsOpen, setEventsOpen] = React.useState(false);
   // CH-2: the Insights page, opened from Home.
   const [insightsOpen, setInsightsOpen] = React.useState(false);
+  /** IV-2: where the full view opens; null is its own start. */
+  const [insightsStart, setInsightsStart] = React.useState<React.ComponentProps<typeof InsightsPage>["start"]>(null);
   const [openEventId, setOpenEventId] = React.useState<string | null>(null);
   const [addEventId, setAddEventId] = React.useState<string | null>(null);
   const [openSplitsOnly, setOpenSplitsOnly] = React.useState(false);
@@ -1295,6 +1298,24 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // over it, then sheets and dialogs. The Add expense sheet lists itself and
   // its own inner steps (add-expense-sheet.tsx).
   const homeTab: TabId = isPhone ? "friends" : "dashboard";
+  const closeInsights = () => {
+    setInsightsOpen(false);
+    setInsightsStart(null);
+  };
+  // IV-2: Home slides aside for a quick look at Insights.
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const slideAside = useSlideAside(
+    rootRef,
+    !orgLoading &&
+      !!org &&
+      activeTab === homeTab &&
+      (everyExpenseQuery.data?.length ?? 0) > 0 &&
+      ![insightsOpen, !!accountPage, searchOpen, notifOpen, !!detailExpense, addExpenseOpen, createGroupOpen, joinOpen, importOpen, menuOpen, !!settleChoices, !!settlePrefill].some(Boolean),
+  );
+  const openFullInsights = (start: typeof insightsStart = null) => {
+    setInsightsStart(start);
+    setInsightsOpen(true);
+  };
   // OL-14: Personal is a tab of its own, so Back from it goes Home, not to Groups.
   const insideTab = (activeTab === "group" && !isPersonalView) || activeTab === "friend" || activeTab === "recurring" || activeTab === "all";
   useBackLayers([
@@ -1304,7 +1325,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     [!!groupPanel, () => setGroupPanel(null)],
     [eventsOpen, () => setEventsOpen(false)],
     [!!openEventId, () => setOpenEventId(null)],
-    [insightsOpen, () => setInsightsOpen(false)],
+    [slideAside.open, slideAside.close],
+    [insightsOpen, closeInsights],
     [notifOpen, () => setNotifOpen(false)],
     [searchOpen, () => setSearchOpen(false)],
     [!!openPaymentId, () => setOpenPaymentId(null)],
@@ -1923,13 +1945,31 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     <PersonNamesContext.Provider value={personNames}>
     <OpenTargetsContext.Provider value={openTargets}>
     <div
+      ref={rootRef}
       className="sw-root fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--sw-bg)] text-[var(--sw-fg)]"
       data-theme={theme === "system" ? undefined : theme}
       style={{
         fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif',
       }}
     >
-      <style>{SW_GLOBAL_CSS}</style>
+      <style>{SW_GLOBAL_CSS + QUICK_LOOK_CSS}</style>
+      {(slideAside.showing || slideAside.open) && (
+        <QuickLook
+          open={slideAside.open}
+          me={actorUserId}
+          expenses={everyExpense ?? []}
+          currency={resolveDefaultCurrency(defaultCurrency)}
+          personal={storedFlag("opensplit.curveIncludesPersonal", true)}
+          personalGroupId={personalGroup?.id ?? null}
+          loadedFrom={null}
+          onFull={(category) => openFullInsights({ range: "1M", ...(category ? { category } : {}) })}
+          onExpense={(e) => {
+            slideAside.close();
+            openSaved(e);
+          }}
+          onClose={slideAside.close}
+        />
+      )}
       <MotionConfig reducedMotion="user">
       <Splash ready={!!balancesQuery.data || !!balancesQuery.error} />
       <StatusBarFill color={barColor} />
@@ -1963,7 +2003,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       )}
 
       {/* ── Splitwise header bar ─────────────────────────────────── */}
-      <header className="shrink-0 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] pt-safe max-md:hidden text-[var(--sw-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
+      <header className="sw-home-card shrink-0 border-b border-[var(--sw-line)] bg-[var(--sw-bg-2)] pt-safe max-md:hidden text-[var(--sw-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.15)]">
         <div className="mx-auto flex h-[50px] max-w-[1110px] items-center justify-between px-4">
           <button
             type="button"
@@ -1974,6 +2014,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             SplitEco
           </button>
           <div className="relative flex items-center gap-1">
+          {activeTab === "dashboard" && (everyExpense?.length ?? 0) > 0 && (
+            <button type="button" onClick={slideAside.show} aria-label="Quick look at Insights" title="Quick look at Insights" className="rounded-xl p-1.5 hover:bg-[var(--sw-bg-3)]">
+              <BarChart3 className="h-5 w-5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -2041,7 +2086,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
       {/* ── Phone header (Splitwise app: round 🔍, title, pill action) ─── */}
       {activeTab !== "group" && activeTab !== "friend" && (
-        <header className={cn("flex shrink-0 items-center justify-between gap-3 bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))] text-[var(--sw-fg)] md:hidden", activeTab !== "friends" && "border-b border-[var(--sw-line)]")}>
+        <header className={cn("sw-home-card flex shrink-0 items-center justify-between gap-3 bg-[var(--sw-bg)] px-4 pb-3 pt-[max(12px,calc(env(safe-area-inset-top)_+_4px))] text-[var(--sw-fg)] md:hidden", activeTab !== "friends" && "border-b border-[var(--sw-line)]")}>
           {activeTab === "all" || activeTab === "recurring" ? (
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" aria-label="Back" onClick={() => goTab("account")} className={ROUND_BTN}>
@@ -2068,9 +2113,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               <div className="sw-actions flex items-center gap-2">
               {/* OL-5: Insights is a button at the top of Home, beside the bell, not a row in the list. */}
               {activeTab === "friends" && (everyExpense?.length ?? 0) > 0 && (
-                <button type="button" aria-label="Insights" onClick={() => setInsightsOpen(true)} className={ROUND_BTN}>
+                <>
+                {/* The pull that slides Home aside, for a keyboard or a screen reader. */}
+                <button type="button" onClick={slideAside.show} className="sr-only focus:not-sr-only focus:rounded-full focus:px-3 focus:text-[13px]">
+                  Quick look at Insights
+                </button>
+                <button type="button" aria-label="Insights" onClick={() => openFullInsights()} className={ROUND_BTN}>
                   <BarChart3 className="h-6 w-6" />
                 </button>
+                </>
               )}
               <NotificationBell unread={unreadCount} onClick={() => setNotifOpen(true)} className={ROUND_BTN} />
               {activeTab !== "account" && (
@@ -2217,7 +2268,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       <div
         ref={scrollerRef}
         className={cn(
-          "flex-1 overflow-y-auto overscroll-y-contain",
+          "sw-home-card sw-home-foot flex-1 overflow-y-auto overscroll-y-contain",
           // MB-10: the native bar's floating Add button sits above the bar, so the list ends higher.
           nativeTabs ? "max-md:pb-[calc(env(safe-area-inset-bottom)+170px)]" : "max-md:pb-[calc(env(safe-area-inset-bottom)+156px)]",
         )}
@@ -3817,7 +3868,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           iPhones get a floating bar; Android and every other phone a flat one docked to the bottom edge. */}
       <div
         aria-hidden
-        className={cn((nativeTabs || !iosLook) && "hidden", "sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
+        className={cn((nativeTabs || !iosLook) && "hidden", "sw-home-card sw-nav-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(env(safe-area-inset-bottom)+92px)] bg-gradient-to-t from-[var(--sw-bg)] from-40% to-transparent md:hidden")}
       />
       <nav
         ref={webNavRef}
@@ -3826,7 +3877,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         // MB-10: under the native bar it stays laid out but invisible (see isCovered).
         style={nativeTabs ? { opacity: 0 } : undefined}
         className={cn(
-          "fixed z-50 grid items-center md:hidden",
+          "sw-home-card sw-nav-web fixed z-50 grid items-center md:hidden",
+          !iosLook && "sw-home-foot",
           iosLook
             ? "sw-glass bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-3 grid-cols-5 rounded-[26px] border border-[var(--sw-line)] bg-[var(--sw-bg)] px-1.5 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.10)] dark:bg-[var(--sw-bg-2)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
             : "inset-x-0 bottom-0 h-[calc(env(safe-area-inset-bottom)+68px)] grid-cols-5 border-t border-[var(--sw-line)] bg-[var(--sw-bg)] px-1 pb-[env(safe-area-inset-bottom)]",
@@ -3872,7 +3924,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           aria-label="Add expense"
           onClick={() => setAddExpenseOpen(true)}
           className={cn(
-            "sw-add sw-glass-add fixed right-4 z-50 flex h-14 items-center overflow-hidden rounded-full bg-[var(--sw-main)] pl-4 text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] active:scale-95 md:hidden",
+            "sw-home-card sw-add sw-glass-add fixed right-4 z-50 flex h-14 items-center overflow-hidden rounded-full bg-[var(--sw-main)] pl-4 text-[var(--sw-on-main)] shadow-[0_4px_14px_rgba(0,0,0,0.25)] active:scale-95 md:hidden",
             webAddCompact ? "w-14" : "w-[152px]",
             iosLook ? "bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)]" : "bottom-[calc(env(safe-area-inset-bottom)+80px)]",
           )}
@@ -3963,6 +4015,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         {insightsOpen && (
           <InsightsPage
             key="insights"
+            start={insightsStart ?? null}
+            personNames={personNames}
             me={actorUserId}
             expenses={insightsQuery.data ?? everyExpense ?? []}
             loading={insightsQuery.loading}
@@ -3972,7 +4026,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             groupNames={groupNames}
             loadInsights={async (q) => (await client.splits.getInsights(orgId, q)).insights}
             loadExpenses={async (f) => (await client.splits.listExpenses(orgId, f)).expenses}
-            onBack={() => setInsightsOpen(false)}
+            onBack={closeInsights}
             onExpense={openSaved}
           />
         )}
@@ -4700,6 +4754,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
               {groupPanel === "insights" && (
                 <div className="px-4 py-5">
+                  <button
+                    type="button"
+                    onClick={() => openFullInsights({ groupId: selectedGroup.id })}
+                    className="mb-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--sw-main)] text-[15px] font-bold text-[var(--sw-on-main)]"
+                  >
+                    <BarChart3 className="h-5 w-5" aria-hidden /> See full insights
+                  </button>
                   {(() => {
                     const by = (pick: (e: SplitExpense) => number) => {
                       const m = new Map<string, number>();

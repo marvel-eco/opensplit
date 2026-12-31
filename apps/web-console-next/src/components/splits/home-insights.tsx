@@ -207,6 +207,7 @@ export function HomeInsights({
           <p className="mt-0.5 text-[22px] font-bold tabular-nums">
             {formatCents(monthCount, currency)}
           </p>
+          <div data-no-peek>
           <AreaChart
             points={series.points}
             compare={series.compare}
@@ -215,7 +216,8 @@ export function HomeInsights({
             format={(v) => formatCents(v, currency)}
             animate={!still}
           />
-          <div className="mt-3">
+          </div>
+          <div className="mt-3" data-no-peek>
             <Segmented options={RANGES} value={range} onChange={setRange} />
           </div>
           <div className="mt-2 flex items-center justify-between">
@@ -321,6 +323,16 @@ export function buildSeries(
     compare: range === "All" ? [] : vals.slice(0, n),
     buckets: cur.map((d) => { const k = ym(d); return { has: (iso) => iso.slice(0, 7) === k }; }),
   };
+}
+
+/** The same preference, read once. */
+export function storedFlag(key: string, fallback: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : raw === "1";
+  } catch {
+    return fallback;
+  }
 }
 
 /** A per-device on/off preference; storage may be blocked, so it falls back to the default. */
