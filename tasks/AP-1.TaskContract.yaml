@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AP-1
+  title: "Ready answers on the website"
+spec:
+  goal: "The website's Add expense starts in the right place and picks people with ready answers."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - apps/native/shared/**
+    - specs/epics/add-expense-people/**
+    - tasks/AP-1.TaskContract.yaml
+  doneWhen:
+    - "up to four suggestions, each with its reason, and none picked until one is tapped"
+    - "typing a name also lists the groups that person is in, and a shared group is offered when everyone picked is in it"
+    - "for ten minutes after a save the same group or people are there; after that, or after a reload, Personal"
+    - "the box, the line under it and the Save button say where the split goes"
+    - "the rules are plain functions with tests, and the examples are shared with the phone apps"
+  gates: []

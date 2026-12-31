@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-47
+  title: "Phone number sign-in on the iPhone"
+spec:
+  goal: "The iPhone app signs people in with a texted code, as Android does in MB-39."
+  affects:
+    - apps/native/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-47.TaskContract.yaml
+  doneWhen:
+    - "a code signs in to the same account as the website's phone sign-in"
+    - "without the Firebase file the app still builds and hides it"
+  gates: []

@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: UG-5
+  title: "Android's page for a person shows only what you share"
+spec:
+  goal: "The Android app's page for a person lists every split and payment you are both in, loads older ones, and its notifications open them."
+  affects:
+    - apps/native/android/**
+    - apps/native/shared/**
+    - specs/epics/ungrouped-splits/**
+    - tasks/UG-5.TaskContract.yaml
+  doneWhen:
+    - "expenses the other person is in without you don't show"
+    - "the Without a group line is there and the lines add up to the balance"
+    - "a split without a group can be changed and repeated"
+  gates: []
