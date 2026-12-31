@@ -6,11 +6,12 @@ import { ReceiptViewer } from "./receipt-viewer";
 import { AnimatePresence, motion } from "framer-motion";
 import { computeItemized, newKey, type BillAdjustment, type BillItem } from "@/lib/itemized";
 import { ScanSheet, type ReceiptChoice, type ScanResult, type TripChoice } from "./scan-sheet";
-import { Calendar, Camera, Check, ChevronDown, Columns3, Delete, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, Users, X } from "lucide-react";
+import { Calendar, Camera, Check, ChevronDown, Columns3, Delete, ListChecks, Loader2, NotebookPen, PartyPopper, Plus, Repeat, Save, Trash2, X } from "lucide-react";
 import { ItemizedEditor } from "./itemized-editor";
 import { SwAvatar } from "./sw-ui";
 import { ROUND_BTN } from "./kit";
-import { PeoplePicker } from "./people-picker";
+import { GroupTypeArt } from "./group-type-art";
+import { Faces, PeoplePicker } from "./people-picker";
 import type { ContactsResult } from "@/lib/contacts";
 import type {
   SplitEvent,
@@ -24,6 +25,7 @@ import type {
   SplitParticipantInput,
 } from "@saas/contracts/splits";
 import { CATEGORY_META, CURRENCIES, formatCents, resolveDefaultCurrency } from "@/lib/splits-format";
+import { destination, othersIn, type AnswerExpense, type Start } from "@/lib/ready-answers";
 import { evalAmount, sanitizeAmountInput } from "@/lib/amount-expr";
 import { cn } from "@/lib/cn";
 import { useVisualViewport } from "@/lib/use-visual-viewport";
@@ -39,7 +41,10 @@ interface AddExpenseSheetProps {
   open: boolean;
   onClose: () => void;
   groups: SplitGroup[];
-  defaultGroupId: string | null;
+  /** AP-1: where it starts; read when the sheet opens. */
+  start: Start;
+  /** Your past splits, for the picker's ready answers. */
+  pastExpenses: readonly AnswerExpense[];
   actorUserId: string;
   actorName: string;
   allParticipants: ParticipantOption[];
@@ -90,7 +95,8 @@ export function AddExpenseSheet({
   open,
   onClose,
   groups,
-  defaultGroupId,
+  start,
+  pastExpenses,
   actorUserId,
   actorName,
   allParticipants,
@@ -136,7 +142,7 @@ export function AddExpenseSheet({
     setAdjMap({});
     setExactMap(Object.fromEntries(e.shares.map((sh) => [sh.userId, (sh.owedCents / 100).toFixed(2)])));
   };
-  const [groupId, setGroupId] = React.useState<string>(defaultGroupId ?? "");
+  const [groupId, setGroupId] = React.useState<string>(start.groupId ?? "");
   const [eventId, setEventId] = React.useState<string>(defaultEventId ?? "");
   const [newEventName, setNewEventName] = React.useState("");
   const [creatingEvent, setCreatingEvent] = React.useState(false);
@@ -176,8 +182,15 @@ export function AddExpenseSheet({
   // A link saved on an older expense is kept when that expense is edited; there is no field to type one.
   const [receiptUrl, setReceiptUrl] = React.useState("");
   const [pickedPeople, setPickedPeople] = React.useState<ParticipantOption[]>([]);
-  // MB-13: the people picker sheet ("With you and:").
+  /** It still points at the place of the split before this one. */
+  const [samePlace, setSamePlace] = React.useState(false);
+  /** Goes up each time the sheet opens, so the split starts afresh with the same people too. */
+  const [round, setRound] = React.useState(0);
+  // MB-13: the people picker sheet.
   const [pickerOpen, setPickerOpen] = React.useState(false);
+
+  const personById = (userId: string): ParticipantOption =>
+    allParticipants.find((p) => p.userId === userId) ?? { userId, displayName: "Someone", avatarColor: "#999" };
 
   const availableMembers = React.useMemo<ParticipantOption[]>(() => {
     if (selectedGroup && selectedGroup.members.length > 0) {
@@ -202,6 +215,8 @@ export function AddExpenseSheet({
   React.useEffect(() => {
     if (!open) return;
     setError(null);
+    setRound((n) => n + 1);
+    setSamePlace(false);
     setCategoryTouched(!!(editExpense ?? copyExpense));
     // Phones: amount first (number pad); desktop: description first.
     setTimeout(() => {
@@ -217,16 +232,7 @@ export function AddExpenseSheet({
       setPickedPeople(
         e.groupId
           ? []
-          : e.shares
-              .filter((sh) => sh.userId !== actorUserId)
-              .map(
-                (sh) =>
-                  allParticipants.find((p) => p.userId === sh.userId) ?? {
-                    userId: sh.userId,
-                    displayName: "Someone",
-                    avatarColor: "#999",
-                  },
-              ),
+          : othersIn(e, actorUserId).map(personById),
       );
       setDescription(e.description);
       setAmountStr((e.amountCents / 100).toFixed(2));
@@ -243,12 +249,12 @@ export function AddExpenseSheet({
       return;
     }
     prefillRef.current = null;
-    setPickedPeople([]);
+    setPickedPeople(start.groupId ? [] : start.people.map(personById));
+    setSamePlace(start.same);
     setEventId(defaultEventId ?? "");
     setNewEventName("");
-    // The open group; outside a group it starts as a personal expense (just you).
     const last = readLastAdd();
-    const targetGroupId = defaultGroupId ?? "";
+    const targetGroupId = start.groupId ?? "";
     setGroupId(targetGroupId);
     const grp = groups.find((g) => g.id === targetGroupId);
     if (grp) setCurrency(grp.defaultCurrency);
@@ -280,7 +286,11 @@ export function AddExpenseSheet({
     setAttachedImage(null);
   }, [open, editExpense, copyExpense]);
 
+  // By who they are, not by the list itself: that is made anew whenever balances
+  // come in, and a split that is half typed must stay as it is then.
+  const memberKey = availableMembers.map((m) => m.userId).join("|");
   React.useEffect(() => {
+    if (round === 0) return;
     const ids = availableMembers.map((m) => m.userId);
     setSelectedIds(ids);
     const defaultShares: Record<string, string> = {};
@@ -294,8 +304,15 @@ export function AddExpenseSheet({
     if (prefillRef.current) {
       applyPrefillSplit(prefillRef.current);
       prefillRef.current = null;
+      return;
     }
-  }, [availableMembers]);
+    // Whoever paid was taken out: it goes back to you.
+    if (!ids.includes(paidByUserId) || Object.entries(payMap).some(([id, v]) => !ids.includes(id) && Number.parseFloat(v) > 0)) {
+      setPaidByUserId(actorUserId);
+      setMultiPay(false);
+      setPayMap({});
+    }
+  }, [memberKey, round]);
 
   // The amount field takes sums ("450+80", "1200÷3"); the money is what they come to.
   const amountValue = React.useMemo(() => evalAmount(amountStr), [amountStr]);
@@ -511,7 +528,7 @@ export function AddExpenseSheet({
 
 
   const [showCategories, setShowCategories] = React.useState(false);
-  const [view, setView] = React.useState<"main" | "payer" | "split" | "group" | "event" | "more">("main");
+  const [view, setView] = React.useState<"main" | "payer" | "split" | "event" | "more">("main");
   // "+/-" (adjustments) is a UI method: equal shares plus per-person extras, saved as exact amounts.
   const [uiMethod, setUiMethod] = React.useState<"equal" | "exact" | "percentage" | "shares" | "adjust" | "items">("equal");
   // Item cards stay here when you switch to another method, so switching back keeps them.
@@ -870,16 +887,15 @@ export function AddExpenseSheet({
     ...(amountCents <= 0 && uiMethod !== "items" ? ["an amount"] : []),
   ];
   const personal = selectedGroup ? selectedGroup.type === "personal" : pickedPeople.length === 0;
-  // OL-4: one line for who this is split with; tapping it opens the picker.
-  const withLabel = selectedGroup
-    ? selectedGroup.type === "personal"
-      ? "Personal"
-      : `${selectedGroup.name} · ${selectedGroup.members.length} ${selectedGroup.members.length === 1 ? "person" : "people"}`
-    : pickedPeople.length === 0
-      ? "Just you · add people or a group"
-      : pickedPeople.length <= 2
-        ? `You and ${pickedPeople.map((p) => p.displayName.split(" ")[0]).join(" and ")}`
-        : `You, ${pickedPeople[0]!.displayName.split(" ")[0]} and ${pickedPeople.length - 1} others`;
+  // AP-1: where it goes, said in the box, under it and on Save.
+  const leftOut = selectedGroup && uiMethod === "equal" && selectedIds.length > 0 ? availableMembers.filter((m) => !selectedIds.includes(m.userId)) : [];
+  const goesTo = destination({
+    group: selectedGroup ? { name: selectedGroup.name, personal: selectedGroup.type === "personal", size: selectedGroup.members.length } : null,
+    out: leftOut.map((m) => (m.userId === actorUserId ? "you" : cleanName(m))),
+    people: pickedPeople.map((p) => p.displayName),
+    same: samePlace,
+  });
+  const saveLabel = editExpense?.status === "open" ? "Finish split" : editExpense ? "Save changes" : goesTo.save;
   const openSplit = () => {
     if (splitMissing.length === 0) setView("split");
   };
@@ -889,7 +905,6 @@ export function AddExpenseSheet({
   const SUB_TITLES: Record<Exclude<typeof view, "main">, string> = {
     payer: "Who paid?",
     split: "Split options",
-    group: "Choose a group",
     event: "Add to an event",
     more: "Notes",
   };
@@ -953,7 +968,11 @@ export function AddExpenseSheet({
       open={open && pickerOpen}
       onClose={() => setPickerOpen(false)}
       groups={groups}
+      me={actorUserId}
       people={allParticipants.filter((p) => p.userId !== actorUserId)}
+      expenses={pastExpenses}
+      category={category}
+      currentGroupId={groupId}
       picked={pickedPeople}
       findContacts={findContacts}
       createPerson={createPerson}
@@ -961,11 +980,13 @@ export function AddExpenseSheet({
         setGroupId(g.id);
         setCurrency(g.defaultCurrency);
         setPickedPeople([]);
+        setSamePlace(false);
         setPickerOpen(false);
       }}
       onDone={(people) => {
         setGroupId("");
         setPickedPeople(people.filter((p) => p.userId !== actorUserId));
+        setSamePlace(false);
         setPickerOpen(false);
       }}
     />
@@ -1070,34 +1091,29 @@ export function AddExpenseSheet({
                             )}
                           </button>
                         )}
-                        <button
-                          type="submit"
-                          aria-label={pendingAction === "final" ? "Saving" : editExpense?.status === "open" ? "Finalize split" : "Save"}
-                          title={editExpense?.status === "open" ? "Finish and finalize split" : "Save"}
-                          aria-busy={pendingAction === "final"}
-                          disabled={submitting || deleting}
-                          className={cn(ROUND_BTN, "bg-[var(--sw-main)] text-[var(--sw-on-main)] [@media(pointer:coarse)]:hidden")}
-                        >
-                          {pendingAction === "final" ? (
-                            <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
-                          ) : (
-                            <Check className="h-6 w-6" />
-                          )}
-                        </button>
                       </div>
                     </div>
 
                     {/* Centre (OL-4): who it is with, the amount, what it was for, who paid and how. The keypad sits under it. */}
                     <div className="flex min-h-0 flex-1 flex-col items-center gap-3.5 overflow-y-auto px-5 pb-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPickerOpen(true)}
-                        className="flex h-10 max-w-full shrink-0 items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] pl-4 pr-2.5 text-[15px] font-bold"
-                      >
-                        <Users className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
-                        <span className="truncate">{withLabel}</span>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
-                      </button>
+                      <div className="flex max-w-full flex-col items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPickerOpen(true)}
+                          aria-haspopup="dialog"
+                          aria-label={`Split with: ${goesTo.box}`}
+                          className="flex h-11 max-w-full shrink-0 items-center gap-2 rounded-full bg-[var(--sw-bg-2)] pl-2.5 pr-3 text-[15px] font-bold"
+                        >
+                          {!selectedGroup && pickedPeople.length > 0 ? (
+                            <Faces people={pickedPeople} size={24} />
+                          ) : (
+                            <GroupTypeArt type={selectedGroup?.type ?? "personal"} size={26} radius={8} />
+                          )}
+                          <span className="truncate">{goesTo.box}</span>
+                          <ChevronDown className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
+                        </button>
+                        <p className="text-center text-[13px] text-[var(--sw-muted)]">{goesTo.line}</p>
+                      </div>
                       <div className="flex w-full flex-col items-center gap-1.5 pt-2">
                         <label className="relative flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full bg-[var(--sw-bg-2)] pl-3.5 pr-2 text-[17px] font-bold">
                           {symbolOf(currency)}
@@ -1228,9 +1244,7 @@ export function AddExpenseSheet({
             )}
           </AnimatePresence>
                       </div>
-                      {personal ? (
-                        <p className="text-[15px] text-[var(--sw-muted)]">Personal expense · only you see it</p>
-                      ) : (
+                      {!personal && (
                         <div className="flex flex-wrap items-center justify-center gap-2 text-[15px]">
                         <button
                           type="button"
@@ -1264,7 +1278,7 @@ export function AddExpenseSheet({
                     </div>
 
                       {/* OL-4: the date, the event, repeating and notes, as one row of small chips just above the keypad. */}
-                      <div className={cn("flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1 [@media(pointer:fine)]:pb-[max(12px,env(safe-area-inset-bottom))]", typingText && "[@media(pointer:coarse)]:hidden", pickerOpen && "invisible")}>
+                      <div className={cn("flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-4 pb-2.5 pt-1", typingText && "[@media(pointer:coarse)]:hidden", pickerOpen && "invisible")}>
                         <label className="relative flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sw-bg-2)] px-2.5 text-[13px] font-bold overflow-hidden">
                         <Calendar className="h-4 w-4 shrink-0 text-[var(--sw-muted)]" aria-hidden />
                         {shortDate}
@@ -1332,9 +1346,9 @@ export function AddExpenseSheet({
                         Notes
                       </button>
                       </div>
-                    {/* OL-4: the amount's own keypad, with the four sums on it, and Save under it. Touch screens only. */}
-                    <div className={cn("shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 [@media(pointer:fine)]:hidden", pickerOpen && "invisible")}>
-                      <div className={cn("grid grid-cols-4 gap-2", typingText && "hidden")}>
+                    {/* OL-4: the amount's own keypad, with the four sums on it, on touch screens only. Save is under it, and says where the split goes. */}
+                    <div className={cn("shrink-0 border-t border-[var(--sw-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3", pickerOpen && "invisible")}>
+                      <div className={cn("grid grid-cols-4 gap-2 [@media(pointer:fine)]:hidden", typingText && "hidden")}>
                         {AMOUNT_KEYS.map((k) => (
                           <button
                             key={k}
@@ -1356,16 +1370,12 @@ export function AddExpenseSheet({
                         type="submit"
                         disabled={submitting || deleting}
                         aria-busy={pendingAction === "final"}
-                        className={cn("flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-60", !typingText && "mt-3")}
+                        className={cn("flex h-12 w-full items-center justify-center rounded-full bg-[var(--sw-main)] text-[17px] font-bold text-[var(--sw-on-main)] disabled:opacity-60", !typingText && "mt-3 [@media(pointer:fine)]:mt-0")}
                       >
                         {pendingAction === "final" ? (
                           <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none" />
-                        ) : editExpense?.status === "open" ? (
-                          "Finish split"
-                        ) : editExpense ? (
-                          "Save changes"
                         ) : (
-                          "Save expense"
+                          <span className="truncate px-4">{saveLabel}</span>
                         )}
                       </button>
                     </div>
@@ -1708,33 +1718,6 @@ export function AddExpenseSheet({
                           </>
                           )}
                         </div>
-                      )}
-                      {view === "group" && (
-                        <ul className="divide-y divide-[var(--sw-line)]">
-                          {[{ id: "", name: "No group (personal, or just people)" }, ...groups.map((g) => ({ id: g.id, name: g.name }))].map((g) => (
-                            <li key={g.id || "none"}>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGroupId(g.id);
-                                  const grp = groups.find((x) => x.id === g.id);
-                                  if (grp) setCurrency(grp.defaultCurrency);
-                                  setPickedPeople([]);
-                                  setView("main");
-                                  if (!g.id) setTimeout(() => setPickerOpen(true), 300);
-                                }}
-                                className={cn(
-                                  "flex w-full items-center gap-3 px-4 py-3 text-left text-[17px] hover:bg-[var(--sw-bg-2)]",
-                                  groupId === g.id && "font-bold text-[var(--sw-fg)]",
-                                )}
-                              >
-                                <Users className="h-5 w-5 text-[var(--sw-accent)]" />
-                                <span className="flex-1 truncate">{g.name}</span>
-                                {groupId === g.id && <Check className="h-5 w-5" />}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
                       )}
                       {view === "event" && (
                         <div>

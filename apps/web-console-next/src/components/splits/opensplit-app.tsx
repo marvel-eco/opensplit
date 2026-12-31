@@ -162,6 +162,7 @@ import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount,
 import { balanceBreakdown, pairEffect } from "@/lib/balance-breakdown";
 import { addToBalances, addToGroupBalances } from "@/lib/instant-balances";
 import { isSolo, newExpenseId, outboxRow, withWaiting, type OutboxItem } from "@/lib/outbox";
+import { othersIn, startPlace, type LastSplit } from "@/lib/ready-answers";
 import { landing } from "@/lib/save-landing";
 import { useHeld, useOutbox } from "@/lib/use-outbox";
 import { betweenYou, bothIn, pairLines, pairLineWhere, type PairLine } from "@/lib/person-page";
@@ -580,7 +581,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const everyExpenseQuery = useApiQuery(
     qk.splitExpenses(orgId),
     () => wrap(async () => (await client.splits.listExpenses(orgId, {})).expenses),
-    { enabled: !!orgId && (searchOpen || activeTab === "activity" || activeTab === "friends") },
+    { enabled: !!orgId && (searchOpen || addExpenseOpen || activeTab === "activity" || activeTab === "friends") },
   );
 
   // CH-2: Insights reads as far back as one request allows (the server's cap),
@@ -857,6 +858,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     };
     const window_ = document.querySelector("[data-add-expense]")?.getBoundingClientRect();
     outbox.add(item);
+    lastSplit.current = { at: Date.now(), groupId: item.payload.groupId ?? null, people: item.payload.groupId ? [] : othersIn(outboxRow(item, actorUserId), actorUserId) };
     haptic("tap");
     announce(`Saving ${payload.description}`);
     const row = outboxRow(item, actorUserId);
@@ -879,6 +881,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   };
 
   const lastAdd = React.useRef({ sig: "", at: 0 });
+  /** AP-1: where the last split went, for the next one. In memory only. */
+  const lastSplit = React.useRef<LastSplit | null>(null);
   const [flight, setFlight] = React.useState<Flight | null>(null);
   /** Said to a screen reader, politely. */
   const [spoken, announce] = React.useState("");
@@ -1242,6 +1246,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const eventExpenses = (id: string) =>
     withWaiting(eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === id), waitingRows, (e) => e.eventId === id);
   const everyExpense = everyExpenseQuery.data ? withWaiting(everyExpenseQuery.data, waitingRows, () => true) : null;
+  const last = lastSplit.current;
+  const addStart = startPlace(
+    { groupId: selectedGroupId, friendId: friendFeedId },
+    last?.groupId && !groups.some((g) => g.id === last.groupId) ? null : last,
+    Date.now(),
+  );
   const groupEvents = eventsQuery.data ?? [];
   const eventsById = new Map(groupEvents.map((ev) => [ev.id, ev] as const));
   const openEvent = openEventId ? (eventsById.get(openEventId) ?? null) : null;
@@ -3903,7 +3913,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         intoRow={!!flight}
         // Editing, an expense can only move between groups of the space it was added in.
         groups={editingExpense ? groups.filter((g) => g.orgId === editingExpense.orgId || g.id === editingExpense.groupId) : groups}
-        defaultGroupId={selectedGroupId}
+        start={addStart}
+        pastExpenses={everyExpense ?? allExpenses}
         actorUserId={actorUserId}
         actorName={actorName}
         allParticipants={allParticipants}

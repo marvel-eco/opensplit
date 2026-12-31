@@ -1,0 +1,761 @@
+{
+ "note": "Made by tests/web-console-next/src/ready-answers.test.ts. For the website, iPhone and Android tests. Don't edit by hand.",
+ "me": "me",
+ "groups": [
+  {
+   "id": "goa",
+   "name": "Goa trip",
+   "type": "trip",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    },
+    {
+     "userId": "chitra"
+    }
+   ]
+  },
+  {
+   "id": "flat",
+   "name": "Flat 4B",
+   "type": "home",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "dev"
+    }
+   ]
+  },
+  {
+   "id": "lunch",
+   "name": "Office lunch",
+   "type": "other",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    },
+    {
+     "userId": "chitra"
+    },
+    {
+     "userId": "dev"
+    },
+    {
+     "userId": "esha"
+    }
+   ]
+  },
+  {
+   "id": "pair",
+   "name": "Asha and me",
+   "type": "couple",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    }
+   ]
+  },
+  {
+   "id": "old",
+   "name": "Old trip",
+   "type": "trip",
+   "archivedAt": "2026-01-01T00:00:00.000Z",
+   "members": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    }
+   ]
+  },
+  {
+   "id": "alone",
+   "name": "New group",
+   "type": "trip",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    }
+   ]
+  },
+  {
+   "id": "personal",
+   "name": "Personal",
+   "type": "personal",
+   "archivedAt": null,
+   "members": [
+    {
+     "userId": "me"
+    }
+   ]
+  }
+ ],
+ "people": [
+  {
+   "userId": "asha",
+   "displayName": "Asha Rao"
+  },
+  {
+   "userId": "ben",
+   "displayName": "Ben Shaw"
+  },
+  {
+   "userId": "chitra",
+   "displayName": "Chitra Nair"
+  },
+  {
+   "userId": "dev",
+   "displayName": "Dev Das"
+  },
+  {
+   "userId": "esha",
+   "displayName": "Esha Bose"
+  }
+ ],
+ "expenses": [
+  {
+   "id": "hotel",
+   "groupId": "goa",
+   "description": "hotel",
+   "category": "lodging",
+   "createdBy": "me",
+   "createdAt": "2026-12-24T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    },
+    {
+     "userId": "chitra"
+    }
+   ]
+  },
+  {
+   "id": "cab",
+   "groupId": null,
+   "description": "cab",
+   "category": "transport",
+   "createdBy": "me",
+   "createdAt": "2026-12-23T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    }
+   ]
+  },
+  {
+   "id": "milk",
+   "groupId": "flat",
+   "description": "milk",
+   "category": "groceries",
+   "createdBy": "me",
+   "createdAt": "2026-12-20T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "dev"
+    }
+   ]
+  },
+  {
+   "id": "rice",
+   "groupId": "flat",
+   "description": "rice",
+   "category": "groceries",
+   "createdBy": "me",
+   "createdAt": "2026-12-18T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "dev"
+    }
+   ]
+  },
+  {
+   "id": "thali",
+   "groupId": "lunch",
+   "description": "thali",
+   "category": "food",
+   "createdBy": "me",
+   "createdAt": "2026-12-21T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    },
+    {
+     "userId": "ben"
+    }
+   ]
+  },
+  {
+   "id": "theirs",
+   "groupId": "lunch",
+   "description": "theirs",
+   "category": "food",
+   "createdBy": "asha",
+   "createdAt": "2026-12-26T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    }
+   ]
+  },
+  {
+   "id": "deleted",
+   "groupId": "flat",
+   "description": "deleted",
+   "category": "food",
+   "createdBy": "me",
+   "createdAt": "2026-12-27T10:00:00.000Z",
+   "deletedAt": "2026-12-27T11:00:00.000Z",
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    }
+   ]
+  },
+  {
+   "id": "archived",
+   "groupId": "old",
+   "description": "archived",
+   "category": "food",
+   "createdBy": "me",
+   "createdAt": "2026-12-25T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    },
+    {
+     "userId": "asha"
+    }
+   ]
+  },
+  {
+   "id": "book",
+   "groupId": null,
+   "description": "book",
+   "category": "general",
+   "createdBy": "me",
+   "createdAt": "2026-12-28T10:00:00.000Z",
+   "deletedAt": null,
+   "payers": [
+    {
+     "userId": "me"
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me"
+    }
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "category": "groceries",
+   "answers": [
+    {
+     "groupId": "goa",
+     "why": {
+      "kind": "last",
+      "at": "2026-12-24T10:00:00.000Z"
+     }
+    },
+    {
+     "people": [
+      "asha",
+      "ben"
+     ],
+     "why": {
+      "kind": "people",
+      "description": "cab",
+      "at": "2026-12-23T10:00:00.000Z"
+     }
+    },
+    {
+     "groupId": "flat",
+     "why": {
+      "kind": "category",
+      "category": "groceries"
+     }
+    },
+    {
+     "personal": true,
+     "why": {
+      "kind": "personal"
+     }
+    }
+   ]
+  },
+  {
+   "category": "food",
+   "answers": [
+    {
+     "groupId": "goa",
+     "why": {
+      "kind": "last",
+      "at": "2026-12-24T10:00:00.000Z"
+     }
+    },
+    {
+     "people": [
+      "asha",
+      "ben"
+     ],
+     "why": {
+      "kind": "people",
+      "description": "cab",
+      "at": "2026-12-23T10:00:00.000Z"
+     }
+    },
+    {
+     "groupId": "lunch",
+     "why": {
+      "kind": "category",
+      "category": "food"
+     }
+    },
+    {
+     "personal": true,
+     "why": {
+      "kind": "personal"
+     }
+    }
+   ]
+  },
+  {
+   "category": "general",
+   "answers": [
+    {
+     "groupId": "goa",
+     "why": {
+      "kind": "last",
+      "at": "2026-12-24T10:00:00.000Z"
+     }
+    },
+    {
+     "people": [
+      "asha",
+      "ben"
+     ],
+     "why": {
+      "kind": "people",
+      "description": "cab",
+      "at": "2026-12-23T10:00:00.000Z"
+     }
+    },
+    {
+     "groupId": "lunch",
+     "why": {
+      "kind": "before",
+      "at": "2026-12-21T10:00:00.000Z"
+     }
+    },
+    {
+     "personal": true,
+     "why": {
+      "kind": "personal"
+     }
+    }
+   ]
+  }
+ ],
+ "shared": [
+  {
+   "people": [
+    "asha"
+   ],
+   "groups": [
+    "pair",
+    "goa",
+    "lunch",
+    "flat"
+   ],
+   "oftenWith": [
+    {
+     "userId": "ben",
+     "groups": 2
+    },
+    {
+     "userId": "chitra",
+     "groups": 2
+    },
+    {
+     "userId": "dev",
+     "groups": 2
+    },
+    {
+     "userId": "esha",
+     "groups": 1
+    }
+   ]
+  },
+  {
+   "people": [
+    "asha",
+    "ben"
+   ],
+   "groups": [
+    "goa",
+    "lunch"
+   ],
+   "oftenWith": [
+    {
+     "userId": "chitra",
+     "groups": 2
+    },
+    {
+     "userId": "dev",
+     "groups": 2
+    },
+    {
+     "userId": "esha",
+     "groups": 1
+    }
+   ]
+  },
+  {
+   "people": [
+    "dev",
+    "asha"
+   ],
+   "groups": [
+    "flat",
+    "lunch"
+   ],
+   "oftenWith": [
+    {
+     "userId": "ben",
+     "groups": 2
+    },
+    {
+     "userId": "chitra",
+     "groups": 2
+    },
+    {
+     "userId": "esha",
+     "groups": 1
+    }
+   ]
+  },
+  {
+   "people": [
+    "esha"
+   ],
+   "groups": [
+    "lunch"
+   ],
+   "oftenWith": [
+    {
+     "userId": "asha",
+     "groups": 1
+    },
+    {
+     "userId": "ben",
+     "groups": 1
+    },
+    {
+     "userId": "chitra",
+     "groups": 1
+    },
+    {
+     "userId": "dev",
+     "groups": 1
+    }
+   ]
+  }
+ ],
+ "found": [
+  {
+   "text": "ben",
+   "people": [
+    "ben"
+   ],
+   "groups": [],
+   "of": [
+    "ben"
+   ]
+  },
+  {
+   "text": "asha",
+   "people": [
+    "asha"
+   ],
+   "groups": [
+    "pair"
+   ],
+   "of": [
+    "asha"
+   ]
+  },
+  {
+   "text": "goa",
+   "people": [],
+   "groups": [
+    "goa"
+   ],
+   "of": []
+  },
+  {
+   "text": "asha and ben",
+   "people": [
+    "asha",
+    "ben"
+   ],
+   "groups": [],
+   "of": [
+    "asha",
+    "ben"
+   ]
+  },
+  {
+   "text": "s",
+   "people": [
+    "ben",
+    "asha",
+    "dev",
+    "esha"
+   ],
+   "groups": [
+    "pair"
+   ],
+   "of": []
+  },
+  {
+   "text": "zoe",
+   "people": [],
+   "groups": [],
+   "of": []
+  }
+ ],
+ "samePlaceMs": 600000,
+ "places": [
+  {
+   "group": null,
+   "people": [],
+   "says": {
+    "box": "Personal",
+    "line": "Only you see it",
+    "save": "Save to Personal"
+   }
+  },
+  {
+   "group": {
+    "name": "Personal",
+    "personal": true,
+    "size": 1
+   },
+   "people": [],
+   "same": true,
+   "says": {
+    "box": "Personal",
+    "line": "Only you see it",
+    "save": "Save to Personal"
+   }
+  },
+  {
+   "group": {
+    "name": "Goa trip",
+    "personal": false,
+    "size": 4
+   },
+   "people": [],
+   "says": {
+    "box": "Goa trip",
+    "line": "4 people",
+    "save": "Save to Goa trip"
+   }
+  },
+  {
+   "group": {
+    "name": "Goa trip",
+    "personal": false,
+    "size": 4
+   },
+   "people": [],
+   "same": true,
+   "says": {
+    "box": "Goa trip",
+    "line": "Same as your last split · 4 people",
+    "save": "Save to Goa trip"
+   }
+  },
+  {
+   "group": {
+    "name": "Goa trip",
+    "personal": false,
+    "size": 4
+   },
+   "out": [
+    "Ben Shaw"
+   ],
+   "people": [],
+   "says": {
+    "box": "Goa trip without Ben",
+    "line": "3 people",
+    "save": "Save to Goa trip"
+   }
+  },
+  {
+   "group": {
+    "name": "Goa trip",
+    "personal": false,
+    "size": 4
+   },
+   "out": [
+    "Ben Shaw",
+    "Chitra Nair",
+    "Asha Rao"
+   ],
+   "people": [],
+   "says": {
+    "box": "Goa trip without Ben and 2 others",
+    "line": "1 person",
+    "save": "Save to Goa trip"
+   }
+  },
+  {
+   "group": null,
+   "people": [
+    "Asha Rao"
+   ],
+   "says": {
+    "box": "With Asha",
+    "line": "2 people, no group",
+    "save": "Save with Asha"
+   }
+  },
+  {
+   "group": null,
+   "people": [
+    "Asha Rao",
+    "Ben Shaw"
+   ],
+   "same": true,
+   "says": {
+    "box": "With Asha and Ben",
+    "line": "Same as your last split · 3 people, no group",
+    "save": "Save with Asha and Ben"
+   }
+  },
+  {
+   "group": null,
+   "people": [
+    "Asha Rao",
+    "Ben Shaw",
+    "Dev Das"
+   ],
+   "says": {
+    "box": "With Asha and 2 others",
+    "line": "4 people, no group",
+    "save": "Save with Asha and 2 others"
+   }
+  }
+ ]
+}
