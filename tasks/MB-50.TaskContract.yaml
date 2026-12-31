@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-50
+  title: "Pull requests build and test the native apps"
+spec:
+  goal: "A pull request that touches apps/native builds both apps and runs their unit tests on GitHub, so a change can be checked without a Mac."
+  affects:
+    - .github/workflows/native-apps.yml
+    - apps/native/README.md
+    - specs/epics/mobile-apps/**
+    - tasks/MB-50.TaskContract.yaml
+  doneWhen:
+    - "both apps build and their unit tests pass on a pull request"
+    - "it reads no secret and publishes nothing"
+  gates: []

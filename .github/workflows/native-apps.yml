@@ -1,0 +1,54 @@
+name: Native apps
+
+# Builds the two native apps (apps/native) and runs their unit tests on every
+# pull request that touches them. No secrets, nothing signed, nothing
+# published: push stays off without the Firebase files, as in any build.
+on:
+  pull_request:
+    paths:
+      - "apps/native/**"
+      - ".github/workflows/native-apps.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Build and test
+        working-directory: apps/native/android
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
+
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      # The bar's Add button needs the iOS 27 SDK, so the newest Xcode.
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi -E "beta|candidate" | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i simulator
+      - name: Build and test
+        working-directory: apps/native/ios
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[]} | select(.d.name | test("^iPhone"))] | sort_by(.os | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a | tonumber), (.b | tonumber)]) | last | .d.udid')
+          xcodebuild -project SplitEco.xcodeproj -scheme SplitEco -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO test > build.log 2>&1 || failed=1
+          grep -E "error:|✘|✔ Test run|Test Suite .* (passed|failed)|BUILD|\*\* TEST" build.log | sort -u | head -80
+          if [ -n "$failed" ]; then tail -40 build.log; exit 1; fi

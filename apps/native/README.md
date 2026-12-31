@@ -68,6 +68,9 @@ apps/native/ios/build.sh test
 apps/native/android/build.sh :app:testDebugUnitTest
 ```
 
+A pull request that touches this folder does both on GitHub
+(`.github/workflows/native-apps.yml`).
+
 `shared/money-examples.json` holds splits, balances and spending worked out by
 the web app's own code. Both apps must reach the same answers, and
 `tests/web-console-next/src/native-money-examples.test.ts` fails when the web
