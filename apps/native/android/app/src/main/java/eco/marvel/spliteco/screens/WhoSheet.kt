@@ -52,7 +52,7 @@ private fun day(iso: String) = Day.label(Day.date(iso)).let { if (it == "Today" 
     var browse by remember { mutableStateOf(if (people) "" else "groups") }
     /** "See all 7": the groups these people share, as a list of its own. */
     var every by remember { mutableStateOf<List<String>>(emptyList()) }
-    val context = LocalContext.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val me = s.myId; val expenses = s.data.expenses
+    val context = LocalContext.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val me = s.myId; val expenses = s.expenses
     fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     var refused by remember { mutableStateOf(false) }; var reading by remember { mutableStateOf(false) }
     fun load(quiet: Boolean) { reading = true; scope.launch { try { s.findContacts() } catch (e: ApiError) { if (!quiet) s.say(e) } catch (e: SecurityException) { refused = !quiet } finally { reading = false } } }

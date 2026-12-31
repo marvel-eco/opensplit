@@ -1,0 +1,1793 @@
+{
+ "note": "Balances with a split that is still being saved, worked out by the server's own sums (packages/contracts/src/splits-math.ts). For the iPhone and Android tests.",
+ "me": "me",
+ "cases": [
+  {
+   "before": {
+    "nets": [],
+    "overallBalances": [],
+    "friends": [
+     "asha",
+     "ben"
+    ],
+    "group": [],
+    "ledger": {
+     "simplifyDebts": true,
+     "members": [
+      {
+       "userId": "me",
+       "balances": []
+      },
+      {
+       "userId": "asha",
+       "balances": []
+      },
+      {
+       "userId": "ben",
+       "balances": []
+      }
+     ],
+     "transfers": []
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 53835,
+     "payers": [
+      {
+       "userId": "ben",
+       "paidCents": 53835
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 17945
+      },
+      {
+       "userId": "ben",
+       "owedCents": 17945
+      },
+      {
+       "userId": "me",
+       "owedCents": 17945
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": -17945
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [
+      {
+       "currency": "INR",
+       "amountCents": -17945
+      }
+     ]
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -17945
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 17945
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 17945
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -35525
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": 28320
+     },
+     {
+      "userId": "chitra",
+      "currency": "INR",
+      "amountCents": 14179
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": -6974
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": -6974
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben",
+     "chitra"
+    ],
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -47759
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": false,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -47759
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -19061
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 28320
+        }
+       ]
+      },
+      {
+       "userId": "chitra",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 38500
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 3151
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 12834
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 3076
+      },
+      {
+       "fromUserId": "ben",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 12833
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 38001
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 12833
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 77789,
+     "payers": [
+      {
+       "userId": "me",
+       "paidCents": 66100
+      },
+      {
+       "userId": "asha",
+       "paidCents": 11689
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 19448
+      },
+      {
+       "userId": "ben",
+       "owedCents": 19447
+      },
+      {
+       "userId": "chitra",
+       "owedCents": 19447
+      },
+      {
+       "userId": "me",
+       "owedCents": 19447
+      }
+     ]
+    },
+    {
+     "id": "w1",
+     "groupId": null,
+     "currency": "INR",
+     "amountCents": 59396,
+     "payers": [
+      {
+       "userId": "asha",
+       "paidCents": 26248
+      },
+      {
+       "userId": "chitra",
+       "paidCents": 33148
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 14849
+      },
+      {
+       "userId": "ben",
+       "owedCents": 14849
+      },
+      {
+       "userId": "chitra",
+       "owedCents": 14849
+      },
+      {
+       "userId": "me",
+       "owedCents": 14849
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 24830
+     }
+    ],
+    "friends": {
+     "asha": [
+      {
+       "currency": "INR",
+       "amountCents": 24830
+      }
+     ],
+     "ben": [],
+     "chitra": []
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -1106
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 229
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 9912
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 16680
+     },
+     {
+      "fromUserId": "ben",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 12833
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 21476
+     },
+     {
+      "fromUserId": "chitra",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 3692
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -20107
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": -9710
+     },
+     {
+      "userId": "chitra",
+      "currency": "INR",
+      "amountCents": 23650
+     },
+     {
+      "userId": "dev",
+      "currency": "INR",
+      "amountCents": -15759
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": 21926
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 21926
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben",
+     "chitra",
+     "dev"
+    ],
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -2695
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": true,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -2695
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -15998
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 546
+        }
+       ]
+      },
+      {
+       "userId": "chitra",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 23650
+        }
+       ]
+      },
+      {
+       "userId": "dev",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -5503
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 15998
+      },
+      {
+       "fromUserId": "dev",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 5503
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 2149
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 546
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 20946,
+     "payers": [
+      {
+       "userId": "chitra",
+       "paidCents": 20946
+      }
+     ],
+     "shares": [
+      {
+       "userId": "ben",
+       "owedCents": 6982
+      },
+      {
+       "userId": "dev",
+       "owedCents": 6982
+      },
+      {
+       "userId": "me",
+       "owedCents": 6982
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 14944
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [
+      {
+       "currency": "INR",
+       "amountCents": 14944
+      }
+     ],
+     "chitra": [],
+     "dev": []
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -9677
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 15998
+     },
+     {
+      "fromUserId": "dev",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 12485
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 9677
+     },
+     {
+      "fromUserId": "ben",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 6436
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -47573
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": -20024
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": 67597
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 67597
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben"
+    ],
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": 47365
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": false,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 47365
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -47573
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 208
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 15927
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 31645
+      },
+      {
+       "fromUserId": "ben",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 15719
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 89247,
+     "payers": [
+      {
+       "userId": "asha",
+       "paidCents": 24892
+      },
+      {
+       "userId": "ben",
+       "paidCents": 64355
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 29749
+      },
+      {
+       "userId": "ben",
+       "owedCents": 29749
+      },
+      {
+       "userId": "me",
+       "owedCents": 29749
+      }
+     ]
+    },
+    {
+     "id": "w1",
+     "groupId": null,
+     "currency": "INR",
+     "amountCents": 87799,
+     "payers": [
+      {
+       "userId": "asha",
+       "paidCents": 87799
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 43900
+      },
+      {
+       "userId": "me",
+       "owedCents": 43899
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": -6051
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [
+      {
+       "currency": "INR",
+       "amountCents": -6051
+      }
+     ]
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": 17616
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 29082
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 23348
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 5733
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -37986
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": 38346
+     },
+     {
+      "userId": "chitra",
+      "currency": "INR",
+      "amountCents": 42775
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": -43135
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": -43135
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben",
+     "chitra"
+    ],
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -37984
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": true,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -37984
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -37986
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 33195
+        }
+       ]
+      },
+      {
+       "userId": "chitra",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 42775
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 37986
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 33195
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 4789
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 82653,
+     "payers": [
+      {
+       "userId": "me",
+       "paidCents": 55010
+      },
+      {
+       "userId": "chitra",
+       "paidCents": 27643
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 27551
+      },
+      {
+       "userId": "chitra",
+       "owedCents": 27551
+      },
+      {
+       "userId": "me",
+       "owedCents": 27551
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": -15676
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [
+      {
+       "currency": "INR",
+       "amountCents": -15676
+      }
+     ],
+     "chitra": []
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": -10525
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 42867
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 22670
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 10525
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -32286
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": 70548
+     },
+     {
+      "userId": "chitra",
+      "currency": "INR",
+      "amountCents": -16691
+     },
+     {
+      "userId": "dev",
+      "currency": "INR",
+      "amountCents": -39346
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": 17775
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 17775
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben",
+     "chitra",
+     "dev"
+    ],
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": 31477
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": false,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 31477
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -18584
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": 29442
+        }
+       ]
+      },
+      {
+       "userId": "chitra",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -16691
+        }
+       ]
+      },
+      {
+       "userId": "dev",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -25644
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 10494
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 473
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 12516
+      },
+      {
+       "fromUserId": "chitra",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 8454
+      },
+      {
+       "fromUserId": "chitra",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 12042
+      },
+      {
+       "fromUserId": "dev",
+       "toUserId": "asha",
+       "currency": "INR",
+       "amountCents": 4899
+      },
+      {
+       "fromUserId": "dev",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 3332
+      },
+      {
+       "fromUserId": "dev",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 17413
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 10493
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 68734,
+     "payers": [
+      {
+       "userId": "dev",
+       "paidCents": 56144
+      },
+      {
+       "userId": "ben",
+       "paidCents": 12590
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 17184
+      },
+      {
+       "userId": "ben",
+       "owedCents": 17184
+      },
+      {
+       "userId": "dev",
+       "owedCents": 17183
+      },
+      {
+       "userId": "me",
+       "owedCents": 17183
+      }
+     ]
+    },
+    {
+     "id": "w1",
+     "groupId": null,
+     "currency": "INR",
+     "amountCents": 19922,
+     "payers": [
+      {
+       "userId": "chitra",
+       "paidCents": 2902
+      },
+      {
+       "userId": "me",
+       "paidCents": 17020
+      }
+     ],
+     "shares": [
+      {
+       "userId": "ben",
+       "owedCents": 4981
+      },
+      {
+       "userId": "chitra",
+       "owedCents": 4981
+      },
+      {
+       "userId": "dev",
+       "owedCents": 4980
+      },
+      {
+       "userId": "me",
+       "owedCents": 4980
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "INR",
+      "amountCents": 12632
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [],
+     "chitra": [
+      {
+       "currency": "INR",
+       "amountCents": 12632
+      }
+     ],
+     "dev": []
+    },
+    "group": [
+     {
+      "currency": "INR",
+      "amountCents": 14294
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 13642
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 473
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "dev",
+      "currency": "INR",
+      "amountCents": 9137
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 12516
+     },
+     {
+      "fromUserId": "ben",
+      "toUserId": "dev",
+      "currency": "INR",
+      "amountCents": 10889
+     },
+     {
+      "fromUserId": "chitra",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 8454
+     },
+     {
+      "fromUserId": "chitra",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 12042
+     },
+     {
+      "fromUserId": "dev",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 3332
+     },
+     {
+      "fromUserId": "dev",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 3377
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 13640
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "ben",
+      "currency": "EUR",
+      "amountCents": -5589
+     },
+     {
+      "userId": "me",
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -17294
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": 48057
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": -30763
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "currency": "INR",
+      "amountCents": -30763
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben"
+    ],
+    "group": [
+     {
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "currency": "INR",
+      "amountCents": -16238
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": true,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": 5589
+        },
+        {
+         "currency": "INR",
+         "amountCents": -16238
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "INR",
+         "amountCents": -31819
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": -5589
+        },
+        {
+         "currency": "INR",
+         "amountCents": 48057
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "ben",
+       "toUserId": "me",
+       "currency": "EUR",
+       "amountCents": 5589
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 31819
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 16238
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 7931,
+     "payers": [
+      {
+       "userId": "me",
+       "paidCents": 7931
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 2644
+      },
+      {
+       "userId": "ben",
+       "owedCents": 2644
+      },
+      {
+       "userId": "me",
+       "owedCents": 2643
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "currency": "INR",
+      "amountCents": -25475
+     }
+    ],
+    "friends": {
+     "asha": [],
+     "ben": [
+      {
+       "currency": "EUR",
+       "amountCents": 5589
+      },
+      {
+       "currency": "INR",
+       "amountCents": -25475
+      }
+     ]
+    },
+    "group": [
+     {
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "currency": "INR",
+      "amountCents": -10950
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "ben",
+      "toUserId": "me",
+      "currency": "EUR",
+      "amountCents": 5589
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 34463
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 10950
+     }
+    ]
+   }
+  },
+  {
+   "before": {
+    "nets": [
+     {
+      "userId": "asha",
+      "currency": "EUR",
+      "amountCents": -4985
+     },
+     {
+      "userId": "ben",
+      "currency": "EUR",
+      "amountCents": 12167
+     },
+     {
+      "userId": "chitra",
+      "currency": "EUR",
+      "amountCents": -2198
+     },
+     {
+      "userId": "me",
+      "currency": "EUR",
+      "amountCents": -4984
+     },
+     {
+      "userId": "asha",
+      "currency": "INR",
+      "amountCents": -41945
+     },
+     {
+      "userId": "ben",
+      "currency": "INR",
+      "amountCents": -15768
+     },
+     {
+      "userId": "chitra",
+      "currency": "INR",
+      "amountCents": 26914
+     },
+     {
+      "userId": "me",
+      "currency": "INR",
+      "amountCents": 30799
+     }
+    ],
+    "overallBalances": [
+     {
+      "currency": "EUR",
+      "amountCents": -4984
+     },
+     {
+      "currency": "INR",
+      "amountCents": 30799
+     }
+    ],
+    "friends": [
+     "asha",
+     "ben",
+     "chitra"
+    ],
+    "group": [
+     {
+      "currency": "EUR",
+      "amountCents": -4984
+     },
+     {
+      "currency": "INR",
+      "amountCents": 46325
+     }
+    ],
+    "ledger": {
+     "simplifyDebts": false,
+     "members": [
+      {
+       "userId": "me",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": -4984
+        },
+        {
+         "currency": "INR",
+         "amountCents": 46325
+        }
+       ]
+      },
+      {
+       "userId": "asha",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": -4985
+        },
+        {
+         "currency": "INR",
+         "amountCents": -28984
+        }
+       ]
+      },
+      {
+       "userId": "ben",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": 12167
+        },
+        {
+         "currency": "INR",
+         "amountCents": -241
+        }
+       ]
+      },
+      {
+       "userId": "chitra",
+       "balances": [
+        {
+         "currency": "EUR",
+         "amountCents": -2198
+        },
+        {
+         "currency": "INR",
+         "amountCents": -17100
+        }
+       ]
+      }
+     ],
+     "transfers": [
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "EUR",
+       "amountCents": 4288
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "EUR",
+       "amountCents": 697
+      },
+      {
+       "fromUserId": "chitra",
+       "toUserId": "ben",
+       "currency": "EUR",
+       "amountCents": 3591
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "EUR",
+       "amountCents": 4288
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "chitra",
+       "currency": "EUR",
+       "amountCents": 696
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 910
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 2971
+      },
+      {
+       "fromUserId": "asha",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 25103
+      },
+      {
+       "fromUserId": "ben",
+       "toUserId": "chitra",
+       "currency": "INR",
+       "amountCents": 2061
+      },
+      {
+       "fromUserId": "chitra",
+       "toUserId": "me",
+       "currency": "INR",
+       "amountCents": 22132
+      },
+      {
+       "fromUserId": "me",
+       "toUserId": "ben",
+       "currency": "INR",
+       "amountCents": 910
+      }
+     ]
+    }
+   },
+   "waiting": [
+    {
+     "id": "w0",
+     "groupId": "g",
+     "currency": "INR",
+     "amountCents": 1195,
+     "payers": [
+      {
+       "userId": "asha",
+       "paidCents": 578
+      },
+      {
+       "userId": "me",
+       "paidCents": 617
+      }
+     ],
+     "shares": [
+      {
+       "userId": "asha",
+       "owedCents": 399
+      },
+      {
+       "userId": "ben",
+       "owedCents": 398
+      },
+      {
+       "userId": "me",
+       "owedCents": 398
+      }
+     ]
+    },
+    {
+     "id": "w1",
+     "groupId": null,
+     "currency": "EUR",
+     "amountCents": 30884,
+     "payers": [
+      {
+       "userId": "chitra",
+       "paidCents": 30884
+      }
+     ],
+     "shares": [
+      {
+       "userId": "ben",
+       "owedCents": 10295
+      },
+      {
+       "userId": "chitra",
+       "owedCents": 10295
+      },
+      {
+       "userId": "me",
+       "owedCents": 10294
+      }
+     ]
+    }
+   ],
+   "after": {
+    "overallBalances": [
+     {
+      "currency": "EUR",
+      "amountCents": -15278
+     },
+     {
+      "currency": "INR",
+      "amountCents": 31018
+     }
+    ],
+    "friends": {
+     "asha": [
+      {
+       "currency": "INR",
+       "amountCents": 31018
+      }
+     ],
+     "ben": [],
+     "chitra": [
+      {
+       "currency": "EUR",
+       "amountCents": -15278
+      }
+     ]
+    },
+    "group": [
+     {
+      "currency": "EUR",
+      "amountCents": -4984
+     },
+     {
+      "currency": "INR",
+      "amountCents": 46544
+     }
+    ],
+    "transfers": [
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "EUR",
+      "amountCents": 4288
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "EUR",
+      "amountCents": 697
+     },
+     {
+      "fromUserId": "chitra",
+      "toUserId": "ben",
+      "currency": "EUR",
+      "amountCents": 3591
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "EUR",
+      "amountCents": 4288
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "chitra",
+      "currency": "EUR",
+      "amountCents": 696
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 717
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 2971
+     },
+     {
+      "fromUserId": "asha",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 25116
+     },
+     {
+      "fromUserId": "ben",
+      "toUserId": "chitra",
+      "currency": "INR",
+      "amountCents": 2061
+     },
+     {
+      "fromUserId": "me",
+      "toUserId": "ben",
+      "currency": "INR",
+      "amountCents": 705
+     },
+     {
+      "fromUserId": "chitra",
+      "toUserId": "me",
+      "currency": "INR",
+      "amountCents": 22132
+     }
+    ]
+   }
+  }
+ ]
+}

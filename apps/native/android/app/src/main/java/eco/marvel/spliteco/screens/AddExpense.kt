@@ -45,8 +45,12 @@ class Form : ViewModel() {
     var bill: Bill? = null
     var shot: Scanned? = null
     var key = UUID.randomUUID().toString()
-    /** A new expense the server never got; closing the page leaves it in the list. */
-    var failed: ExpenseBody? = null
+    /** An open split the server never got; closing the page leaves it in the outbox. */
+    var failed: Sending? = null
+    /** Opened again from the outbox, which holds it until this one is saved. */
+    var from: String? = null
+    /** The bill it was scanned from, kept on the server already. */
+    var billId: String? = null
     var receipt: String? = null
     var picked = false
     var group by mutableStateOf<String?>(null)
@@ -76,7 +80,7 @@ class Form : ViewModel() {
     private fun ordered(s: Store, ids: List<String>) = ids.sortedBy { if (it == s.myId) 0 else 1 }
     fun choose(s: Store, id: String) {
         group = id; others = emptyList(); event = null
-        if (amount.isEmpty()) currency = if (id == s.personal?.id) s.data.expenses.firstOrNull { it.groupId == id }?.currency ?: s.standing?.currency ?: Currency.preferred else s.group(id)?.defaultCurrency ?: currency
+        if (amount.isEmpty()) currency = if (id == s.personal?.id) s.expenses.firstOrNull { it.groupId == id }?.currency ?: s.standing?.currency ?: Currency.preferred else s.group(id)?.defaultCurrency ?: currency
         settle(s, s.group(id)?.members?.map { it.userId } ?: listOf(s.myId))
     }
     fun with(s: Store, ids: List<String>) { others = ids; group = null; event = null; settle(s, listOf(s.myId) + ids) }
@@ -93,11 +97,17 @@ class Form : ViewModel() {
     fun start(s: Store, mode: String, id: String, startGroup: String, startPerson: String, kept: Bill?) {
         if (ready) return
         ready = true; payer = s.myId
-        val from = if (mode == "new") null else s.expense(id)
+        val unsent = if (mode == "unsent") s.sendings.firstOrNull { it.id == id } else null
+        val from = if (mode == "new") null else if (unsent != null) unsent.row.copy(draftState = unsent.draft) else s.expense(id)
         if (from != null) {
             group = from.groupId; amount = Amount.text(from.amountCents); currency = from.currency; title = from.description; category = from.category; picked = true
             if (from.groupId == null) others = (from.shares.map { it.userId } + from.payers.map { it.userId }).distinct() - s.myId
             split = Division.of(from, ordered(s, s.group(from.groupId)?.members?.map { it.userId } ?: (listOf(s.myId) + others)))
+            if (unsent != null) {
+                this.from = unsent.id; day = Day.date(from.expenseDate); notes = from.notes ?: ""; payer = from.paidByUserId; receipt = from.receiptUrl; repeats = unsent.repeats; billId = unsent.bill
+                if (unsent.change) editing = s.data.expenses.firstOrNull { it.id == from.id } ?: s.expense(from.id)
+                unsent.scan?.let { x -> s.outbox.picture(unsent.id)?.let { shot = Scanned(x, false, it) } }
+            }
             if (mode == "edit") { editing = from; day = Day.date(from.expenseDate); notes = from.notes ?: ""; payer = from.paidByUserId; receipt = from.receiptUrl }
         } else if (startGroup == "personal") personal(s)
         else {
@@ -139,8 +149,8 @@ class Form : ViewModel() {
     val billed = remember { val b = nav.bill; f.start(s, mode, id, startGroup, startPerson, b); nav.bill = null; b?.scan?.receipt?.items?.isNotEmpty() == true }
     LaunchedEffect(Unit) { if (billed && !solo) { delay(450); sheet = "split" } }
     LaunchedEffect(nav.scanned) { nav.scanned?.let { nav.scanned = null; f.shot = it; f.use(s, it.scan, it.items); if (it.items && !solo) scope.launch { delay(350); sheet = "split" } } } // Not in this effect: clearing the scan ends it.
-    LaunchedEffect(f.group) { f.events = emptyList(); val g = f.group; if (g != null && !solo) { f.events = runCatching { s.api.get<EventsR>("/splits/groups/$g/events").events }.getOrDefault(emptyList()); if (!f.placed && f.events.isNotEmpty()) { f.placed = true; val e = f.editing?.eventId ?: startEvent; f.event = f.events.firstOrNull { it.id == e } } } }
-    DisposableEffect(Unit) { onDispose { f.failed?.let { if (nav.place() != "scan") { s.keep(it, f.key); f.failed = null } } } }
+    LaunchedEffect(f.group) { f.events = emptyList(); val g = f.group; if (g != null && !solo) { f.events = runCatching { s.api.get<EventsR>("/splits/groups/$g/events").events }.getOrDefault(emptyList()); if (!f.placed && f.events.isNotEmpty()) { f.placed = true; val e = f.editing?.eventId ?: s.sendings.firstOrNull { it.id == f.from }?.body?.eventId ?: startEvent; f.event = f.events.firstOrNull { it.id == e } } } }
+    DisposableEffect(Unit) { onDispose { f.failed?.let { if (nav.place() != "scan") { s.send(it); f.failed = null } } } }
 
     fun refuse(why: String) { Haptics.error(); scope.launch { shake.shiver() }; s.say(why) }
     fun save(open: Boolean = false) {
@@ -152,22 +162,35 @@ class Form : ViewModel() {
         val people = if (open && d.mode == SplitMode.Items) d.parts(cents).let { p -> d.active.map { Participant(it, p[it] ?: 0) } } else d.inputs(cents)
         val b = ExpenseBody(f.group, f.title.trim().ifEmpty { f.category.label }, f.category, f.currency, cents, d.mode.method, f.payer, f.payers, people, "${f.day}", f.notes.trim().ifEmpty { null }, f.event?.id, f.receipt,
             if (open) "open" else "finalized", if (open) d.draft else null)
-        // The store's own scope: closing the page doesn't stop a save that is on its way.
+        val parts = d.parts(cents); val payers = b.payers ?: listOf(Payer(f.payer, cents)); val now = System.currentTimeMillis()
+        val row = Expense(e?.id ?: newExpenseId(), f.group, b.description, b.category, b.currency, cents, b.splitMethod, payers.maxBy { it.paidCents }.userId, b.expenseDate, b.notes, b.status, e?.createdBy ?: s.myId, e?.createdAt ?: "${Instant.ofEpochMilli(now)}",
+            payers, people.map { Share(it.userId, parts[it.userId] ?: 0) }, b.eventId, e?.recurringRuleId, b.receiptUrl, b.draftState, e?.orgId ?: (s.group(f.group) ?: s.personal)?.orgId.orEmpty())
+        val item = Sending(if (e == null) row.id else "${row.id}~${f.key.take(8)}", s.myId, b, row, f.key, now, e != null, moved, d.draft, f.bill?.id ?: f.billId, f.shot?.scan, f.repeats)
+        if (!open) {
+            // The window goes now; the outbox sends it. What was opened again from there gives way to this one.
+            f.from?.let(s.outbox::discard)
+            s.send(item, f.shot?.photo); f.failed = null
+            if (e == null) s.lastSplit = LastSplit(now, row.groupId, if (row.groupId == null) row.others(s.myId) else emptyList())
+            s.fresh = row.id; nav.foldInto(row, s.personal?.id, s.myId)
+            // The page takes the row's name first, then closes into it.
+            s.scope.launch { delay(48); nav.saved(row, s.personal?.id, s.myId); delay(320); Haptics.add() }
+            return
+        }
+        // An open split waits for the server, because others join it. The store's own scope: closing the page doesn't stop a save that is on its way.
         s.scope.launch {
             try {
-                val done = s.save(if (e == null && solo && b.groupId == null) b.copy(groupId = s.ensurePersonal().id) else b, e?.id, f.key, moved)
+                val done = s.save(b, e?.id, f.key, moved); f.from?.let(s.outbox::discard)
                 if (e == null) s.lastSplit = LastSplit(System.currentTimeMillis(), done.groupId, if (done.groupId == null) done.others(s.myId) else emptyList())
                 f.failed = null; Haptics.success(); s.fresh = done.id
-                // The page takes the row's name first, then closes into it.
-                nav.foldInto(done, s.personal?.id); delay(48); nav.saved(done, s.personal?.id); s.say("${done.description} saved")
-                f.repeats?.let { s.repeat(b, done, it, f.key) }
-                val kept = f.bill; val shot = f.shot
-                try { if (kept != null) s.link(kept.id, done.id) else if (shot != null) s.link(s.keepBill(shot.scan, shot.photo), done.id) } catch (x: ApiError) { s.say("${done.description} saved, but its receipt photo wasn't") }
+                nav.foldInto(done, s.personal?.id, s.myId); delay(48); nav.saved(done, s.personal?.id, s.myId); s.say("${done.description} saved")
+                if (f.repeats != null) try { s.repeat(item, done) } catch (x: ApiError) { s.say("${b.description} was added, but repeating it could not be set up.") }
+                val kept = f.bill?.id ?: f.billId; val shot = f.shot
+                try { if (kept != null) s.link(kept, done.id) else if (shot != null) s.link(s.keepBill(shot.scan, shot.photo), done.id) } catch (x: ApiError) { s.say("${done.description} saved, but its receipt photo wasn't") }
                 delay(400); s.refresh()
             } catch (x: CancellationException) { throw x } catch (x: Exception) {
                 saving = false; val status = (x as? ApiError)?.status ?: 0
                 // The same key means a retry can't add it twice, but a changed form is a new request.
-                if (status >= 400) f.key = UUID.randomUUID().toString() else if (e == null) f.failed = b
+                if (status >= 400) f.key = UUID.randomUUID().toString() else if (e == null) f.failed = item
                 refuse(if (status == 0) "Not saved. You're offline" else (x as? ApiError)?.message ?: "Something went wrong. Try again.")
             }
         }

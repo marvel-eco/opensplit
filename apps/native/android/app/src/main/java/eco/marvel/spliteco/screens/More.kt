@@ -76,7 +76,7 @@ import kotlin.math.*
 
 @Composable fun SearchPage() {
     val s = LocalStore.current; val nav = LocalNav.current; var text by rememberSaveable { mutableStateOf("") }; val focus = remember { FocusRequester() }; val q = text.trim(); fun hit(x: String) = q.isEmpty() || x.contains(q, true)
-    val people = s.people.filter { hit(it.displayName) }; val groups = s.sharedGroups.filter { hit(it.name) }; val expenses = if (q.isEmpty()) emptyList() else s.data.expenses.filter { hit(it.description) }
+    val people = s.people.filter { hit(it.displayName) }; val groups = s.sharedGroups.filter { hit(it.name) }; val expenses = if (q.isEmpty()) emptyList() else s.expenses.filter { hit(it.description) }
     LaunchedEffect(Unit) { if (text.isEmpty()) runCatching { focus.requestFocus() } }
     Page("Search", pulls = false, modifier = Modifier.imePadding(), bar = {
         Row(Modifier.fillMaxWidth().background(P.card).statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

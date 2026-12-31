@@ -235,11 +235,29 @@ inline fun <T> LazyListScope.cells(items: List<T>, crossinline key: (T) -> Any, 
     Text(d.format(DateTimeFormatter.ofPattern("MMM")), color = P.muted, style = type.labelMedium, maxLines = 1); Text("${d.dayOfMonth}", color = P.muted, style = type.bodyLarge.merge(Digits), fontWeight = FontWeight.Medium)
 }
 /** [other]: on someone's page, the amount is what the expense means between the two of you, and the line says where it was. */
-@Composable fun RowScope.ExpenseLine(e: Expense, other: String? = null) {
+/** Round a row's picture while it is saved, and a tick over it once it is. */
+@Composable private fun Saving(category: Category, ring: Boolean, tick: Boolean) = Box(Modifier.size(42.dp), Alignment.Center) {
+    CategoryDisc(category)
+    if (ring) { if (Motion.still) Box(Modifier.size(42.dp).border(2.5.dp, P.ink, CircleShape)) else CircularProgressIndicator(Modifier.size(42.dp), P.ink, 2.5.dp, Color.Transparent) }
+    AnimatedVisibility(tick, enter = if (Motion.still) fadeIn(Motion.fade()) else scaleIn(Motion.menu(), 0.4f) + fadeIn(Motion.fade()), exit = fadeOut(Motion.fade())) {
+        Box(Modifier.size(42.dp).background(P.owed, CircleShape), Alignment.Center) { Glyph(R.drawable.ic_check, size = 24.dp, tint = P.page) }
+    }
+}
+/** [sent] is how far saving it has come; [ticked] is for a moment after. */
+@Composable fun RowScope.ExpenseLine(e: Expense, other: String? = null, sent: Sending? = null, ticked: Boolean = false) {
+    val going = sent != null && sent.state == SendState.Saving && sent.saved == null
+    // The ring comes only if the answer isn't there when the window lands, and then stays long enough to be seen.
+    var ring by remember(e.id) { mutableStateOf(false) }; var tick by remember(e.id) { mutableStateOf(false) }; var since by remember(e.id) { mutableLongStateOf(0) }
+    LaunchedEffect(going, ticked) {
+        if (going) { delay(350); since = System.currentTimeMillis(); ring = true }
+        else { if (ring) delay((600 - (System.currentTimeMillis() - since)).coerceAtLeast(0)); ring = false; if (ticked) { tick = true; delay(1_500) }; tick = false }
+    }
     val s = LocalStore.current; val net = e.net(s.myId); val mine = e.groupId != null && e.groupId == s.personal?.id
     val involved = e.shares.any { it.userId == s.myId } || e.payers.any { it.userId == s.myId }; val amount = e.amountCents.moneyShort(e.currency)
-    DateColumn(Day.date(e.expenseDate)); CategoryDisc(e.category)
-    Two(e.description, (if (mine) amount else "${s.first(e.paidByUserId)} paid $amount") + (if (other == null) "" else " · ${s.group(e.groupId)?.name ?: "No group"}") + if (e.isOpen) " · unfinished" else "")
+    DateColumn(Day.date(e.expenseDate)); Saving(e.category, ring, tick)
+    val status = if (ring || going) "Saving…" else if (tick) "Saved" else if (sent != null && sent.state != SendState.Saving) (if (sent.saved != null) "Photo or repeat not saved yet" else if (sent.change) "Change not saved" else "Not saved yet") + " · ${sent.why}" else null
+    if (status != null) Column(Modifier.weight(1f)) { Body(e.description); Small(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (sent != null && sent.state != SendState.Saving) P.owe else P.muted, lines = 2) }
+    else Two(e.description, (if (mine) amount else "${s.first(e.paidByUserId)} paid $amount") + (if (other == null) "" else " · ${s.group(e.groupId)?.name ?: "No group"}") + if (e.isOpen) " · unfinished" else "")
     when {
         e.isOpen -> Row(Modifier.heightIn(min = 28.dp).background(P.raised, CircleShape).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { LiveDot(); Text("Open", color = P.ink, style = type.labelMedium) }
         mine -> {}
