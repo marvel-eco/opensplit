@@ -582,7 +582,7 @@ private struct FilterSheet: View {
                         .pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
                 Section {
-                    if money.count > 1 { Picker("Currency", selection: Binding { currency } set: setCurrency) { ForEach(money, id: \.self) { Text($0) } } }
+                    if money.count > 1 { Picker("Currency", selection: Binding { currency } set: { setCurrency($0) }) { ForEach(money, id: \.self) { Text($0) } } }
                     if let personal { Toggle("Include Personal", isOn: by.group == nil ? personal : .constant(true)).disabled(by.group != nil).tint(.owed) }
                 } footer: { if personal != nil, by.group != nil { Text("One group is chosen, so this has no effect.") } }
                 .listRowBackground(Color.cell)
