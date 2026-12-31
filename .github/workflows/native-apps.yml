@@ -32,18 +32,12 @@ jobs:
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
 
   iphone:
-    runs-on: macos-26
+    # The bar's Add button needs the iOS 27 SDK.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      # The bar's Add button needs the iOS 27 SDK, so the newest Xcode.
-      - name: Newest Xcode
-        run: |
-          ls -d /Applications/Xcode*.app
-          newest=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi -E "beta|candidate" | sort -V | tail -1)
-          sudo xcode-select -s "$newest"
-          xcodebuild -version
-          xcodebuild -showsdks | grep -i simulator
+      - run: xcodebuild -version && xcodebuild -showsdks | grep -i "simulator - ios"
       - name: Build and test
         working-directory: apps/native/ios
         run: |
