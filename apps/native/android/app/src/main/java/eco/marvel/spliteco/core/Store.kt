@@ -67,6 +67,8 @@ class Store(private val context: Context) {
     var failed by mutableStateOf(false)
     /** The expense that has just been saved, so its row can glow as the page folds into it. */
     var fresh by mutableStateOf<String?>(null)
+    /** Where the last split went, for the next one. */
+    var lastSplit: LastSplit? = null
     /** Short messages, shown by the shell. */
     var toast by mutableStateOf<Notice?>(null)
     /** An invite to open once you are in. */
@@ -147,7 +149,7 @@ class Store(private val context: Context) {
         api.token = null; push.signOut()
         Prefs.token = null; Prefs.org = null; api.forget()
         BalanceWidgetProvider.show(context, null)
-        contacts = null; met = emptyMap(); older = emptyMap()
+        contacts = null; met = emptyMap(); older = emptyMap(); lastSplit = null
         if (remote) forgetShared()
         withContext(Dispatchers.IO) { file.delete() }
         phase = Phase.SignedOut
