@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-49
+  title: "Sign in with Apple in the native iPhone app"
+spec:
+  goal: "The iPhone app offers Sign in with Apple beside Google, which the App Store asks for."
+  affects:
+    - apps/native/ios/**
+    - apps/identity-worker/src/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-49.TaskContract.yaml
+  doneWhen:
+    - "it signs in to the same account as the website's Apple sign-in (MB-9)"
+    - "it waits on the owner's Apple Developer account"
+  gates: []

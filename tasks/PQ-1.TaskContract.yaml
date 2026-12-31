@@ -1,0 +1,26 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PQ-1
+  title: "Payment requests on the server"
+spec:
+  goal: "The server keeps payment requests and lets the friend read and answer one by its link code."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - tests/projects-worker/**
+    - packages/db/src/migrations/**
+    - packages/db/src/manifest.ts
+    - tests/db/**
+    - apps/api-edge/src/**
+    - tests/api-edge/**
+    - specs/epics/payment-requests/**
+    - tasks/PQ-1.TaskContract.yaml
+  doneWhen:
+    - "create, read, cancel and confirm for the person who asked; read, paid and received by code for the friend"
+    - "the code is long and random, stops working when cancelled or after 60 days, is rate limited, and can't claim an account"
+    - "the friend sees only what is between the two: no other names or amounts"
+    - "confirming twice, or from two devices, records one payment"
+    - "joining moves a person's requests with the rest"
+  gates: []

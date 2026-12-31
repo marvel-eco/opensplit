@@ -1,0 +1,22 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-insights-views
+  key: IV
+spec:
+  title: "Insights: a quick look, and the full view"
+  summary: "On a phone, Home slides aside for a quick look at the main figures. The Insights button opens the full view, with filters for time, group, person, category and currency, change over time, who you split with and the largest expenses."
+  state: backlog
+  milestones:
+    - name: "IV1 — the server"
+      exitCriteria:
+        - "insights and the expense list can be narrowed to one person, and the answer has totals by group and by person"
+      tasks: [IV-1]
+    - name: "IV2 — the website"
+      exitCriteria:
+        - "the full view has every section and filter in the design, and Home has the quick look"
+      tasks: [IV-2]
+    - name: "IV3 — the phone apps"
+      exitCriteria:
+        - "Home follows the finger aside and back, and all three places show the same total"
+      tasks: [IV-3, IV-4]
