@@ -6,8 +6,6 @@ import SwiftUI
 struct ContactsSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    /// One tap picks someone and closes.
-    var once = false
     var has: (ContactPick) -> Bool = { _ in false }
     var pick: (ContactPick) -> Void
 
@@ -34,8 +32,7 @@ struct ContactsSheet: View {
             .background(Color.grouped)
             .navigationTitle("From your contacts").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if once { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
-                else { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } }
             }
         }
         .overlay { ToastView() }
@@ -81,7 +78,6 @@ struct ContactsSheet: View {
         return Button {
             Haptics.tick()
             withAnimation(Motion.snap) { pick(c) }
-            if once { dismiss() }
         } label: {
             HStack(spacing: 12) {
                 Avatar(id: c.userId ?? c.name, name: c.name, url: c.avatarUrl, size: 38)
@@ -91,7 +87,7 @@ struct ContactsSheet: View {
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                if !once { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Color.action : .line).contentTransition(.symbolEffect(.replace)) }
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? Color.action : .line).contentTransition(.symbolEffect(.replace))
             }
             .frame(minHeight: 44).contentShape(.rect)
         }

@@ -17,6 +17,10 @@ struct AddExpense: View {
     @State private var group: String?
     /// Split with these people and no group.
     @State private var others: [String] = []
+    /// It starts where the split before it went.
+    @State private var same = false
+    /// The scan asked to be split by its items.
+    @State private var itemised = false
     @State private var amount = ""
     /// ÷ × − + are out only when asked for.
     @State private var sums = false
@@ -45,7 +49,7 @@ struct AddExpense: View {
     @State private var failed: ExpenseBody?
     @FocusState private var typing: Bool
 
-    enum Sheet: String, Identifiable { case split, notes, day, event, contacts; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case split, notes, day, event, who; var id: String { rawValue } }
 
     init(group: String? = nil, person: String? = nil, event: String? = nil) { startGroup = group; startPerson = person; startEvent = event; editing = nil; copying = nil; bill = nil }
     init(bill: Bill) { self.bill = bill; startGroup = nil; startPerson = nil; editing = nil; copying = nil }
@@ -54,7 +58,7 @@ struct AddExpense: View {
 
     private var cents: Int { Amount.cents(amount) }
     private var problem: String? { cents > 0 ? division.problem(total: cents, currency: currency) : nil }
-    private var solo: Bool { group != nil && group == store.personal?.id }
+    private var solo: Bool { group == nil ? others.isEmpty : group == store.personal?.id }
 
     var body: some View {
         NavigationStack {
@@ -62,8 +66,8 @@ struct AddExpense: View {
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(spacing: 0) {
-                            groupMenu.padding(.top, 4)
-                            amountView.padding(.top, 14)
+                            whoBox.padding(.top, 4)
+                            amountView.padding(.top, 8)
                             line.padding(.horizontal, 20)
                             named.padding(.horizontal, 20).padding(.top, 14)
                             who.padding(.top, 10)
@@ -78,7 +82,7 @@ struct AddExpense: View {
                         }
                         .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.08))))
                     }
-                    Button(action: { save() }) { Text(saving ? "Saving…" : editing == nil ? "Save expense" : "Save changes") }
+                    Button(action: { save() }) { Text(saving ? "Saving…" : editing == nil ? place.save : "Save changes").lineLimit(1).minimumScaleFactor(0.7) }
                         .buttonStyle(.main).disabled(saving)
                         .modifier(Shake(times: CGFloat(shake)))
                         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
@@ -111,8 +115,7 @@ struct AddExpense: View {
                     scan: { sheet = nil; later { scanning = true } }, keepOpen: { sheet = nil; later { save(open: true) } }, fill: { amount = Amount.text($0) })
                     .presentationDragIndicator(.visible).sheetCorners()
             case .notes: noteSheet.presentationDetents([.medium]).sheetCorners()
-            case .contacts:
-                ContactsSheet(once: true) { c in Task { do { let id = try await store.meet(c); withAnimation(Motion.snap) { choose(people: [id]) } } catch { store.say(error) } } }.sheetCorners()
+            case .who: whoSheet.sheetCorners()
             case .event: if let g = group { EventForm(group: g) { e in events.append(e); event = e }.sheetCorners() }
             case .day:
                 NavigationStack {
@@ -129,31 +132,37 @@ struct AddExpense: View {
 
     // MARK: Pieces
 
-    private var groupMenu: some View {
-        Menu {
-            Picker("Group", selection: Binding<String?> { group } set: { if let g = $0, g != group { Haptics.tick(); withAnimation(Motion.snap) { choose(group: g) } } }) {
-                // An expense stays in the space it was added in.
-                ForEach(store.sharedGroups.filter { g in editing.map { e in e.orgId == nil || g.orgId == e.orgId || g.id == e.groupId } ?? true }) { g in Label(g.name, systemImage: g.type.symbol).tag(String?.some(g.id)) }
-            }
-            if !store.people.isEmpty, editing == nil {
-                Menu("One person") { ForEach(store.people) { f in Button(f.displayName) { Haptics.tick(); withAnimation(Motion.snap) { choose(people: [f.userId]) } } } }
-            }
-            if editing == nil { Button("From your contacts", systemImage: "person.crop.circle.badge.plus") { typing = false; sheet = .contacts } }
-            if let e = editing, e.groupId != store.personal?.id, store.homes(for: e).isEmpty {}
-            else if let p = store.personal { Button("Personal", systemImage: "person.fill") { Haptics.tick(); withAnimation(Motion.snap) { choose(group: p.id) } } }
-            else { Button("Personal", systemImage: "person.fill") { makePersonal() } }
-        } label: {
-            HStack(spacing: 8) {
-                if let g = store.group(group) { GroupTile(type: g.type, size: 22); Text(g.name).lineLimit(1) }
-                else if !others.isEmpty {
-                    HStack(spacing: -6) { ForEach(others.prefix(3), id: \.self) { Avatar(id: $0, name: store.name($0), size: 22) } }
-                    Text("With \(withNames(others.map(store.first)))").lineLimit(1)
+    private var place: Destination {
+        let g = store.group(group)
+        let out = g != nil && division.mode == .equal ? division.people.filter { !division.included.contains($0) }.map { $0 == store.myId ? "you" : store.name($0) } : []
+        return Destination(group: g.map { ($0.name, solo, $0.members.count) }, out: out, people: others.map(store.name), same: same)
+    }
+    /// Where it goes, always in view: the box opens the sheet, the line says who sees it. A plain button, because a menu's label could keep showing an earlier choice.
+    private var whoBox: some View {
+        let to = place
+        return Button { typing = false; sheet = .who } label: {
+            VStack(spacing: 2) {
+                HStack(spacing: 8) {
+                    if solo { Image(systemName: "person.fill").font(.subheadline) }
+                    else if let g = store.group(group) { GroupTile(type: g.type, size: 22) }
+                    else { HStack(spacing: -6) { ForEach(others.prefix(3), id: \.self) { Avatar(id: $0, name: store.name($0), size: 22) } } }
+                    Text(to.box).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Color.muted)
                 }
-                else { Text("Pick a group") }
-                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Color.muted)
+                .font(.body.weight(.semibold)).foregroundStyle(Color.ink).modifier(Pill())
+                Text(to.line).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .font(.body.weight(.semibold)).foregroundStyle(Color.ink).modifier(Pill())
+            .padding(.horizontal, 20)
         }
+        .buttonStyle(.row).accessibilityLabel("Who\u{2019}s in this: \(to.box), \(to.line)")
+    }
+    private var whoSheet: some View {
+        // An expense stays in the space it was added in, and one in a group can only move to another group.
+        let e = editing
+        return WhoSheet(group: group, picked: others, category: category, groups: store.sharedGroups.filter { g in e.map { e in e.orgId == nil || g.orgId == e.orgId || g.id == e.groupId } ?? true }, people: e?.groupId == nil,
+            personal: e.map { $0.groupId == store.personal?.id || !store.homes(for: $0).isEmpty } ?? true,
+            use: { g in same = false; if g.id != group { withAnimation(Motion.snap) { choose(group: g.id) } } },
+            done: { ids in same = false; withAnimation(Motion.snap) { if ids.isEmpty { if !solo { choosePersonal() } } else if group != nil || ids != others { choose(people: ids) } } })
     }
 
     private var amountView: some View {
@@ -211,8 +220,7 @@ struct AddExpense: View {
     }
 
     @ViewBuilder private var who: some View {
-        if solo { Text("Personal expense. Only you see it").font(.subheadline).foregroundStyle(Color.muted).frame(minHeight: 44) }
-        else {
+        if !solo {
             HStack(spacing: 8) {
                 Menu {
                     Picker("Paid by", selection: Binding { payer } set: { payer = $0; Haptics.tick() }) { ForEach(division.people, id: \.self) { Text($0 == store.myId ? "You" : store.name($0)).tag($0) } }
@@ -285,15 +293,13 @@ struct AddExpense: View {
             if e.groupId == nil { for p in e.shares.map(\.userId) + e.payers.map(\.userId) where p != store.myId && !others.contains(p) { others.append(p) } }
             division = Division(of: e, people: ordered(store.group(e.groupId)?.members.map(\.userId) ?? [store.myId] + others))
             if editing != nil { day = Day.date(e.expenseDate); notes = e.notes ?? ""; payer = e.paidByUserId; receipt = e.receiptUrl }
-        } else if let p = startPerson { choose(people: [p]) }
-        else if startGroup == "personal" { if let p = store.personal { choose(group: p.id) } else { makePersonal() } }
-        else if let g = store.group(startGroup) ?? recent { choose(group: g.id) }
-        else { makePersonal() }
+        } else if startGroup == "personal" { choosePersonal() }
+        else {
+            let at = startPlace(group: store.group(startGroup)?.id, person: startPerson, last: store.lastSplit.flatMap { $0.group == nil || store.group($0.group) != nil ? $0 : nil }, now: .now)
+            if let g = at.group { choose(group: g) } else if !at.people.isEmpty { choose(people: at.people) } else { choosePersonal() }
+            same = at.same
+        }
         if let bill { use(bill.scan, items: bill.scan.receipt?.items.isEmpty == false) }
-    }
-    private var recent: SplitGroup? {
-        let last = store.expenses.filter { $0.groupId != store.personal?.id }.max { $0.createdAt < $1.createdAt }?.groupId
-        return store.group(last) ?? store.sharedGroups.first
     }
     private func ordered(_ ids: [String]) -> [String] { ids.filter { $0 == store.myId } + ids.filter { $0 != store.myId } }
     private func choose(group id: String) {
@@ -307,7 +313,7 @@ struct AddExpense: View {
     private func choose(people ids: [String]) { others = ids; group = nil; event = nil; settle(on: [store.myId] + ids) }
     private func settle(on people: [String]) {
         // A scanned receipt's lines stay when the group changes; everyone new starts in on each.
-        let items = division.items, adjustments = division.adjustments, byItems = division.mode == .items
+        let items = division.items, adjustments = division.adjustments, byItems = division.mode == .items || (itemised && division.people.count < 2)
         division = Division(people: ordered(people))
         if !items.isEmpty {
             division.items = items.map { var i = $0; i.shares = Dictionary(uniqueKeysWithValues: division.active.map { ($0, ItemShare()) }); return i }
@@ -316,7 +322,8 @@ struct AddExpense: View {
         }
         if !people.contains(payer) { payer = store.myId }
     }
-    private func makePersonal() { Task { do { choose(group: try await store.ensurePersonal().id) } catch { store.say(error) } } }
+    /// Without a Personal yet, it is made when the expense is saved.
+    private func choosePersonal() { if let p = store.personal { choose(group: p.id) } else { group = nil; others = []; event = nil; settle(on: [store.myId]) } }
     private func loadEvents() async {
         nonisolated struct R: Decodable, Sendable { var events: [GroupEvent] }
         events = []
@@ -341,6 +348,7 @@ struct AddExpense: View {
         }
         division.adjustments = [("tax", r.taxLabel ?? "Tax", r.taxCents), ("service", "Service", r.serviceCents), ("service", "Tip", r.tipCents), ("discount", "Discount", r.discountCents)]
             .compactMap { k, l, c in c.flatMap { $0 == 0 ? nil : BillAdjustment(kind: k, label: l, valueText: Amount.text(abs($0))) } }
+        itemised = items
         if items, !solo { division.mode = .items; later { sheet = .split } }
     }
 
@@ -359,7 +367,6 @@ struct AddExpense: View {
     private func save(open: Bool = false) {
         guard !saving else { return }
         guard cents > 0 else { return refuse("Type an amount first") }
-        guard group != nil || !others.isEmpty || editing != nil else { return refuse("Pick a group first") }
         if !open, let problem { return refuse(problem) }
         typing = false; saving = true
         let name = title.trimmingCharacters(in: .whitespaces), note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -369,10 +376,14 @@ struct AddExpense: View {
         let body = ExpenseBody(groupId: group, description: name.isEmpty ? category.label : name, category: category, currency: currency, amountCents: cents,
             splitMethod: division.mode.method, paidByUserId: payer, payers: payers, participants: people, expenseDate: Day.iso(day), notes: note.isEmpty ? nil : note,
             eventId: event?.id, receiptUrl: receipt, status: open ? "open" : "finalized", draftState: open ? division.draft : nil, omitGroup: editing != nil && !moved)
+        let makes = editing == nil && solo && group == nil
         Task {
+            var body = body
             do {
+                if makes { body.groupId = try await store.ensurePersonal().id }
                 let e = try await store.save(body, editing: editing?.id, key: key)
                 failed = nil
+                if editing == nil { store.lastSplit = LastSplit(at: .now, group: e.groupId, people: e.groupId == nil ? e.others(than: store.myId) : []) }
                 Haptics.success()
                 store.fresh = e.id
                 nav.show(e, personal: store.personal?.id)
