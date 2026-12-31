@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: IV-2
+  title: "The full view and the quick look on the website"
+spec:
+  goal: "The website's Insights has the design's sections and filters, and Home has a quick look."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - specs/epics/insights-views/**
+    - tasks/IV-2.TaskContract.yaml
+  doneWhen:
+    - "group, person and category open lists with amounts, and the chips above show what is set"
+    - "who you split with and largest expenses are there with See all"
+    - "on a touch screen a pull on Home slides it aside; with a mouse a button opens the same panel"
+    - "Home, the quick look and the full view show the same total"
+  gates: []

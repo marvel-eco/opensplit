@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: UG-1
+  title: "The specs of five SplitEco epics"
+spec:
+  goal: "The doc sets, epics and task contracts for splits without a group, instant saving, who is in an expense, Insights and payment requests are on main, so each task can be built from them."
+  affects:
+    - specs/epics/instant-save/**
+    - specs/epics/add-expense-people/**
+    - specs/epics/insights-views/**
+    - specs/epics/payment-requests/**
+    - specs/epics/mobile-apps/**
+    - tasks/**
+    - specs/epics/ungrouped-splits/**
+    - tasks/UG-1.TaskContract.yaml
+  doneWhen:
+    - "each design.md holds the approved design, the server work and what differs on the website"
+    - "every epic.yaml and task contract is on main"
+  gates: []

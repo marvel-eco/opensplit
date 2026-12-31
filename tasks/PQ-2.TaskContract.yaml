@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PQ-2
+  title: "The link page"
+spec:
+  goal: "A page on the website that needs no account shows the request and takes the answer."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - specs/epics/payment-requests/**
+    - tasks/PQ-2.TaskContract.yaml
+  doneWhen:
+    - "the amount, the sum, the QR code, the UPI ID with Copy and every expense between the two"
+    - "above ₹2,000 the UPI ID comes first; there is no link that opens a payment app"
+    - "opening the page, or a chat app's preview of it, changes nothing"
+    - "search engines are told not to list it"
+  gates: []
