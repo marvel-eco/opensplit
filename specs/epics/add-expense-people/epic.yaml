@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-add-expense-people
+  key: AP
+spec:
+  title: "Add expense: who is in it, and where it starts"
+  summary: "Add expense offers up to four ready answers from your own past splits and one line to type anyone else. Several people can be picked without a group, a person's groups show in the search, and the plus starts on Personal, or for ten minutes on your last split."
+  state: backlog
+  milestones:
+    - name: "AP1 — the website"
+      exitCriteria:
+        - "the picker opens with ready answers, the search shows a person's groups, and the plus starts where the design says"
+      tasks: [AP-1]
+    - name: "AP2 — the phone apps"
+      exitCriteria:
+        - "both apps have the same picker, and picking a person shows that person"
+      tasks: [AP-2, AP-3]

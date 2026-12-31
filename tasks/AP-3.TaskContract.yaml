@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AP-3
+  title: "Ready answers on Android"
+spec:
+  goal: "The Android app's Add expense starts in the right place and picks people with ready answers."
+  affects:
+    - apps/native/android/**
+    - apps/native/shared/**
+    - specs/epics/add-expense-people/**
+    - tasks/AP-3.TaskContract.yaml
+  doneWhen:
+    - "several people without a group can be picked, saved, changed and repeated"
+    - "the shared examples pass"
+  gates: []

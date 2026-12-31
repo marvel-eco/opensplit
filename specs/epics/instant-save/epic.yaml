@@ -1,0 +1,23 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-instant-save
+  key: SV
+spec:
+  title: "Saving a split feels instant"
+  summary: "Save closes the window at once and it shrinks into its new row, which shows that it is saving and then a tick. The save finishes behind it, survives closing the app, and can never lose a split or add it twice."
+  state: backlog
+  milestones:
+    - name: "SV1 — the server can be asked twice"
+      exitCriteria:
+        - "sending the same split again, a day later or a month later, returns the first one"
+        - "balances carry each person's net, so an app can work out the new balance itself"
+      tasks: [SV-1]
+    - name: "SV2 — the website"
+      exitCriteria:
+        - "the window shrinks into its row, the row says Saving and then Saved, and a waiting save survives a reload"
+      tasks: [SV-2]
+    - name: "SV3 — the phone apps"
+      exitCriteria:
+        - "the window closes in the frame Save is tapped in, lands in the right list, and the balances are already right"
+      tasks: [SV-3, SV-4]
