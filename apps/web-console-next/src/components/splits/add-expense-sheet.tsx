@@ -45,6 +45,10 @@ interface AddExpenseSheetProps {
   allParticipants: ParticipantOption[];
   /** When set, the sheet edits this expense instead of adding one. */
   editExpense?: SplitExpense | null;
+  /** The copy is a split that wasn't saved, opened again: keep its date. */
+  copyKeepsDate?: boolean;
+  /** Saved: the window shrinks into its row (SaveFlight), so the sheet itself just goes. */
+  intoRow?: boolean;
   /** "Add again": start a new expense pre-filled from this one, dated today. */
   copyExpense?: SplitExpense | null;
   /** Delete the expense being edited (shown only while editing). */
@@ -92,6 +96,8 @@ export function AddExpenseSheet({
   allParticipants,
   editExpense = null,
   copyExpense = null,
+  copyKeepsDate = false,
+  intoRow = false,
   onDelete,
   onSubmit,
   scanApi,
@@ -217,7 +223,7 @@ export function AddExpenseSheet({
                 (sh) =>
                   allParticipants.find((p) => p.userId === sh.userId) ?? {
                     userId: sh.userId,
-                    displayName: sh.userId.slice(0, 8),
+                    displayName: "Someone",
                     avatarColor: "#999",
                   },
               ),
@@ -227,7 +233,7 @@ export function AddExpenseSheet({
       setCurrency(e.currency);
       setCategory(e.category);
       setPaidByUserId(e.paidByUserId);
-      setExpenseDate(editExpense ? e.expenseDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
+      setExpenseDate(editExpense || copyKeepsDate ? e.expenseDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
       setNotes(e.notes ?? "");
       setReceiptUrl(e.receiptUrl ?? "");
       setMultiPay(e.payers.length > 1);
@@ -963,7 +969,7 @@ export function AddExpenseSheet({
         setPickerOpen(false);
       }}
     />
-    <AnimatePresence>
+    <AnimatePresence custom={intoRow}>
       {open && (
         <div
           className="fixed inset-0 z-[70] flex items-stretch justify-center text-[var(--sw-fg)] sm:items-center sm:p-4"
@@ -989,9 +995,12 @@ export function AddExpenseSheet({
             role="dialog"
             aria-modal="true"
             aria-label={editExpense ? "Edit expense" : "Add an expense"}
+            data-add-expense
+            custom={intoRow}
+            variants={{ gone: (into: boolean) => (into ? { opacity: 0, transition: { duration: 0.08 } } : { opacity: 0, y: 40 }) }}
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 40 }}
+            exit="gone"
             transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
             className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--sw-bg)] sm:h-[min(720px,92dvh)] sm:max-w-[460px] sm:rounded-[14px] sm:shadow-[0_10px_40px_rgba(0,0,0,0.35)]"
           >

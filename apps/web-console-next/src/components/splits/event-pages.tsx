@@ -6,8 +6,9 @@ import { ChevronRight, MoreHorizontal, PartyPopper, Plus } from "lucide-react";
 import type { SplitEvent, SplitExpense, SplitGroup } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
 import { formatCents, formatShortDate } from "@/lib/splits-format";
-import { CategoryTile, BackIcon, ROUND_BTN, TapName } from "./kit";
+import { BackIcon, ROUND_BTN, TapName } from "./kit";
 import { SwAvatar } from "./sw-ui";
+import { phaseWords, SaveTile, SavingRow, type RowSave } from "./save-into-row";
 
 /**
  * Group events (a party, a trip day): a tag on a group's expenses so they can
@@ -285,6 +286,7 @@ export function EventPage({
   onBack,
   onAddExpense,
   onOpenExpense,
+  saveOf,
   onSave,
   onDelete,
 }: {
@@ -298,6 +300,8 @@ export function EventPage({
   onBack: () => void;
   onAddExpense: () => void;
   onOpenExpense: (e: SplitExpense) => void;
+  /** How the save of a new split is going, for its row. */
+  saveOf: (id: string) => RowSave | undefined;
   onSave: (v: { name: string; emoji: string; startDate: string; endDate: string | null }) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
@@ -435,9 +439,11 @@ export function EventPage({
               const net = paid - owed;
               const payer = exp.paidByUserId === actorUserId ? "You" : (memberNames.get(exp.paidByUserId) ?? "Someone").split(" ")[0];
               return (
+                <SavingRow key={exp.id} state={saveOf(exp.id)}>
+                {(phase) => (
                 <button
-                  key={exp.id}
                   type="button"
+                  data-expense-row={exp.id}
                   onClick={() => onOpenExpense(exp)}
                   className="flex w-full items-center gap-3 border-b border-[var(--sw-line)] px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)]"
                 >
@@ -445,11 +451,11 @@ export function EventPage({
                     <div className="text-[13px] capitalize">{month.toLowerCase()}</div>
                     <div className="text-[17px]">{day}</div>
                   </div>
-                  <CategoryTile category={exp.category} size={40} />
+                  <SaveTile category={exp.category} phase={phase} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[17px]">{exp.description}</p>
                     <p className="truncate text-[15px] text-[var(--sw-muted)]">
-                      {payer} paid {formatCents(exp.amountCents, exp.currency)}
+                      {phaseWords(phase) ?? (phase === "stopped" ? "Not saved yet" : `${payer} paid ${formatCents(exp.amountCents, exp.currency)}`)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
@@ -460,6 +466,8 @@ export function EventPage({
                     )}
                   </div>
                 </button>
+                )}
+                </SavingRow>
               );
             })}
           </div>
