@@ -157,7 +157,8 @@ import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-u
 import { ConfirmHost, useOpenConfirm } from "./confirm-dialog";
 import { answerConfirm, confirmDialog } from "@/lib/confirm";
 import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount, feedFilterOptions, paymentMatchesFilter } from "@/lib/feed-filter";
-import { balanceBreakdown } from "@/lib/balance-breakdown";
+import { balanceBreakdown, pairEffect } from "@/lib/balance-breakdown";
+import { betweenYou, bothIn, pairLines, pairLineWhere, type PairLine } from "@/lib/person-page";
 import { FeedFilterSheet, monthLabel } from "./feed-filter-sheet";
 import { WhyAmountSheet, type WhyAmount } from "./why-amount-sheet";
 import { SwipeRow } from "./swipe-row";
@@ -528,15 +529,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     { enabled: !!orgId },
   );
 
-  const expensesQuery = useApiQuery(
-    qk.splitExpenses(orgId, selectedGroupId ?? undefined),
+  // UG-3: a person's page asks for what the two of you share, as far back as one request goes.
+  const friendFeedId = activeTab === "friend" && !selectedGroupId ? selectedFriendId : null;
+  const expensesQuery = useApiQuery<SplitExpense[]>(
+    friendFeedId ? ["splitExpenses", orgId, "friend", friendFeedId] : qk.splitExpenses(orgId, selectedGroupId ?? undefined),
     () =>
       wrap(
         async () =>
           (
             await client.splits.listExpenses(
               orgId,
-              selectedGroupId ? { groupId: selectedGroupId } : {},
+              selectedGroupId ? { groupId: selectedGroupId } : friendFeedId ? { friendId: friendFeedId, limit: 250 } : {},
             )
           ).expenses,
       ),
@@ -654,6 +657,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const transfersByGroup = new Map(
     groupIdsForTabs.map((gid, i) => [gid, perGroupBalances[i]?.data?.transfers ?? []] as const),
   );
+  const loadedGroupBalances = new Set(groupIdsForTabs.filter((_, i) => perGroupBalances[i]?.data));
 
   React.useEffect(() => {
     if (balancesQuery.data) setLastSync(new Date());
@@ -792,8 +796,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const showExpenseNow = (expense: SplitExpense) => {
     for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
       const scope = key[2];
-      if (!Array.isArray(list) || key.length !== 3) continue;
-      if (scope !== "all" && scope !== expense.groupId) continue;
+      if (!Array.isArray(list)) continue;
+      if (scope === "friend" ? !bothIn(expense, actorUserId, String(key[3])) : key.length !== 3 || (scope !== "all" && scope !== expense.groupId)) continue;
       if (list.some((e) => e.id === expense.id)) continue;
       queryClient.setQueryData<SplitExpense[]>(key, [expense, ...list]);
     }
@@ -1205,8 +1209,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const friend = q.get("friend");
     const settle = q.get("settle") === "1";
     // MB-5: a tapped notification opens its expense inside the group.
-    const expense = group ? q.get("expense") : null;
-    deepLink.current = { group, friend, expense, settle, stage: group || friend || settle ? "open" : "done" };
+    // UG-3: one without a group is named alone.
+    const expense = q.get("expense");
+    deepLink.current = { group, friend, expense, settle, stage: group || friend || expense || settle ? "open" : "done" };
   }
   const deepLinkStep = React.useRef<() => void>(() => {});
   React.useEffect(() => deepLinkStep.current());
@@ -1230,15 +1235,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const selectedFriend = friends.find((f) => f.userId === selectedFriendId) ?? null;
   const expenses =
     activeTab === "friend" && selectedFriend
-      ? allExpenses.filter(
-          (e) =>
-            e.payers.some((p) => p.userId === selectedFriend.userId) ||
-            e.shares.some((sh) => sh.userId === selectedFriend.userId),
-        )
+      ? allExpenses.filter((e) => bothIn(e, actorUserId, selectedFriend.userId))
       : allExpenses;
   const payments = (settlementsQuery.data ?? []).filter((p) =>
     activeTab === "friend" && selectedFriend
-      ? p.fromUserId === selectedFriend.userId || p.toUserId === selectedFriend.userId
+      ? betweenYou(p, actorUserId, selectedFriend.userId)
       : true,
   );
   // Splitwise lists payments in the same month-grouped feed as expenses.
@@ -1565,7 +1566,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   // Personal only when nobody else is on the expense (it would change balances).
   const moveTargetsFor = (e: SplitExpense) => {
     if (!personalGroup) return [];
-    if (e.groupId === personalGroup.id) return sharedGroups.map((g) => ({ id: g.id, name: g.name }));
+    // An expense stays in the space it was added in (UG-3): one a friend added can't move into yours.
+    if (e.orgId !== personalGroup.orgId) return [];
+    if (e.groupId === personalGroup.id) return sharedGroups.filter((g) => g.orgId === e.orgId).map((g) => ({ id: g.id, name: g.name }));
     const solo = [...e.shares, ...e.payers].every((x) => x.userId === actorUserId);
     return solo ? [{ id: personalGroup.id, name: "Personal" }] : [];
   };
@@ -1598,16 +1601,20 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showError(errText(err, "Could not open Personal."));
     }
   };
+  /** Open an expense that is in no list on screen: an older one, or one without a group. It opens as a page of its own. */
+  const openExpenseById = async (id: string) => {
+    try {
+      const { expense } = await client.splits.getExpense(orgId, id);
+      setDetailOverlay(true);
+      setDetailExpense(expense);
+    } catch (err) {
+      showError(errText(err, "Could not open the expense."));
+    }
+  };
   // An activity row opens its expense, loaded or not; a payment opens its group.
   const openActivity = async (item: SplitActivityItem, loaded: SplitExpense | undefined) => {
     if (loaded) return setDetailExpense(loaded);
-    if (item.expenseId) {
-      try {
-        return setDetailExpense((await client.splits.getExpense(orgId, item.expenseId)).expense);
-      } catch (err) {
-        return showError(errText(err, "Could not open the expense."));
-      }
-    }
+    if (item.expenseId) return openExpenseById(item.expenseId);
     if (item.groupId) goGroup(item.groupId);
   };
   const goGroup = (id: string) => {
@@ -1656,9 +1663,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       options = (mine.length ? mine : all).map((t) => ({
         groupId: selectedGroup.id,
         fromUserId: t.fromUserId,
-        fromName: t.fromUserId === actorUserId ? "You" : (memberNames.get(t.fromUserId) ?? t.fromUserId),
+        fromName: t.fromUserId === actorUserId ? "You" : (memberNames.get(t.fromUserId) ?? "Someone"),
         toUserId: t.toUserId,
-        toName: t.toUserId === actorUserId ? "You" : (memberNames.get(t.toUserId) ?? t.toUserId),
+        toName: t.toUserId === actorUserId ? "You" : (memberNames.get(t.toUserId) ?? "Someone"),
         currency: t.currency,
         amountCents: t.amountCents,
       }));
@@ -1705,6 +1712,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
       const groupOpened = !!link.group && !!groupsQuery.data?.some((g) => g.id === link.group);
       link.stage = link.expense && groupOpened ? "expense" : link.settle ? "settle" : "done";
+      if (link.expense && !link.group) void openExpenseById(link.expense);
       return;
     }
     if (link.stage === "expense") {
@@ -1739,6 +1747,22 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             : `You owe ${f.displayName} ${formatCents(t.amountCents, t.currency)} for "${g}"`;
         }),
     );
+
+  // UG-3: the open person's balance, part by part: each shared group, and everything without one.
+  const friendLines =
+    activeTab === "friend" && selectedFriend && expensesQuery.data && settlementsQuery.data
+      ? pairLines({
+          me: actorUserId,
+          other: selectedFriend.userId,
+          net: selectedFriend.netBalances,
+          groups: selectedFriend.sharedGroupIds.map((gid) => ({
+            name: groups.find((g) => g.id === gid)?.name ?? "a group",
+            transfers: loadedGroupBalances.has(gid) ? (transfersByGroup.get(gid) ?? []) : null,
+          })),
+          expenses,
+          payments,
+        })
+      : [];
 
   const upiOf = (userId: string) => handlesQuery.data?.find((h) => h.userId === userId)?.upiId ?? null;
   const saveUpi = async (userId: string, upiId: string | null) => {
@@ -2462,16 +2486,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   {(() => {
                     const open = selectedFriend.netBalances.filter((b) => b.amountCents !== 0);
                     if (open.length === 0) return <p className="text-[17px]">You are all settled up.</p>;
-                    // Per-group lines between you two, from each shared group's simplified balances.
-                    const lines = selectedFriend.sharedGroupIds.flatMap((gid) =>
-                      (transfersByGroup.get(gid) ?? [])
-                        .filter(
-                          (t) =>
-                            (t.fromUserId === selectedFriend.userId && t.toUserId === actorUserId) ||
-                            (t.toUserId === selectedFriend.userId && t.fromUserId === actorUserId),
-                        )
-                        .map((t) => ({ t, gname: groups.find((g) => g.id === gid)?.name ?? "a group" })),
-                    );
+                    const lines = friendLines;
                     return (
                       <>
                         <button
@@ -2501,14 +2516,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                               exit={{ height: 0, opacity: 0 }}
                               className="mt-3 space-y-2 overflow-hidden border-l-2 border-[var(--sw-line-strong)] pl-4 text-[17px] text-[var(--sw-fg-2)]"
                             >
-                              {lines.map(({ t, gname }, i) => (
-                                <li key={i}>
-                                  {t.toUserId === actorUserId ? `${shortName(selectedFriend.displayName)} owes you ` : "You owe "}
-                                  <span className={t.toUserId === actorUserId ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>
-                                    {formatCents(t.amountCents, t.currency)}
-                                  </span>{" "}
-                                  in &ldquo;{gname}&rdquo;
-                                </li>
+                              {lines.map((l, i) => (
+                                <PairLineItem key={i} line={l} name={shortName(selectedFriend.displayName)} />
                               ))}
                             </motion.ul>
                           )}
@@ -3253,7 +3262,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const groupName =
                         activeTab !== "group" && exp.groupId
                           ? groups.find((g) => g.id === exp.groupId)?.name
-                          : null;
+                          : activeTab === "friend"
+                            ? "No group"
+                            : null;
+                      // On a person's page the amount is what the expense means between the two of you.
+                      const withThem = activeTab === "friend" && selectedFriend && !isOpenSplit ? selectedFriend : null;
+                      const between = withThem ? pairEffect(exp, actorUserId, withThem.userId) : 0;
                       // Phones: swipe right to add it again, left for Delete. Not while saving, and not Open splits.
                       const canSwipe = isPhone && !exp.id.startsWith("pending-") && !isOpenSplit;
                       return (
@@ -3378,6 +3392,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                   <p className="text-[13px] text-[var(--sw-muted)]">your share</p>
                                   <p className="text-[17px] font-bold text-[var(--sw-neg)]">
                                     {formatCents(actorOwed, exp.currency)}
+                                  </p>
+                                </>
+                              )
+                            ) : withThem ? (
+                              between === 0 ? (
+                                <p className="text-[15px] text-[var(--sw-muted)]">even</p>
+                              ) : (
+                                <>
+                                  <p className={cn("text-[15px] md:text-[13px] md:text-[var(--sw-muted)]", between > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                                    {between > 0 ? "owes you" : "you owe"}
+                                  </p>
+                                  <p className={cn("text-[17px] font-bold", between > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
+                                    {formatCents(Math.abs(between), exp.currency)}
                                   </p>
                                 </>
                               )
@@ -3670,6 +3697,13 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     </p>
                   ))
                 )}
+                {friendLines.length > 0 && (
+                  <ul className="mt-3 space-y-1 border-l-2 border-[var(--sw-line-strong)] pl-3 text-[13px] text-[var(--sw-fg-2)]">
+                    {friendLines.map((l, i) => (
+                      <PairLineItem key={i} line={l} name={shortName(selectedFriend.displayName)} />
+                    ))}
+                  </ul>
+                )}
               </>
             ) : (
               <>
@@ -3819,7 +3853,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         editExpense={editingExpense}
         editReceiptImage={editReceiptQuery.data ?? null}
         copyExpense={copyingExpense}
-        groups={groups}
+        // Editing, an expense can only move between groups of the space it was added in.
+        groups={editingExpense ? groups.filter((g) => g.orgId === editingExpense.orgId || g.id === editingExpense.groupId) : groups}
         defaultGroupId={selectedGroupId}
         actorUserId={actorUserId}
         actorName={actorName}
@@ -4929,7 +4964,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           if (n.settlementId) setOpenPaymentId(n.settlementId);
           else if (n.expenseId) {
             const exp = (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === n.expenseId);
-            if (exp) setDetailExpense(exp);
+            if (exp && exp.groupId) setDetailExpense(exp);
+            else void openExpenseById(n.expenseId);
           }
         }}
       />
@@ -5819,4 +5855,15 @@ function groupColor(seed: string): string {
 function membersDetail(g: { members: Array<{ userId: string }> }): string {
   const waiting = g.members.filter((m) => m.userId.startsWith("frn_")).length;
   return waiting ? `${g.members.length} · ${waiting} not joined` : String(g.members.length);
+}
+
+/** One part of the balance on a person's page: "Asha owes you ₹450 without a group". */
+function PairLineItem({ line, name }: { line: PairLine; name: string }) {
+  return (
+    <li>
+      {line.cents > 0 ? `${name} owes you ` : `You owe ${name} `}
+      <span className={line.cents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]"}>{formatCents(Math.abs(line.cents), line.currency)}</span>{" "}
+      {pairLineWhere(line)}
+    </li>
+  );
 }

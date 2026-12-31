@@ -277,6 +277,12 @@ describe("AU-4: a summary of last month", () => {
     expect(notificationUrl({ type: "reminder" })).toBe("/orgs");
   });
 
+  it("opens a split from a push, in its group or by itself", () => {
+    expect(notificationUrl({ type: "expense_added", groupId: "g1", expenseId: "e1" })).toBe("/orgs?group=g1&expense=e1");
+    expect(notificationUrl({ type: "expense_added", groupId: null, expenseId: "e1" })).toBe("/orgs?expense=e1");
+    expect(notificationUrl({ type: "expense_deleted", groupId: null, expenseId: "e1" })).toBe("/orgs");
+  });
+
   it("is forgotten with the account", async () => {
     const db = d1();
     await expense(db, "2026-11-20", { [ME]: 5000, [BOB]: 5000 });

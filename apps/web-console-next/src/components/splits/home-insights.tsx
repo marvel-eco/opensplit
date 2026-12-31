@@ -4,6 +4,7 @@ import * as React from "react";
 import { motion } from "framer-motion";
 import type { SplitExpense } from "@saas/contracts/splits";
 import { cn } from "@/lib/cn";
+import { isPersonalExpense } from "@/lib/insights";
 import { CATEGORY_META, formatCents } from "@/lib/splits-format";
 import { AreaChart, Segmented, type AreaPoint } from "./charts/area-chart";
 
@@ -82,8 +83,7 @@ export function HomeInsights({
   onExpense: (e: SplitExpense) => void;
 }) {
   const [withPersonal, setWithPersonal] = useStoredFlag("opensplit.curveIncludesPersonal", true);
-  const isPersonal = (e: SplitExpense) =>
-    (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((x) => x.userId === me));
+  const isPersonal = (e: SplitExpense) => isPersonalExpense(e, me, personalGroupId);
   const hasPersonal = expenses.some((e) => !e.deletedAt && isPersonal(e));
   const live = expenses.filter((e) => !e.deletedAt && (withPersonal || !isPersonal(e)));
   const mine = live.filter((e) => e.shares.some((x) => x.userId === me && x.owedCents > 0));

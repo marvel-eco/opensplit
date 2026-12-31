@@ -96,7 +96,7 @@ export function ExpenseDetailInline({
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
 
-  const nameOf = (uid: string) => memberNames.get(uid) ?? uid.slice(0, 8);
+  const nameOf = (uid: string) => memberNames.get(uid) ?? "Someone";
   const cat = CATEGORY_META[expense.category] ?? CATEGORY_META.general;
 
   const people = React.useMemo(() => {
@@ -321,7 +321,7 @@ export function ExpenseDetailPage({
   const [commentText, setCommentText] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [nudging, setNudging] = React.useState(false);
-  const nameOf = (uid: string) => memberNames.get(uid) ?? uid.slice(0, 8);
+  const nameOf = (uid: string) => memberNames.get(uid) ?? "Someone";
   const cat = CATEGORY_META[expense.category] ?? CATEGORY_META.general;
   const people = [...new Set([...expense.payers.map((p) => p.userId), ...expense.shares.map((s) => s.userId)])].map(
     (uid) => ({
