@@ -1,0 +1,20 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: IV-1
+  title: "Insights by person and by group"
+spec:
+  goal: "The insights route takes a person filter and returns totals by group and by person."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - tests/projects-worker/**
+    - specs/epics/insights-views/**
+    - tasks/IV-1.TaskContract.yaml
+  doneWhen:
+    - "person narrows insights and the expense list to expenses that person is in"
+    - "groups and people come back with cents and count for the same range and filters, most first"
+    - "one expense counts once for each person in it, and the contract says so"
+    - "the existing answer is unchanged for callers that don't ask"
+  gates: []

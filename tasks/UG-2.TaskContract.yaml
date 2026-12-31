@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: UG-2
+  title: "The server shows a split without a group to everyone in it"
+spec:
+  goal: "Every splits route treats a split or payment without a group as visible to the people in it, and to nobody else."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/**
+    - tests/projects-worker/**
+    - specs/epics/ungrouped-splits/**
+    - tasks/UG-2.TaskContract.yaml
+  doneWhen:
+    - "the list, one expense, history, comments, receipt, balances, friends, payments, activity, insights and export include it for each person who paid or has a share, whichever space it was added in"
+    - "older splits need no backfill to show"
+    - "a person who isn't in it gets 404 for its id and never sees it in a list; an expense with only its creator in it stays private"
+    - "adding, changing, commenting on and deleting one notifies and refreshes everyone in it"
+    - "GET /splits/expenses?friendId= returns what the caller and that friend share, across spaces"
+    - "tests cover all of it with four people in four spaces"
+  gates: []
