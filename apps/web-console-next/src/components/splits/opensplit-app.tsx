@@ -94,6 +94,7 @@ import { phaseWords, rowOnScreen, SaveFlight, SaveTile, SavingRow, type Flight, 
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
+import { RemindEveryoneSheet, type RemindResult } from "./remind-everyone-sheet";
 import { ShareRequestSheet, type ShareRequestTarget } from "./share-request-sheet";
 import { RequestPanel } from "./request-panel";
 import { UPI_ID_RE, upiLink } from "@/lib/upi";
@@ -157,6 +158,7 @@ import { AdminAnalyticsSheet } from "./admin-analytics-sheet";
 import { JoinGroupSheet } from "./join-group-sheet";
 import { joinUrl, parseInvite, takePendingJoin } from "@/lib/pending-join";
 import { once } from "@/lib/once";
+import { owersInGroup, type Ower } from "@/lib/remind-everyone";
 import { useRealtime } from "@/lib/realtime";
 import { SwModal, SW_GLOBAL_CSS, SW_BTN, SW_BTN_GREY, SW_BTN_MAIN } from "./sw-ui";
 import { ConfirmHost, useOpenConfirm } from "./confirm-dialog";
@@ -623,13 +625,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     () => wrap(async () => (await client.splits.listPaymentHandles(orgId)).handles),
     { enabled: !!orgId },
   );
+  const [shareRequest, setShareRequest] = React.useState<ShareRequestTarget | null>(null);
+  /** PQ-6: the group whose Remind everyone is open. */
+  const [remindGroupId, setRemindGroupId] = React.useState<string | null>(null);
   // PQ-3: the payment requests you shared with people who haven't joined.
   const requestsQuery = useApiQuery(
     ["splitPaymentRequests", orgId] as const,
     () => wrap(async () => (await client.splits.listPaymentRequests(orgId)).requests),
-    { enabled: !!orgId && activeTab === "friend" },
+    { enabled: !!orgId && (activeTab === "friend" || !!shareRequest || !!remindGroupId) },
   );
-  const [shareRequest, setShareRequest] = React.useState<ShareRequestTarget | null>(null);
   const [upiPromptOpen, setUpiPromptOpen] = React.useState(false);
   const [upiDraft, setUpiDraft] = React.useState("");
   const [upiError, setUpiError] = React.useState<string | null>(null);
@@ -1357,6 +1361,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     [createGroupOpen, () => setCreateGroupOpen(false)],
     [!!settleChoices, () => setSettleChoices(null)],
     [!!settlePrefill, () => setSettlePrefill(null)],
+    [!!remindGroupId, () => setRemindGroupId(null)],
     [!!shareRequest, () => setShareRequest(null)],
     [upiPromptOpen, () => setUpiPromptOpen(false)],
     [menuOpen, () => setMenuOpen(false)],
@@ -1835,7 +1840,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     // Someone who hasn't joined gets the card and its link (PQ-3); a SplitEco user gets an in-app reminder.
     if (userId?.startsWith("frn_")) {
       setSettlePrefill(null);
-      setShareRequest({ userId, name, currency });
+      setShareRequest({ userId, name, currency, amountCents });
       return;
     }
     if (userId) {
@@ -1870,6 +1875,31 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     }
     await navigator.clipboard.writeText(text);
     showToast(`Reminder for ${name} copied — paste it into a message`);
+  };
+
+  /** PQ-6: who owes you in the open group. */
+  const { owers, youOwe } = owersInGroup({
+    transfers: selectedGroup && !isPersonalView ? (groupBalances?.transfers ?? []) : [],
+    me: actorUserId,
+    nameOf: (id) => memberNames.get(id) ?? "Someone",
+    overall: (id) => friends.find((f) => f.userId === id)?.netBalances ?? null,
+  });
+  const remindOne = async (o: Ower): Promise<RemindResult> => {
+    const [first, ...rest] = o.owes;
+    const remind = {
+      toUserId: o.userId,
+      groupId: remindGroupId,
+      amountCents: first!.amountCents,
+      currency: first!.currency,
+      // One reminder an hour, so the other currencies go in the same one.
+      ...(rest.length ? { note: `Also ${rest.map((m) => formatCents(m.amountCents, m.currency)).join(" and ")}` } : {}),
+    };
+    try {
+      const r = await once("remind", remind, (idempotencyKey) => client.splits.sendReminder(orgId, remind, { idempotencyKey }));
+      return r.sent ? "sent" : "off";
+    } catch (err) {
+      return /last hour/i.test(errText(err, "")) ? "already" : "failed";
+    }
   };
 
   /** PQ-3: on a person's page, what you asked them to pay or told them you sent. */
@@ -2555,6 +2585,15 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       Settle up
                     </button>
                     )}
+                    {owers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setRemindGroupId(selectedGroup.id)}
+                        className="shrink-0 rounded-full border border-[var(--sw-line-strong)] px-4 py-1.5 text-[15px] font-bold"
+                      >
+                        Remind everyone
+                      </button>
+                    )}
                     <FilterChip count={feedFilterCount(feedFilter)} onClick={() => setFilterOpen(true)} />
                     {/* OL-5: shown when there is an open split to find (or the filter is on, so it can be turned off). */}
                     {!isPersonalView && (openSplitCount > 0 || openSplitsOnly) && (
@@ -2784,6 +2823,11 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 {activeTab === "group" && selectedGroup && (eventsQuery.data?.length ?? 0) > 0 && (
                   <button type="button" onClick={() => setEventsOpen(true)} className={cn(SW_BTN, SW_BTN_GREY, "max-md:hidden")}>
                     Events
+                  </button>
+                )}
+                {activeTab === "group" && selectedGroup && owers.length > 0 && (
+                  <button type="button" onClick={() => setRemindGroupId(selectedGroup.id)} className={cn(SW_BTN, SW_BTN_GREY, "max-md:hidden")}>
+                    Remind everyone
                   </button>
                 )}
                 {!isPersonalView && (
@@ -5208,6 +5252,19 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               }
             : null
         }
+      />
+
+      <RemindEveryoneSheet
+        // Steps aside while a card is being shared, then comes back for the next person.
+        open={!!remindGroupId && !shareRequest}
+        groupKey={remindGroupId}
+        groupName={selectedGroup?.name ?? "this group"}
+        owers={owers}
+        youOwe={youOwe}
+        requests={requestsQuery.data ?? []}
+        onClose={() => setRemindGroupId(null)}
+        onRemind={remindOne}
+        onShare={(o, ask) => setShareRequest({ userId: o.userId, name: o.name, ...ask })}
       />
 
       <ShareRequestSheet

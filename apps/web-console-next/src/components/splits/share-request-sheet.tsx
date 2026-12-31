@@ -16,6 +16,8 @@ export interface ShareRequestTarget {
   name: string;
   /** Start on this currency, when there are several. */
   currency?: string;
+  /** Ask for this much, when that is less than everything between you. */
+  amountCents?: number;
 }
 
 interface ShareRequestSheetProps {
@@ -54,7 +56,7 @@ export function ShareRequestSheet({ target, ...rest }: ShareRequestSheetProps) {
   const name = who ? firstName(who.name) : "";
   return (
     <SwModal open={!!target} onClose={rest.onClose} title={kind === "ask" ? `Ask ${name} to pay` : `Tell ${name} you’ve paid`} width={440}>
-      {who && <Body key={`${who.userId}|${who.currency ?? ""}`} target={who} onKind={setKind} {...rest} />}
+      {who && <Body key={`${who.userId}|${who.currency ?? ""}|${who.amountCents ?? ""}`} target={who} onKind={setKind} {...rest} />}
     </SwModal>
   );
 }
@@ -87,9 +89,9 @@ function Body({
   errRef.current = errorText;
   const at = React.useMemo(() => new Date(), []);
 
-  const start = React.useCallback((s: SplitPairSum) => {
+  const start = React.useCallback((s: SplitPairSum, askCents = Infinity) => {
     setCurrency(s.currency);
-    setText(plain(Math.abs(s.balanceCents)));
+    setText(plain(s.balanceCents > 0 ? Math.min(s.balanceCents, askCents) : -s.balanceCents));
     setReady(null);
     setLink(null);
   }, []);
@@ -99,12 +101,12 @@ function Body({
       const list = await loadSums(target.userId);
       setSums(list);
       const first = list.find((s) => s.currency === target.currency) ?? list[0];
-      if (first) start(first);
+      if (first) start(first, first.currency === target.currency ? target.amountCents : undefined);
     } catch (err) {
       setError(errRef.current(err));
     }
     // `loadSums` is remade on each render of the app; the person is what matters.
-  }, [target.userId, target.currency, start]);
+  }, [target.userId, target.currency, target.amountCents, start]);
   React.useEffect(() => void load(), [load]);
 
   const sum = sums?.find((s) => s.currency === currency) ?? null;
