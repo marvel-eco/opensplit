@@ -26,6 +26,7 @@
     "./integrations": "./src/integrations.ts",
     "./idempotency": "./src/idempotency.ts",
     "./splits": "./src/splits.ts",
+    "./splits-math": "./src/splits-math.ts",
     "./mcp-connect": "./src/mcp-connect.ts"
   },
   "scripts": {

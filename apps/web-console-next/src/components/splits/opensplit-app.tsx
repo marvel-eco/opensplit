@@ -54,6 +54,7 @@ import {
   Mail,
 } from "lucide-react";
 import type {
+  GroupBalancesResponse,
   CreateSplitExpenseRequest,
   CreateSplitGroupRequest,
   CreateSplitSettlementRequest,
@@ -89,6 +90,7 @@ import { ExpenseDetailInline, ExpenseDetailPage } from "./expense-detail-drawer"
 import { GroupSettingsSheet } from "./group-settings-sheet";
 import { UnjoinedPersonRow } from "./unjoined-person-row";
 import { FriendSettingsSheet } from "./friend-settings-sheet";
+import { phaseWords, rowOnScreen, SaveFlight, SaveTile, SavingRow, type Flight, type RowSave } from "./save-into-row";
 import { ImportSplitwiseSheet, apiMessage } from "./import-splitwise-sheet";
 import { RecurringSettingsSheet, type RecurringChange } from "./recurring-settings-sheet";
 import QRCode from "qrcode";
@@ -158,6 +160,10 @@ import { ConfirmHost, useOpenConfirm } from "./confirm-dialog";
 import { answerConfirm, confirmDialog } from "@/lib/confirm";
 import { type FeedFilter, NO_FEED_FILTER, expenseMatchesFilter, feedFilterCount, feedFilterOptions, paymentMatchesFilter } from "@/lib/feed-filter";
 import { balanceBreakdown, pairEffect } from "@/lib/balance-breakdown";
+import { addToBalances, addToGroupBalances } from "@/lib/instant-balances";
+import { isSolo, newExpenseId, outboxRow, withWaiting, type OutboxItem } from "@/lib/outbox";
+import { landing } from "@/lib/save-landing";
+import { useHeld, useOutbox } from "@/lib/use-outbox";
 import { betweenYou, bothIn, pairLines, pairLineWhere, type PairLine } from "@/lib/person-page";
 import { FeedFilterSheet, monthLabel } from "./feed-filter-sheet";
 import { WhyAmountSheet, type WhyAmount } from "./why-amount-sheet";
@@ -654,10 +660,6 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       enabled: !!orgId && (activeTab === "groups" || activeTab === "friends" || activeTab === "friend" || activeTab === "dashboard"),
     })),
   });
-  const transfersByGroup = new Map(
-    groupIdsForTabs.map((gid, i) => [gid, perGroupBalances[i]?.data?.transfers ?? []] as const),
-  );
-  const loadedGroupBalances = new Set(groupIdsForTabs.filter((_, i) => perGroupBalances[i]?.data));
 
   React.useEffect(() => {
     if (balancesQuery.data) setLastSync(new Date());
@@ -834,145 +836,135 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       showToast(`Updated "${payload.description}"`);
       return;
     }
-    // PG-3: close the sheet now and show the row; the save finishes behind it.
-    const onceArgs = { payload, recurring, billId };
-    const sig = JSON.stringify(onceArgs);
-    if (pendingAdds.current.has(sig)) return; // a double tap: already saving this one
-    const pending = optimisticExpense(payload, `pending-${Date.now().toString(36)}`);
-    showExpenseNow(pending);
-    haptic("tap");
-    saveNewExpense(pending.id, onceArgs);
-  };
-
-  /** Send a new expense whose row is already on screen. A failure keeps the row with Retry. */
-  const saveNewExpense = (
-    pendingId: string,
-    onceArgs: { payload: CreateSplitExpenseRequest; recurring?: { cadence: RecurringCadence; nextRunDate: string } | null | undefined; billId?: string | null | undefined },
-  ) => {
-    const { recurring, billId } = onceArgs;
-    let payload = onceArgs.payload;
-    const sig = JSON.stringify(onceArgs);
-    if (pendingAdds.current.has(sig)) return;
-    pendingAdds.current.add(sig);
-    setFailedAdds((m) => {
-      if (!m.has(pendingId)) return m;
-      const n = new Map(m);
-      n.delete(pendingId);
-      return n;
-    });
-    void once("addExpense", onceArgs, async (idempotencyKey) => {
-      // Spending with nobody else goes to your Personal space, never a balance.
-      if (!payload.groupId && payload.participants.every((p) => p.userId === actorUserId)) {
-        const pg = await client.splits.ensurePersonal(orgId);
-        payload = { ...payload, groupId: pg.group.id };
-      }
-      const created = await client.splits.createExpense(orgId, payload, { idempotencyKey });
-      replaceExpense(pendingId, created.expense);
-      showToast(`Added "${payload.description}"`);
-      const after: Promise<unknown>[] = [];
-      if (billId) {
-        after.push(
-          client.splits
-            .linkBill(orgId, billId, created.expense.id)
-            .catch(() => undefined) // the expense is saved; the receipt just stays in Bills
-            .then(() => queryClient.invalidateQueries({ queryKey: ["splitBills", orgId] })),
-        );
-      }
-      if (recurring) {
-        after.push(
-          client.splits
-            .createRecurring(
-              orgId,
-              {
-                groupId: payload.groupId ?? null,
-                description: payload.description,
-                cadence: recurring.cadence,
-                nextRunDate: recurring.nextRunDate,
-                expenseTemplate: payload,
-                firstExpenseId: created.expense.id,
-              },
-              { idempotencyKey: `${idempotencyKey}-recurring` },
-            )
-            .catch((err: unknown) => showError(errText(err, `"${payload.description}" was added, but repeating it could not be set up.`))),
-        );
-      }
-      await Promise.all(after);
-      void invalidateAll();
-      return created;
-    })
-      .catch((err: unknown) => {
-        // Keep the row, marked Not saved, with Retry. once() reuses the key, so a retry can't save twice.
-        setFailedAdds((m) => new Map(m).set(pendingId, { args: onceArgs, reason: errText(err, "Could not save.") }));
-      })
-      .finally(() => pendingAdds.current.delete(sig));
-  };
-
-  const [failedAdds, setFailedAdds] = React.useState(
-    new Map<string, { args: Parameters<typeof saveNewExpense>[1]; reason: string }>(),
-  );
-  const discardFailedAdd = (pendingId: string) => {
-    replaceExpense(pendingId, null);
-    setFailedAdds((m) => {
-      const n = new Map(m);
-      n.delete(pendingId);
-      return n;
-    });
-  };
-
-  const pendingAdds = React.useRef(new Set<string>());
-
-  /** The row a new expense shows while it saves; the server's row replaces it. */
-  const optimisticExpense = (payload: CreateSplitExpenseRequest, id: string): SplitExpense => {
-    const weight = (pt: CreateSplitExpenseRequest["participants"][number]) =>
-      payload.splitMethod === "exact"
-        ? (pt.exactCents ?? 0)
-        : payload.splitMethod === "percentage"
-          ? (pt.percentage ?? 0)
-          : payload.splitMethod === "shares"
-            ? (pt.shares ?? 0)
-            : payload.splitMethod === "itemized"
-              ? (pt.items ?? []).reduce((a, it) => a + it.amountCents, 0)
-              : 1;
-    const weights = payload.participants.map(weight);
-    const total = weights.reduce((a, w) => a + w, 0) || 1;
-    const owed = weights.map((w) => Math.floor((payload.amountCents * w) / total));
-    if (owed.length) owed[0]! += payload.amountCents - owed.reduce((a, c) => a + c, 0);
-    const now = new Date().toISOString();
-    return {
+    // SV-2: write it down, show its row and the new balances, and close the
+    // window into the row; the save finishes behind it.
+    const sig = JSON.stringify([payload, billId]);
+    if (lastAdd.current.sig === sig && Date.now() - lastAdd.current.at < 1500) return; // a double tap
+    lastAdd.current = { sig, at: Date.now() };
+    const solo = isSolo(payload, actorUserId);
+    const id = newExpenseId();
+    const item: OutboxItem = {
       id,
       orgId,
-      groupId: payload.groupId ?? null,
-      description: payload.description,
-      category: payload.category ?? "general",
-      currency: payload.currency ?? "USD",
-      amountCents: payload.amountCents,
-      splitMethod: payload.splitMethod,
-      paidByUserId: payload.paidByUserId ?? actorUserId,
-      expenseDate: payload.expenseDate ?? now.slice(0, 10),
-      notes: payload.notes ?? null,
-      receiptUrl: payload.receiptUrl ?? null,
-      recurringRuleId: null,
-      eventId: payload.eventId ?? null,
-      status: payload.status ?? "finalized",
-      draftState: payload.status === "open" ? (payload.draftState ?? null) : null,
-      createdBy: actorUserId,
-      deletedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      payers: payload.payers ?? [{ userId: payload.paidByUserId ?? actorUserId, paidCents: payload.amountCents }],
-      shares: payload.participants.map((pt, i) => ({ userId: pt.userId, owedCents: owed[i] ?? 0, shareInput: null })),
+      // Spending with nobody else goes to your Personal space, never a balance.
+      payload: { ...payload, id, groupId: payload.groupId || (solo ? personalGroup?.id : null) || null },
+      billId: billId ?? null,
+      recurring: recurring ?? null,
+      state: "saving",
+      reason: "",
+      tries: 0,
+      createdAt: new Date().toISOString(),
     };
+    const window_ = document.querySelector("[data-add-expense]")?.getBoundingClientRect();
+    outbox.add(item);
+    haptic("tap");
+    announce(`Saving ${payload.description}`);
+    const row = outboxRow(item, actorUserId);
+    const to = landing(
+      row,
+      actorUserId,
+      { tab: activeTab, groupId: selectedGroupId, friendId: selectedFriendId, eventId: openEventId, covered: insightsOpen || !!accountPage || searchOpen },
+      (uid) => friends.some((f) => f.userId === uid),
+    );
+    // A new Personal space has no page until the server has made it.
+    if (to && !(solo && !row.groupId)) {
+      setAccountPage(null);
+      setSearchOpen(false);
+      setDetailExpense(null);
+      if (to.page === "group") goGroup(to.id);
+      else if (to.page === "friend") goFriend(to.id);
+      else goTab("all");
+    }
+    if (window_) setFlight({ expense: row, from: { left: window_.left, top: window_.top, width: window_.width, height: window_.height } });
   };
 
-  /** Swap a row in every cached expense list (or drop it with `next = null`). */
-  const replaceExpense = (id: string, next: SplitExpense | null) => {
-    for (const [key, list] of queryClient.getQueriesData<SplitExpense[]>({ queryKey: ["splitExpenses", orgId] })) {
-      if (!Array.isArray(list) || !list.some((e) => e.id === id)) continue;
-      const out = list.flatMap((e) => (e.id !== id ? [e] : next && !list.some((x) => x.id === next.id) ? [next] : []));
-      queryClient.setQueryData<SplitExpense[]>(key, out);
-    }
-    if (next) showExpenseNow(next);
+  const lastAdd = React.useRef({ sig: "", at: 0 });
+  const [flight, setFlight] = React.useState<Flight | null>(null);
+  /** Said to a screen reader, politely. */
+  const [spoken, announce] = React.useState("");
+
+  const outbox = useOutbox(balancesQuery.data?.actorUserId ?? null, {
+    send: async (item, saved) => {
+      let { payload } = item;
+      let as = item.savedAs;
+      const org = item.orgId;
+      if (!as) {
+        if (!payload.groupId && isSolo(payload, actorUserId)) {
+          const pg = await client.splits.ensurePersonal(org);
+          payload = { ...payload, groupId: pg.group.id };
+        }
+        const { expense } = await client.splits.createExpense(org, payload, { idempotencyKey: item.id });
+        showExpenseNow(expense);
+        as = { expenseId: expense.id, groupId: expense.groupId };
+        saved(as);
+      }
+      if (item.billId) {
+        // The expense is saved either way; a receipt that can't be linked just stays in Bills.
+        await client.splits.linkBill(org, item.billId, as.expenseId).catch(() => undefined);
+        void queryClient.invalidateQueries({ queryKey: ["splitBills", org] });
+      }
+      if (item.recurring) {
+        const { id: _once, ...template } = payload;
+        void _once;
+        await client.splits.createRecurring(
+          org,
+          {
+            groupId: as.groupId,
+            description: payload.description,
+            cadence: item.recurring.cadence,
+            nextRunDate: item.recurring.nextRunDate,
+            expenseTemplate: { ...template, groupId: as.groupId },
+            firstExpenseId: as.expenseId,
+          },
+          { idempotencyKey: `${item.id}-recurring` },
+        );
+      }
+    },
+    refresh: invalidateAll,
+    explain: (err) => {
+      const status = (err as { status?: number } | null)?.status;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return "no internet";
+      if (status === 401) return "sign in again";
+      return status && status >= 400 && status < 500 ? errText(err, "SplitEco refused it") : "SplitEco can't be reached";
+    },
+    onSaved: (item) => {
+      announce(`${item.payload.description} saved`);
+      if (!rowOnScreen(item.id)) showToast(`"${item.payload.description}" saved`);
+    },
+    onStopped: (item, how) => {
+      if (item.savedAs) {
+        if (how === "refused") showError(`"${item.payload.description}" was added, but repeating it could not be set up.`);
+        return;
+      }
+      announce(`${item.payload.description} isn't saved yet: ${item.reason}`);
+      if ((how === "refused" || item.tries === 1) && !rowOnScreen(item.id)) showError(`"${item.payload.description}" isn't saved yet: ${item.reason}`);
+    },
+  });
+  /** A split has a page of its own once the server has it. */
+  const openSaved = (e: SplitExpense) => {
+    const item = waitingById.get(e.id);
+    if (item && !item.savedAs) return showToast(item.state === "saving" ? "Still saving" : `Not saved yet: ${item.reason}`);
+    setDetailExpense(e);
   };
+  /** Bring a split back into the Add expense window, as it was typed. */
+  const reopenWaiting = (item: OutboxItem) => {
+    outbox.discard(item.id);
+    lastAdd.current = { sig: "", at: 0 };
+    setCopyingExpense(outboxRow(item, actorUserId));
+    setReopening(true);
+    setAddExpenseOpen(true);
+  };
+  const [reopening, setReopening] = React.useState(false);
+  const waitingById = new Map(outbox.items.map((i) => [i.id, i] as const));
+  const rowSave = (id: string): RowSave | undefined => {
+    const item = waitingById.get(id);
+    if (item && !item.savedAs) return item.state;
+    return outbox.justSaved.has(id) ? "saved" : undefined;
+  };
+  // Rows the server's lists don't have yet; once saved, showExpenseNow has put them there.
+  const waitingRows = outbox.items.filter((i) => i.orgId === orgId && !i.savedAs).map((i) => outboxRow(i, actorUserId));
+  /** Those the balances on screen don't have either. */
+  const uncounted = outbox.items.filter((i) => i.fresh && i.orgId === orgId && i.state !== "refused" && i.payload.status !== "open").map((i) => outboxRow(i, actorUserId));
 
   const handleDeletePayment = async (settlementId: string) => {
     if (!(await askConfirm("Delete this payment?", "Balances will go back to what they were before it. You can undo this right after.", "Delete payment"))) return;
@@ -1221,13 +1213,36 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const [refreshing, setRefreshing] = React.useState(false);
   const pullStart = React.useRef<number | null>(null);
 
-  const balances = balancesQuery.data;
+  const held = useHeld(new Map([["org", balancesQuery.data]]), uncounted.length > 0).get("org")!;
+  const balances = held.value && held.held ? addToBalances(held.value, uncounted) : held.value;
   // MB-7: the phone app's home-screen widget shows the same "Overall" line.
   React.useEffect(() => {
     if (!balances || !orgId) return;
     updateWidget({ apiBase: target.url, orgId, lines: widgetLines(balances.overallBalances, formatCents) });
   }, [balances, orgId, target.url]);
-  const allExpenses = expensesQuery.data ?? [];
+  const inThisList = (e: SplitExpense) =>
+    friendFeedId ? bothIn(e, actorUserId, friendFeedId) : !selectedGroupId || e.groupId === selectedGroupId;
+  // Each group's balances, with the splits that are still saving added in.
+  const heldGroups = useHeld(
+    new Map<string, GroupBalancesResponse | null | undefined>([
+      ...groupIdsForTabs.map((gid, i) => [gid, perGroupBalances[i]?.data] as const),
+      ...(selectedGroupId ? [[selectedGroupId, groupBalancesQuery.data] as const] : []),
+    ]),
+    uncounted.length > 0,
+  );
+  const shownGroupBalances = new Map<string, GroupBalancesResponse>();
+  for (const [gid, g] of heldGroups) if (g.value) shownGroupBalances.set(gid, g.held ? addToGroupBalances(g.value, uncounted) : g.value);
+  const groupBalances = selectedGroupId ? (shownGroupBalances.get(selectedGroupId) ?? null) : null;
+  const transfersByGroup = new Map(
+    groupIdsForTabs.map((gid) => [gid, shownGroupBalances.get(gid)?.transfers ?? []] as const),
+  );
+  const loadedGroupBalances = new Set(groupIdsForTabs.filter((_, i) => perGroupBalances[i]?.data));
+  // A page opened for the first time starts from what the full list already holds, so it is never blank.
+  const known = expensesQuery.data ?? queryClient.getQueryData<SplitExpense[]>(qk.splitExpenses(orgId))?.filter(inThisList) ?? null;
+  const allExpenses = withWaiting(known ?? [], waitingRows, inThisList);
+  const eventExpenses = (id: string) =>
+    withWaiting(eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === id), waitingRows, (e) => e.eventId === id);
+  const everyExpense = everyExpenseQuery.data ? withWaiting(everyExpenseQuery.data, waitingRows, () => true) : null;
   const groupEvents = eventsQuery.data ?? [];
   const eventsById = new Map(groupEvents.map((ev) => [ev.id, ev] as const));
   const openEvent = openEventId ? (eventsById.get(openEventId) ?? null) : null;
@@ -1542,7 +1557,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
     const net =
       balances?.groups.find((g) => g.groupId === selectedGroup.id)?.actorBalances.find((x) => x.currency === t.currency)?.amountCents ??
       (iOwe ? -t.amountCents : t.amountCents);
-    const routes = (groupBalancesQuery.data?.transfers ?? [])
+    const routes = (groupBalances?.transfers ?? [])
       .filter((x) => x.currency === t.currency && (x.fromUserId === actorUserId || x.toUserId === actorUserId))
       .map((x) => {
         const who = shortName(memberNames.get(x.fromUserId === actorUserId ? x.toUserId : x.fromUserId) ?? "someone");
@@ -1658,7 +1673,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
   const handleSettleUpClick = () => {
     let options: SettleUpPrefill[] = [];
     if (activeTab === "group" && selectedGroup) {
-      const all = groupBalancesQuery.data?.transfers ?? [];
+      const all = groupBalances?.transfers ?? [];
       const mine = all.filter((t) => t.fromUserId === actorUserId || t.toUserId === actorUserId);
       options = (mine.length ? mine : all).map((t) => ({
         groupId: selectedGroup.id,
@@ -1724,7 +1739,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
       return;
     }
     // "settle": wait for what handleSettleUpClick reads.
-    if (link.group ? !(selectedGroup && groupBalancesQuery.data) : !balancesQuery.data) return;
+    if (link.group ? !(selectedGroup && groupBalances) : !balancesQuery.data) return;
     if (link.friend && !selectedFriend) return;
     link.stage = "done";
     handleSettleUpClick();
@@ -1883,7 +1898,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
   const personPhotos = new Map<string, string>();
   for (const g of groups) for (const m of g.members) if (m.avatarUrl) personPhotos.set(m.userId, m.avatarUrl);
-  for (const m of groupBalancesQuery.data?.members ?? []) if (m.avatarUrl) personPhotos.set(m.userId, m.avatarUrl);
+  for (const m of groupBalances?.members ?? []) if (m.avatarUrl) personPhotos.set(m.userId, m.avatarUrl);
   for (const f of friends) if (f.avatarUrl) personPhotos.set(f.userId, f.avatarUrl);
   if (myAvatarUrl) personPhotos.set(actorUserId, myAvatarUrl);
   // OL-16: real names for people's initials, where a row says "You" or a short name.
@@ -2042,7 +2057,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             {activeTab !== "all" && activeTab !== "recurring" && (
               <div className="sw-actions flex items-center gap-2">
               {/* OL-5: Insights is a button at the top of Home, beside the bell, not a row in the list. */}
-              {activeTab === "friends" && (everyExpenseQuery.data?.length ?? 0) > 0 && (
+              {activeTab === "friends" && (everyExpense?.length ?? 0) > 0 && (
                 <button type="button" aria-label="Insights" onClick={() => setInsightsOpen(true)} className={ROUND_BTN}>
                   <BarChart3 className="h-6 w-6" />
                 </button>
@@ -2085,7 +2100,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   return <p className="px-4 py-10 text-center text-[15px] text-[var(--sw-muted)]">Type to search your groups, friends and expenses.</p>;
                 const gs = groups.filter((g) => g.name.toLowerCase().includes(q));
                 const fs = friends.filter((f) => f.displayName.toLowerCase().includes(q) || (f.email ?? "").toLowerCase().includes(q));
-                const es = (everyExpenseQuery.data ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
+                const es = (everyExpense ?? allExpenses).filter((e) => e.description.toLowerCase().includes(q) || (e.notes ?? "").toLowerCase().includes(q));
                 if (!gs.length && !fs.length && !es.length)
                   return <p className="px-4 py-10 text-center text-[15px] text-[var(--sw-muted)]">No results for &ldquo;{searchQ}&rdquo;</p>;
                 const head = (t: string) => <p className="px-4 pb-1 pt-4 text-[13px] font-bold uppercase tracking-wide text-[var(--sw-muted)]">{t}</p>;
@@ -2322,7 +2337,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               <div className="md:hidden">
                 <div className="px-4 pt-5">
                   {(() => {
-                    const mine = (groupBalancesQuery.data?.transfers ?? []).filter(
+                    const mine = (groupBalances?.transfers ?? []).filter(
                       (t) => t.fromUserId === actorUserId || t.toUserId === actorUserId,
                     );
                     const overall = balances?.groups.find((g) => g.groupId === selectedGroup.id)?.actorBalances.filter((b) => b.amountCents !== 0) ?? [];
@@ -2798,7 +2813,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
                   me={actorUserId}
                   balances={balances?.overallBalances ?? []}
-                  expenses={everyExpenseQuery.data ?? []}
+                  expenses={everyExpense ?? []}
                   friends={friends}
                   onFriend={(id) => goFriend(id)}
                   onExpense={(e) => {
@@ -2995,7 +3010,16 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <button
                   type="button"
                   onClick={async () => {
-                    if (await askConfirm("Log out?", "You'll need to sign in again to see your groups.", "Log out")) await signOut();
+                    if (
+                      await askConfirm(
+                        "Log out?",
+                        waitingRows.length > 0
+                          ? `${waitingRows.length === 1 ? "One split isn't" : `${waitingRows.length} splits aren't`} saved yet. ${waitingRows.length === 1 ? "It" : "They"} will be sent when you sign in to this account again on this browser.`
+                          : "You'll need to sign in again to see your groups.",
+                        "Log out",
+                      )
+                    )
+                      await signOut();
                   }}
                   disabled={signingOut}
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--sw-bg-2)] py-3 text-[17px] font-bold text-[var(--sw-err-fg)] active:opacity-80"
@@ -3168,7 +3192,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               </div>
             )}
             {showExpenseFeed &&
-              (expensesQuery.loading ? (
+              (expensesQuery.loading && allExpenses.length === 0 ? (
                 <SkeletonRows square />
               ) : monthBuckets.length === 0 && filterCount > 0 ? (
                 <div className="px-8 py-16 text-center">
@@ -3269,9 +3293,12 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                       const withThem = activeTab === "friend" && selectedFriend && !isOpenSplit ? selectedFriend : null;
                       const between = withThem ? pairEffect(exp, actorUserId, withThem.userId) : 0;
                       // Phones: swipe right to add it again, left for Delete. Not while saving, and not Open splits.
-                      const canSwipe = isPhone && !exp.id.startsWith("pending-") && !isOpenSplit;
+                      const waiting = waitingById.get(exp.id);
+                      const unsaved = waiting && !waiting.savedAs ? waiting : null;
+                      const canSwipe = isPhone && !unsaved && !isOpenSplit;
                       return (
-                        <React.Fragment key={exp.id}>
+                        <SavingRow key={exp.id} state={rowSave(exp.id)}>
+                        {(phase) => (<>
                         <SwipeRow
                           enabled={canSwipe}
                           onRepeat={() => {
@@ -3284,7 +3311,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                         <button
                           type="button"
                           onClick={() => {
-                            if (exp.id.startsWith("pending-")) return;
+                            if (unsaved) return;
                             if (isOpenSplit && isPhone) {
                               setEditingExpense(exp);
                               setAddExpenseOpen(true);
@@ -3292,9 +3319,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             }
                             setDetailExpense((cur) => (cur?.id === exp.id ? null : exp));
                           }}
-                          aria-busy={exp.id.startsWith("pending-") || undefined}
+                          data-expense-row={exp.id}
+                          aria-busy={unsaved?.state === "saving" || undefined}
                           className={cn(
-                            exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && "opacity-60",
                             isUnclaimedOpen && "bg-[var(--sw-bg-2)]",
                             "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--sw-bg-2)] md:border-b md:border-[var(--sw-line)] md:py-2",
                           )}
@@ -3303,7 +3330,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             <div className="text-[13px] capitalize">{month.toLowerCase()}</div>
                             <div className="text-[17px]">{day}</div>
                           </div>
-                          <CategoryTile category={exp.category} size={40} />
+                          <SaveTile category={exp.category} phase={phase} />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <p className="truncate text-[17px] md:font-bold">{exp.description}</p>
@@ -3320,33 +3347,48 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                                 : actorPaid === 0 && actorOwed === 0
                                   ? "You were not involved"
                                   : `${payerIsMe ? "You" : shortName(memberNames.get(exp.paidByUserId) ?? "Someone")} paid ${formatCents(exp.amountCents, exp.currency)}`}
-                              {exp.id.startsWith("pending-") && !failedAdds.has(exp.id) && " · Saving…"}
                             </p>
-                            {failedAdds.has(exp.id) && (
-                              <p className="flex items-center gap-3 text-[13px] text-[var(--sw-neg)]">
-                                <span className="truncate">Not saved · {failedAdds.get(exp.id)!.reason}</span>
-                                <span
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    saveNewExpense(exp.id, failedAdds.get(exp.id)!.args);
-                                  }}
-                                  className="shrink-0 font-bold text-[var(--sw-fg)] underline"
-                                >
-                                  Retry
+                            {phaseWords(phase) && <p className="text-[13px] text-[var(--sw-muted)]">{phaseWords(phase)}</p>}
+                            {unsaved && unsaved.state !== "saving" && (
+                              <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-[var(--sw-neg)]">
+                                <span className="basis-full">
+                                  {unsaved.state === "waiting" ? "Not saved yet" : "Not saved"} · {unsaved.reason}
                                 </span>
-                                <span
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    discardFailedAdd(exp.id);
-                                  }}
-                                  className="shrink-0 text-[var(--sw-muted)] underline"
-                                >
-                                  Discard
-                                </span>
+                                {(
+                                  [
+                                    // One the server refused has to change first. One it never answered may be
+                                    // saved already, so it only goes again as it is: reopened, it could be added twice.
+                                    unsaved.state === "waiting"
+                                      ? (["Try again", () => void outbox.retry(exp.id)] as const)
+                                      : (["Open it", () => reopenWaiting(unsaved)] as const),
+                                    [
+                                      "Discard",
+                                      () => {
+                                        outbox.discard(exp.id);
+                                        void invalidateAll(); // if the server has it after all, it shows
+                                      },
+                                    ] as const,
+                                  ] as const
+                                ).map(([label, act]) => (
+                                  <span
+                                    key={label}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      act();
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key !== "Enter" && e.key !== " ") return;
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                      act();
+                                    }}
+                                    className={cn("shrink-0 py-1 underline", label === "Discard" ? "text-[var(--sw-muted)]" : "font-bold text-[var(--sw-fg)]")}
+                                  >
+                                    {label}
+                                  </span>
+                                ))}
                               </p>
                             )}
                             {groupName && (
@@ -3459,7 +3501,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                             />
                           )}
                         </AnimatePresence>
-                        </React.Fragment>
+                        </>)}
+                        </SavingRow>
                       );
                     })}
                   </div>
@@ -3500,7 +3543,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
               ) : (
                 activityQuery.data.map((item, idx, arr) => {
                   const day = activityDay(item.createdAt);
-                  const exp = item.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
+                  const exp = item.expenseId ? (everyExpense ?? allExpenses).find((e) => e.id === item.expenseId) : undefined;
                   const row = activityRow(item, {
                     me: actorUserId,
                     myNames,
@@ -3579,7 +3622,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     <Download className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                {(groupBalancesQuery.data?.members ?? selectedGroup.members.map((m) => ({
+                {(groupBalances?.members ?? selectedGroup.members.map((m) => ({
                   userId: m.userId,
                   displayName: m.displayName,
                   avatarColor: m.avatarColor,
@@ -3645,9 +3688,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                 <div className="mt-6 border-t border-[var(--sw-line)] pt-3">
                   <CategoryChart expenses={allExpenses} compact />
                 </div>
-                {groupBalancesQuery.data?.totalSpent.length ? (
+                {groupBalances?.totalSpent.length ? (
                   <p className="mt-4 border-t border-[var(--sw-line)] pt-3 text-[13px] text-[var(--sw-muted)]">
-                    Total spent: {formatBalancesList(groupBalancesQuery.data.totalSpent)}
+                    Total spent: {formatBalancesList(groupBalances.totalSpent)}
                   </p>
                 ) : null}
                 <button
@@ -3838,6 +3881,10 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         </button>
       )}
 
+      {flight && <SaveFlight key={flight.expense.id} flight={flight} onLanded={() => setFlight(null)} />}
+      <p className="sr-only" role="status" aria-live="polite">
+        {spoken}
+      </p>
       <AddExpenseSheet
         open={addExpenseOpen}
         onDelete={(id) => handleDeleteExpense(id)}
@@ -3845,6 +3892,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           setAddExpenseOpen(false);
           setEditingExpense(null);
           setCopyingExpense(null);
+          setReopening(false);
           setBillToSplit(null);
           setScanOnOpen(false);
           setSharedFile(null);
@@ -3853,6 +3901,8 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
         editExpense={editingExpense}
         editReceiptImage={editReceiptQuery.data ?? null}
         copyExpense={copyingExpense}
+        copyKeepsDate={reopening}
+        intoRow={!!flight}
         // Editing, an expense can only move between groups of the space it was added in.
         groups={editingExpense ? groups.filter((g) => g.orgId === editingExpense.orgId || g.id === editingExpense.groupId) : groups}
         defaultGroupId={selectedGroupId}
@@ -3903,7 +3953,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           <InsightsPage
             key="insights"
             me={actorUserId}
-            expenses={insightsQuery.data ?? everyExpenseQuery.data ?? []}
+            expenses={insightsQuery.data ?? everyExpense ?? []}
             loading={insightsQuery.loading}
             limit={insightsQuery.data ? INSIGHTS_LIMIT : Number.POSITIVE_INFINITY}
             primaryCurrency={resolveDefaultCurrency(defaultCurrency)}
@@ -3912,7 +3962,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             loadInsights={async (q) => (await client.splits.getInsights(orgId, q)).insights}
             loadExpenses={async (f) => (await client.splits.listExpenses(orgId, f)).expenses}
             onBack={() => setInsightsOpen(false)}
-            onExpense={(e) => setDetailExpense(e)}
+            onExpense={openSaved}
           />
         )}
       </AnimatePresence>
@@ -3941,16 +3991,17 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
             key={openEvent.id}
             group={selectedGroup}
             event={openEvent}
-            expenses={eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === openEvent.id)}
+            expenses={eventExpenses(openEvent.id)}
             actorUserId={actorUserId}
             memberNames={memberNames}
-            chart={<CategoryChart expenses={eventExpensesQuery.data ?? allExpenses.filter((e) => e.eventId === openEvent.id)} />}
+            chart={<CategoryChart expenses={eventExpenses(openEvent.id)} />}
             onBack={() => setOpenEventId(null)}
             onAddExpense={() => {
               setAddEventId(openEvent.id);
               setAddExpenseOpen(true);
             }}
-            onOpenExpense={(e) => setDetailExpense(e)}
+            onOpenExpense={openSaved}
+            saveOf={rowSave}
             onSave={async (v) => {
               await client.splits.updateEvent(orgId, openEvent.id, v);
               await queryClient.invalidateQueries({ queryKey: ["splitEvents", orgId] });
@@ -4308,14 +4359,14 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                   }}
                   loadImage={loadBillImage}
                   expenseLabel={(b) => {
-                    const exp = b.expenseId ? (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId) : undefined;
+                    const exp = b.expenseId ? (everyExpense ?? allExpenses).find((e) => e.id === b.expenseId) : undefined;
                     if (!exp) return null;
                     return (exp.groupId ? groups.find((g) => g.id === exp.groupId)?.name : null) ?? exp.description;
                   }}
                   onOpen={async (b) => {
                     if (b.status === "used") {
                       if (!b.expenseId) return;
-                      let exp = (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === b.expenseId);
+                      let exp = (everyExpense ?? allExpenses).find((e) => e.id === b.expenseId);
                       if (!exp) {
                         try {
                           exp = (await client.splits.getExpense(orgId, b.expenseId)).expense;
@@ -4477,7 +4528,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
                     {selectedGroup.members.map((m) => {
                       const me = m.userId === actorUserId;
                       const placeholder = m.userId.startsWith("frn_");
-                      const bal = groupBalancesQuery.data?.members.find((x) => x.userId === m.userId)?.balances.find((b) => b.amountCents !== 0);
+                      const bal = groupBalances?.members.find((x) => x.userId === m.userId)?.balances.find((b) => b.amountCents !== 0);
                       const balance = (
                         <p className={cn("text-[15px]", !bal ? "text-[var(--sw-muted)]" : bal.amountCents > 0 ? "text-[var(--sw-pos)]" : "text-[var(--sw-neg)]")}>
                           {!bal
@@ -4554,9 +4605,9 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
 
               {groupPanel === "balances" && (
                 <ul>
-                  {(groupBalancesQuery.data?.members ?? []).map((m) => {
+                  {(groupBalances?.members ?? []).map((m) => {
                     const b = m.balances.find((x) => x.amountCents !== 0);
-                    const lines = (groupBalancesQuery.data?.transfers ?? []).filter(
+                    const lines = (groupBalances?.transfers ?? []).filter(
                       (t) => t.fromUserId === m.userId || t.toUserId === m.userId,
                     );
                     const name = m.userId === actorUserId ? "You" : m.displayName;
@@ -4963,7 +5014,7 @@ export function SplitEcoApp({ orgSlug }: { orgSlug: string }) {
           if (n.groupId && groups.some((g) => g.id === n.groupId)) goGroup(n.groupId);
           if (n.settlementId) setOpenPaymentId(n.settlementId);
           else if (n.expenseId) {
-            const exp = (everyExpenseQuery.data ?? allExpenses).find((e) => e.id === n.expenseId);
+            const exp = (everyExpense ?? allExpenses).find((e) => e.id === n.expenseId);
             if (exp && exp.groupId) setDetailExpense(exp);
             else void openExpenseById(n.expenseId);
           }
