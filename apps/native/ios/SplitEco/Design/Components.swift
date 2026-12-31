@@ -200,6 +200,8 @@ struct LiveDot: View {
 struct ExpenseRow: View {
     @Environment(Store.self) private var store
     var expense: Expense
+    /// On someone's page: the amount is what the expense means between the two of you, and the line says where it was.
+    var other: String?
     var body: some View {
         let me = store.myId, net = expense.net(for: me), mine = expense.groupId != nil && expense.groupId == store.personal?.id
         let involved = expense.shares.contains { $0.userId == me } || expense.payers.contains { $0.userId == me }
@@ -213,13 +215,17 @@ struct ExpenseRow: View {
             CategoryDisc(category: expense.category, size: 42)
             Ends { VStack(alignment: .leading, spacing: 2) {
                 Text(expense.description).font(.body).foregroundStyle(Color.ink)
-                Text((mine ? amount : "\(store.first(expense.paidByUserId)) paid \(amount)") + (expense.isOpen ? " · unfinished" : ""))
+                Text((mine ? amount : "\(store.first(expense.paidByUserId)) paid \(amount)") + (other == nil ? "" : " · \(store.group(expense.groupId)?.name ?? "No group")") + (expense.isOpen ? " · unfinished" : ""))
                     .font(.footnote).foregroundStyle(Color.muted)
             } } tail: {
             if expense.isOpen {
                 HStack(spacing: 6) { LiveDot(); Text("Open").font(.footnote.weight(.semibold)).foregroundStyle(Color.ink) }
                     .padding(.horizontal, 10).frame(minHeight: 28).background(Color.raised, in: .capsule)
             } else if mine { EmptyView() }
+            else if let other {
+                let cents = expense.between(me, other)
+                if cents == 0 { Text("even").font(.footnote).foregroundStyle(Color.muted) } else { RowMoney(cents: cents, currency: expense.currency, label: cents > 0 ? "owes you" : "you owe") }
+            }
             else if !involved { Text("not in it").font(.footnote).foregroundStyle(Color.muted) }
             else if net == 0 { Text("settled up").font(.footnote).foregroundStyle(Color.muted) }
             else { RowMoney(cents: net, currency: expense.currency, label: net > 0 ? "you get" : "your share") }

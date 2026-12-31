@@ -34,6 +34,8 @@ import WidgetKit
     var contacts: FoundContacts?
     /// Names of people picked from contacts, until the server lists them.
     private var met: [String: String] = [:]
+    /// Expenses older than the newest hundred, fetched for a page that needed them.
+    private var older: [String: Expense] = [:]
     /// Short message at the top of the screen.
     var toast: Toast?
 
@@ -110,7 +112,7 @@ import WidgetKit
         Keychain.token = nil
         UserDefaults.standard.removeObject(forKey: "org")
         Standing.saved = nil
-        shared = nil; contacts = nil; met = [:]
+        shared = nil; contacts = nil; met = [:]; older = [:]
         if remote { SharedPhoto.clear() }
         WidgetCenter.shared.reloadAllTimelines()
         try? FileManager.default.removeItem(at: Self.file)
@@ -211,12 +213,30 @@ import WidgetKit
     // MARK: Looking things up
 
     func group(_ id: String?) -> SplitGroup? { groups.first { $0.id == id } }
-    func expense(_ id: String?) -> Expense? { expenses.first { $0.id == id } }
+    func expense(_ id: String?) -> Expense? { expenses.first { $0.id == id } ?? id.flatMap { older[$0] } }
+    /// Every split you are both in, as far as this phone knows.
+    func with(_ id: String) -> [Expense] {
+        let known = Set(expenses.map(\.id))
+        return (expenses + older.values.filter { !known.contains($0.id) }).filter { $0.has(id) && $0.has(myId) }
+    }
+    /// As far back as one answer goes.
+    func fetchWith(_ id: String) async throws {
+        let r: Expenses = try await api.get("/splits/expenses", ["friendId": id, "limit": "250"])
+        withAnimation(Motion.page) { older = older.filter { !($0.value.has(id) && $0.value.has(myId)) }.merging(r.expenses.map { ($0.id, $0) }) { $1 } }
+    }
+    /// One that may be on no list here: an older one, or one a notification is about.
+    func fetch(_ id: String) async throws {
+        guard !expenses.contains(where: { $0.id == id }) else { return }
+        do { let r: OneExpense = try await api.get("/splits/expenses/\(id)"); withAnimation(Motion.fade) { older[id] = r.expense } }
+        catch let e as APIError { if e.status == 404 { older[id] = nil }; throw e }
+    }
     var sharedGroups: [SplitGroup] { groups.filter { $0.type != .personal } }
     var personal: SplitGroup? { groups.first { $0.type == .personal } }
     /// Where an expense can move: a personal one into a group, one that's only yours back to Personal.
     func homes(for e: Expense) -> [SplitGroup] {
         guard let personal else { return [] }
+        // An expense stays in the space it was added in, so one a friend added can't move into yours.
+        if let org = e.orgId, org != personal.orgId { return [] }
         if e.groupId == personal.id { return sharedGroups.filter { $0.orgId == personal.orgId } }
         return e.shares.allSatisfy({ $0.userId == myId }) && e.payers.allSatisfy({ $0.userId == myId }) ? [personal] : []
     }
@@ -252,7 +272,7 @@ import WidgetKit
         } else {
             try await api.send("POST", "/splits/expenses", body: body, key: key)
         }
-        if let i = expenses.firstIndex(where: { $0.id == r.expense.id }) { expenses[i] = r.expense } else { expenses.insert(r.expense, at: 0) }
+        if let i = expenses.firstIndex(where: { $0.id == r.expense.id }) { expenses[i] = r.expense } else if older[r.expense.id] != nil { older[r.expense.id] = r.expense } else { expenses.insert(r.expense, at: 0) }
         return r.expense
     }
 
@@ -267,9 +287,10 @@ import WidgetKit
     /// The row goes at once and the list closes up; Undo stays for five seconds.
     func delete(_ e: Expense) {
         Haptics.delete()
-        let activityBefore = activity
+        let activityBefore = activity, old = older[e.id]
+        older[e.id] = nil
         withAnimation(Motion.page) { expenses.removeAll { $0.id == e.id }; activity.removeAll { $0.expenseId == e.id } }
-        func back() { withAnimation(Motion.page) { if expense(e.id) == nil { expenses.insert(e, at: 0) }; activity = activityBefore } }
+        func back() { withAnimation(Motion.page) { older[e.id] = old; if expense(e.id) == nil { expenses.insert(e, at: 0) }; activity = activityBefore } }
         let gone = Task { () -> Bool in
             do { try await api.delete("/splits/expenses/\(e.id)"); refreshSoon(); return true } catch { back(); say(error); return false }
         }

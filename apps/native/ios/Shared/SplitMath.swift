@@ -360,6 +360,25 @@ nonisolated extension Expense {
     }
     /// What they owe you, less what you owe them.
     func between(_ me: String, _ other: String) -> Int { owes(other, me) - owes(me, other) }
+    /// They paid for it or have a share in it.
+    func has(_ id: String) -> Bool { payers.contains { $0.userId == id } || shares.contains { $0.userId == id } }
+}
+
+// MARK: A person's page (lib/person-page.ts)
+
+nonisolated extension Settlement {
+    func isBetween(_ a: String, _ b: String) -> Bool { (fromUserId == a && toUserId == b) || (fromUserId == b && toUserId == a) }
+}
+/// What stands between two people from everything without a group, by currency. Positive: they owe you.
+nonisolated func withoutGroup(_ expenses: [Expense], _ payments: [Settlement], me: String, other: String) -> [String: Int] {
+    var sums: [String: Int] = [:]
+    for e in expenses where e.groupId == nil && !e.isOpen { sums[e.currency, default: 0] += e.between(me, other) }
+    for p in payments where p.groupId == nil && p.isBetween(me, other) { sums[p.currency, default: 0] += p.fromUserId == me ? p.amountCents : -p.amountCents }
+    return sums.filter { $0.value != 0 }
+}
+/// "Asha", "Asha and Ben", "Asha and 2 others".
+nonisolated func withNames(_ names: [String]) -> String {
+    switch names.count { case 0: ""; case 1: names[0]; case 2: "\(names[0]) and \(names[1])"; default: "\(names[0]) and \(names.count - 1) others" }
 }
 
 // MARK: Your spending (home-insights.tsx, lib/budgets.ts)

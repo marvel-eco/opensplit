@@ -77,6 +77,7 @@ nonisolated struct Expense: Codable, Hashable, Identifiable, Sendable {
     var recurringRuleId: String?
     var receiptUrl: String?
     var draftState: DraftState?
+    var orgId: String?
 
     var isOpen: Bool { status == "open" }
     /// What you paid less your share: positive is in your favour.

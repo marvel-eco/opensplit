@@ -5,16 +5,18 @@ import UserNotifications
 
 /// Where a tapped notification opens. The server sends the website's own path, such as /orgs?group=…&expense=…
 nonisolated enum PushLink: Equatable, Sendable {
-    case expense(String, group: String), group(String), insights, inbox
+    case expense(String, group: String?), group(String), person(String), insights, inbox
 
     init(_ path: String) {
         let items = URLComponents(string: path)?.queryItems ?? []
         // Only what an ID can look like: these end up in API paths.
         func id(_ name: String) -> String? { items.first { $0.name == name }?.value.flatMap { $0.wholeMatch(of: #/[A-Za-z0-9_\-]{1,80}/#) == nil ? nil : $0 } }
         if let g = id("group") { self = if let e = id("expense") { .expense(e, group: g) } else { .group(g) } }
+        else if let e = id("expense") { self = .expense(e, group: nil) }
+        else if let p = id("friend") { self = .person(p) }
         else { self = items.contains { $0.name == "insights" } ? .insights : .inbox }
     }
-    var group: String? { switch self { case .expense(_, let g), .group(let g): g; case .insights, .inbox: nil } }
+    var group: String? { switch self { case .expense(_, let g): g; case .group(let g): g; case .person, .insights, .inbox: nil } }
 }
 
 /// Notifications on this phone. Firebase gives the phone an address, the server
