@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
 @Composable private fun Spending() {
     val s = LocalStore.current; val currency = s.standing?.currency ?: Currency.preferred
     var range by rememberSaveable { mutableStateOf(SpendRange.M1) }; var picked by remember { mutableStateOf<Int?>(null) }
-    val rows = remember(s.expenses, currency) { spendRows(s.expenses, s.myId, currency) }; val points = remember(rows, range) { spendSeries(rows, range) }
+    val rows = remember(s.counted, currency) { spendRows(s.counted, s.myId, currency) }; val points = remember(rows, range) { spendSeries(rows, range) }
     val i = (picked ?: points.lastIndex).coerceAtMost(points.lastIndex); val now = points[i]; val month = range == SpendRange.M1
     Column(Modifier.padding(top = 14.dp)) {
         Column(Modifier.padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}) {

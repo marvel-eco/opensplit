@@ -224,6 +224,8 @@ class Store(private val context: Context) : SendSteps {
         val have = data.expenses.map { it.id }.toSet()
         sendings.filter { !it.change && !it.gone && !it.known && it.shown.id !in have }.map { it.shown }.reversed() + data.expenses.map(::now)
     }
+    /** What the spending graphs add up: not what the server refused. */
+    val counted by derivedStateOf { val no = sendings.filter { !it.change && it.state == SendState.Refused }.map { it.row.id }.toSet(); if (no.isEmpty()) expenses else expenses.filter { it.id !in no } }
     /** As it will be once a change on its way is saved. */
     private fun now(e: Expense) = sendings.lastOrNull { it.change && !it.known && it.state != SendState.Refused && it.shown.id == e.id }?.shown ?: e
     /** What the server's balances don't have yet. A refused split doesn't count. */

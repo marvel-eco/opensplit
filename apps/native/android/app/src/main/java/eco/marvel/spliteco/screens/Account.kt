@@ -78,7 +78,7 @@ private val order = listOf("all", "food", "groceries", "transport", "utilities",
 private fun budgetName(c: String) = if (c == "all") "Everything" else Category.entries.firstOrNull { it.id == c }?.label ?: c
 @Composable fun BudgetsPage() {
     val s = LocalStore.current; val cur = s.standing?.currency ?: Currency.preferred; val l = rememberLoad(cur) { s.api.get<BudgetsR>("/splits/budgets").budgets }; var editing by remember { mutableStateOf<Pair<String, String>?>(null) }; var menu by remember { mutableStateOf(false) }
-    val rows = remember(s.expenses, cur) { spendRows(s.expenses, s.myId, cur) }
+    val rows = remember(s.counted, cur) { spendRows(s.counted, s.myId, cur) }
     Page("Budgets", grouped = true, onRefresh = l::again) { loaded(l) { all ->
         val mine = all.filter { it.currency == cur }.sortedBy { order.indexOf(it.category) }
         if (mine.isNotEmpty()) item("m") { Heading(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM"))) }
