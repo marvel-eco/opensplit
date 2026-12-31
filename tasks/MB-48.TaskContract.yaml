@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-48
+  title: "Links to spliteco.app open the native apps"
+spec:
+  goal: "An invite, a split or a payment link opens in the app when it is installed."
+  affects:
+    - apps/native/ios/**
+    - apps/native/android/**
+    - apps/web-console-next/public/.well-known/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-48.TaskContract.yaml
+  doneWhen:
+    - "apple-app-site-association and assetlinks.json name eco.marvel.spliteco"
+    - "a link to a group invite or a split opens that page"
+  gates: []

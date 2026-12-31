@@ -1,0 +1,23 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-payment-requests
+  key: PQ
+spec:
+  title: "Payment requests for friends who aren't on SplitEco"
+  summary: "Share a card and a link with someone who has no account: what they owe, how it adds up, a UPI QR code and UPI ID. They open a page without signing in and say they've paid, and the balance clears when the person who got the money confirms. Remind everyone reminds only the people who owe you."
+  state: backlog
+  milestones:
+    - name: "PQ1 — requests and the link page"
+      exitCriteria:
+        - "a person with no account opens the link, sees only what is between the two, and says they've paid"
+        - "the balance clears once the person who got the money confirms, and confirming twice records one payment"
+      tasks: [PQ-1, PQ-2]
+    - name: "PQ2 — sharing"
+      exitCriteria:
+        - "Share is on the page of anyone without an account, on the website and both apps, and sends the card with the link"
+      tasks: [PQ-3, PQ-4, PQ-5]
+    - name: "PQ3 — remind everyone"
+      exitCriteria:
+        - "only people who owe you in the group are listed, each with their own amount"
+      tasks: [PQ-6]

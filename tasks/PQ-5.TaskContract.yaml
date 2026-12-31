@@ -1,0 +1,16 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PQ-5
+  title: "Share and confirm on Android"
+spec:
+  goal: "The Android app makes the card, shares it, and asks whether the money came."
+  affects:
+    - apps/native/android/**
+    - apps/native/shared/**
+    - specs/epics/payment-requests/**
+    - tasks/PQ-5.TaskContract.yaml
+  doneWhen:
+    - "the share sheet carries the picture, the text and the link"
+    - "the calculation passes the shared examples"
+  gates: []

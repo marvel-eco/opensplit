@@ -1,0 +1,21 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: SV-1
+  title: "A split can be sent twice and is saved once"
+spec:
+  goal: "The app makes a split's id, and the server saves one split for it however often it is sent. Balances carry each person's net."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - tests/projects-worker/**
+    - specs/epics/instant-save/**
+    - tasks/SV-1.TaskContract.yaml
+  doneWhen:
+    - "POST /splits/expenses takes an optional id; the same person sending it again gets the stored split back with 200"
+    - "an id of the wrong form is refused, and one that belongs to someone else's split says nothing about it"
+    - "GET /splits/balances and a group's balances carry each person's net per currency"
+    - "POST /splits/bills accepts an idempotency key"
+    - "an app that sends no id keeps working"
+  gates: []

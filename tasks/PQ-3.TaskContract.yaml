@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PQ-3
+  title: "Share and confirm on the website"
+spec:
+  goal: "The website makes the card, shares it, and asks whether the money came."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - specs/epics/payment-requests/**
+    - tasks/PQ-3.TaskContract.yaml
+  doneWhen:
+    - "the card shows the total, the expenses, the calculation, the QR code and the UPI ID, and nothing else"
+    - "a browser that can share files shares the picture; others get Copy link, Save picture and WhatsApp"
+    - "the friend's page shows sent, opened and says they've paid, with Not yet and Yes, it came"
+  gates: []
