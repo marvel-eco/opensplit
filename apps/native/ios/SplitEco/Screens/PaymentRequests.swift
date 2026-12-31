@@ -202,8 +202,12 @@ extension UIApplication {
         return await withCheckedContinuation { c in
             let v = UIActivityViewController(activityItems: items, applicationActivities: nil)
             var answered = false
-            // Called for each action. A failed one leaves the sheet open, so only the last word counts.
-            v.completionWithItemsHandler = { _, done, _, _ in if !answered, done || v.presentingViewController == nil || v.isBeingDismissed { answered = true; c.resume(returning: done) } }
+            func answer(_ sent: Bool) { if !answered { answered = true; c.resume(returning: sent) } }
+            v.completionWithItemsHandler = { [weak v] kind, done, _, _ in
+                if done || kind == nil { return answer(done) }
+                // One app was opened and left again. The sheet may still be up for another try, and then this is called once more.
+                Task { try? await Task.sleep(for: .seconds(1)); if v?.presentingViewController == nil { answer(false) } }
+            }
             v.popoverPresentationController?.sourceView = top.view
             top.present(v, animated: true)
         }
