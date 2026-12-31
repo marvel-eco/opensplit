@@ -15,7 +15,7 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 interface Derived {
   event: RealtimeEvent;
   people: string[];
-  /** For comments: find the group from the expense or payment. */
+  /** For comments: find the group, or without one the people, from the expense or payment. */
   lookup?: { table: "split_expenses" | "split_settlements" | "split_events"; id: string };
 }
 
@@ -108,6 +108,18 @@ export async function publishWrite(
     groupId = row?.group_id ?? null;
   }
   const people = new Set<string>([actorId, ...derived.people]);
+  // UG-2: without a group, the people on it come from the expense or payment itself.
+  if (!groupId && derived.lookup && derived.lookup.table !== "split_events") {
+    const res = await (derived.lookup.table === "split_expenses"
+      ? db
+          .prepare(`SELECT user_id FROM split_expense_shares WHERE expense_id = ?1 UNION SELECT user_id FROM split_expense_payers WHERE expense_id = ?1`)
+          .bind(derived.lookup.id)
+      : db
+          .prepare(`SELECT from_user_id AS user_id FROM split_settlements WHERE id = ?1 UNION SELECT to_user_id FROM split_settlements WHERE id = ?1`)
+          .bind(derived.lookup.id)
+    ).all<{ user_id: string }>();
+    for (const r of res.results ?? []) people.add(r.user_id);
+  }
   if (groupId) {
     const res = await db
       .prepare(`SELECT user_id FROM split_group_members WHERE group_id = ? AND user_id LIKE 'usr\\_%' ESCAPE '\\'`)

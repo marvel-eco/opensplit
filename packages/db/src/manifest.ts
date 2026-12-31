@@ -417,5 +417,14 @@ export const manifest: MigrationManifest = {
       description:
         "SplitEco budgets — split_budgets: a person's monthly limit on their own share, per category or for everything, per currency",
     },
+    {
+      id: "450_opensplit_ungrouped_splits",
+      context: "projects",
+      path: "450_opensplit_ungrouped_splits/up.sql",
+      checksum:
+        "196f036db3ed6292f616bd110bd23af2cebb710828d5d23c709b6ee8f58bec95",
+      description:
+        "SplitEco splits without a group — indexes on expense shares, expense payers and payments by person, so everyone in such a split can find it",
+    },
   ],
 };

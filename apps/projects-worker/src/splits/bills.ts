@@ -17,6 +17,7 @@ import {
 import type { ActorContext } from "../router.js";
 import { errorResponse, successResponse, validationError } from "../http.js";
 import { sanitizeScan, scansToday } from "./scan.js";
+import { ungroupedOrg } from "./ungrouped.js";
 
 // Bills (saved scans), table split_bills (290_opensplit_bills). A bill is the
 // saver's: listed, read, linked and deleted by its owner only, from any org
@@ -405,16 +406,18 @@ export async function linkBill(
       requestId,
     );
   }
-  const inv = await involvement(db, orgUuid, expenseId, actor.subjectId);
+  // UG-2: the expense may be a split without a group that someone else added.
+  const expenseOrg = (await ungroupedOrg(db, "split_expenses", expenseId, actor.subjectId)) ?? orgUuid;
+  const inv = await involvement(db, expenseOrg, expenseId, actor.subjectId);
   if (inv === null) return errorResponse("not_found", "Expense not found", 404, requestId);
   if (!inv) return errorResponse("forbidden", "You're not part of that expense", 403, requestId);
   const usedAt = new Date().toISOString();
   await db
     .prepare(`UPDATE split_bills SET status = 'used', expense_id = ?, expense_org_id = ?, used_at = ? WHERE id = ?`)
-    .bind(expenseId, orgUuid, usedAt, billId)
+    .bind(expenseId, expenseOrg, usedAt, billId)
     .run();
   return successResponse<SplitBillResponse>(
-    { bill: toBill({ ...row, status: "used", expense_id: expenseId, expense_org_id: orgUuid, used_at: usedAt }) },
+    { bill: toBill({ ...row, status: "used", expense_id: expenseId, expense_org_id: expenseOrg, used_at: usedAt }) },
     requestId,
   );
 }

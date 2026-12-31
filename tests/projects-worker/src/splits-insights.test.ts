@@ -162,8 +162,8 @@ function asExpense(s: Seed): SplitExpense {
   } as unknown as SplitExpense;
 }
 
-/** Whether the expense list would show this to ME: their own org, or a group they joined elsewhere. */
-const visible = (s: Seed) => s.orgId === ORG_UUID || s.groupId === SHARED_GROUP;
+/** Whether the expense list would show this to ME: their own org, a group they joined elsewhere, or no group with them in it. */
+const visible = (s: Seed) => s.orgId === ORG_UUID || s.groupId === SHARED_GROUP || (s.groupId === null && s.shares.some((sh) => sh.userId === ME));
 
 const CATS: SplitExpenseCategory[] = ["food", "transport", "lodging", "utilities", "entertainment", "groceries", "general"];
 const TITLES = ["Dinner", "dinner ", "  DINNER", "Café  Noir", "café noir", "CAFÉ NOIR", "Rent", "Uber", "uber", "Groceries", "", "   ", "Ünïcode  Ærø", "ünïcode ærø", "Movie night", "movie\tnight", "Chai"];
@@ -220,7 +220,9 @@ function makeSeeds(n: number): Seed[] {
                     ? { orgId: OTHER_ORG, groupId: SHARED_GROUP, shares: [{ userId: ME, owedCents: mine }, { userId: FRIEND, owedCents: 300 }] }
                     : kind < 0.95 // another org's group you are not in, even with your name on it
                       ? { orgId: OTHER_ORG, groupId: STRANGERS, shares: [{ userId: ME, owedCents: mine }, { userId: FRIEND, owedCents: 300 }] }
-                      : { orgId: OTHER_ORG, groupId: null, shares: [{ userId: ME, owedCents: mine }] };
+                      : kind < 0.98 // a friend's, with no group: you see it when you are in it (UG-2)
+                        ? { orgId: OTHER_ORG, groupId: null, shares: [{ userId: ME, owedCents: mine }, { userId: FRIEND, owedCents: 300 }] }
+                        : { orgId: OTHER_ORG, groupId: null, shares: [{ userId: FRIEND, owedCents: mine }] };
     seeds.push({
       id: `exp_${String(i).padStart(4, "0")}`,
       ...where,
@@ -425,7 +427,11 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
     } as unknown as D1Database;
     standAt(NOWS[0]!, "UTC");
     expect((await get(explaining, insightsPath("6M", "INR", 0, false))).status).toBe(200);
-    expect(plans).toHaveLength(6);
+    // First, whether the caller is in a split without a group elsewhere (UG-2): found by person.
+    expect(plans).toHaveLength(7);
+    const probe = plans.shift()!;
+    expect(probe).toMatch(/idx_split_expense_shares_user/);
+    expect(probe).not.toMatch(/SCAN (e|split_\w+)\b/);
     for (const plan of plans) {
       // No walk over a whole table: each read of expenses starts from an org, each read of shares from an expense.
       expect(plan).not.toMatch(/SCAN (e|s|o)\b/);
@@ -535,7 +541,7 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
       // The friend's home org here is ORG too (the test's membership stub), and they are in the shared groups.
       const friend = (await get(db, insightsPath("All", "INR", 0, true), FRIEND)).data.insights as SplitInsights;
       const friendShares = seeds
-        .filter((s) => (s.orgId === ORG_UUID || s.groupId === SHARED_GROUP || s.groupId === STRANGERS) && !s.deletedAt && s.currency === "INR")
+        .filter((s) => (s.orgId === ORG_UUID || s.groupId === SHARED_GROUP || s.groupId === STRANGERS || s.groupId === null) && !s.deletedAt && s.currency === "INR")
         .flatMap((s) => s.shares.filter((sh) => sh.userId === FRIEND && sh.owedCents > 0));
       expect(friend.totalCents).toBe(friendShares.reduce((a, s) => a + s.owedCents, 0));
       expect(friend.count).toBe(friendShares.length);

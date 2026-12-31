@@ -29,9 +29,9 @@ export function fromYmd(day: string): Date {
   return new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 }
 
-/** Personal: in your Personal group, or in no group with nobody else on it. */
+/** Personal: in your Personal group, or in no group with nobody else paying or sharing. */
 export function isPersonalExpense(e: SplitExpense, me: string, personalGroupId: string | null): boolean {
-  return (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((s) => s.userId === me));
+  return (!!personalGroupId && e.groupId === personalGroupId) || (!e.groupId && e.shares.every((s) => s.userId === me) && e.payers.every((p) => p.userId === me));
 }
 
 /** What an expense counts for: your share of it, or (CH-7) the whole bill whether or not you are on it. */

@@ -127,6 +127,15 @@ const SHARED = `shared AS (
       FROM c JOIN split_group_members sm ON sm.user_id = c.user_id JOIN split_groups sg ON sg.id = sm.group_id
      WHERE sg.org_id != c.org_id AND sg.archived_at IS NULL)`;
 
+/** UG-2: the splits without a group each person in `c` is in that someone else added. */
+const UNGROUPED = `ungrouped AS (
+    SELECT c.user_id AS user_id, c.org_id AS org_id, s.expense_id AS expense_id FROM c JOIN split_expense_shares s ON s.user_id = c.user_id
+    UNION
+    SELECT c.user_id, c.org_id, p.expense_id FROM c JOIN split_expense_payers p ON p.user_id = c.user_id)`;
+
+/** The same for payments, by the rule in ungrouped.ts. */
+const OTHERS_PAYMENT = `st.group_id IS NULL AND st.org_id != c.org_id AND st.deleted_at IS NULL AND st.created_by IN (st.from_user_id, st.to_user_id)`;
+
 interface LedgerRow {
   for_user: string;
   expense_id: string;
@@ -165,7 +174,7 @@ function owedBy(userId: string, expenses: LedgerEntryForBalance[], settlements: 
 export async function overallDebts(db: D1Database, people: NudgePerson[], since: Date): Promise<Map<string, OverallDebt>> {
   const out = new Map<string, OverallDebt>();
   if (people.length === 0) return out;
-  const cte = `WITH c(user_id, org_id) AS (VALUES ${people.map(() => "(?, ?)").join(", ")}), ${SHARED}`;
+  const cte = `WITH c(user_id, org_id) AS (VALUES ${people.map(() => "(?, ?)").join(", ")}), ${SHARED}, ${UNGROUPED}`;
   const binds = people.flatMap((p) => [p.userId, p.orgUuid]);
   const [ledgerRes, settlementRes] = (await db.batch([
     db
@@ -177,6 +186,10 @@ export async function overallDebts(db: D1Database, people: NudgePerson[], since:
            UNION ALL
            SELECT sh.user_id, e.id, e.currency, e.created_at
              FROM shared sh JOIN split_expenses e ON e.group_id = sh.group_id WHERE ${LIVE}
+           UNION ALL
+           SELECT u.user_id, e.id, e.currency, e.created_at
+             FROM ungrouped u JOIN split_expenses e ON e.id = u.expense_id
+            WHERE e.group_id IS NULL AND e.org_id != u.org_id AND ${LIVE}
          )
          SELECT m.for_user AS for_user, m.id AS expense_id, m.currency AS currency, m.created_at AS created_at,
                 'paid' AS kind, p.user_id AS user_id, p.paid_cents AS cents
@@ -194,7 +207,13 @@ export async function overallDebts(db: D1Database, people: NudgePerson[], since:
            FROM c JOIN split_settlements st ON st.org_id = c.org_id WHERE st.deleted_at IS NULL
          UNION ALL
          SELECT sh.user_id, st.currency, st.from_user_id, st.to_user_id, st.amount_cents, st.settled_at
-           FROM shared sh JOIN split_settlements st ON st.group_id = sh.group_id WHERE st.deleted_at IS NULL`,
+           FROM shared sh JOIN split_settlements st ON st.group_id = sh.group_id WHERE st.deleted_at IS NULL
+         UNION ALL
+         SELECT c.user_id, st.currency, st.from_user_id, st.to_user_id, st.amount_cents, st.settled_at
+           FROM c JOIN split_settlements st ON st.from_user_id = c.user_id WHERE ${OTHERS_PAYMENT}
+         UNION ALL
+         SELECT c.user_id, st.currency, st.from_user_id, st.to_user_id, st.amount_cents, st.settled_at
+           FROM c JOIN split_settlements st ON st.to_user_id = c.user_id WHERE ${OTHERS_PAYMENT}`,
       )
       .bind(...binds),
   ])) as unknown as [{ results?: LedgerRow[] }, { results?: SettlementRow[] }];
