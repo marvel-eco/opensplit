@@ -374,6 +374,81 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
     expect(previous).toBeGreaterThan(100);
   });
 
+  // IV-1: a third person, on some expenses because they owe and on others because they paid.
+  const THIRD = "usr_third";
+  const thirdOwes = new Set(seeds.filter((s, i) => i % 5 === 0 && s.shares.length === 2).map((s) => s.id));
+  const thirdPaid = new Set(seeds.filter((s, i) => i % 7 === 0 && s.shares.length === 2).map((s) => s.id));
+  const addThird = () => {
+    for (const id of thirdOwes) sqlite.prepare(`INSERT OR IGNORE INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents) VALUES (?, ?, ?, ?, ?)`).run(`${id}-t`, ORG_UUID, id, THIRD, 50);
+    for (const id of thirdPaid) sqlite.prepare(`INSERT OR IGNORE INTO split_expense_payers (id, org_id, expense_id, user_id, paid_cents) VALUES (?, ?, ?, ?, ?)`).run(`${id}-p`, ORG_UUID, id, THIRD, 50);
+    // On it, but owing and paying nothing: not in it.
+    for (const s of seeds.filter((x, i) => i % 11 === 0 && !thirdOwes.has(x.id))) sqlite.prepare(`INSERT OR IGNORE INTO split_expense_shares (id, org_id, expense_id, user_id, owed_cents) VALUES (?, ?, ?, ?, 0)`).run(`${s.id}-t`, ORG_UUID, s.id, THIRD);
+  };
+  const clean = () => {
+    sqlite.exec(`DELETE FROM split_expense_shares WHERE user_id = '${THIRD}'`);
+    sqlite.exec(`DELETE FROM split_expense_payers WHERE user_id = '${THIRD}'`);
+  };
+  const inIt = (id: string): string[] => {
+    const s = seeds.find((x) => x.id === id)!;
+    return [...s.shares.filter((sh) => sh.owedCents > 0 && sh.userId !== ME).map((sh) => sh.userId), ...(thirdOwes.has(id) || thirdPaid.has(id) ? [THIRD] : [])];
+  };
+
+  it("adds up by group and by person, and narrows to one person (IV-1)", async () => {
+    addThird();
+    try {
+      const now = standAt(NOWS[0]!, "Asia/Kolkata");
+      const tally = <K,>(rows: Array<{ keys: K[]; cents: number }>) => {
+        const m = new Map<K, { cents: number; count: number }>();
+        for (const r of rows) for (const k of r.keys) m.set(k, { cents: (m.get(k)?.cents ?? 0) + r.cents, count: (m.get(k)?.count ?? 0) + 1 });
+        return new Map([...m].sort((a, b) => b[1].cents - a[1].cents));
+      };
+      let both = 0;
+      for (const range of ["1M", "6M", "All"] as const) {
+        for (const basis of ["share", "total"] as const) {
+          for (const personal of [true, false]) {
+            for (const groupId of [undefined, HOME_GROUP, PERSONAL]) {
+              for (const category of [undefined, "food"] as const) {
+                for (const person of [undefined, FRIEND, THIRD]) {
+                  const rows = (f: Filters) => onPhone(expenses, range, "INR", personal, now, { basis, ...(category ? { category } : {}), ...f }).rows;
+                  const withPerson = <T extends { expense: SplitExpense }>(l: T[]) => (person ? l.filter((r) => inIt(r.expense.id).includes(person)) : l);
+                  const path = `${insightsPath(range, "INR", 330, personal, { basis, ...(groupId ? { groupId } : {}), ...(category ? { category } : {}) })}&totals=groups,people${person ? `&person=${person}` : ""}`;
+                  const got = (await get(db, path)).data.insights as SplitInsights;
+                  const shown = withPerson(rows(groupId ? { groupId } : {}));
+                  expect([got.count, got.totalCents, got.personId ?? null]).toEqual([shown.length, shown.reduce((a, r) => a + r.cents, 0), person ?? null]);
+                  // Not narrowed by its own filter.
+                  const groups = tally(withPerson(rows({})).map((r) => ({ keys: [isPersonal(r.expense) ? PERSONAL : r.expense.groupId], cents: r.cents })));
+                  expect(new Map(got.groups!.map(({ groupId: g, ...t }) => [g, t]))).toEqual(groups);
+                  expect(got.groups!.map((g) => g.cents)).toEqual([...groups.values()].map((g) => g.cents));
+                  const people = tally(rows(groupId ? { groupId } : {}).map((r) => ({ keys: inIt(r.expense.id), cents: r.cents })));
+                  expect(new Map(got.people!.map(({ userId, ...t }) => [userId, t]))).toEqual(people);
+                  expect(got.people!.map((p) => p.cents)).toEqual([...people.values()].map((p) => p.cents));
+                  if (people.size === 2 && groups.size > 2) both++;
+                  // The list behind it is the same expenses.
+                  if (range === "All" && person && basis === "share") {
+                    const list = (await get(db, `/expenses?limit=250&mine=1&currency=INR&person=${person}${personal ? "" : "&personal=0"}${groupId ? `&group=${groupId}` : ""}${category ? `&category=${category}` : ""}`)).data.expenses as SplitExpense[];
+                    expect(new Set(list.map((e) => e.id))).toEqual(new Set(list.length === 250 ? list.map((e) => e.id) : shown.map((r) => r.expense.id)));
+                    expect(list.every((e) => inIt(e.id).includes(person))).toBe(true);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(both).toBeGreaterThan(10);
+    } finally {
+      clean();
+    }
+  });
+
+  it("says nothing of groups, people or a person unless asked", async () => {
+    standAt(NOWS[0]!, "UTC");
+    const got = (await get(db, insightsPath("All", "INR", 0, true))).data.insights as SplitInsights;
+    expect(Object.keys(got).filter((k) => ["groups", "people", "personId"].includes(k))).toEqual([]);
+    const bad = await get(db, `${insightsPath("All", "INR", 0, true)}&totals=groups,cats&person=`);
+    expect([bad.status, Object.keys(bad.error!.details!.fields!)]).toEqual([400, ["person", "totals"]]);
+  });
+
   it("shows nothing of a group you cannot see", async () => {
     standAt(NOWS[0]!, "UTC");
     for (const basis of ["share", "total"] as const) {
@@ -446,6 +521,15 @@ describe("GET /splits/insights: the same numbers as lib/insights.ts", () => {
     expect(plans[5]).toMatch(/SEARCH e USING INDEX idx_split_expenses_org_date \(org_id=\? AND expense_date<\?\)/);
     // Every statement that needs your share finds it by the share index.
     expect(plans.filter((p) => /SEARCH s USING INDEX idx_split_expense_shares_expense/.test(p))).toHaveLength(5);
+    // By group and by person (IV-1), and narrowed to one: the same days, then each expense's own people.
+    plans.length = 0;
+    expect((await get(explaining, `${insightsPath("6M", "INR", 0, false)}&totals=groups,people&person=${FRIEND}`)).status).toBe(200);
+    expect(plans).toHaveLength(9);
+    for (const plan of plans.slice(7)) {
+      expect(plan).not.toMatch(/SCAN (e|s|o)\b/);
+      expect(plan).toMatch(/SEARCH e USING INDEX idx_split_expenses_org_date \(org_id=\? AND expense_date>\? AND expense_date<\?\)/);
+    }
+    expect(plans[8]).toMatch(/SEARCH o USING INDEX idx_split_expense_payers_expense/);
   });
 
   describe("the expense list's filters, for a drill-down", () => {

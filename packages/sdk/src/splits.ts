@@ -197,6 +197,7 @@ export class SplitsClient {
     if (query.mine) params.set("mine", "1");
     if (query.personal === false) params.set("personal", "0");
     if (query.group) params.set("group", query.group);
+    if (query.person) params.set("person", query.person);
     if (query.sort) params.set("sort", query.sort);
     const qs = params.toString();
     return this.transport.request<ListSplitExpensesResponse>(
@@ -216,6 +217,8 @@ export class SplitsClient {
     if (query.groupId) params.set("group", query.groupId);
     if (query.category) params.set("category", query.category);
     if (query.basis) params.set("basis", query.basis);
+    if (query.personId) params.set("person", query.personId);
+    if (query.totals?.length) params.set("totals", query.totals.join(","));
     return this.transport.request<SplitInsightsResponse>(
       { method: "GET", path: `${this.base(orgId)}/insights?${params.toString()}` },
       opts,
