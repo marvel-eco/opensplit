@@ -46,30 +46,35 @@ nonisolated struct ReadyAnswersTests {
                 let why: Why = switch a.why.kind { case "last": .last(at: a.why.at!); case "before": .before(at: a.why.at!); case "people": .people(a.why.description!, at: a.why.at!); case "category": .usual(a.why.category!); default: .personal }
                 return if let g = a.groupId { .group(g, why) } else if let p = a.people { .people(p, why) } else { .personal }
             }
-            #expect(readyAnswers(expenses, groups: groups, me: me, category: x.category) == want, "\(x.category)")
+            let got: [Answer] = readyAnswers(expenses, groups: groups, me: me, category: x.category)
+            #expect(got == want, "\(x.category)")
         }
     }
     @Test func leavesOutWhatCannotBePicked() {
-        #expect(readyAnswers([], groups: groups, me: me, category: .food) == [.personal])
+        let none: [Answer] = readyAnswers([], groups: groups, me: me, category: .food), personal: [Answer] = [.personal]
+        #expect(none == personal)
         #expect(!readyAnswers(expenses, groups: groups, me: me, category: .food) { $0 != "ben" }.contains { if case .people = $0 { true } else { false } })
     }
     @Test func groupsTheyShare() {
         #expect(!all.shared.isEmpty)
         for x in all.shared {
-            #expect(sharedGroups(x.people, groups: groups, expenses: expenses, me: me).map(\.id) == x.groups, "\(x.people)")
+            let shared: [String] = sharedGroups(x.people, groups: groups, expenses: expenses, me: me).map(\.id)
+            #expect(shared == x.groups, "\(x.people)")
             let often = oftenWith(x.people, groups: groups, me: me, most: 4)
-            #expect(often.map(\.id) == x.oftenWith.map(\.userId), "\(x.people)"); #expect(often.map(\.groups) == x.oftenWith.map(\.groups), "\(x.people)")
+            let who: [String] = often.map(\.id), wanted: [String] = x.oftenWith.map(\.userId), count: [Int] = often.map(\.groups), counted: [Int] = x.oftenWith.map(\.groups)
+            #expect(who == wanted, "\(x.people)"); #expect(count == counted, "\(x.people)")
         }
     }
     @Test func typing() {
         #expect(!all.found.isEmpty)
         for x in all.found {
             let f = findAnswers(x.text, people: people, groups: groups, me: me)
-            #expect(f.people.map(\.userId) == x.people, "\(x.text)"); #expect(f.groups.map(\.id) == x.groups, "\(x.text)"); #expect(f.of == x.of, "\(x.text)")
+            let who: [String] = f.people.map(\.userId), which: [String] = f.groups.map(\.id)
+            #expect(who == x.people, "\(x.text)"); #expect(which == x.groups, "\(x.text)"); #expect(f.of == x.of, "\(x.text)")
         }
         let many = (0..<40).map { Friend(userId: "p\($0)", displayName: "Sam \($0)") }, lots = (0..<30).map { group("g\($0)", "Sam's trip \($0)", .trip, [me, "p1"]) }
         let f = findAnswers("sam", people: many, groups: lots, me: me)
-        #expect([f.people.count, f.groups.count, f.of.count] == [3, 2, 0])
+        #expect(f.people.count == 3); #expect(f.groups.count == 2); #expect(f.of.isEmpty)
         #expect(findAnswers("jose", people: [Friend(userId: "j", displayName: "José Díaz")], groups: [], me: me).people.count == 1)
     }
     @Test func whereItStarts() {
@@ -84,7 +89,8 @@ nonisolated struct ReadyAnswersTests {
     @Test func whereItGoes() {
         #expect(!all.places.isEmpty)
         for x in all.places {
-            #expect(Destination(group: x.group.map { ($0.name, $0.personal, $0.size) }, out: x.out ?? [], people: x.people, same: x.same ?? false) == Destination(box: x.says.box, line: x.says.line, save: x.says.save))
+            let to = Destination(group: x.group.map { ($0.name, $0.personal, $0.size) }, out: x.out ?? [], people: x.people, same: x.same ?? false), want = Destination(box: x.says.box, line: x.says.line, save: x.says.save)
+            #expect(to == want)
         }
     }
 }
