@@ -16,7 +16,13 @@ import SwiftUI
                 .preferredColorScheme(appearance.scheme)
                 .tint(.ink)
                 .task { await store.launch() }
-                .onOpenURL { u in if u.host() == "join" || u.path().hasPrefix("/join") { invite = JoinGroup.code(u.absoluteString) } }
+                .onOpenURL { u in
+                    switch Opened(u) {
+                    case .invite(let code)?: invite = code
+                    case .page(let link)?: Push.shared.tapped = link
+                    case nil: break
+                    }
+                }
                 .onChange(of: phase) { if phase == .active { store.wake() } }
         }
     }

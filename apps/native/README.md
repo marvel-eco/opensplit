@@ -100,4 +100,17 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Phone sign-in, Sign in with Apple, and opening web links in the app. AI connectors open on the web.
+Phone sign-in on the iPhone and Sign in with Apple. AI connectors open on the web.
+
+Both apps know what to do with a link to spliteco.app (`Opened` in `core/Push.kt` and
+`Core/Push.swift`: an invite, a group or a split), but phones keep opening those in the
+browser until the website names the apps. That needs two things only the owner has:
+
+- **Android:** the SHA-256 fingerprint of the key that signs the released app. Add
+  `eco.marvel.spliteco` with it to `apps/web-console-next/public/.well-known/assetlinks.json`,
+  beside the entry that is there.
+- **iPhone:** the Apple Team ID of a paid account. Add
+  `public/.well-known/apple-app-site-association`, served as `application/json`, with
+  `<Team ID>.eco.marvel.spliteco` for `/join` and `/orgs`, and the
+  `com.apple.developer.associated-domains` entitlement with `applinks:spliteco.app`. A free
+  account can't sign that entitlement, so it isn't in the project yet.
