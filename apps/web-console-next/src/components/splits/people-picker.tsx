@@ -72,6 +72,7 @@ export function PeoplePicker({
   expenses,
   category,
   currentGroupId,
+  groupsOnly = false,
   picked,
   onPickGroup,
   onDone,
@@ -89,6 +90,8 @@ export function PeoplePicker({
   category: SplitExpenseCategory;
   /** The group in use now; "" for none. */
   currentGroupId: string;
+  /** Changing an expense that is in a group: it can move to another one, but not out of them all. */
+  groupsOnly?: boolean;
   picked: PickablePerson[];
   onPickGroup: (group: SplitGroup) => void;
   /** Nobody means Personal. */
@@ -181,8 +184,11 @@ export function PeoplePicker({
       setCreating(null);
     }
   };
+  const az = <T,>(list: readonly T[], name: (t: T) => string) => list.filter((t) => !q || like(name(t))).sort((a, b) => name(a).localeCompare(name(b)));
+  const groupsFound = az(splittable, (g) => g.name);
   /** Enter takes what is at the top. */
   const takeFirst = () => {
+    if (groupsOnly) return groupsFound[0] && q ? onPickGroup(groupsFound[0]) : undefined;
     if (!q) return selected.length > 0 ? onDone(selected) : undefined;
     if (named) return change([...selected, ...found.people.filter((p) => !isPicked(p.userId))]);
     const p = found.people[0];
@@ -251,16 +257,23 @@ export function PeoplePicker({
   };
 
   let body: React.ReactNode;
-  if (seeAll) {
+  if (groupsOnly) {
+    body = (
+      <>
+        <ul className="pt-1">{groupsFound.map((g) => groupRow(g, everyoneIn(g), g.id === currentGroupId))}</ul>
+        {groupsFound.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-[var(--sw-muted)]">No group called “{q}”</p>}
+        <p className="px-4 py-3 text-[13px] text-[var(--sw-muted)]">To split it without a group, add it again there and delete this one.</p>
+      </>
+    );
+  } else if (seeAll) {
     body = (
       <Section title={`Groups with ${names(seeAll)}`} action={{ label: "Back", run: () => setSeeAll(null) }}>
         {sharedGroups(seeAll, groups, expenses, me).map((g) => groupRow(g, adds(g, seeAll)))}
       </Section>
     );
   } else if (browse) {
-    const az = <T,>(list: readonly T[], name: (t: T) => string) => list.filter((t) => !q || like(name(t))).sort((a, b) => name(a).localeCompare(name(b)));
     const ps = az(everyone, (p) => p.displayName);
-    const gs = az(splittable, (g) => g.name);
+    const gs = groupsFound;
     body = (
       <>
         <div role="tablist" aria-label="Show" className="mx-4 mb-1 mt-2 grid grid-cols-2 gap-1 rounded-xl bg-[var(--sw-bg-2)] p-1">
@@ -427,7 +440,7 @@ export function PeoplePicker({
           {...(keyboardBox ? { style: { top: keyboardBox.top, height: keyboardBox.height, bottom: "auto" } } : {})}
           role="dialog"
           aria-modal="true"
-          aria-label="Who’s in this?"
+          aria-label={groupsOnly ? "Which group?" : "Who’s in this?"}
           onClick={onClose}
           onKeyDown={(e) => {
             if (e.key !== "Escape") return;
@@ -463,7 +476,7 @@ export function PeoplePicker({
               >
                 {browse ? <ArrowLeft className="h-5 w-5" /> : <X className="h-5 w-5" />}
               </button>
-              <h2 className="flex-1 text-center text-[17px] font-bold">Who’s in this?</h2>
+              <h2 className="flex-1 text-center text-[17px] font-bold">{groupsOnly ? "Which group?" : "Who’s in this?"}</h2>
               <button
                 type="button"
                 aria-label="Browse everyone"
@@ -472,7 +485,7 @@ export function PeoplePicker({
                   setSeeAll(null);
                   setBrowse("people");
                 }}
-                className={cn(ROUND_BTN, browse && "invisible")}
+                className={cn(ROUND_BTN, (browse || groupsOnly) && "invisible")}
               >
                 <List className="h-5 w-5" />
               </button>
@@ -540,8 +553,8 @@ export function PeoplePicker({
                         takeFirst();
                       } else if (e.key === "Backspace" && !query && selected.length > 0) toggle(selected[selected.length - 1]!);
                     }}
-                    placeholder={browse ? "Type to narrow it down" : selected.length > 0 ? "Anyone else?" : "Someone else? Type a name or group"}
-                    aria-label="Type a name or a group"
+                    placeholder={groupsOnly ? "Type a group's name" : browse ? "Type to narrow it down" : selected.length > 0 ? "Anyone else?" : "Someone else? Type a name or group"}
+                    aria-label={groupsOnly ? "Type a group's name" : "Type a name or a group"}
                     autoComplete="off"
                     autoCapitalize="words"
                     enterKeyHint="done"

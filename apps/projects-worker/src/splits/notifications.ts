@@ -52,7 +52,8 @@ export function notificationUrl(n: {
   if (n.type === "payment_recorded" && !n.settlementId && !n.groupId && n.actorUserId) {
     return `/orgs?${new URLSearchParams({ friend: n.actorUserId }).toString()}`;
   }
-  if (!n.groupId) return "/orgs";
+  // UG-3: a split without a group opens by itself; one that was deleted has no page.
+  if (!n.groupId) return n.expenseId && n.type !== "expense_deleted" ? `/orgs?${new URLSearchParams({ expense: n.expenseId }).toString()}` : "/orgs";
   const q = new URLSearchParams({ group: n.groupId });
   if (n.expenseId) q.set("expense", n.expenseId);
   return `/orgs?${q.toString()}`;
