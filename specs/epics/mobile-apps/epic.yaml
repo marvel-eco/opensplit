@@ -62,3 +62,8 @@ spec:
       exitCriteria:
         - "a SwiftUI iPhone app and a Kotlin Compose Android app cover the main flows of the approved design, run in the simulator and emulator, and share one tested set of money rules with the web app"
       tasks: [MB-31, MB-33, MB-34, MB-35, MB-36, MB-37, MB-38]
+    - name: "MB11 — what the native apps still lack"
+      exitCriteria:
+        - "Account is easy to find on the iPhone, and imported people can be matched in both apps"
+        - "phone sign-in, Sign in with Apple and links to spliteco.app work in the native apps"
+      tasks: [MB-44, MB-45, MB-46, MB-47, MB-48, MB-49]

@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: AP-2
+  title: "Ready answers on the iPhone"
+spec:
+  goal: "The iPhone app's Add expense starts in the right place and picks people with ready answers."
+  affects:
+    - apps/native/ios/**
+    - apps/native/shared/**
+    - specs/epics/add-expense-people/**
+    - tasks/AP-2.TaskContract.yaml
+  doneWhen:
+    - "picking a person shows that person; the cause of the old fault is written down"
+    - "several people without a group can be picked, saved, changed and repeated"
+    - "the shared examples pass"
+  gates: []

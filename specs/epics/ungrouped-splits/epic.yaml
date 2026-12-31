@@ -1,0 +1,28 @@
+apiVersion: orun.io/v1
+kind: Epic
+metadata:
+  name: opensplit-ungrouped-splits
+  key: UG
+spec:
+  title: "Splits without a group show for everyone in them"
+  summary: "A split added without a group shows in SplitEco for each person in it, and for nobody else. Balances agree on every phone, a person's page lists every split you share, and splits added before the change show too."
+  state: in_progress
+  milestones:
+    - name: "UG0 — the spec"
+      exitCriteria:
+        - "the doc sets and task contracts of the five December 2026 epics are on main"
+      tasks: [UG-1]
+    - name: "UG1 — the server shows them to the people in them"
+      exitCriteria:
+        - "three people in a split without a group each get it from every route, their balances match, and a fourth person who is a friend of all three gets nothing, including by the expense's id"
+        - "splits added before the change show too"
+      tasks: [UG-2]
+    - name: "UG2 — the website"
+      exitCriteria:
+        - "a friend's page lists every split the two of you share, with a line for those without a group"
+        - "a notification about such a split opens it"
+      tasks: [UG-3]
+    - name: "UG3 — the phone apps"
+      exitCriteria:
+        - "both apps' page for a person lists every split you share, and the amounts add up to the balance on top"
+      tasks: [UG-4, UG-5]

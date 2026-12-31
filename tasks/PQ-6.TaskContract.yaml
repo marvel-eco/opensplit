@@ -1,0 +1,22 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PQ-6
+  title: "Remind everyone in a group"
+spec:
+  goal: "A group's page reminds everyone who owes you there, each with their own amount."
+  affects:
+    - apps/projects-worker/src/splits/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - tests/projects-worker/**
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - apps/native/ios/**
+    - apps/native/android/**
+    - specs/epics/payment-requests/**
+    - tasks/PQ-6.TaskContract.yaml
+  doneWhen:
+    - "only people who owe you are listed"
+    - "people with an account get today's reminder, at most one an hour each; the others get a Share button on their row"
+  gates: []

@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: UG-4
+  title: "The iPhone's page for a person lists every split you share"
+spec:
+  goal: "The iPhone app's page for a person lists every split and payment you share, and its notifications open them."
+  affects:
+    - apps/native/ios/**
+    - apps/native/shared/**
+    - specs/epics/ungrouped-splits/**
+    - tasks/UG-4.TaskContract.yaml
+  doneWhen:
+    - "a split with one person and no group is on that person's page, with who paid and what is owed"
+    - "the check behind 'Overall evens out debts' counts splits without a group"
+    - "a split without a group can be changed and repeated"
+    - "unit tests cover one person, two people, a group and no group together, and no shared group"
+  gates: []
