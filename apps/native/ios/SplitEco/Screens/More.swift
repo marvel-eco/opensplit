@@ -77,6 +77,8 @@ struct NotificationsPage: View {
             LazyVStack(spacing: 0) {
                 ForEach(store.notifications) { n in
                     if let e = n.expenseId, n.type != "expense_deleted" { RouteLink(place: .expense(e), from: n.id) { row(n) } }
+                    // They say they've paid, and nothing is recorded yet: the answer is on their page.
+                    else if n.type == "payment_recorded", n.groupId == nil, let p = n.actorUserId, store.people.contains(where: { $0.userId == p }) { RouteLink(place: .person(p), from: n.id) { row(n) } }
                     else if let g = n.groupId, store.group(g) != nil { RouteLink(place: .group(g), from: n.id) { row(n) } }
                     else { row(n) }
                 }
