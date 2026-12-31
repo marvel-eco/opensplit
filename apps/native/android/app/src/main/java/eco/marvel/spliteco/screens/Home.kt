@@ -39,8 +39,8 @@ import kotlin.math.roundToInt
 }
 
 @Composable private fun Standing() {
-    val s = LocalStore.current; val all = s.overall.filter { it.amountCents != 0L }; val lead = all.lead; val cents = lead?.amountCents ?: 0
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(3.dp)) {
+    val s = LocalStore.current; val nav = LocalNav.current; val all = s.overall.filter { it.amountCents != 0L }; val lead = all.lead; val cents = lead?.amountCents ?: 0
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction("Quick look at Insights") { nav.peek.settle(true); true }) }, Arrangement.spacedBy(3.dp)) {
         Small(if (cents == 0L) "Balance" else if (cents > 0) "You're owed" else "You owe")
         Rolling(if (lead == null) "All square" else cents.moneyExact(lead.currency), cents, MaterialTheme.typography.displayMedium, if (cents == 0L) P.ink else P.money(cents))
         all.filter { it.currency != lead?.currency }.forEach { Small("${if (it.amountCents > 0) "You're also owed" else "You also owe"} ${it.amountCents.moneyExact(it.currency)}", color = P.money(it.amountCents)) }

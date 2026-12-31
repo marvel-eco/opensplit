@@ -76,11 +76,14 @@ import kotlinx.serialization.json.put
 )
 @Serializable data class PaymentHandle(val userId: String, val upiId: String)
 @Serializable data class Insights(
-    val totalCents: Long, val count: Int, val categories: List<CategoryTotal> = emptyList(), val titles: List<TitleTotal> = emptyList(), val previous: Previous? = null,
+    val groupId: String? = null, val category: Category? = null, val basis: String = "share", val personId: String? = null, val window: Span = Span(null, null), val currencies: List<String> = emptyList(), val hasPersonal: Boolean = false, val allCount: Int = 0,
+    val totalCents: Long, val count: Int, val firstDay: String? = null, val categories: List<CategoryTotal> = emptyList(), val days: List<DayTotal> = emptyList(), val previous: Previous? = null, val groups: List<GroupTotal>? = null, val people: List<PersonTotal>? = null,
 ) {
     @Serializable data class CategoryTotal(val category: Category = Category.General, val cents: Long, val count: Int = 0)
-    @Serializable data class TitleTotal(val title: String, val key: String, val cents: Long, val count: Int = 0)
-    @Serializable data class Previous(val totalCents: Long)
+    @Serializable data class DayTotal(val day: String, val cents: Long, val count: Int = 0)
+    @Serializable data class GroupTotal(val groupId: String? = null, val cents: Long, val count: Int = 0)
+    @Serializable data class PersonTotal(val userId: String, val cents: Long, val count: Int = 0)
+    @Serializable data class Previous(val start: String = "", val end: String = "", val totalCents: Long)
 }
 
 /** Unlike the rest, this one is sent: nulls that mean "none" are written out (see [body]). */

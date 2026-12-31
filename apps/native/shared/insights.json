@@ -1,0 +1,3122 @@
+{
+ "note": "What Insights adds up on the phone, worked out by the website's own sums (apps/web-console-next/src/lib/insights-source.ts). For the iPhone and Android tests.",
+ "me": "me",
+ "personal": "mine",
+ "today": "2026-12-24",
+ "expenses": [
+  {
+   "id": "e0",
+   "description": "e0",
+   "groupId": null,
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 75400,
+   "expenseDate": "2026-12-13",
+   "createdAt": "2026-12-13T10:00:00Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 75400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 75400
+    }
+   ]
+  },
+  {
+   "id": "e1",
+   "description": "e1",
+   "groupId": "mine",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 7600,
+   "expenseDate": "2026-12-03",
+   "createdAt": "2026-12-03T10:00:01Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 7600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 7600
+    }
+   ]
+  },
+  {
+   "id": "e2",
+   "description": "e2",
+   "groupId": "mine",
+   "category": "utilities",
+   "currency": "EUR",
+   "amountCents": 67800,
+   "expenseDate": "2026-12-22",
+   "createdAt": "2026-12-22T10:00:02Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 67800
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 67800
+    }
+   ]
+  },
+  {
+   "id": "e3",
+   "description": "e3",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 71000,
+   "expenseDate": "2026-11-27",
+   "createdAt": "2026-11-27T10:00:03Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 71000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 35500
+    },
+    {
+     "userId": "asha",
+     "owedCents": 35500
+    }
+   ]
+  },
+  {
+   "id": "e4",
+   "description": "e4",
+   "groupId": null,
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 47900,
+   "expenseDate": "2026-12-08",
+   "createdAt": "2026-12-08T10:00:04Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 47900
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 47900
+    }
+   ]
+  },
+  {
+   "id": "e5",
+   "description": "e5",
+   "groupId": null,
+   "category": "groceries",
+   "currency": "INR",
+   "amountCents": 2000,
+   "expenseDate": "2026-12-19",
+   "createdAt": "2026-12-19T10:00:05Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 2000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 1000
+    },
+    {
+     "userId": "asha",
+     "owedCents": 1000
+    }
+   ]
+  },
+  {
+   "id": "e6",
+   "description": "e6",
+   "groupId": "flat",
+   "category": "entertainment",
+   "currency": "INR",
+   "amountCents": 2000,
+   "expenseDate": "2026-12-22",
+   "createdAt": "2026-12-22T10:00:06Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 2000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 1000
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 1000
+    }
+   ]
+  },
+  {
+   "id": "e7",
+   "description": "e7",
+   "groupId": "flat",
+   "category": "transport",
+   "currency": "EUR",
+   "amountCents": 39200,
+   "expenseDate": "2026-12-23",
+   "createdAt": "2026-12-23T10:00:07Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 39200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 19600
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 19600
+    }
+   ]
+  },
+  {
+   "id": "e8",
+   "description": "e8",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 81800,
+   "expenseDate": "2026-12-15",
+   "createdAt": "2026-12-15T10:00:08Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 81800
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 81800
+    }
+   ]
+  },
+  {
+   "id": "e9",
+   "description": "e9",
+   "groupId": null,
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 26100,
+   "expenseDate": "2026-12-24",
+   "createdAt": "2026-12-24T10:00:09Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 26100
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 26100
+    }
+   ]
+  },
+  {
+   "id": "e10",
+   "description": "e10",
+   "groupId": null,
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 81200,
+   "expenseDate": "2026-12-21",
+   "createdAt": "2026-12-21T10:00:10Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 81200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 40600
+    },
+    {
+     "userId": "asha",
+     "owedCents": 40600
+    }
+   ]
+  },
+  {
+   "id": "e11",
+   "description": "e11",
+   "groupId": null,
+   "category": "lodging",
+   "currency": "INR",
+   "amountCents": 3400,
+   "expenseDate": "2026-12-24",
+   "createdAt": "2026-12-24T10:00:11Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 3400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 1700
+    },
+    {
+     "userId": "asha",
+     "owedCents": 1700
+    }
+   ]
+  },
+  {
+   "id": "e12",
+   "description": "e12",
+   "groupId": "goa",
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 29100,
+   "expenseDate": "2026-11-27",
+   "createdAt": "2026-11-27T10:00:12Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 29100
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 9700
+    },
+    {
+     "userId": "asha",
+     "owedCents": 9700
+    },
+    {
+     "userId": "ben",
+     "owedCents": 9700
+    }
+   ]
+  },
+  {
+   "id": "e13",
+   "description": "e13",
+   "groupId": "flat",
+   "category": "entertainment",
+   "currency": "INR",
+   "amountCents": 89200,
+   "expenseDate": "2026-11-29",
+   "createdAt": "2026-11-29T10:00:13Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 89200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 44600
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 44600
+    }
+   ]
+  },
+  {
+   "id": "e14",
+   "description": "e14",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 90200,
+   "expenseDate": "2026-12-20",
+   "createdAt": "2026-12-20T10:00:14Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 90200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 90200
+    }
+   ]
+  },
+  {
+   "id": "e15",
+   "description": "e15",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 43600,
+   "expenseDate": "2026-12-01",
+   "createdAt": "2026-12-01T10:00:15Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 43600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 43600
+    }
+   ]
+  },
+  {
+   "id": "e16",
+   "description": "e16",
+   "groupId": "goa",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 76000,
+   "expenseDate": "2026-11-25",
+   "createdAt": "2026-11-25T10:00:16Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 76000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 38000
+    },
+    {
+     "userId": "ben",
+     "owedCents": 38000
+    }
+   ]
+  },
+  {
+   "id": "e17",
+   "description": "e17",
+   "groupId": "goa",
+   "category": "lodging",
+   "currency": "INR",
+   "amountCents": 44400,
+   "expenseDate": "2026-12-16",
+   "createdAt": "2026-12-16T10:00:17Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 44400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 22200
+    },
+    {
+     "userId": "ben",
+     "owedCents": 22200
+    }
+   ]
+  },
+  {
+   "id": "e18",
+   "description": "e18",
+   "groupId": "mine",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 8300,
+   "expenseDate": "2026-11-29",
+   "createdAt": "2026-11-29T10:00:18Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 8300
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 8300
+    }
+   ]
+  },
+  {
+   "id": "e19",
+   "description": "e19",
+   "groupId": "flat",
+   "category": "general",
+   "currency": "INR",
+   "amountCents": 1900,
+   "expenseDate": "2026-11-30",
+   "createdAt": "2026-11-30T10:00:19Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 1900
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 950
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 950
+    }
+   ]
+  },
+  {
+   "id": "e20",
+   "description": "e20",
+   "groupId": "goa",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 22400,
+   "expenseDate": "2026-12-10",
+   "createdAt": "2026-12-10T10:00:20Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 22400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 7467
+    },
+    {
+     "userId": "asha",
+     "owedCents": 7467
+    },
+    {
+     "userId": "ben",
+     "owedCents": 7466
+    }
+   ]
+  },
+  {
+   "id": "e21",
+   "description": "e21",
+   "groupId": null,
+   "category": "lodging",
+   "currency": "INR",
+   "amountCents": 60000,
+   "expenseDate": "2026-12-11",
+   "createdAt": "2026-12-11T10:00:21Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 60000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 30000
+    },
+    {
+     "userId": "asha",
+     "owedCents": 30000
+    }
+   ]
+  },
+  {
+   "id": "e22",
+   "description": "e22",
+   "groupId": "goa",
+   "category": "lodging",
+   "currency": "INR",
+   "amountCents": 81500,
+   "expenseDate": "2026-10-28",
+   "createdAt": "2026-10-28T10:00:22Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 81500
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 40750
+    },
+    {
+     "userId": "ben",
+     "owedCents": 40750
+    }
+   ]
+  },
+  {
+   "id": "e23",
+   "description": "e23",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "EUR",
+   "amountCents": 47400,
+   "expenseDate": "2026-07-25",
+   "createdAt": "2026-07-25T10:00:23Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 47400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 23700
+    },
+    {
+     "userId": "asha",
+     "owedCents": 23700
+    }
+   ]
+  },
+  {
+   "id": "e24",
+   "description": "e24",
+   "groupId": null,
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 28500,
+   "expenseDate": "2026-07-17",
+   "createdAt": "2026-07-17T10:00:24Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 28500
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 14250
+    },
+    {
+     "userId": "asha",
+     "owedCents": 14250
+    }
+   ]
+  },
+  {
+   "id": "e25",
+   "description": "e25",
+   "groupId": "goa",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 89300,
+   "expenseDate": "2026-10-18",
+   "createdAt": "2026-10-18T10:00:25Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 89300
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 29767
+    },
+    {
+     "userId": "asha",
+     "owedCents": 29767
+    },
+    {
+     "userId": "ben",
+     "owedCents": 29766
+    }
+   ]
+  },
+  {
+   "id": "e26",
+   "description": "e26",
+   "groupId": "flat",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 81600,
+   "expenseDate": "2026-09-10",
+   "createdAt": "2026-09-10T10:00:26Z",
+   "payers": [
+    {
+     "userId": "chitra",
+     "paidCents": 81600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 40800
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 40800
+    }
+   ]
+  },
+  {
+   "id": "e27",
+   "description": "e27",
+   "groupId": "mine",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 80100,
+   "expenseDate": "2026-09-03",
+   "createdAt": "2026-09-03T10:00:27Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 80100
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 80100
+    }
+   ]
+  },
+  {
+   "id": "e28",
+   "description": "e28",
+   "groupId": null,
+   "category": "groceries",
+   "currency": "INR",
+   "amountCents": 47300,
+   "expenseDate": "2026-09-18",
+   "createdAt": "2026-09-18T10:00:28Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 47300
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 23650
+    },
+    {
+     "userId": "asha",
+     "owedCents": 23650
+    }
+   ]
+  },
+  {
+   "id": "e29",
+   "description": "e29",
+   "groupId": "flat",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 68900,
+   "expenseDate": "2026-08-17",
+   "createdAt": "2026-08-17T10:00:29Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 68900
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 34450
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 34450
+    }
+   ]
+  },
+  {
+   "id": "e30",
+   "description": "e30",
+   "groupId": "flat",
+   "category": "utilities",
+   "currency": "EUR",
+   "amountCents": 73200,
+   "expenseDate": "2026-09-29",
+   "createdAt": "2026-09-29T10:00:30Z",
+   "payers": [
+    {
+     "userId": "chitra",
+     "paidCents": 73200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 36600
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 36600
+    }
+   ]
+  },
+  {
+   "id": "e31",
+   "description": "e31",
+   "groupId": null,
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 73000,
+   "expenseDate": "2026-07-03",
+   "createdAt": "2026-07-03T10:00:31Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 73000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 36500
+    },
+    {
+     "userId": "asha",
+     "owedCents": 36500
+    }
+   ]
+  },
+  {
+   "id": "e32",
+   "description": "e32",
+   "groupId": "goa",
+   "category": "groceries",
+   "currency": "INR",
+   "amountCents": 9200,
+   "expenseDate": "2026-08-28",
+   "createdAt": "2026-08-28T10:00:32Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 9200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 4600
+    },
+    {
+     "userId": "ben",
+     "owedCents": 4600
+    }
+   ]
+  },
+  {
+   "id": "e33",
+   "description": "e33",
+   "groupId": "mine",
+   "category": "general",
+   "currency": "INR",
+   "amountCents": 34100,
+   "expenseDate": "2026-11-03",
+   "createdAt": "2026-11-03T10:00:33Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 34100
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 34100
+    }
+   ]
+  },
+  {
+   "id": "e34",
+   "description": "e34",
+   "groupId": "goa",
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 50500,
+   "expenseDate": "2026-10-25",
+   "createdAt": "2026-10-25T10:00:34Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 50500
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 16834
+    },
+    {
+     "userId": "asha",
+     "owedCents": 16833
+    },
+    {
+     "userId": "ben",
+     "owedCents": 16833
+    }
+   ]
+  },
+  {
+   "id": "e35",
+   "description": "e35",
+   "groupId": null,
+   "category": "entertainment",
+   "currency": "INR",
+   "amountCents": 12900,
+   "expenseDate": "2026-10-27",
+   "createdAt": "2026-10-27T10:00:35Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 12900
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 12900
+    }
+   ]
+  },
+  {
+   "id": "e36",
+   "description": "e36",
+   "groupId": "goa",
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 33200,
+   "expenseDate": "2026-12-11",
+   "createdAt": "2026-12-11T10:00:36Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 33200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 16600
+    },
+    {
+     "userId": "ben",
+     "owedCents": 16600
+    }
+   ]
+  },
+  {
+   "id": "e37",
+   "description": "e37",
+   "groupId": null,
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 68900,
+   "expenseDate": "2026-12-05",
+   "createdAt": "2026-12-05T10:00:37Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 68900
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 68900
+    }
+   ]
+  },
+  {
+   "id": "e38",
+   "description": "e38",
+   "groupId": "goa",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 19600,
+   "expenseDate": "2025-05-27",
+   "createdAt": "2025-05-27T10:00:38Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 19600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 9800
+    },
+    {
+     "userId": "ben",
+     "owedCents": 9800
+    }
+   ]
+  },
+  {
+   "id": "e39",
+   "description": "e39",
+   "groupId": "flat",
+   "category": "transport",
+   "currency": "INR",
+   "amountCents": 46500,
+   "expenseDate": "2025-06-07",
+   "createdAt": "2025-06-07T10:00:39Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 46500
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 23250
+    },
+    {
+     "userId": "chitra",
+     "owedCents": 23250
+    }
+   ]
+  },
+  {
+   "id": "e40",
+   "description": "e40",
+   "groupId": "goa",
+   "category": "groceries",
+   "currency": "INR",
+   "amountCents": 36000,
+   "expenseDate": "2026-07-10",
+   "createdAt": "2026-07-10T10:00:40Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 36000
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 18000
+    },
+    {
+     "userId": "ben",
+     "owedCents": 18000
+    }
+   ]
+  },
+  {
+   "id": "e41",
+   "description": "e41",
+   "groupId": "goa",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 11200,
+   "expenseDate": "2025-10-20",
+   "createdAt": "2025-10-20T10:00:41Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 11200
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 5600
+    },
+    {
+     "userId": "ben",
+     "owedCents": 5600
+    }
+   ]
+  },
+  {
+   "id": "e42",
+   "description": "e42",
+   "groupId": "goa",
+   "category": "general",
+   "currency": "INR",
+   "amountCents": 16600,
+   "expenseDate": "2025-02-03",
+   "createdAt": "2025-02-03T10:00:42Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 16600
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 8300
+    },
+    {
+     "userId": "ben",
+     "owedCents": 8300
+    }
+   ]
+  },
+  {
+   "id": "e43",
+   "description": "e43",
+   "groupId": "goa",
+   "category": "general",
+   "currency": "INR",
+   "amountCents": 62300,
+   "expenseDate": "2025-05-25",
+   "createdAt": "2025-05-25T10:00:43Z",
+   "payers": [
+    {
+     "userId": "me",
+     "paidCents": 62300
+    }
+   ],
+   "shares": [
+    {
+     "userId": "me",
+     "owedCents": 20767
+    },
+    {
+     "userId": "asha",
+     "owedCents": 20767
+    },
+    {
+     "userId": "ben",
+     "owedCents": 20766
+    }
+   ]
+  },
+  {
+   "id": "e44",
+   "description": "e44",
+   "groupId": "goa",
+   "category": "food",
+   "currency": "INR",
+   "amountCents": 7800,
+   "expenseDate": "2026-04-07",
+   "createdAt": "2026-04-07T10:00:44Z",
+   "payers": [
+    {
+     "userId": "asha",
+     "paidCents": 7800
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 3900
+    },
+    {
+     "userId": "ben",
+     "owedCents": 3900
+    }
+   ]
+  },
+  {
+   "id": "e45",
+   "description": "e45",
+   "groupId": "goa",
+   "category": "utilities",
+   "currency": "INR",
+   "amountCents": 57400,
+   "expenseDate": "2025-03-05",
+   "createdAt": "2025-03-05T10:00:45Z",
+   "payers": [
+    {
+     "userId": "ben",
+     "paidCents": 57400
+    }
+   ],
+   "shares": [
+    {
+     "userId": "asha",
+     "owedCents": 28700
+    },
+    {
+     "userId": "ben",
+     "owedCents": 28700
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "query": {
+    "range": "1M",
+    "currency": "INR",
+    "personal": true
+   },
+   "figures": {
+    "window": {
+     "start": "2026-11-25",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 622317,
+    "count": 19,
+    "firstDay": "2026-11-27",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 267000,
+      "count": 6
+     },
+     {
+      "category": "transport",
+      "cents": 242500,
+      "count": 5
+     },
+     {
+      "category": "entertainment",
+      "cents": 45600,
+      "count": 2
+     },
+     {
+      "category": "food",
+      "cents": 33567,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 1000,
+      "count": 1
+     },
+     {
+      "category": "general",
+      "cents": 950,
+      "count": 1
+     }
+    ],
+    "previous": {
+     "start": "2026-10-26",
+     "end": "2026-11-24",
+     "total": 47000
+    },
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 449800,
+      "count": 9
+     },
+     {
+      "groupId": null,
+      "cents": 108800,
+      "count": 5
+     },
+     {
+      "groupId": "flat",
+      "cents": 46550,
+      "count": 3
+     },
+     {
+      "groupId": "goa",
+      "cents": 17167,
+      "count": 2
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 125967,
+      "count": 7
+     },
+     {
+      "userId": "chitra",
+      "cents": 46550,
+      "count": 3
+     },
+     {
+      "userId": "ben",
+      "cents": 17167,
+      "count": 2
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-11-25",
+     "to": "2026-11-29",
+     "cents": 98100,
+     "count": 4
+    },
+    {
+     "from": "2026-11-30",
+     "to": "2026-12-06",
+     "cents": 121050,
+     "count": 4
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "cents": 160767,
+     "count": 4
+    },
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-20",
+     "cents": 173000,
+     "count": 3
+    },
+    {
+     "from": "2026-12-21",
+     "to": "2026-12-24",
+     "cents": 69400,
+     "count": 4
+    }
+   ],
+   "average": 124463,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e0",
+     "cents": 75400
+    },
+    {
+     "id": "e37",
+     "cents": 68900
+    },
+    {
+     "id": "e4",
+     "cents": 47900
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "3M",
+    "currency": "INR",
+    "personal": true
+   },
+   "figures": {
+    "window": {
+     "start": "2026-10-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 715918,
+    "count": 23,
+    "firstDay": "2026-10-18",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 267000,
+      "count": 6
+     },
+     {
+      "category": "transport",
+      "cents": 259334,
+      "count": 6
+     },
+     {
+      "category": "food",
+      "cents": 63334,
+      "count": 3
+     },
+     {
+      "category": "entertainment",
+      "cents": 58500,
+      "count": 3
+     },
+     {
+      "category": "general",
+      "cents": 35050,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 1000,
+      "count": 1
+     }
+    ],
+    "previous": {
+     "start": "2026-07-01",
+     "end": "2026-09-24",
+     "total": 229750
+    },
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 496800,
+      "count": 11
+     },
+     {
+      "groupId": null,
+      "cents": 108800,
+      "count": 5
+     },
+     {
+      "groupId": "goa",
+      "cents": 63768,
+      "count": 4
+     },
+     {
+      "groupId": "flat",
+      "cents": 46550,
+      "count": 3
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 172568,
+      "count": 9
+     },
+     {
+      "userId": "ben",
+      "cents": 63768,
+      "count": 4
+     },
+     {
+      "userId": "chitra",
+      "cents": 46550,
+      "count": 3
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-04",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-10-05",
+     "to": "2026-10-11",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-10-12",
+     "to": "2026-10-18",
+     "cents": 29767,
+     "count": 1
+    },
+    {
+     "from": "2026-10-19",
+     "to": "2026-10-25",
+     "cents": 16834,
+     "count": 1
+    },
+    {
+     "from": "2026-10-26",
+     "to": "2026-11-01",
+     "cents": 12900,
+     "count": 1
+    },
+    {
+     "from": "2026-11-02",
+     "to": "2026-11-08",
+     "cents": 34100,
+     "count": 1
+    },
+    {
+     "from": "2026-11-09",
+     "to": "2026-11-15",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-11-16",
+     "to": "2026-11-22",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-11-23",
+     "to": "2026-11-29",
+     "cents": 98100,
+     "count": 4
+    },
+    {
+     "from": "2026-11-30",
+     "to": "2026-12-06",
+     "cents": 121050,
+     "count": 4
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "cents": 160767,
+     "count": 4
+    },
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-20",
+     "cents": 173000,
+     "count": 3
+    },
+    {
+     "from": "2026-12-21",
+     "to": "2026-12-24",
+     "cents": 69400,
+     "count": 4
+    }
+   ],
+   "average": 55071,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e0",
+     "cents": 75400
+    },
+    {
+     "id": "e37",
+     "cents": 68900
+    },
+    {
+     "id": "e4",
+     "cents": 47900
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "6M",
+    "currency": "INR",
+    "personal": false
+   },
+   "figures": {
+    "window": {
+     "start": "2026-07-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 19,
+    "total": 368768,
+    "count": 17,
+    "firstDay": "2026-07-03",
+    "categories": [
+     {
+      "category": "transport",
+      "cents": 103634,
+      "count": 4
+     },
+     {
+      "category": "utilities",
+      "cents": 90550,
+      "count": 3
+     },
+     {
+      "category": "food",
+      "cents": 71684,
+      "count": 3
+     },
+     {
+      "category": "entertainment",
+      "cents": 45600,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 24650,
+      "count": 2
+     },
+     {
+      "category": "general",
+      "cents": 950,
+      "count": 1
+     }
+    ],
+    "previous": {
+     "start": "2026-01-01",
+     "end": "2026-06-24",
+     "total": 0
+    },
+    "groups": [
+     {
+      "groupId": null,
+      "cents": 183200,
+      "count": 8
+     },
+     {
+      "groupId": "flat",
+      "cents": 121800,
+      "count": 5
+     },
+     {
+      "groupId": "goa",
+      "cents": 63768,
+      "count": 4
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 246968,
+      "count": 12
+     },
+     {
+      "userId": "chitra",
+      "cents": 121800,
+      "count": 5
+     },
+     {
+      "userId": "ben",
+      "cents": 63768,
+      "count": 4
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 50750,
+     "count": 2
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 34450,
+     "count": 1
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 64450,
+     "count": 2
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 46601,
+     "count": 2
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 90750,
+     "count": 4
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 81767,
+     "count": 6
+    }
+   ],
+   "average": 61461,
+   "largest": [
+    {
+     "id": "e13",
+     "cents": 44600
+    },
+    {
+     "id": "e26",
+     "cents": 40800
+    },
+    {
+     "id": "e10",
+     "cents": 40600
+    },
+    {
+     "id": "e31",
+     "cents": 36500
+    },
+    {
+     "id": "e3",
+     "cents": 35500
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "1Y",
+    "currency": "INR",
+    "personal": true,
+    "basis": "total"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-01-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 42,
+    "total": 1666300,
+    "count": 36,
+    "firstDay": "2026-04-07",
+    "categories": [
+     {
+      "category": "transport",
+      "cents": 459200,
+      "count": 8
+     },
+     {
+      "category": "utilities",
+      "cents": 412600,
+      "count": 8
+     },
+     {
+      "category": "food",
+      "cents": 370600,
+      "count": 7
+     },
+     {
+      "category": "lodging",
+      "cents": 189300,
+      "count": 4
+     },
+     {
+      "category": "entertainment",
+      "cents": 104100,
+      "count": 3
+     },
+     {
+      "category": "groceries",
+      "cents": 94500,
+      "count": 4
+     },
+     {
+      "category": "general",
+      "cents": 36000,
+      "count": 2
+     }
+    ],
+    "previous": {
+     "start": "2025-01-01",
+     "end": "2025-12-24",
+     "total": 213600
+    },
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 576900,
+      "count": 12
+     },
+     {
+      "groupId": "goa",
+      "cents": 479400,
+      "count": 11
+     },
+     {
+      "groupId": null,
+      "cents": 366400,
+      "count": 8
+     },
+     {
+      "groupId": "flat",
+      "cents": 243600,
+      "count": 5
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 845800,
+      "count": 19
+     },
+     {
+      "userId": "ben",
+      "cents": 479400,
+      "count": 11
+     },
+     {
+      "userId": "chitra",
+      "cents": 243600,
+      "count": 5
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-01-01",
+     "to": "2026-01-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-02-01",
+     "to": "2026-02-28",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-03-01",
+     "to": "2026-03-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-04-01",
+     "to": "2026-04-30",
+     "cents": 7800,
+     "count": 1
+    },
+    {
+     "from": "2026-05-01",
+     "to": "2026-05-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-06-01",
+     "to": "2026-06-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 137500,
+     "count": 3
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 78100,
+     "count": 2
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 209000,
+     "count": 3
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 234200,
+     "count": 4
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 309600,
+     "count": 7
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 690100,
+     "count": 16
+    }
+   ],
+   "average": 138858,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e25",
+     "cents": 89300
+    },
+    {
+     "id": "e13",
+     "cents": 89200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e26",
+     "cents": 81600
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "All",
+    "currency": "INR",
+    "personal": true
+   },
+   "figures": {
+    "window": {
+     "start": null,
+     "end": null
+    },
+    "allCount": 31,
+    "total": 989685,
+    "count": 31,
+    "firstDay": "2025-05-25",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 322050,
+      "count": 8
+     },
+     {
+      "category": "transport",
+      "cents": 319084,
+      "count": 8
+     },
+     {
+      "category": "food",
+      "cents": 177884,
+      "count": 5
+     },
+     {
+      "category": "entertainment",
+      "cents": 58500,
+      "count": 3
+     },
+     {
+      "category": "general",
+      "cents": 55817,
+      "count": 3
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 24650,
+      "count": 2
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 576900,
+      "count": 12
+     },
+     {
+      "groupId": null,
+      "cents": 183200,
+      "count": 8
+     },
+     {
+      "groupId": "flat",
+      "cents": 145050,
+      "count": 6
+     },
+     {
+      "groupId": "goa",
+      "cents": 84535,
+      "count": 5
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 267735,
+      "count": 13
+     },
+     {
+      "userId": "chitra",
+      "cents": 145050,
+      "count": 6
+     },
+     {
+      "userId": "ben",
+      "cents": 84535,
+      "count": 5
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2025-05-25",
+     "to": "2025-05-31",
+     "cents": 20767,
+     "count": 1
+    },
+    {
+     "from": "2025-06-01",
+     "to": "2025-06-30",
+     "cents": 23250,
+     "count": 1
+    },
+    {
+     "from": "2025-07-01",
+     "to": "2025-07-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2025-08-01",
+     "to": "2025-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2025-09-01",
+     "to": "2025-09-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2025-10-01",
+     "to": "2025-10-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2025-11-01",
+     "to": "2025-11-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2025-12-01",
+     "to": "2025-12-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-01-01",
+     "to": "2026-01-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-02-01",
+     "to": "2026-02-28",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-03-01",
+     "to": "2026-03-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-04-01",
+     "to": "2026-04-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-05-01",
+     "to": "2026-05-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-06-01",
+     "to": "2026-06-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 50750,
+     "count": 2
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 34450,
+     "count": 1
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 144550,
+     "count": 3
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 59501,
+     "count": 3
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 133150,
+     "count": 6
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 523267,
+     "count": 14
+    }
+   ],
+   "average": 49484,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e27",
+     "cents": 80100
+    },
+    {
+     "id": "e0",
+     "cents": 75400
+    },
+    {
+     "id": "e37",
+     "cents": 68900
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "All",
+    "currency": "EUR",
+    "personal": true
+   },
+   "figures": {
+    "window": {
+     "start": null,
+     "end": null
+    },
+    "allCount": 4,
+    "total": 147700,
+    "count": 4,
+    "firstDay": "2026-07-25",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 128100,
+      "count": 3
+     },
+     {
+      "category": "transport",
+      "cents": 19600,
+      "count": 1
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 67800,
+      "count": 1
+     },
+     {
+      "groupId": "flat",
+      "cents": 56200,
+      "count": 2
+     },
+     {
+      "groupId": null,
+      "cents": 23700,
+      "count": 1
+     }
+    ],
+    "people": [
+     {
+      "userId": "chitra",
+      "cents": 56200,
+      "count": 2
+     },
+     {
+      "userId": "asha",
+      "cents": 23700,
+      "count": 1
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-07-25",
+     "to": "2026-07-31",
+     "cents": 23700,
+     "count": 1
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 36600,
+     "count": 1
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 87400,
+     "count": 2
+    }
+   ],
+   "average": 24617,
+   "largest": [
+    {
+     "id": "e2",
+     "cents": 67800
+    },
+    {
+     "id": "e30",
+     "cents": 36600
+    },
+    {
+     "id": "e23",
+     "cents": 23700
+    },
+    {
+     "id": "e7",
+     "cents": 19600
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "6M",
+    "currency": "INR",
+    "personal": true,
+    "groupId": "goa"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-07-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 63768,
+    "count": 4,
+    "firstDay": "2026-10-18",
+    "categories": [
+     {
+      "category": "food",
+      "cents": 37234,
+      "count": 2
+     },
+     {
+      "category": "transport",
+      "cents": 26534,
+      "count": 2
+     }
+    ],
+    "previous": {
+     "start": "2026-01-01",
+     "end": "2026-06-24",
+     "total": 0
+    },
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 576900,
+      "count": 12
+     },
+     {
+      "groupId": null,
+      "cents": 183200,
+      "count": 8
+     },
+     {
+      "groupId": "flat",
+      "cents": 121800,
+      "count": 5
+     },
+     {
+      "groupId": "goa",
+      "cents": 63768,
+      "count": 4
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 63768,
+      "count": 4
+     },
+     {
+      "userId": "ben",
+      "cents": 63768,
+      "count": 4
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 46601,
+     "count": 2
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 9700,
+     "count": 1
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 7467,
+     "count": 1
+    }
+   ],
+   "average": 10628,
+   "largest": [
+    {
+     "id": "e25",
+     "cents": 29767
+    },
+    {
+     "id": "e34",
+     "cents": 16834
+    },
+    {
+     "id": "e12",
+     "cents": 9700
+    },
+    {
+     "id": "e20",
+     "cents": 7467
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "6M",
+    "currency": "INR",
+    "personal": true,
+    "groupId": "mine"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-07-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 576900,
+    "count": 12,
+    "firstDay": "2026-09-03",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 231500,
+      "count": 5
+     },
+     {
+      "category": "transport",
+      "cents": 192200,
+      "count": 3
+     },
+     {
+      "category": "food",
+      "cents": 106200,
+      "count": 2
+     },
+     {
+      "category": "general",
+      "cents": 34100,
+      "count": 1
+     },
+     {
+      "category": "entertainment",
+      "cents": 12900,
+      "count": 1
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 576900,
+      "count": 12
+     },
+     {
+      "groupId": null,
+      "cents": 183200,
+      "count": 8
+     },
+     {
+      "groupId": "flat",
+      "cents": 121800,
+      "count": 5
+     },
+     {
+      "groupId": "goa",
+      "cents": 63768,
+      "count": 4
+     }
+    ],
+    "people": []
+   },
+   "columns": [
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 80100,
+     "count": 1
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 12900,
+     "count": 1
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 42400,
+     "count": 2
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 441500,
+     "count": 8
+    }
+   ],
+   "average": 96150,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e27",
+     "cents": 80100
+    },
+    {
+     "id": "e0",
+     "cents": 75400
+    },
+    {
+     "id": "e37",
+     "cents": 68900
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "1Y",
+    "currency": "INR",
+    "personal": true,
+    "personId": "asha"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-01-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 246968,
+    "count": 12,
+    "firstDay": "2026-07-03",
+    "categories": [
+     {
+      "category": "transport",
+      "cents": 103634,
+      "count": 4
+     },
+     {
+      "category": "utilities",
+      "cents": 49750,
+      "count": 2
+     },
+     {
+      "category": "food",
+      "cents": 37234,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 24650,
+      "count": 2
+     }
+    ],
+    "previous": {
+     "start": "2025-01-01",
+     "end": "2025-12-24",
+     "total": 20767
+    },
+    "groups": [
+     {
+      "groupId": null,
+      "cents": 183200,
+      "count": 8
+     },
+     {
+      "groupId": "goa",
+      "cents": 63768,
+      "count": 4
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 246968,
+      "count": 12
+     },
+     {
+      "userId": "chitra",
+      "cents": 121800,
+      "count": 5
+     },
+     {
+      "userId": "ben",
+      "cents": 63768,
+      "count": 4
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-01-01",
+     "to": "2026-01-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-02-01",
+     "to": "2026-02-28",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-03-01",
+     "to": "2026-03-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-04-01",
+     "to": "2026-04-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-05-01",
+     "to": "2026-05-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-06-01",
+     "to": "2026-06-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 50750,
+     "count": 2
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 23650,
+     "count": 1
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 46601,
+     "count": 2
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 45200,
+     "count": 2
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 80767,
+     "count": 5
+    }
+   ],
+   "average": 20581,
+   "largest": [
+    {
+     "id": "e10",
+     "cents": 40600
+    },
+    {
+     "id": "e31",
+     "cents": 36500
+    },
+    {
+     "id": "e3",
+     "cents": 35500
+    },
+    {
+     "id": "e21",
+     "cents": 30000
+    },
+    {
+     "id": "e25",
+     "cents": 29767
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "6M",
+    "currency": "INR",
+    "personal": true,
+    "category": "food"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-07-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 177884,
+    "count": 5,
+    "firstDay": "2026-08-17",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 322050,
+      "count": 8
+     },
+     {
+      "category": "transport",
+      "cents": 295834,
+      "count": 7
+     },
+     {
+      "category": "food",
+      "cents": 177884,
+      "count": 5
+     },
+     {
+      "category": "entertainment",
+      "cents": 58500,
+      "count": 3
+     },
+     {
+      "category": "general",
+      "cents": 35050,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 24650,
+      "count": 2
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 106200,
+      "count": 2
+     },
+     {
+      "groupId": "goa",
+      "cents": 37234,
+      "count": 2
+     },
+     {
+      "groupId": "flat",
+      "cents": 34450,
+      "count": 1
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 37234,
+      "count": 2
+     },
+     {
+      "userId": "ben",
+      "cents": 37234,
+      "count": 2
+     },
+     {
+      "userId": "chitra",
+      "cents": 34450,
+      "count": 1
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 34450,
+     "count": 1
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 80100,
+     "count": 1
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 29767,
+     "count": 1
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 33567,
+     "count": 2
+    }
+   ],
+   "average": 29647,
+   "largest": [
+    {
+     "id": "e27",
+     "cents": 80100
+    },
+    {
+     "id": "e29",
+     "cents": 34450
+    },
+    {
+     "id": "e25",
+     "cents": 29767
+    },
+    {
+     "id": "e9",
+     "cents": 26100
+    },
+    {
+     "id": "e20",
+     "cents": 7467
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "1Y",
+    "currency": "INR",
+    "personal": true,
+    "groupId": "goa",
+    "category": "food",
+    "personId": "ben",
+    "basis": "total"
+   },
+   "figures": {
+    "window": {
+     "start": "2026-01-01",
+     "end": "2026-12-24"
+    },
+    "allCount": 42,
+    "total": 195500,
+    "count": 4,
+    "firstDay": "2026-04-07",
+    "categories": [
+     {
+      "category": "food",
+      "cents": 195500,
+      "count": 4
+     },
+     {
+      "category": "lodging",
+      "cents": 125900,
+      "count": 2
+     },
+     {
+      "category": "transport",
+      "cents": 112800,
+      "count": 3
+     },
+     {
+      "category": "groceries",
+      "cents": 45200,
+      "count": 2
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "goa",
+      "cents": 195500,
+      "count": 4
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 195500,
+      "count": 4
+     },
+     {
+      "userId": "ben",
+      "cents": 195500,
+      "count": 4
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-01-01",
+     "to": "2026-01-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-02-01",
+     "to": "2026-02-28",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-03-01",
+     "to": "2026-03-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-04-01",
+     "to": "2026-04-30",
+     "cents": 7800,
+     "count": 1
+    },
+    {
+     "from": "2026-05-01",
+     "to": "2026-05-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-06-01",
+     "to": "2026-06-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-07-01",
+     "to": "2026-07-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-08-01",
+     "to": "2026-08-31",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-09-01",
+     "to": "2026-09-30",
+     "cents": 0,
+     "count": 0
+    },
+    {
+     "from": "2026-10-01",
+     "to": "2026-10-31",
+     "cents": 89300,
+     "count": 1
+    },
+    {
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "cents": 76000,
+     "count": 1
+    },
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-24",
+     "cents": 22400,
+     "count": 1
+    }
+   ],
+   "average": 16292,
+   "largest": [
+    {
+     "id": "e25",
+     "cents": 89300
+    },
+    {
+     "id": "e16",
+     "cents": 76000
+    },
+    {
+     "id": "e20",
+     "cents": 22400
+    },
+    {
+     "id": "e44",
+     "cents": 7800
+    }
+   ]
+  },
+  {
+   "query": {
+    "range": "1M",
+    "currency": "INR",
+    "personal": true
+   },
+   "loadedFrom": "2026-11-20",
+   "figures": {
+    "window": {
+     "start": "2026-11-25",
+     "end": "2026-12-24"
+    },
+    "allCount": 31,
+    "total": 622317,
+    "count": 19,
+    "firstDay": "2026-11-27",
+    "categories": [
+     {
+      "category": "utilities",
+      "cents": 267000,
+      "count": 6
+     },
+     {
+      "category": "transport",
+      "cents": 242500,
+      "count": 5
+     },
+     {
+      "category": "entertainment",
+      "cents": 45600,
+      "count": 2
+     },
+     {
+      "category": "food",
+      "cents": 33567,
+      "count": 2
+     },
+     {
+      "category": "lodging",
+      "cents": 31700,
+      "count": 2
+     },
+     {
+      "category": "groceries",
+      "cents": 1000,
+      "count": 1
+     },
+     {
+      "category": "general",
+      "cents": 950,
+      "count": 1
+     }
+    ],
+    "previous": null,
+    "groups": [
+     {
+      "groupId": "mine",
+      "cents": 449800,
+      "count": 9
+     },
+     {
+      "groupId": null,
+      "cents": 108800,
+      "count": 5
+     },
+     {
+      "groupId": "flat",
+      "cents": 46550,
+      "count": 3
+     },
+     {
+      "groupId": "goa",
+      "cents": 17167,
+      "count": 2
+     }
+    ],
+    "people": [
+     {
+      "userId": "asha",
+      "cents": 125967,
+      "count": 7
+     },
+     {
+      "userId": "chitra",
+      "cents": 46550,
+      "count": 3
+     },
+     {
+      "userId": "ben",
+      "cents": 17167,
+      "count": 2
+     }
+    ]
+   },
+   "columns": [
+    {
+     "from": "2026-11-25",
+     "to": "2026-11-29",
+     "cents": 98100,
+     "count": 4
+    },
+    {
+     "from": "2026-11-30",
+     "to": "2026-12-06",
+     "cents": 121050,
+     "count": 4
+    },
+    {
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "cents": 160767,
+     "count": 4
+    },
+    {
+     "from": "2026-12-14",
+     "to": "2026-12-20",
+     "cents": 173000,
+     "count": 3
+    },
+    {
+     "from": "2026-12-21",
+     "to": "2026-12-24",
+     "cents": 69400,
+     "count": 4
+    }
+   ],
+   "average": 124463,
+   "largest": [
+    {
+     "id": "e14",
+     "cents": 90200
+    },
+    {
+     "id": "e8",
+     "cents": 81800
+    },
+    {
+     "id": "e0",
+     "cents": 75400
+    },
+    {
+     "id": "e37",
+     "cents": 68900
+    },
+    {
+     "id": "e4",
+     "cents": 47900
+    }
+   ]
+  }
+ ]
+}
