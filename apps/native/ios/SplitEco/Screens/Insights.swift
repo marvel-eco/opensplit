@@ -37,7 +37,7 @@ extension Motion {
 
 /// Home, its bar and the plus move as one card, with the quick look underneath. The graph and the range control keep their own sideways moves.
 struct SlidesAside<Card: View>: View {
-    private struct Room: Equatable { var width: CGFloat; var insets: EdgeInsets }
+    private nonisolated struct Room: Equatable { var width: CGFloat; var insets: EdgeInsets }
     var peek: Peek
     var enabled: Bool
     @ViewBuilder var card: Card
