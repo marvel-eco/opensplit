@@ -191,11 +191,9 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
         item { Heading("Name"); Field(name, { name = it }, "Group name", Modifier.padding(horizontal = 12.dp), bg = P.cell, done = ::rename) }
         item { Heading("People") }
         cells(g.members, { it.userId }) { i, m -> Cell(i, g.members.size + 2, Modifier.animateItem()) {
-            Avatar(m.userId, m.displayName, 38.dp); Two(if (m.userId == s.myId) "${m.displayName} (you)" else m.displayName, null)
-            if (m.userId != s.myId) {
-                if (!m.userId.startsWith("usr_")) LinkButton("Invite") { s.attempt { share(context, "Join as ${m.displayName} on SplitEco: ${s.personalInvite(m.userId, id)}") } }
-                RoundButton(R.drawable.ic_close, "Remove ${m.displayName}", tint = P.muted) { out = m }
-            }
+            if (!m.userId.startsWith("usr_")) UnjoinedPerson(m.userId, m.displayName, id, Modifier.weight(1f)) { RoundButton(R.drawable.ic_close, "Remove ${m.displayName}", tint = P.muted) { out = m } }
+            else { Avatar(m.userId, m.displayName, 38.dp); Two(if (m.userId == s.myId) "${m.displayName} (you)" else m.displayName, null)
+                if (m.userId != s.myId) RoundButton(R.drawable.ic_close, "Remove ${m.displayName}", tint = P.muted) { out = m } }
         } }
         item("contacts") { Cell(1, 3, onClick = { contacts = true }) { Disc(R.drawable.ic_person_add, 38.dp); Two("Add from your contacts", null) } }
         item("link") { Cell(2, 3, onClick = { share(context, s.joinLink(g.inviteCode)) }) { Disc(R.drawable.ic_key, 38.dp); Two("Share invite link", null) } }

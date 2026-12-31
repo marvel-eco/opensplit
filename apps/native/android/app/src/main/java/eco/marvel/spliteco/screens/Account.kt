@@ -139,7 +139,7 @@ private fun budgetName(c: String) = if (c == "all") "Everything" else Category.e
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(::read) }
     fun run() { busy = true; s.attempt { try {
         val r = s.api.send<ImportedR>("POST", "/splits/import/splitwise", buildJsonObject { put("csv", csv); put("groupName", name.trim()); putJsonObject("mapping") { who.forEach { (m, w) -> putJsonObject(m) { put("kind", if (w == "me") "me" else if (w.isEmpty()) "new" else "user"); if (w.isNotEmpty() && w != "me") put("userId", w) } } } })
-        s.refresh(); Haptics.success(); nav.open("groups", "group/${r.group.id}"); s.say("${count(r.expensesImported, "expense")} imported")
+        s.refresh(); Haptics.success(); nav.open("groups", "group/${r.group.id}"); if (r.group.unjoined.isNotEmpty()) nav.go("matching/${r.group.id}"); s.say("${count(r.expensesImported, "expense")} imported")
     } finally { busy = false } } }
     Page("Import a group", grouped = true, pulls = false, footer = preview?.let { { MainButton("Import", enabled = who.values.count { it == "me" } == 1 && name.isNotBlank(), busy = busy) { run() } } }) {
         item { Cell(onClick = { choose.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }) { Glyph(R.drawable.ic_download, tint = P.ink); Body("Choose a CSV file") }; Footer("In Splitwise, open the group on the web and pick Export as spreadsheet.") }

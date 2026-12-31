@@ -176,6 +176,7 @@ fun NavBackStackEntry.arg(k: String) = arguments?.getString(k).orEmpty()
                 page("root") { when (t.route) { "home" -> Home(); "groups" -> Groups(); "personal" -> Personal(); "activity" -> ActivityFeed(); else -> Account() } }
                 page("group/{id}?from={from}") { GroupPage(it.arg("id")) }
                 page("group-settings/{id}") { GroupSettings(it.arg("id")) }
+                page("matching/{id}") { MatchingPage(it.arg("id")) }
                 page("balances/{id}") { BalancesPage(it.arg("id")) }
                 page("events/{id}") { EventsPage(it.arg("id")) }
                 page("event/{id}?group={group}") { EventPage(it.arg("id"), it.arg("group")) }
