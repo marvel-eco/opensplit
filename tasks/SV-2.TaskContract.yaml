@@ -1,0 +1,19 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: SV-2
+  title: "Save shrinks into its row on the website"
+spec:
+  goal: "On the website the Add expense window shrinks into its new row, the balances change at once, and a waiting save survives a reload."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - specs/epics/instant-save/**
+    - tasks/SV-2.TaskContract.yaml
+  doneWhen:
+    - "the row shows a turning ring and Saving, then a tick and Saved, with no flicker when the save is quick"
+    - "saving opens the list the split belongs to unless the page behind already lists it"
+    - "the balances shown at once are the ones the server gives"
+    - "a save that is waiting is still there after a reload, and is sent once"
+    - "reduced motion fades instead"
+  gates: []
