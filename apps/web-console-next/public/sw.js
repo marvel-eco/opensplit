@@ -2,7 +2,7 @@
  * App pages and API calls always go to the network (balances must be fresh);
  * the shell's static files are cached so a reopened app paints straight away,
  * and a page load with no network falls back to the last cached copy. */
-const CACHE = "spliteco-v6";
+const CACHE = "spliteco-v7";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/icons/icon-192.png", "/icons/icon-512.png"])));
@@ -62,6 +62,9 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
+
+  // A payment link holds a secret and changes by the minute: never keep a copy.
+  if (url.pathname.startsWith("/pay/")) return;
 
   // Pages: network first, last good copy when offline.
   if (req.mode === "navigate") {
