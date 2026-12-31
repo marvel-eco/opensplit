@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: IV-3
+  title: "The quick look and the full view on the iPhone"
+spec:
+  goal: "The iPhone app has both Insights levels and the movement between them."
+  affects:
+    - apps/native/ios/**
+    - apps/native/shared/**
+    - specs/epics/insights-views/**
+    - tasks/IV-3.TaskContract.yaml
+  doneWhen:
+    - "Home follows the finger, can be caught on the way, and closes by a pull or a tap"
+    - "every section and filter of the full view"
+    - "reduce motion, VoiceOver and the largest text size are handled"
+  gates: []
