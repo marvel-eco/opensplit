@@ -75,6 +75,10 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     static var addsInBar: Bool { if #available(iOS 27, *) { true } else { false } }
     /// What Add expense grows out of, and folds back into: the button, or the row it saved.
     var source: AnyHashable = "new"
+    /// The quick look at Insights, under Home.
+    let peek = Peek()
+    /// Home itself, with nothing opened on it or over it.
+    var atHome: Bool { tab == .home && top == nil && adding == nil && settling == nil && !newGroup && !joining }
 
     var top: Route.Place? { paths[tab]?.last?.place }
     /// The group on screen, so a new expense starts there.
@@ -100,7 +104,7 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
     func open(_ l: PushLink, personal: String?, known: Bool) {
         switch l {
         case .inbox: tab = .home; paths[.home] = [Route(place: .notifications, from: "push")]
-        case .insights: tab = .home; paths[.home] = [Route(place: .insights, from: "push")]
+        case .insights: tab = .home; paths[.home] = [Route(place: .insights(), from: "push")]
         case .person(let p): tab = .home; paths[.home] = [Route(place: .person(p), from: "push")]
         case .expense(let e, nil): tab = .home; paths[.home] = [Route(place: .expense(e), from: "push")]
         case .group(let g), .expense(_, let g?):
@@ -147,29 +151,31 @@ struct Main: View {
     @State private var shows = true
 
     var body: some View {
-        // The system's own bar: Liquid Glass from iOS 26, the standard bar before.
-        TabView(selection: Binding { nav.tab } set: { t in
-            if t == .add { nav.add(); return }
-            // Tapping the tab you are on goes back to its start.
-            if t == nav.tab { nav.paths[t] = [] } else { Haptics.tick() }
-            nav.tab = t
-        }) {
-            Tab("Home", systemImage: "house.fill", value: .home) { Stack(tab: .home) { Home() } }
-            Tab("Groups", systemImage: "person.2.fill", value: .groups) { Stack(tab: .groups) { Groups() } }
-            Tab("Personal", systemImage: "wallet.bifold.fill", value: .personal) { Stack(tab: .personal) { Personal() } }
-            Tab("Activity", systemImage: "clock.fill", value: .activity) { Stack(tab: .activity) { ActivityFeed() } }
-            if #available(iOS 27, *) {
-                Tab("Add expense", systemImage: "plus", value: Navigator.Tab.add, role: .prominent) { Color.page }.hidden(!shows)
+        SlidesAside(peek: nav.peek, enabled: nav.atHome) {
+            // The system's own bar: Liquid Glass from iOS 26, the standard bar before.
+            TabView(selection: Binding { nav.tab } set: { t in
+                if t == .add { nav.add(); return }
+                // Tapping the tab you are on goes back to its start.
+                if t == nav.tab { nav.paths[t] = [] } else { Haptics.tick() }
+                nav.tab = t
+            }) {
+                Tab("Home", systemImage: "house.fill", value: .home) { Stack(tab: .home) { Home() } }
+                Tab("Groups", systemImage: "person.2.fill", value: .groups) { Stack(tab: .groups) { Groups() } }
+                Tab("Personal", systemImage: "wallet.bifold.fill", value: .personal) { Stack(tab: .personal) { Personal() } }
+                Tab("Activity", systemImage: "clock.fill", value: .activity) { Stack(tab: .activity) { ActivityFeed() } }
+                if #available(iOS 27, *) {
+                    Tab("Add expense", systemImage: "plus", value: Navigator.Tab.add, role: .prominent) { Color.page }.hidden(!shows)
+                }
             }
-        }
-        .onChange(of: nav.adds) {
-            Task { @MainActor in TabBarMotion.run { shows = nav.adds } }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            // A tab can't be zoomed out of, so an unseen circle over the plus stands in for it.
-            if Navigator.addsInBar {
-                Circle().fill(Color.page.opacity(0.02)).frame(width: 62, height: 62).modifier(ZoomSource(id: "new", zoom: zoom))
-                    .padding(21).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            .onChange(of: nav.adds) {
+                Task { @MainActor in TabBarMotion.run { shows = nav.adds } }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                // A tab can't be zoomed out of, so an unseen circle over the plus stands in for it.
+                if Navigator.addsInBar {
+                    Circle().fill(Color.page.opacity(0.02)).frame(width: 62, height: 62).modifier(ZoomSource(id: "new", zoom: zoom))
+                        .padding(21).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
         }
         .environment(nav)
@@ -308,7 +314,7 @@ struct Stack<Content: View>: View {
         case .event(let id, let g): EventPage(id: id, group: g)
         case .all: AllExpenses()
         case .account: Account()
-        case .insights: InsightsPage()
+        case .insights(let g, let c): InsightsPage(group: g, category: c)
         case .notifications: NotificationsPage()
         case .search: SearchPage()
         case .profile: ProfilePage()
