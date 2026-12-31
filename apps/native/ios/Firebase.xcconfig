@@ -1,0 +1,4 @@
+// The address Firebase's robot check comes back to when it can't reach this phone by push (README, "Phone sign-in").
+// Yours goes in Firebase.local.xcconfig, which git ignores. Without it, signing in with a phone number is hidden.
+FIREBASE_SCHEME = spliteco-firebase
+#include? "Firebase.local.xcconfig"

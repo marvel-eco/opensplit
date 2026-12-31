@@ -134,5 +134,7 @@ extension Push: MessagingDelegate {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { Push.shared.start(); return true }
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { Push.shared.registered(token) }
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { Push.shared.registered(token); PhoneCodes.registered(token) }
+    /// Firebase's own silent message, which shows it that a request for a code came from this app.
+    func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) { _ = PhoneCodes.took(info); done(.noData) }
 }

@@ -58,6 +58,21 @@ sheet need the App Group `group.eco.marvel.spliteco`, which the Capacitor app al
 uses, on the app, `eco.marvel.spliteco.BalanceWidget` and
 `eco.marvel.spliteco.ShareExtension`.
 
+## Phone sign-in (iPhone)
+
+Firebase texts the code and the server checks Firebase's proof, as on the web. The
+button shows only when all of these hold, so a build without them just hides it:
+
+- the server has texts on (`FIREBASE_PROJECT_ID`),
+- the build has a `GoogleService-Info.plist` for the same Firebase project,
+- `ios/Firebase.local.xcconfig`, which git ignores, has one line:
+  `FIREBASE_SCHEME = app-` and then the plist's `GOOGLE_APP_ID` with dashes for its colons.
+
+Firebase first checks that the request comes from the app. With the APNs key in Firebase
+and push turned on for the App ID it does that silently; without them it opens a short web
+check and comes back through that address. A test number set in the Firebase console
+(Authentication → Sign-in method → Phone) gets no text and always has the same code.
+
 ## Test it
 
 ```bash
@@ -100,7 +115,7 @@ with `UPDATE_EXAMPLES=1`, then fix both apps.
 
 ## Not built yet
 
-Phone sign-in on the iPhone and Sign in with Apple. AI connectors open on the web.
+Sign in with Apple. AI connectors open on the web.
 
 Both apps know what to do with a link to spliteco.app (`Opened` in `core/Push.kt` and
 `Core/Push.swift`: an invite, a group or a split), but phones keep opening those in the
