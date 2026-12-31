@@ -973,6 +973,7 @@ export function AddExpenseSheet({
       expenses={pastExpenses}
       category={category}
       currentGroupId={groupId}
+      groupsOnly={!!editExpense?.groupId}
       picked={pickedPeople}
       findContacts={findContacts}
       createPerson={createPerson}
