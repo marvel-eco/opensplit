@@ -37,6 +37,7 @@ export interface AppNotification {
   groupName: string | null;
   expenseId: string | null;
   settlementId: string | null;
+  actorUserId?: string | null;
   createdAt: string;
   readAt: string | null;
 }

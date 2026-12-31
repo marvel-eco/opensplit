@@ -752,6 +752,8 @@ export interface SplitPaymentRequest {
   state: SplitPaymentRequestState;
   /** What they say they paid. */
   saidCents: number | null;
+  createdAt: string;
+  /** Last shared. The same as `createdAt` until the link is used again. */
   sharedAt: string;
   openedAt: string | null;
   saidAt: string | null;
