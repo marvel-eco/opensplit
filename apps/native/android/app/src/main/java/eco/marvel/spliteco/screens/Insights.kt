@@ -236,7 +236,7 @@ private fun SpendColumn.title(week: Boolean): String { val a = LocalDate.parse(f
     val grown = remember(all) { Animatable(if (Motion.still) 1f else 0f) }; LaunchedEffect(all) { grown.animateTo(1f, Motion.page()) }
     fun label(c: SpendColumn) = LocalDate.parse(c.from).format(DateTimeFormatter.ofPattern(if (week) "d MMM" else if (n > 12) "MMM yyyy" else "MMM"))
     Canvas(Modifier.fillMaxWidth().padding(top = 12.dp).height(132.dp)
-        .pointerInput(all) { fun of(x: Float) = all[(x / size.width * n).toInt().coerceIn(0, n - 1)]; detectHorizontalDragGestures(onDragStart = { choose(of(it.x)) }) { c, _ -> c.consume(); choose(of(c.position.x)) } }
+        .pointerInput(all) { detectHorizontalDragGestures(onDragStart = { choose(all[(it.x / size.width * n).toInt().coerceIn(0, n - 1)]) }) { c, _ -> c.consume(); choose(all[(c.position.x / size.width * n).toInt().coerceIn(0, n - 1)]) } }
         .pointerInput(all) { detectTapGestures { val c = all[(it.x / size.width * n).toInt().coerceIn(0, n - 1)]; choose(if (c == chosen) null else c) } }
         .semantics { contentDescription = if (week) "Spending by week" else "Spending by month"; stateDescription = on?.let { "${it.title(week)}, ${it.cents.moneyShort(currency)}, ${times(it.count)}" } ?: "Nothing chosen"
             if (n > 1) { progressBarRangeInfo = ProgressBarRangeInfo(max(at, 0).toFloat(), 0f..(n - 1f), max(n - 2, 0)); setProgress { v -> choose(all[v.roundToInt().coerceIn(0, n - 1)]); true } } }) {
@@ -264,16 +264,16 @@ private fun SpendColumn.title(week: Boolean): String { val a = LocalDate.parse(f
 }
 
 private enum class Kind(val title: String, val none: String) { Group("Group", "All groups"), Person("Person", "Everyone"), Category("Category", "All categories") }
-private class Choice(val id: String, val name: String, val cents: Long)
+private class FilterChoice(val id: String, val name: String, val cents: Long)
 
 /** Group, person and category each open their own list inside the same sheet. The page behind follows every change. */
 @Composable private fun FilterSheet(s: Store, by: Filters, set: (Filters) -> Unit, f: Figures, shows: Figures?, money: List<String>, currency: String, setCurrency: (String) -> Unit, personal: Boolean?, setPersonal: (Boolean) -> Unit, close: () -> Unit) {
     var list by remember { mutableStateOf<Kind?>(null) }; var find by remember(list) { mutableStateOf("") }
     fun choices(k: Kind) = when (k) {
-        Kind.Group -> s.data.groups.map { g -> Choice(g.id, if (g.id == s.personal?.id) "Personal" else g.name, f.groups.firstOrNull { it.first == g.id }?.second?.cents ?: 0) }
-        Kind.Person -> s.people.map { p -> Choice(p.userId, p.displayName, f.people.firstOrNull { it.first == p.userId }?.second?.cents ?: 0) }
-        Kind.Category -> eco.marvel.spliteco.core.Category.entries.map { c -> Choice(c.id, c.label, f.categories.firstOrNull { it.first == c }?.second?.cents ?: 0) }
-    }.sortedWith(compareByDescending<Choice> { it.cents }.thenBy { it.name.lowercase() })
+        Kind.Group -> s.data.groups.map { g -> FilterChoice(g.id, if (g.id == s.personal?.id) "Personal" else g.name, f.groups.firstOrNull { it.first == g.id }?.second?.cents ?: 0) }
+        Kind.Person -> s.people.map { p -> FilterChoice(p.userId, p.displayName, f.people.firstOrNull { it.first == p.userId }?.second?.cents ?: 0) }
+        Kind.Category -> eco.marvel.spliteco.core.Category.entries.map { c -> FilterChoice(c.id, c.label, f.categories.firstOrNull { it.first == c }?.second?.cents ?: 0) }
+    }.sortedWith(compareByDescending<FilterChoice> { it.cents }.thenBy { it.name.lowercase() })
     fun chosen(k: Kind) = when (k) { Kind.Group -> by.group; Kind.Person -> by.person; Kind.Category -> by.category?.id }
     fun choose(k: Kind, id: String?) { set(when (k) { Kind.Group -> by.copy(group = id); Kind.Person -> by.copy(person = id); Kind.Category -> by.copy(category = id?.let(::category)) }); list = null }
     Sheet(list?.title ?: "Filters", close) { hide ->
