@@ -42,19 +42,16 @@ import kotlinx.serialization.json.putJsonObject
     val me: User, val groups: List<Group> = emptyList(), val balances: Balances = Balances(), val activity: List<ActivityItem> = emptyList(),
     val expenses: List<Expense> = emptyList(), val settlements: List<Settlement> = emptyList(), val addedFriends: List<Friend> = emptyList(),
     val handles: Map<String, String> = emptyMap(), val notifications: List<AppNotification> = emptyList(), val unread: Int = 0, val loaded: Boolean = false,
-    /** Each group's own list of who pays whom. */
-    val transfers: Map<String, List<Transfer>> = emptyMap(),
-    /** New expenses that didn't reach the server. They wait in the list until you retry or discard them. */
-    val unsent: List<Unsent> = emptyList(), val savedAt: Long = 0,
+    /** Each group's own sums and who pays whom. */
+    val ledgers: Map<String, GroupBalances> = emptyMap(), val savedAt: Long = 0,
 )
-@Serializable data class Unsent(val id: String, val body: ExpenseBody)
 class Notice(val text: String, val failed: Boolean = false, val undo: (() -> Unit)? = null)
 
 /**
  * Everything on screen, in one place. It opens from the last copy on this
  * phone, so the app is never blank, then catches up with the server.
  */
-class Store(private val context: Context) {
+class Store(private val context: Context) : SendSteps {
     enum class Phase { Launching, SignedOut, Ready }
     private val file = File(context.cacheDir, "last.json")
     val scope: CoroutineScope = MainScope()
@@ -88,6 +85,27 @@ class Store(private val context: Context) {
         if (ok) shared = received else { Haptics.error(); say("That picture couldn't be opened.") }
     } }
     fun forgetShared() { shared = null; received.delete() }
+    /** The splits this phone is still saving, laid over what the server sent. */
+    var sendings by mutableStateOf<List<Sending>>(emptyList()); private set
+    val outbox = Outbox(File(context.filesDir, "outbox"), scope, this) { sendings = it }
+    /** Saved a moment ago: their rows show a tick. */
+    var ticked by mutableStateOf(setOf<String>()); private set
+    /** The rows on screen now, so a save that ends somewhere else can say so in words. */
+    val onScreen = mutableSetOf<String>()
+    /** Something was saved, or a refresh was held back, while saves were on their way. */
+    private var behind = false
+    init {
+        outbox.onSaved = { i ->
+            val id = i.shown.id; behind = true; ticked = ticked + id; scope.launch { delay(2_600); ticked = ticked - id }
+            if (id in onScreen) Haptics.success() else say("${i.body.description} saved")
+        }
+        outbox.onStopped = { i ->
+            if (i.saved != null) { if (i.state == SendState.Refused) toast = Notice("${i.body.description} is saved, but ${if (i.scan != null || i.bill != null) "its receipt photo isn't" else "repeating it could not be set up"}", true) }
+            else if (i.tries == 1 || i.state == SendState.Refused) { Haptics.error(); if (i.shown.id !in onScreen) toast = Notice("${i.body.description} isn't saved yet: ${i.why}", true) }
+            if (i.why == "signed out") behind = true
+        }
+        outbox.onQuiet = { if (behind) refreshSoon(0) }
+    }
     /** The code a browser sign-in came back with, or null when it failed. */
     val returned = MutableSharedFlow<String?>(replay = 1)
     private var live: Realtime? = null
@@ -103,7 +121,7 @@ class Store(private val context: Context) {
         val token = Prefs.token ?: run { phase = Phase.SignedOut; return@launch }
         withContext(Dispatchers.IO) { runCatching { json.decodeFromString<Data>(file.readText()) }.getOrNull() }?.let { data = it }
         api.token = token; api.org = Prefs.org
-        if (myId.isNotEmpty() && api.org != null) phase = Phase.Ready
+        if (myId.isNotEmpty() && api.org != null) { phase = Phase.Ready; outbox.load(myId) }
         try { openSpace() } catch (e: ApiError) {
             when {
                 e.status == 401 -> signOut(false)
@@ -113,6 +131,7 @@ class Store(private val context: Context) {
             return@launch
         }
         phase = Phase.Ready
+        outbox.load(myId)
         connect(token)
         refresh()
     } }
@@ -122,6 +141,7 @@ class Store(private val context: Context) {
         openSpace()
         Prefs.token = token
         phase = Phase.Ready
+        outbox.load(myId)
         connect(token)
         scope.launch { refresh() }
     }
@@ -142,7 +162,7 @@ class Store(private val context: Context) {
     }
 
     fun signOut(remote: Boolean = true) { scope.launch {
-        live?.stop(); live = null; soon?.cancel()
+        live?.stop(); live = null; soon?.cancel(); outbox.stop()
         // Never wait long on a slow server to leave.
         if (remote) withTimeoutOrNull(2_500) { push.signOut(); runCatching { api.run("POST", "/v1/auth/logout") } }
         // Still set when the server couldn't be told: the address goes all the same.
@@ -159,6 +179,9 @@ class Store(private val context: Context) {
     // Loading
 
     suspend fun refresh() {
+        // An answer that comes in while a save is on its way may or may not have it, so it waits its turn.
+        if (outbox.sending) { behind = true; return }
+        val saved = sendings.filter { it.saved != null }.map { it.id }
         try {
             val fresh = coroutineScope {
                 val g = async { api.get<GroupsR>("/splits/groups") }; val b = async { api.get<Balances>("/splits/balances") }
@@ -168,13 +191,17 @@ class Store(private val context: Context) {
                 val notes = n.await()
                 // Who owes whom in each group is the server's own sum, simplified when the group simplifies, so every screen says the same.
                 val gs = g.await().groups
-                val t = gs.filter { it.type != GroupType.Personal }.map { x -> async { x.id to runCatching { api.get<GroupBalances>("/splits/groups/${x.id}/balances").transfers }.getOrNull() } }
+                val t = gs.filter { it.type != GroupType.Personal }.map { x -> async { x.id to runCatching { api.get<GroupBalances>("/splits/groups/${x.id}/balances") }.getOrNull() } }
                 data.copy(groups = gs, balances = b.await(), activity = a.await().items, expenses = e.await().expenses, settlements = s.await().settlements, addedFriends = f.await().friends,
                     handles = h.await().handles.associate { it.userId to it.upiId }, notifications = notes.notifications, unread = notes.unreadCount, loaded = true,
-                    transfers = t.awaitAll().mapNotNull { (id, list) -> (list ?: data.transfers[id])?.let { id to it } }.toMap(), savedAt = System.currentTimeMillis())
+                    ledgers = t.awaitAll().mapNotNull { (id, sums) -> (sums ?: data.ledgers[id])?.let { id to it } }.toMap(), savedAt = System.currentTimeMillis())
             }
             // What changed on this phone while the lists were on their way stays as it is.
-            data = fresh.copy(me = data.me, unsent = data.unsent); offline = false; failed = false
+            if (outbox.sending) { behind = true; return }
+            data = fresh.copy(me = data.me); offline = false; failed = false; behind = false
+            // One dated further back than the lists go stays on this phone.
+            sendings.filter { i -> i.id in saved && data.expenses.none { it.id == i.shown.id } }.forEach { older = older + (it.shown.id to it.shown) }
+            outbox.settled(saved)
             BalanceWidgetProvider.show(context, Standing(data.balances.overallBalances, Currency.preferred, System.currentTimeMillis()))
             persist()
         } catch (e: ApiError) {
@@ -185,15 +212,33 @@ class Store(private val context: Context) {
     /** Several events in a burst become one refresh. */
     fun refreshSoon(after: Long = 250) { soon?.cancel(); soon = scope.launch { delay(after); refresh() } }
     private fun connect(token: String) { live?.stop(); live = Realtime(api.http, api.base, token, scope) { refreshSoon() }.also { it.start() } }
-    fun wake() { if (phase == Phase.Ready) { live?.start(); refreshSoon(); syncPush() } }
+    fun wake() { if (phase == Phase.Ready) { live?.start(); outbox.wake(); refreshSoon(); syncPush() } }
     fun syncPush() { scope.launch { push.sync() } }
 
     // Looking things up
 
     fun group(id: String?) = data.groups.firstOrNull { it.id == id }
-    fun expense(id: String?) = data.expenses.firstOrNull { it.id == id } ?: older[id]
+    fun expense(id: String?) = expenses.firstOrNull { it.id == id } ?: older[id]?.let(::now)
+    /** The newest hundred, with what this phone is still saving. */
+    val expenses by derivedStateOf {
+        val have = data.expenses.map { it.id }.toSet()
+        sendings.filter { !it.change && !it.gone && !it.known && it.shown.id !in have }.map { it.shown }.reversed() + data.expenses.map(::now)
+    }
+    /** As it will be once a change on its way is saved. */
+    private fun now(e: Expense) = sendings.lastOrNull { it.change && !it.known && it.state != SendState.Refused && it.shown.id == e.id }?.shown ?: e
+    /** What the server's balances don't have yet. A refused split doesn't count. */
+    private val entered by derivedStateOf {
+        val left = sendings.filter { !it.known && !it.gone && it.state != SendState.Refused }; val have = data.expenses.map { it.id }.toSet()
+        left.filter { !it.change && it.shown.id !in have }.map { Entered(it.shown) } + left.filter { it.change }.map { it.shown.id }.distinct().flatMap { id ->
+            val old = data.expenses.firstOrNull { it.id == id } ?: older[id]
+            if (old == null) emptyList() else listOf(Entered(old, true), Entered(left.last { it.change && it.shown.id == id }.shown))
+        }
+    }
+    private val sums by derivedStateOf { data.balances.with(entered, myId) }
+    /** The split behind a row that is still being saved. */
+    fun sending(id: String) = sendings.lastOrNull { !it.gone && it.shown.id == id && !it.complete }
     /** Every split you are both in, as far as this phone knows. */
-    fun with(id: String) = (data.expenses + older.values).distinctBy { it.id }.filter { it.has(id) && it.has(myId) }
+    fun with(id: String) = (expenses + older.values.map(::now)).distinctBy { it.id }.filter { it.has(id) && it.has(myId) }
     /** As far back as one answer goes. */
     suspend fun fetchWith(id: String) {
         val got = api.get<ExpensesR>("/splits/expenses", mapOf("friendId" to id, "limit" to "250")).expenses
@@ -206,16 +251,17 @@ class Store(private val context: Context) {
     }
     val sharedGroups by derivedStateOf { data.groups.filter { it.type != GroupType.Personal } }
     val personal by derivedStateOf { data.groups.firstOrNull { it.type == GroupType.Personal } }
-    fun balances(group: String) = data.balances.groups.firstOrNull { it.groupId == group }?.actorBalances.orEmpty().filter { it.amountCents != 0L }
+    fun balances(group: String) = sums.groups.firstOrNull { it.groupId == group }?.actorBalances.orEmpty().filter { it.amountCents != 0L }
     /** Between you and each person in a group. */
-    fun pairs(group: String): List<Pair<String, Money>> = data.transfers[group].orEmpty().mapNotNull { t ->
+    fun pairs(group: String): List<Pair<String, Money>> = data.ledgers[group]?.with(entered.filter { it.e.groupId == group })?.transfers.orEmpty().mapNotNull { t ->
         if (t.toUserId == myId) t.fromUserId to Money(t.currency, t.amountCents) else if (t.fromUserId == myId) t.toUserId to Money(t.currency, -t.amountCents) else null
     }.sortedByDescending { abs(it.second.amountCents) }
-    fun balance(group: String) = data.balances.groups.firstOrNull { it.groupId == group }?.actorBalances.orEmpty().lead
-    val standing by derivedStateOf { data.balances.overallBalances.lead }
+    fun balance(group: String) = sums.groups.firstOrNull { it.groupId == group }?.actorBalances.orEmpty().lead
+    val overall by derivedStateOf { sums.overallBalances }
+    val standing by derivedStateOf { overall.lead }
     /** Everyone you split with: from balances, then people you added yourself. */
     val people by derivedStateOf {
-        val known = data.balances.friends
+        val known = sums.friends
         (known + data.addedFriends.filter { f -> known.none { it.userId == f.userId } }).sortedByDescending { abs(it.netBalances?.lead?.amountCents ?: 0) }
     }
     fun name(id: String) = if (id == myId) data.me.displayName ?: "You" else people.firstOrNull { it.userId == id }?.displayName
@@ -232,13 +278,38 @@ class Store(private val context: Context) {
         if (saved.id in older) older = older + (saved.id to saved)
         return saved
     }
-    suspend fun repeat(b: ExpenseBody, first: Expense, cadence: String, key: String) {
-        try {
-            api.run("POST", "/splits/recurring", body {
-                put("groupId", b.groupId?.let(::JsonPrimitive) ?: JsonNull); put("description", b.description); put("cadence", cadence)
-                put("nextRunDate", "${Cadence.next(LocalDate.parse(b.expenseDate), cadence)}"); put("expenseTemplate", b.body()); put("firstExpenseId", first.id)
-            }, "$key-recurring")
-        } catch (e: ApiError) { say("${b.description} was added, but repeating it could not be set up.") }
+    /** On screen and written down before this returns; the outbox does the rest, and the system finishes it if the app is closed. */
+    fun send(i: Sending, picture: ByteArray? = null) { outbox.add(i, picture); OutboxWorker.ask(context) }
+
+    // The outbox's steps
+
+    override suspend fun save(i: Sending): Expense {
+        // Spending of your own goes to Personal, which is made with the first one.
+        val b = if (!i.change && i.body.groupId == null && i.row.others(myId).isEmpty()) i.body.copy(groupId = ensurePersonal().id) else i.body
+        return api.send<ExpenseR>(if (i.change) "PATCH" else "POST", "/splits/expenses" + if (i.change) "/${i.row.id}" else "", b.body(!i.change || i.moved, i.id.takeIf { !i.change }), i.key).expense
+    }
+    override suspend fun keep(i: Sending, photo: ByteArray) = keepBill(i.scan!!, photo, "${i.key}-photo")
+    override suspend fun link(bill: String, expense: Expense) = link(bill, expense.id)
+    override suspend fun repeat(i: Sending, expense: Expense) {
+        val b = i.body.copy(groupId = expense.groupId)
+        api.run("POST", "/splits/recurring", body {
+            put("groupId", b.groupId?.let(::JsonPrimitive) ?: JsonNull); put("description", b.description); put("cadence", i.repeats!!)
+            put("nextRunDate", "${Cadence.next(LocalDate.parse(b.expenseDate), i.repeats)}"); put("expenseTemplate", b.body()); put("firstExpenseId", expense.id)
+        }, "${i.key}-recurring")
+    }
+    override suspend fun delete(expense: String) = try { api.run("DELETE", "/splits/expenses/$expense") } catch (e: ApiError) { if (e.status != 404) throw e }
+
+    /** For the system's background work: everything still waiting, with the app closed. True when nothing is left. */
+    suspend fun finishSending(): Boolean {
+        if (phase != Phase.Ready) {
+            api.token = Prefs.token ?: return true; api.org = Prefs.org ?: return true
+            if (myId.isEmpty()) withContext(Dispatchers.IO) { runCatching { json.decodeFromString<Data>(file.readText()) }.getOrNull() }?.let { data = it }
+            if (myId.isEmpty()) return true
+            outbox.load(myId)
+        }
+        outbox.wake()
+        withTimeoutOrNull(120_000) { while (outbox.sending) delay(200) }
+        return outbox.items.none { it.state != SendState.Refused && !it.complete }
     }
     /** Where an expense can move: a personal one into a group, one that's only yours back to Personal. */
     fun homes(e: Expense): List<Group> {
@@ -258,10 +329,11 @@ class Store(private val context: Context) {
 
     /** The row goes at once and the list closes up; Undo stays for five seconds. */
     fun delete(e: Expense) {
+        sendings.filter { it.change && it.shown.id == e.id }.forEach { outbox.discard(it.id) }
         val before = data.activity; val old = older[e.id]
         older = older - e.id
         data = data.copy(expenses = data.expenses.filter { it.id != e.id }, activity = before.filter { it.expenseId != e.id })
-        fun back() { if (old != null) older = older + (e.id to old); data = data.copy(expenses = if (expense(e.id) == null) listOf(e) + data.expenses else data.expenses, activity = before) }
+        fun back() { if (old != null) older = older + (e.id to old); data = data.copy(expenses = if (data.expenses.none { it.id == e.id } && e.id !in older) listOf(e) + data.expenses else data.expenses, activity = before) }
         val gone = scope.async { try { api.run("DELETE", "/splits/expenses/${e.id}"); refreshSoon(); true } catch (x: ApiError) { back(); say(x); false } }
         toast = Notice("${e.description} deleted") {
             back()
@@ -269,18 +341,13 @@ class Store(private val context: Context) {
         }
     }
 
-    fun keep(b: ExpenseBody, key: String) { if (data.unsent.none { it.id == key }) { data = data.copy(unsent = listOf(Unsent(key, b)) + data.unsent); persist() } }
-    fun discard(id: String) { data = data.copy(unsent = data.unsent.filter { it.id != id }); persist() }
-    /** The same key as the first try, so it can't be added twice. */
-    fun retry(u: Unsent) = attempt { save(u.body, key = u.id); discard(u.id); Haptics.success(); say("${u.body.description} saved"); refreshSoon() }
-
     suspend fun settle(group: String?, from: String, to: String, currency: String, cents: Long, method: String, key: String) =
         api.run("POST", "/splits/settlements", body { put("groupId", group?.let(::JsonPrimitive) ?: JsonNull); put("fromUserId", from); put("toUserId", to); put("currency", currency); put("amountCents", cents); put("paymentMethod", method) }, key)
 
     // Bills, invites, account
 
     /** Keeps what was scanned, with its photo, and says which expense it became. */
-    suspend fun keepBill(scan: Scan, photo: ByteArray) = api.send<BillR>("POST", "/splits/bills", body { put("scan", drafts.encodeToJsonElement(Scan.serializer(), scan)); put("image", "data:image/jpeg;base64," + Base64.encodeToString(photo, Base64.NO_WRAP)) }).bill.id
+    suspend fun keepBill(scan: Scan, photo: ByteArray, key: String = UUID.randomUUID().toString()) = api.send<BillR>("POST", "/splits/bills", body { put("scan", drafts.encodeToJsonElement(Scan.serializer(), scan)); put("image", "data:image/jpeg;base64," + Base64.encodeToString(photo, Base64.NO_WRAP)) }, key).bill.id
     suspend fun link(bill: String, expense: String) = api.run("PATCH", "/splits/bills/$bill", body { put("expenseId", expense) })
     /** The link that joins as one person who was added by name. */
     suspend fun personalInvite(user: String, group: String) = joinLink(api.send<InviteR>("POST", "/splits/groups/$group/members/$user/invite", body {}).invite.code)
@@ -289,7 +356,7 @@ class Store(private val context: Context) {
     suspend fun deleteGroup(id: String) { api.run("DELETE", "/splits/groups/$id"); data = data.copy(groups = data.groups.filter { it.id != id }); refreshSoon() }
     suspend fun removeFriend(id: String) { api.run("DELETE", "/splits/friends/$id"); data = data.copy(addedFriends = data.addedFriends.filter { it.userId != id }); refreshSoon() }
     /** Forget first: it removes what is only yours, and needs you still signed in. */
-    suspend fun deleteAccount() { api.run("POST", "/splits/account/forget", body {}); api.run("DELETE", "/v1/auth/profile", body { put("confirm", "DELETE") }); signOut(false) }
+    suspend fun deleteAccount() { api.run("POST", "/splits/account/forget", body {}); api.run("DELETE", "/v1/auth/profile", body { put("confirm", "DELETE") }); outbox.forget(); signOut(false) }
 
     suspend fun createGroup(name: String, type: GroupType, people: List<Friend>, names: List<String>): Group {
         val g = api.send<GroupR>("POST", "/splits/groups", body {

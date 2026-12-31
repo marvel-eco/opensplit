@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
         RoundButton(R.drawable.ic_donut_small, "Insights") { nav.go("insights") }
         RoundButton(R.drawable.ic_notifications, if (s.data.unread > 0) "Notifications, ${s.data.unread} unread" else "Notifications", badge = s.data.unread > 0) { nav.go("notifications") }
         RoundButton(R.drawable.ic_search, "Search") { nav.go("search") }
-    }) { gate(s, nav, s.data.expenses.isEmpty() && s.sharedGroups.isEmpty() && s.people.isEmpty(), home = true) {
+    }) { gate(s, nav, s.expenses.isEmpty() && s.sharedGroups.isEmpty() && s.people.isEmpty(), home = true) {
         item("standing") { Standing() }
         item("spending") { Spending() }
         if (s.people.isNotEmpty()) {
@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 }
 
 @Composable private fun Standing() {
-    val s = LocalStore.current; val all = s.data.balances.overallBalances.filter { it.amountCents != 0L }; val lead = all.lead; val cents = lead?.amountCents ?: 0
+    val s = LocalStore.current; val all = s.overall.filter { it.amountCents != 0L }; val lead = all.lead; val cents = lead?.amountCents ?: 0
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(3.dp)) {
         Small(if (cents == 0L) "Balance" else if (cents > 0) "You're owed" else "You owe")
         Rolling(if (lead == null) "All square" else cents.moneyExact(lead.currency), cents, MaterialTheme.typography.displayMedium, if (cents == 0L) P.ink else P.money(cents))
@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
 @Composable private fun Spending() {
     val s = LocalStore.current; val currency = s.standing?.currency ?: Currency.preferred
     var range by rememberSaveable { mutableStateOf(SpendRange.M1) }; var picked by remember { mutableStateOf<Int?>(null) }
-    val rows = remember(s.data.expenses, currency) { spendRows(s.data.expenses, s.myId, currency) }; val points = remember(rows, range) { spendSeries(rows, range) }
+    val rows = remember(s.expenses, currency) { spendRows(s.expenses, s.myId, currency) }; val points = remember(rows, range) { spendSeries(rows, range) }
     val i = (picked ?: points.lastIndex).coerceAtMost(points.lastIndex); val now = points[i]; val month = range == SpendRange.M1
     Column(Modifier.padding(top = 14.dp)) {
         Column(Modifier.padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}) {

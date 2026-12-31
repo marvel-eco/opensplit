@@ -65,6 +65,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.browser:browser:1.10.0")
+    implementation("androidx.work:work-runtime:2.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.firebase:firebase-messaging:26.0.3")

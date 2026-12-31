@@ -45,7 +45,8 @@ private val looks = listOf("system" to "System", "light" to "Light", "gray" to "
         ways(null, listOf(Way(R.drawable.ic_lock, "Privacy") { uri.openUri("https://spliteco.app/privacy") }, Way(R.drawable.ic_gavel, "Terms") { uri.openUri("https://spliteco.app/terms") }))
         item("out") { Spacer(Modifier.height(16.dp)); Cell(onClick = { leaving = true }) { Body("Log out", Modifier.fillMaxWidth(), P.owe, align = TextAlign.Center) } }
     }
-    if (leaving) Ask("Log out of SplitEco?", { leaving = false }, "Log out", danger = true) { s.signOut(); null }
+    if (leaving) Ask("Log out of SplitEco?", { leaving = false }, "Log out", danger = true,
+        text = s.sendings.count { it.saved == null && !it.gone }.let { n -> if (n == 0) null else "${if (n == 1) "One split isn't" else "$n splits aren't"} saved yet. ${if (n == 1) "It stays" else "They stay"} on this phone and ${if (n == 1) "goes" else "go"} out when you sign in again." }) { s.signOut(); null }
 }
 
 @Composable fun ProfilePage() {
@@ -77,7 +78,7 @@ private val order = listOf("all", "food", "groceries", "transport", "utilities",
 private fun budgetName(c: String) = if (c == "all") "Everything" else Category.entries.firstOrNull { it.id == c }?.label ?: c
 @Composable fun BudgetsPage() {
     val s = LocalStore.current; val cur = s.standing?.currency ?: Currency.preferred; val l = rememberLoad(cur) { s.api.get<BudgetsR>("/splits/budgets").budgets }; var editing by remember { mutableStateOf<Pair<String, String>?>(null) }; var menu by remember { mutableStateOf(false) }
-    val rows = remember(s.data.expenses, cur) { spendRows(s.data.expenses, s.myId, cur) }
+    val rows = remember(s.expenses, cur) { spendRows(s.expenses, s.myId, cur) }
     Page("Budgets", grouped = true, onRefresh = l::again) { loaded(l) { all ->
         val mine = all.filter { it.currency == cur }.sortedBy { order.indexOf(it.category) }
         if (mine.isNotEmpty()) item("m") { Heading(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM"))) }

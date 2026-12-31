@@ -35,7 +35,7 @@ import kotlinx.serialization.json.*
         listOf("Now and next" to all.filter { !it.isPast(today) }, "Past" to all.filter { it.isPast(today) }).forEach { (title, list) ->
             if (list.isNotEmpty()) item(title) { Heading(title) }
             cells(list, { it.id }) { i, e ->
-                val tagged = s.data.expenses.filter { it.eventId == e.id }; val t = EventTotals(tagged, s.myId); val n = maxOf(e.expenseCount, tagged.size)
+                val tagged = s.expenses.filter { it.eventId == e.id }; val t = EventTotals(tagged, s.myId); val n = maxOf(e.expenseCount, tagged.size)
                 Cell(i, list.size, Modifier.animateItem(), { nav.go("event/${e.id}?group=$group") }) {
                     EventIcon(e.emoji, 42.dp); Two(e.name, "${e.days} · " + if (n == 0) "no expenses yet" else if (n == 1) "1 expense" else "$n expenses")
                     t.currency?.let { Body(t.total.moneyShort(it), weight = FontWeight.SemiBold) }
@@ -54,7 +54,7 @@ import kotlinx.serialization.json.*
         Menu(menu, { menu = false }) { MenuRow("Edit event", R.drawable.ic_edit) { menu = false; editing = true }; MenuRow("Delete event", R.drawable.ic_delete, danger = true) { menu = false; deleting = true } }
     } }) { loaded(l) {
         if (e == null) { item { EmptyNote("This event isn't here any more", "Someone may have deleted it. Its expenses are still in the group.") }; return@loaded }
-        val list = s.data.expenses.filter { it.eventId == id }; val t = EventTotals(list, s.myId); val cur = t.currency ?: s.group(group)?.defaultCurrency ?: Currency.preferred; val me = t.person(s.myId)
+        val list = s.expenses.filter { it.eventId == id }; val t = EventTotals(list, s.myId); val cur = t.currency ?: s.group(group)?.defaultCurrency ?: Currency.preferred; val me = t.person(s.myId)
         item("head") { Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             EventIcon(e.emoji, 56.dp); Column { Text(e.name, color = P.ink, style = MaterialTheme.typography.headlineMedium); Small(e.days) }
         } }

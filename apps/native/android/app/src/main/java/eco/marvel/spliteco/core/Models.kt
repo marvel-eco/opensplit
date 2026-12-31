@@ -56,9 +56,12 @@ import kotlinx.serialization.json.put
     val netBalances: List<Money>? = null, val sharedGroupIds: List<String>? = null,
 )
 @Serializable data class GroupSummary(val groupId: String, val name: String, val actorBalances: List<Money> = emptyList())
-@Serializable data class Balances(val overallBalances: List<Money> = emptyList(), val friends: List<Friend> = emptyList(), val groups: List<GroupSummary> = emptyList())
+@Serializable data class Balances(val overallBalances: List<Money> = emptyList(), val friends: List<Friend> = emptyList(), val groups: List<GroupSummary> = emptyList(),
+    /** Everyone's own sum, over everything you can see. The server says it since saving became instant. */
+    val nets: List<Net>? = null)
+@Serializable data class Net(val userId: String, val currency: String, val amountCents: Long)
 @Serializable data class Transfer(val fromUserId: String, val toUserId: String, val currency: String, val amountCents: Long)
-@Serializable data class GroupBalances(val transfers: List<Transfer> = emptyList())
+@Serializable data class GroupBalances(val transfers: List<Transfer> = emptyList(), val members: List<Sum> = emptyList(), val simplifyDebts: Boolean = true) { @Serializable data class Sum(val userId: String, val balances: List<Money> = emptyList()) }
 @Serializable data class ActivityItem(
     val id: String, val kind: String, val groupId: String? = null, val groupName: String? = null, val expenseId: String? = null,
     val title: String = "", val subtitle: String = "", val currency: String? = null, val amountCents: Long? = null,
@@ -87,8 +90,9 @@ import kotlinx.serialization.json.put
     val payers: List<Payer>? = null, val participants: List<Participant>, val expenseDate: String, val notes: String? = null, val eventId: String? = null, val receiptUrl: String? = null,
     val status: String = "finalized", val draftState: DraftState? = null,
 ) {
-    /** An edit leaves the group out, so the expense stays where it is. */
-    fun body(withGroup: Boolean = true): JsonObject = buildJsonObject {
+    /** An edit leaves the group out, so the expense stays where it is. A new one brings its own [id]. */
+    fun body(withGroup: Boolean = true, id: String? = null): JsonObject = buildJsonObject {
+        if (id != null) put("id", id)
         json.encodeToJsonElement(serializer(), this@ExpenseBody).jsonObject.forEach { (k, v) -> if (k != "groupId") put(k, v) }
         if (withGroup) put("groupId", groupId?.let(::JsonPrimitive) ?: JsonNull)
         put("status", status)

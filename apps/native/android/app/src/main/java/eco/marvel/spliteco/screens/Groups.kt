@@ -51,17 +51,28 @@ fun share(c: android.content.Context, text: String) = c.startActivity(Intent.cre
     } }
 }
 
-/** An expense in a list: swipe right to add it again, left to delete, hold for everything. */
+/** An expense in a list: swipe right to add it again, left to delete, hold for everything. One that is still being saved says so, and can't be opened yet. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun FeedRow(e: Expense, from: String, i: Int, n: Int, modifier: Modifier = Modifier, other: String? = null) {
-    val s = LocalStore.current; val nav = LocalNav.current; var menu by remember { mutableStateOf(false) }; val haptic = LocalHapticFeedback.current
-    fun delete() { Haptics.delete(); s.delete(e) }
+    val s = LocalStore.current; val nav = LocalNav.current; var menu by remember { mutableStateOf(false) }
+    val sent = s.sending(e.id); val new = sent != null && !sent.change && sent.saved == null; val stuck = sent != null && sent.state != SendState.Saving
+    fun delete() { Haptics.delete(); if (new) s.outbox.discard(sent!!.id) else s.delete(e) }
     val glow = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(s.fresh) { if (s.fresh == e.id) { glow.snapTo(1f); delay(700); glow.animateTo(0f, androidx.compose.animation.core.tween(1100)); if (s.fresh == e.id) s.fresh = null } }
+    DisposableEffect(e.id) { s.onScreen += e.id; onDispose { s.onScreen -= e.id } }
     Box(modifier) {
-        SwipeRow(cellShape(i, n), if (e.isOpen) null else ({ nav.add("again", e.id) }), ::delete, Modifier.morph("expense/${e.id}/$from", 20.dp)) {
-            Row(Modifier.fillMaxWidth().background(P.owed.copy(alpha = 0.16f * glow.value)).combinedClickable(onLongClickLabel = "More", onLongClick = { menu = true }) { nav.go("expense/${e.id}", from) }
-                .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { ExpenseLine(e, other) }
+        SwipeRow(cellShape(i, n), if (e.isOpen || new) null else ({ nav.add("again", e.id) }), ::delete, Modifier.morph("expense/${e.id}/$from", 20.dp)) {
+            Column(Modifier.fillMaxWidth().background(P.owed.copy(alpha = 0.16f * glow.value))) {
+                Row(Modifier.fillMaxWidth().then(if (new) Modifier else Modifier.combinedClickable(onLongClickLabel = "More", onLongClick = { menu = true }) { nav.go("expense/${e.id}", from) })
+                    .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { ExpenseLine(e, other, sent, e.id in s.ticked) }
+                AnimatedVisibility(stuck, enter = expandVertically(Motion.page()) + fadeIn(Motion.fade()), exit = shrinkVertically(Motion.page()) + fadeOut(Motion.fade())) { sent?.let { x ->
+                    Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                        // What the server refused would be refused again as it is.
+                        if (x.state == SendState.Waiting) Chip("Try again", true) { Haptics.tick(); s.outbox.retry(x.id) }
+                        if (x.saved == null) { Chip("Open it", x.state == SendState.Refused) { nav.add("unsent", x.id) }; Chip("Discard") { Haptics.delete(); s.outbox.discard(x.id) } }
+                    }
+                } }
+            }
         }
         Menu(menu, { menu = false }, DpOffset(60.dp, 0.dp)) {
             MenuRow("Open", R.drawable.ic_description) { menu = false; nav.go("expense/${e.id}", from) }
@@ -72,14 +83,8 @@ fun share(c: android.content.Context, text: String) = c.startActivity(Intent.cre
     }
 }
 
-/** Expenses and payments, newest first, under their months, with anything still waiting to be sent on top. */
-fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlement>, waiting: List<Unsent>, from: String, other: String? = null) {
-    cells(waiting, { "wait-${it.id}" }) { i, u -> Cell(i, waiting.size, Modifier.animateItem()) {
-        Column(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CategoryDisc(u.body.category); Column(Modifier.weight(1f)) { Body(u.body.description); Small("Not saved yet", color = P.owe) }; Body(u.body.amountCents.moneyShort(u.body.currency), weight = FontWeight.SemiBold) }
-            Row(Modifier.padding(start = 54.dp), Arrangement.spacedBy(8.dp)) { Chip("Retry", true) { s.retry(u) }; Chip("Discard") { s.discard(u.id) } }
-        }
-    } }
+/** Expenses and payments, newest first, under their months. What this phone is still saving is among them. */
+fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlement>, from: String, other: String? = null) {
     val year = java.time.LocalDate.now().year
     Entry.sorted(expenses, payments).groupBy { java.time.YearMonth.from(it.day) }.forEach { (m, list) ->
         item("m-$m") { Heading(m.format(DateTimeFormatter.ofPattern(if (m.year == year) "MMMM" else "MMMM yyyy")), Modifier.animateItem()) }
@@ -91,7 +96,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
             }
         } }
     }
-    if (expenses.isEmpty() && payments.isEmpty() && waiting.isEmpty()) item("none") { EmptyNote("No expenses yet", "Add the first one. It takes about ten seconds.") }
+    if (expenses.isEmpty() && payments.isEmpty()) item("none") { EmptyNote("No expenses yet", "Add the first one. It takes about ten seconds.") }
 }
 
 /** The picture, name and balance at the top of a group or a person. */
@@ -102,20 +107,20 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
 
 @Composable fun Personal() {
     val s = LocalStore.current; val nav = LocalNav.current; val id = s.personal?.id
-    val list = s.data.expenses.filter { it.groupId != null && it.groupId == id }; val waiting = s.data.unsent.filter { it.body.groupId != null && it.body.groupId == id }
+    val list = s.expenses.filter { it.groupId != null && it.groupId == id }
     Page("Personal", root = true) { gate(s, nav, false) {
         val month = java.time.LocalDate.now(); val cur = list.firstOrNull()?.currency ?: Currency.preferred
         val spent = list.filter { it.currency == cur && it.expenseDate.startsWith("$month".take(7)) }.sumOf { it.amountCents }
         item("note") { Small("Only you see these. ${spent.moneyWhole(cur)} in ${month.format(DateTimeFormatter.ofPattern("MMMM"))}", Modifier.padding(16.dp, 4.dp), lines = 2) }
-        feed(s, list, emptyList(), waiting, "personal")
+        feed(s, list, emptyList(), "personal")
     } }
 }
-@Composable fun AllExpenses() { val s = LocalStore.current; val nav = LocalNav.current; Page("All expenses") { gate(s, nav, s.data.expenses.isEmpty()) { feed(s, s.data.expenses, s.data.settlements, s.data.unsent, "all") } } }
+@Composable fun AllExpenses() { val s = LocalStore.current; val nav = LocalNav.current; Page("All expenses") { gate(s, nav, s.expenses.isEmpty()) { feed(s, s.expenses, s.data.settlements, "all") } } }
 
 @Composable fun GroupPage(id: String) {
     val s = LocalStore.current; val nav = LocalNav.current
     val g = s.group(id) ?: return Page("Group") { item { EmptyNote("This group isn't here any more", "It may have been deleted, or you may have left it.") } }
-    val list = s.data.expenses.filter { it.groupId == id }; val open = list.filter { it.isOpen }; val b = s.balances(id)
+    val list = s.expenses.filter { it.groupId == id }; val open = list.filter { it.isOpen }; val b = s.balances(id)
     Page("", actions = { RoundButton(R.drawable.ic_settings, "Group settings") { nav.go("group-settings/$id") } }) {
         item("head") { Head(g.name, { GroupTile(g.type, 56.dp) }, if (b.isEmpty()) listOf(AnnotatedString("You are all settled up in this group.")) else b.map { lined(if (it.amountCents > 0) "You are owed " else "You owe ", it, true, " overall") }) }
         item("chips") { ChipRow {
@@ -124,7 +129,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
             Chip("Balances") { nav.go("balances/$id") }; Chip("Events") { nav.go("events/$id") }; Chip("Insights") { nav.go("insights") }
             Chip("${g.members.size}", icon = R.drawable.ic_group) { nav.go("group-settings/$id") }
         } }
-        feed(s, list, s.data.settlements.filter { it.groupId == id }, s.data.unsent.filter { it.body.groupId == id }, "group")
+        feed(s, list, s.data.settlements.filter { it.groupId == id }, "group")
     }
 }
 
@@ -145,7 +150,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
     val shared = s.sharedGroups.filter { g -> g.members.any { it.userId == id } }; val owed = nets.lead?.takeIf { it.amountCents > 0 }
     var asking by remember { mutableStateOf(false) }
     // The lists on this phone hold the newest hundred, so the rest of what you share is asked for.
-    var all by remember(id) { mutableStateOf(s.data.expenses.size < 100) }
+    var all by remember(id) { mutableStateOf(s.expenses.size < 100) }
     LaunchedEffect(id, s.data.savedAt) { if (runCatching { s.fetchWith(id) }.isSuccess) all = true }
     val between = s.with(id); val paid = s.data.settlements.filter { it.isBetween(id, s.myId) }; val loose = withoutGroup(between, paid, s.myId, id)
     Page("", actions = { if (s.data.addedFriends.any { it.userId == id }) RoundButton(R.drawable.ic_settings, "Friend settings") { nav.go("person-settings/$id") } }) {
@@ -162,7 +167,7 @@ fun LazyListScope.feed(s: Store, expenses: List<Expense>, payments: List<Settlem
             val sums = (shared.flatMap { g -> s.pairs(g.id).filter { it.first == id }.map { it.second } } + outside).groupBy { it.currency }.mapValues { m -> m.value.sumOf { it.amountCents } }.filterValues { it != 0L }
             if (all && sums != nets.associate { it.currency to it.amountCents }) item("differ") { Small("Overall evens out debts across all your groups, so it can differ from these added up.", Modifier.padding(28.dp, 10.dp), lines = 3) }
         }
-        feed(s, between, paid, s.data.unsent.filter { u -> u.body.participants.any { it.userId == id } }, "person", id)
+        feed(s, between, paid, "person", id)
     }
 }
 @Composable fun PersonSettings(id: String) {

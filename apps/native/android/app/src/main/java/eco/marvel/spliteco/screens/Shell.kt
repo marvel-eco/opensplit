@@ -108,18 +108,23 @@ class Nav(val c: NavHostController) {
         val group = (if (event != null) e?.arg("group") else null) ?: of(e, "group") ?: of(before, "group") ?: if (tab() == "personal") "personal" else ""
         go("add?mode=$mode&id=$id&group=$group&person=${of(e, "person") ?: ""}&event=${event ?: ""}")
     }
-    /** Add was opened from the event this expense is in, so that is where it goes back to. */
-    private fun fromEvent(e: Expense) = c.previousBackStackEntry.let { it != null && place(it) == "event" && it.arg("id") == e.eventId }
-    /** Add was opened from the page of someone in it, which lists it. */
-    private fun fromPerson(e: Expense) = c.previousBackStackEntry.let { it != null && place(it) == "person" && e.has(it.arg("id")) }
-    fun foldInto(e: Expense, personal: String?) { if (e.groupId == null) { if (fromPerson(e)) fold = "expense/${e.id}/person" } else fold = "expense/${e.id}/${if (e.groupId == personal) "personal" else if (fromEvent(e)) "event" else "group"}" }
+    /** The page Add was opened from, when it lists this expense: that is where it goes back to. */
+    private fun listed(e: Expense, personal: String?): String? { val from = c.previousBackStackEntry ?: return null
+        return when (val p = place(from)) { "event" -> p.takeIf { from.arg("id") == e.eventId }; "group" -> p.takeIf { from.arg("id") == e.groupId }; "person" -> p.takeIf { e.has(from.arg("id")) }; "all" -> p
+            "root" -> "personal".takeIf { tab() == it && e.groupId == personal }; else -> null }
+    }
+    /** Where it is listed otherwise: its group, Personal, the one other person on it, or All expenses when several share it without a group. */
+    private fun home(e: Expense, personal: String?, me: String) = if (e.groupId != null) (if (e.groupId == personal) "personal" else "group") else when (e.others(me).size) { 0 -> "personal"; 1 -> "person"; else -> "all" }
+    fun foldInto(e: Expense, personal: String?, me: String) { fold = "expense/${e.id}/${listed(e, personal) ?: home(e, personal, me)}" }
     /** Add folds into the row it made, on the page that lists it. */
-    fun saved(e: Expense, personal: String?) {
-        val before = c.previousBackStackEntry
-        if (e.groupId == null || fromEvent(e)) { back(); return }
-        if (e.groupId == personal) { if (tab() == "personal") c.popBackStack("personal/root", false) else open("personal"); return }
-        if (place(before) == "group" && before?.arguments?.getString("id") == e.groupId) back()
-        else open("groups", "group/${e.groupId}")
+    fun saved(e: Expense, personal: String?, me: String) {
+        if (listed(e, personal) != null) { back(); return }
+        when (home(e, personal, me)) {
+            "personal" -> if (tab() == "personal") c.popBackStack("personal/root", false) else open("personal")
+            "group" -> open("groups", "group/${e.groupId}")
+            "person" -> open("home", "person/${e.others(me).first()}")
+            else -> open("home", "all")
+        }
     }
 }
 val LocalNav = compositionLocalOf<Nav> { error("no nav") }
