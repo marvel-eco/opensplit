@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-45
+  title: "Match imported people on the iPhone"
+spec:
+  goal: "After a Splitwise import the iPhone app helps you match each new person, as the website does."
+  affects:
+    - apps/native/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-45.TaskContract.yaml
+  doneWhen:
+    - "each new person can be matched to a friend, given a number from contacts, or sent their own invite link"
+    - "the step can be skipped and found again from the group's settings"
+  gates: []

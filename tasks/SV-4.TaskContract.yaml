@@ -1,0 +1,17 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: SV-4
+  title: "Save shrinks into its row on Android"
+spec:
+  goal: "The Android app closes Add expense the moment Save is tapped and finishes the save from an outbox."
+  affects:
+    - apps/native/android/**
+    - apps/native/shared/**
+    - specs/epics/instant-save/**
+    - tasks/SV-4.TaskContract.yaml
+  doneWhen:
+    - "the outbox is written before the window closes and WorkManager sends what is left"
+    - "the row shows saving, saved and not saved, with Try again, Open it and Discard"
+    - "tests cover a refusal, offline, two splits in a row, an edit, a photo, a repeat and closing the app"
+  gates: []
