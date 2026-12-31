@@ -432,6 +432,8 @@ export interface SplitExpenseFilters {
    * Personal group also takes in expenses in no group with nobody else on them.
    */
   group?: string;
+  /** IV-1: only expenses this person is in, because they owe a part or paid one. Not `friendId`, which ignores every filter here. */
+  person?: string;
   /**
    * `share` puts your biggest share first (needs `mine`), `amount` the biggest
    * bill; the default is newest first.
@@ -458,6 +460,10 @@ export interface SplitInsightsQuery {
   category?: SplitExpenseCategory;
   /** CH-7: `share` when left out. */
   basis?: SplitInsightsBasis;
+  /** IV-1: only expenses this person is in: they owe a part or paid one. */
+  personId?: string;
+  /** IV-1: also add up by group, by person, or both. Left out of the answer unless asked for. */
+  totals?: Array<"groups" | "people">;
 }
 
 /** A sum, in cents, of your shares or of whole bills (the `basis`), and how many expenses made it. */
@@ -507,6 +513,23 @@ export interface SplitInsights {
    * was spent in it or earlier: there is nothing to compare with.
    */
   previous: { start: string; end: string; totalCents: number } | null;
+  /** IV-1: the person these figures are narrowed to. Only there when one was asked for. */
+  personId?: string;
+  /**
+   * IV-1: the range by group, biggest first, when asked for. `groupId` is null
+   * for splits with other people in no group; spending of your own in no group
+   * counts under your Personal group. Like the categories, it is not narrowed
+   * by its own filter, `groupId`: it is what you choose from.
+   */
+  groups?: Array<SplitInsightsTotal & { groupId: string | null }>;
+  /**
+   * IV-1: the range by the other people in your expenses, biggest first, when
+   * asked for. One expense counts once for each person in it, so these add up
+   * to more than the total. The cents are the same as everywhere else in the
+   * answer (your share, or the whole bill), not what that person owes. Not
+   * narrowed by its own filter, `personId`.
+   */
+  people?: Array<SplitInsightsTotal & { userId: string }>;
 }
 
 export interface SplitInsightsResponse {

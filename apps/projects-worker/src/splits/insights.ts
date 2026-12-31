@@ -3,12 +3,12 @@
  *
  * `GET /splits/insights` adds up the caller's share (or, CH-7, the whole
  * bills) over every expense they can see, one currency at a time, for one
- * group or category when asked. The web app's `lib/insights.ts` is the
+ * group, category or person (IV-1) when asked. The web app's `lib/insights.ts` is the
  * reference for what each figure means; a test feeds the same expenses to
  * both and compares (tests/projects-worker/src/splits-insights.test.ts).
  *
  * One page load is two round trips to D1: the caller's shared groups, then
- * one batch of at most six statements. Every statement reads `split_expenses` by
+ * one batch of at most eight statements. Every statement reads `split_expenses` by
  * `idx_split_expenses_org_date` (org, expense day) for the caller's own org
  * and by `idx_split_expenses_group` (org, group, expense day) for each shared
  * group, and finds the caller's share by `idx_split_expense_shares_expense`.
@@ -102,6 +102,10 @@ function groupFilter(group: string, me: string, params: Record<string, unknown>)
   return "e.group_id = :group";
 }
 
+/** IV-1: `:person` owes a part of the expense or paid one. */
+const PERSON_IS_IN = `(EXISTS (SELECT 1 FROM split_expense_shares o WHERE o.expense_id = e.id AND o.user_id = :person AND o.owed_cents > 0)
+  OR EXISTS (SELECT 1 FROM split_expense_payers o WHERE o.expense_id = e.id AND o.user_id = :person AND o.paid_cents > 0))`;
+
 export interface Scope {
   /** `:org`, `:me`, `:shared` and `:personalGroup`, for every statement. */
   params: Record<string, unknown>;
@@ -192,6 +196,8 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
   const group = q.get("group");
   const category = q.get("category") as SplitExpenseCategory | null;
   const basis = (q.get("basis") ?? "share") as SplitInsightsBasis;
+  const person = q.get("person");
+  const totals = (q.get("totals") ?? "").split(",").filter(Boolean);
   const fields: Record<string, string[]> = {};
   if (!range || !RANGES.includes(range)) fields.range = ["Use 1M, 3M, 6M, 1Y or All"];
   if (!/^[A-Z]{3}$/.test(currency)) fields.currency = ["Use a three-letter currency code"];
@@ -199,6 +205,8 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
   if (group === "") fields.group = ["Use a group's id"];
   if (category !== null && !CATEGORIES.includes(category)) fields.category = ["Unknown category"];
   if (basis !== "share" && basis !== "total") fields.basis = ["Use share or total"];
+  if (person === "") fields.person = ["Use a person's id"];
+  if (totals.some((t) => t !== "groups" && t !== "people")) fields.totals = ["Use groups, people or both"];
   if (!range || Object.keys(fields).length > 0) {
     return errorResponse("validation_failed", "Check the range, currency, time zone and filters", 400, requestId, { fields });
   }
@@ -219,8 +227,15 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
 
   // Every figure but the currency list is in one currency, with or without Personal.
   const base = ["e.currency = :currency", ...(personal ? [] : [`NOT ${IS_PERSONAL}`])];
-  const inGroup = [...base, ...(group ? [groupFilter(group, me, params)] : [])];
-  const inRange = [...inGroup, ...dayRange(window.start, window.end, params)];
+  const byGroup = group ? [groupFilter(group, me, params)] : [];
+  const byPerson: string[] = [];
+  if (person) {
+    byPerson.push(PERSON_IS_IN);
+    params.person = person;
+  }
+  const inGroup = [...base, ...byGroup, ...byPerson];
+  const rangeDays = dayRange(window.start, window.end, params);
+  const inRange = [...inGroup, ...rangeDays];
   const inCategory: string[] = [];
   if (category) {
     inCategory.push("e.category = :category");
@@ -267,6 +282,33 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
       ),
     );
   }
+  // 6 and 7. By group and by person, when asked for. Neither is narrowed by its own filter: it is what you choose from.
+  const groupsAt = totals.includes("groups")
+    ? statements.push(
+        named(
+          db,
+          `SELECT grp, SUM(cents) AS cents, COUNT(*) AS n
+           FROM (${select(`CASE WHEN ${IS_PERSONAL} THEN :personalGroup ELSE e.group_id END AS grp, ${cents}`, [...base, ...byPerson, ...rangeDays, ...inCategory])})
+           GROUP BY grp`,
+          params,
+        ),
+      ) - 1
+    : -1;
+  const peopleAt = totals.includes("people")
+    ? statements.push(
+        named(
+          db,
+          // UNION drops the second row of somebody who both owes and paid, so an expense counts once for each person.
+          `WITH x AS MATERIALIZED (${select(`e.id AS id, ${cents}`, [...base, ...byGroup, ...rangeDays, ...inCategory])})
+           SELECT person, SUM(cents) AS cents, COUNT(*) AS n FROM (
+             SELECT x.id, x.cents, o.user_id AS person FROM x CROSS JOIN split_expense_shares o ON o.expense_id = x.id WHERE o.user_id != :me AND o.owed_cents > 0
+             UNION
+             SELECT x.id, x.cents, o.user_id AS person FROM x CROSS JOIN split_expense_payers o ON o.expense_id = x.id WHERE o.user_id != :me AND o.paid_cents > 0
+           ) GROUP BY person`,
+          params,
+        ),
+      ) - 1
+    : -1;
   const results = (await db.batch(statements)) as Array<{ results?: Row[] }>;
   const rows = (i: number) => results[i]?.results ?? [];
 
@@ -317,7 +359,9 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
     }
   }
 
-  const earlier = rows(5)[0] ?? {};
+  const earlier = (before ? rows(5)[0] : null) ?? {};
+  const biggest = <T extends { cents: number; count: number }>(list: T[], id: (t: T) => string) =>
+    list.sort((a, b) => b.cents - a.cents || b.count - a.count || id(a).localeCompare(id(b)));
   const insights: SplitInsights = {
     range,
     currency,
@@ -343,13 +387,25 @@ export async function getInsights(url: URL, db: D1Database, homeOrg: string, me:
       .slice(0, TOP_TITLES)
       .map(({ newest, ...t }) => ({ ...t, lastDay: newest.slice(0, 10) })),
     previous: before && num(earlier.n) > 0 ? { ...before, totalCents: num(earlier.cents) } : null,
+    ...(person ? { personId: person } : {}),
+    ...(groupsAt >= 0
+      ? {
+          groups: biggest(
+            rows(groupsAt).map((r) => ({ groupId: r.grp === null ? null : String(r.grp), cents: num(r.cents), count: num(r.n) })),
+            (g) => g.groupId ?? "",
+          ),
+        }
+      : {}),
+    ...(peopleAt >= 0
+      ? { people: biggest(rows(peopleAt).map((r) => ({ userId: String(r.person), cents: num(r.cents), count: num(r.n) })), (p) => p.userId) }
+      : {}),
   };
   return successResponse<SplitInsightsResponse>({ insights }, requestId);
 }
 
 // ── The expense list's filters ─────────────────────────────────────────────
 
-const FILTER_PARAMS = ["from", "to", "category", "currency", "title", "mine", "personal", "group", "sort"] as const;
+const FILTER_PARAMS = ["from", "to", "category", "currency", "title", "mine", "personal", "group", "person", "sort"] as const;
 
 /** Whether an expense list request asks for any of the CH-6 filters. */
 export function hasExpenseFilters(url: URL): boolean {
@@ -359,7 +415,7 @@ export function hasExpenseFilters(url: URL): boolean {
 /**
  * The expense rows behind a slice, a day or a title: the list across the
  * caller's org and shared groups, narrowed by `from`, `to`, `category`,
- * `currency`, `title`, `group`, `mine=1` and `personal=0`. Newest first, or
+ * `currency`, `title`, `group`, `person`, `mine=1` and `personal=0`. Newest first, or
  * the caller's biggest share first with `mine=1&sort=share`, or the biggest
  * bill first with `sort=amount`.
  */
@@ -405,6 +461,11 @@ export async function filteredExpenseRows<T>(
   }
   if (q.get("personal") === "0") where.push(`NOT ${IS_PERSONAL}`);
   if (group) where.push(groupFilter(group, me, params));
+  const person = q.get("person");
+  if (person) {
+    where.push(PERSON_IS_IN);
+    params.person = person;
+  }
   // By day, then by when it was added: `expense_date` may carry a time after the day.
   const biggest = mine && q.get("sort") === "share" ? "my_cents DESC, " : q.get("sort") === "amount" ? "amount_cents DESC, " : "";
   const order = `ORDER BY ${biggest}substr(expense_date, 1, 10) DESC, created_at DESC`;
