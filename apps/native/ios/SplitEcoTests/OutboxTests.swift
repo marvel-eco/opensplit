@@ -78,7 +78,8 @@ import Testing
         outbox.add(split("a")); await rest()
         #expect(outbox.items[0].why == "no internet")
         for _ in 0..<7 { waits.go(); await rest() }
-        #expect(waits.ms == [2000, 4000, 8000, 16000, 32000, 64000, 120_000, 120_000])
+        let want: [Int] = [2000, 4000, 8000, 16000, 32000, 64000, 120_000, 120_000]
+        #expect(waits.ms == want)
         server.fail = nil; outbox.wake(); await rest()
         #expect(outbox.items[0].complete); #expect(Set(server.asked).count == 1)
         waits.go()
@@ -93,7 +94,7 @@ import Testing
     @Test func twoInARowGoSideBySide() async {
         server.shut = true; outbox.add(split("a")); await rest()
         server.shut = false; outbox.add(split("b", 200, at: 2)); await rest()
-        #expect(outbox.items.map(\.complete) == [false, true]); #expect(outbox.sending)
+        #expect(!outbox.items[0].complete); #expect(outbox.items[1].complete); #expect(outbox.sending)
         server.open(); await rest()
         #expect(outbox.items.allSatisfy(\.complete))
     }
@@ -106,7 +107,8 @@ import Testing
     }
     @Test func aPhotoAndARepeatFollowTheSplit() async {
         outbox.add(split("a", scan: true, repeats: "monthly"), photo: Data(count: 5)); await rest()
-        #expect(server.asked == ["save a 100 key-100", "photo 5", "link bill a", "repeat monthly"]); #expect(written.isEmpty)
+        let want: [String] = ["save a 100 key-100", "photo 5", "link bill a", "repeat monthly"]
+        #expect(server.asked == want); #expect(written.isEmpty)
     }
     @Test func onlyThePhotoIsSentAgain() async {
         server.failPhoto = offline
@@ -115,7 +117,8 @@ import Testing
         // Closed and opened again.
         outbox.stop(); waits.go(); server.failPhoto = nil; server.asked = []
         let next = reopened(); next.load("me"); await rest()
-        #expect(server.asked == ["photo 5", "link bill a"]); #expect(next.items[0].complete)
+        let want: [String] = ["photo 5", "link bill a"]
+        #expect(server.asked == want); #expect(next.items[0].complete)
     }
     @Test func aRefusedPhotoLeavesTheSplitAndItsRepeat() async {
         server.failPhoto = APIError(code: "too_large", message: "Too large", status: 413)
@@ -128,7 +131,8 @@ import Testing
         server.shut = false
         let next = reopened(); next.load("someone else"); #expect(next.items.isEmpty)
         next.load("me"); await rest()
-        #expect(next.items.map(\.id) == ["a", "b"]); #expect(next.items.allSatisfy(\.complete))
+        let ids: [String] = next.items.map(\.id), want: [String] = ["a", "b"]
+        #expect(ids == want); #expect(next.items.allSatisfy(\.complete))
         #expect(next.items[0].body.notes == "kept"); #expect(next.items[0].draft?.uiMethod == .shares)
         server.open(); await rest()
     }
@@ -156,7 +160,8 @@ import Testing
     }
     @Test func whichFailuresGoAgain() {
         func again(_ status: Int, _ code: String = "") -> Bool { APIError(code: code, message: "", status: status).passes }
-        #expect([0, 401, 429, 503, 400, 404, 422].map { again($0) } == [true, true, true, true, false, false, false])
+        for s in [0, 401, 429, 503] { #expect(again(s), "\(s)") }
+        for s in [400, 404, 422] { #expect(!again(s), "\(s)") }
         #expect(again(409, "idempotency_conflict")); #expect(!again(409, "conflict"))
         #expect(newExpenseId().wholeMatch(of: #/exp_[0-9a-f]{24}/#) != nil); #expect(outbox.picture("none") == nil)
     }

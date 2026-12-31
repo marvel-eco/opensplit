@@ -33,20 +33,24 @@ nonisolated struct InstantBalancesTests {
             let got = start.with(new, me: all.me)
             #expect(got.overallBalances == c.after.overallBalances, "\(n)")
             #expect(got.groups[0].actorBalances == c.after.group, "\(n)")
-            #expect(Dictionary(uniqueKeysWithValues: got.friends.map { ($0.userId, $0.netBalances ?? []) }) == c.after.friends, "\(n)")
+            let friends: [String: [Money]] = Dictionary(uniqueKeysWithValues: got.friends.map { ($0.userId, $0.netBalances ?? []) })
+            #expect(friends == c.after.friends, "\(n)")
             let ledger = GroupBalances(transfers: c.before.ledger.transfers, members: c.before.ledger.members, simplifyDebts: c.before.ledger.simplifyDebts)
-            #expect(Set(ledger.with(new.filter { $0.e.groupId == "g" }).transfers) == Set(c.after.transfers), "\(n)")
+            let transfers: Set<Transfer> = Set(ledger.with(new.filter { $0.e.groupId == "g" }).transfers), owed: Set<Transfer> = Set(c.after.transfers)
+            #expect(transfers == owed, "\(n)")
             // Taking the same splits out again is where it started: that is how a change replaces the old version.
             let back = got.with(new.map { Entered(e: $0.e, out: true) }, me: all.me)
-            #expect(Set(back.overallBalances) == Set(start.overallBalances), "\(n)")
-            #expect(Set(back.nets ?? []) == Set(start.nets ?? []), "\(n)")
+            let overall: Set<Money> = Set(back.overallBalances), before: Set<Money> = Set(start.overallBalances), nets: Set<Net> = Set(back.nets ?? []), first: Set<Net> = Set(start.nets ?? [])
+            #expect(overall == before, "\(n)"); #expect(nets == first, "\(n)")
         }
     }
     @Test func nothingIsGuessed() {
         let old = balances([], friends: [Friend(userId: "asha", displayName: "Asha", netBalances: [Money(currency: "INR", amountCents: 5)])])
         // Without everyone's sums a person's amount stays.
-        #expect(old.with([Entered(e: expense(all.cases[0].waiting[0]))], me: all.me).friends == old.friends)
+        let got = old.with([Entered(e: expense(all.cases[0].waiting[0]))], me: all.me)
+        #expect(got.friends == old.friends)
         // An open split counts for nothing yet.
-        #expect(old.with([Entered(e: expense(all.cases[0].waiting[0], open: true))], me: all.me) == old)
+        let open = old.with([Entered(e: expense(all.cases[0].waiting[0], open: true))], me: all.me)
+        #expect(open == old)
     }
 }
