@@ -1,0 +1,18 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: UG-3
+  title: "The website lists every split you share with a person"
+spec:
+  goal: "A person's page on the website lists every split and payment the two of you share, with or without a group."
+  affects:
+    - apps/web-console-next/src/**
+    - tests/web-console-next/**
+    - specs/epics/ungrouped-splits/**
+    - tasks/UG-3.TaskContract.yaml
+  doneWhen:
+    - "Shared groups has one more line, Without a group, and the lines add up to the balance on top"
+    - "each row says who paid and what it means between the two of you"
+    - "a notification about a split without a group opens that split"
+    - "no raw account id shows as a name"
+  gates: []
