@@ -1,0 +1,15 @@
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: MB-44
+  title: "Account is a round button with a gear on the iPhone"
+spec:
+  goal: "The picture at the top of the iPhone app's Home reads as a button that opens your account and settings."
+  affects:
+    - apps/native/ios/**
+    - specs/epics/mobile-apps/**
+    - tasks/MB-44.TaskContract.yaml
+  doneWhen:
+    - "a 44 pt glass circle with the picture or initials and a gear badge, labelled Account and settings"
+    - "it fits at 320 pt and at the largest text size, in Light, Gray and Black"
+  gates: []
