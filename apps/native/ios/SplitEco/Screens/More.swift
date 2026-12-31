@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 struct ActivityFeed: View {
@@ -101,72 +100,4 @@ struct NotificationsPage: View {
         }
         .multilineTextAlignment(.leading).padding(.vertical, 10)
     }
-}
-
-struct InsightsPage: View {
-    @Environment(Store.self) private var store
-    @State private var range = SpendRange.m1
-    @State private var data: Insights?
-    @State private var angle: Int?
-    @State private var slice: Category?
-    @State private var failed = false
-    @State private var tries = 0
-    private nonisolated struct R: Decodable, Sendable { var insights: Insights }
-
-    var body: some View {
-        let currency = store.balances?.overallBalances.lead?.currency ?? Currency.preferred
-        ScrollView {
-            VStack(spacing: 14) {
-                Text(["Your share, last 30 days", "Your share, last 3 months", "Your share, last 6 months", "Your share, last 12 months", "Your share, all time"][SpendRange.allCases.firstIndex(of: range)!]).font(.subheadline.weight(.semibold)).foregroundStyle(Color.muted)
-                if let d = data, d.count > 0 {
-                    let on = d.categories.first { $0.category == slice }
-                    ZStack {
-                        Chart(d.categories, id: \.category) { c in
-                            SectorMark(angle: .value(c.category.label, c.cents), innerRadius: .fixed(slice == c.category ? 80 : 84), outerRadius: .fixed(slice == c.category ? 114 : 110), angularInset: 1.5)
-                                .foregroundStyle(c.category.color).opacity(slice == nil || slice == c.category ? 1 : 0.35)
-                        }
-                        .chartLegend(.hidden)
-                        .chartAngleSelection(value: $angle)
-                        VStack(spacing: 2) {
-                            Text(on?.category.label ?? "Total").font(.subheadline).foregroundStyle(Color.muted)
-                            Text((on?.cents ?? d.totalCents).moneyWhole(currency)).font(.title.bold()).monospacedDigit().foregroundStyle(Color.ink).contentTransition(.numericText())
-                        }
-                        .allowsHitTesting(false)
-                    }
-                    .frame(width: 236, height: 236)
-                    .onChange(of: angle) {
-                        guard let angle else { return }
-                        var run = 0
-                        if let c = d.categories.first(where: { run += $0.cents; return angle <= run }) { pick(c.category) }
-                    }
-                    VStack(spacing: 0) {
-                        ForEach(d.categories, id: \.category) { c in
-                            Button { pick(c.category) } label: {
-                                HStack(spacing: 12) {
-                                    CategoryDisc(category: c.category, size: 38)
-                                    VStack(alignment: .leading, spacing: 1) { Text(c.category.label).foregroundStyle(Color.ink); Text("\(Int((Double(c.cents) / Double(max(d.totalCents, 1)) * 100).rounded()))% of your share").font(.footnote).foregroundStyle(Color.muted) }
-                                    Spacer(); Text(c.cents.moneyWhole(currency)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
-                                }
-                                .padding(.vertical, 9).contentShape(.rect).accessibilityElement(children: .combine)
-                            }
-                            .buttonStyle(.row).accessibilityAddTraits(slice == c.category ? .isSelected : [])
-                        }
-                    }
-                } else if failed { EmptyNote(title: "Couldn't load this", note: "Check your connection, then try again.", action: "Try again") { failed = false; tries += 1 } }
-                else if data != nil { EmptyNote(title: "Nothing spent here", note: "Try a longer range.") }
-                else { ProgressView().frame(maxWidth: .infinity, minHeight: 236) }
-                Picker("Range", selection: $range) { ForEach(SpendRange.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).onChange(of: range) { Haptics.tick() }
-            }
-            .padding(.horizontal, 20).padding(.top, 12)
-        }
-        .mainPage(pulls: false)
-        .navigationTitle("Insights").navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(range)\(tries)") {
-            do {
-                let r: R = try await store.api.get("/splits/insights", ["range": range.rawValue, "currency": currency, "tz": "\(TimeZone.current.secondsFromGMT() / 60)", "personal": "1"])
-                withAnimation(Motion.page) { data = r.insights; slice = nil; failed = false }
-            } catch is CancellationError {} catch { failed = true; data = nil }
-        }
-    }
-    private func pick(_ c: Category) { Haptics.tick(); withAnimation(Motion.menu) { slice = slice == c ? nil : c } }
 }

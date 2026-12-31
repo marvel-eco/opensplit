@@ -24,7 +24,7 @@ struct Home: View {
             if #available(iOS 26, *) { ToolbarItem(placement: .topBarLeading) { brand }.sharedBackgroundVisibility(.hidden) }
             else { ToolbarItem(placement: .topBarLeading) { brand } }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Insights", systemImage: "chart.pie") { nav.push(.insights) }
+                Button("Insights", systemImage: "chart.pie") { nav.push(.insights()) }
                 Button("Notifications", systemImage: store.unread > 0 ? "bell.badge" : "bell") { nav.push(.notifications) }
                     .accessibilityValue(store.unread > 0 ? "\(store.unread) unread" : "")
                 Button("Search", systemImage: "magnifyingglass") { nav.push(.search) }
@@ -63,6 +63,7 @@ struct Home: View {
         }
         .padding(.top, 10)
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Quick look at Insights") { nav.peek.settle(true) }
     }
     private var line: String {
         let nets = store.people.compactMap { $0.netBalances?.lead?.amountCents }.filter { $0 != 0 }
@@ -150,7 +151,8 @@ struct SpendGraph: View {
                 Circle().fill(Color.ink).stroke(Color.page, lineWidth: 3).frame(width: 14, height: 14).position(x: x, y: ys[i])
             }
             .contentShape(.rect)
-            .gesture(HoldToScrub { p in
+            // From the very edge the pull is Home's own, for the quick look.
+            .gesture(HoldToScrub(edge: 24) { p in
                 guard let p else { return }
                 let n = max(0, min(points.count - 1, Int(((p.x - 14) / max(g.size.width - 28, 1) * CGFloat(points.count - 1)).rounded())))
                 if n != i { Haptics.tick(); picked = n == points.count - 1 ? nil : n }
@@ -192,15 +194,21 @@ nonisolated private struct SpendLine: Shape {
 
 /// Sideways drags scrub; up and down still scrolls the page.
 struct HoldToScrub: UIGestureRecognizerRepresentable {
+    /// How much of the screen's left edge it leaves alone.
+    var edge: CGFloat = 0
     var moved: (CGPoint?) -> Void
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let edge: CGFloat
+        init(edge: CGFloat) { self.edge = edge }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
-            let v = p.velocity(in: p.view)
-            return abs(v.x) > abs(v.y)
+            let v = p.velocity(in: p.view), from = p.location(in: nil).x - p.translation(in: nil).x
+            return abs(v.x) > abs(v.y) && from >= edge
         }
+        /// What moves the whole page waits until this has let the finger go by. Scrolling doesn't.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && !(other.view is UIScrollView) }
     }
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(edge: edge) }
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let p = UIPanGestureRecognizer()
         p.maximumNumberOfTouches = 1

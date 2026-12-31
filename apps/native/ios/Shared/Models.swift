@@ -191,15 +191,33 @@ nonisolated struct PaymentHandle: Codable, Hashable, Sendable { var userId: Stri
 
 nonisolated struct Insights: Codable, Hashable, Sendable {
     struct CategoryTotal: Codable, Hashable, Sendable { var category: Category; var cents: Int; var count: Int }
-    struct DayTotal: Codable, Hashable, Sendable { var day: String; var cents: Int }
-    struct TitleTotal: Codable, Hashable, Sendable { var title: String; var key: String; var cents: Int; var count: Int }
-    struct Previous: Codable, Hashable, Sendable { var totalCents: Int }
+    struct DayTotal: Codable, Hashable, Sendable { var day: String; var cents: Int; var count: Int }
+    struct Previous: Codable, Hashable, Sendable { var start: String; var end: String; var totalCents: Int }
+    struct GroupTotal: Codable, Hashable, Sendable { var groupId: String?; var cents: Int; var count: Int }
+    struct PersonTotal: Codable, Hashable, Sendable { var userId: String; var cents: Int; var count: Int }
+    /// What it was narrowed to, said back. An older server leaves out what it doesn't know.
+    var groupId: String?
+    var category: Category?
+    var basis: String?
+    var personId: String?
+    var window: DaySpan
+    var currencies: [String]?
+    var hasPersonal: Bool?
+    var allCount: Int
     var totalCents: Int
     var count: Int
+    var firstDay: String?
     var categories: [CategoryTotal]
     var days: [DayTotal]
-    var titles: [TitleTotal]
     var previous: Previous?
+    var groups: [GroupTotal]?
+    var people: [PersonTotal]?
+}
+/// Days as yyyy-mm-dd, both included; nil is no bound.
+nonisolated struct DaySpan: Codable, Hashable, Sendable {
+    var start: String?
+    var end: String?
+    func contains(_ day: String) -> Bool { (start.map { day >= $0 } ?? true) && (end.map { day <= $0 } ?? true) }
 }
 
 nonisolated struct ParticipantInput: Codable, Hashable, Sendable {

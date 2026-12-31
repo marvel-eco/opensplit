@@ -10,7 +10,7 @@ extension EnvironmentValues {
 /// A place in a tab. `from` is the list that opened it, so an expense can grow out of its row and shrink back.
 nonisolated struct Route: Hashable {
     enum Place: Hashable {
-        case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, account, insights, notifications, search
+        case group(String), expense(String), person(String), balances(String), events(String), event(String, group: String), all, account, insights(group: String? = nil, category: Category? = nil), notifications, search
         case profile, upi, budgets, recurring, bills, importing, look, alerts, connectors
         /// Pages where adding an expense makes sense.
         var adds: Bool { switch self { case .group, .person, .event, .all: true; default: false } }

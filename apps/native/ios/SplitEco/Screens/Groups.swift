@@ -195,7 +195,7 @@ struct GroupPage: View {
                     }
                     Button("Balances") { nav.push(.balances(id)) }.buttonStyle(ChipStyle())
                     Button("Events") { nav.push(.events(id)) }.buttonStyle(ChipStyle())
-                    Button("Insights") { nav.push(.insights) }.buttonStyle(ChipStyle())
+                    Button("Insights") { nav.push(.insights(group: id)) }.buttonStyle(ChipStyle())
                     Button { settings = true } label: { Label("\(g.members.count)", systemImage: "person.2.fill") }.buttonStyle(ChipStyle()).accessibilityLabel("\(g.members.count) people")
                 }
                 Feed(expenses: list, payments: store.settlements.filter { $0.groupId == id }, from: "group")
