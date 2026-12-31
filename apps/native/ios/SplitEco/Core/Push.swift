@@ -19,6 +19,23 @@ nonisolated enum PushLink: Equatable, Sendable {
     var group: String? { switch self { case .expense(_, let g): g; case .group(let g): g; case .person, .insights, .inbox: nil } }
 }
 
+/// An address the phone hands to the app: an invite, or a page of the website that the app has too.
+nonisolated enum Opened: Equatable, Sendable {
+    case invite(String), page(PushLink)
+
+    /// Nil when there is nothing in it to open, such as the website's front page or a payment link, which is for people without the app.
+    init?(_ url: URL) {
+        let web = url.scheme == "https" && ["spliteco.app", "www.spliteco.app"].contains(url.host() ?? "")
+        let path = url.path().hasSuffix("/") ? String(url.path().dropLast()) : url.path()
+        if web && path == "/join" || url.scheme == "spliteco" && url.host() == "join" {
+            let code = JoinGroup.code(url.absoluteString)
+            guard !code.isEmpty, !code.contains("://") else { return nil }
+            self = .invite(code)
+        } else if web, path == "/orgs", case let link = PushLink("?\(url.query(percentEncoded: true) ?? "")"), link != .inbox { self = .page(link) }
+        else { return nil }
+    }
+}
+
 /// Notifications on this phone. Firebase gives the phone an address, the server
 /// sends to it, and logging out takes it away. Without GoogleService-Info.plist
 /// in the build, all of it stays off and nobody is asked.

@@ -51,16 +51,16 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); store.wake() }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); opened(intent) }
 
-    /** The browser hands a Google sign-in back as spliteco://auth?code=…, and an invite opens as spliteco://join?code=… */
+    /** The browser hands a Google sign-in back as spliteco://auth?code=…, and an invite opens as spliteco://join?code=…
+     *  Links to spliteco.app come here too, once the website names this app (see the README). */
     private fun opened(i: Intent?) {
         // Only what the other app has lent us: a file path could name one of our own.
         if (i?.action == Intent.ACTION_SEND) { IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }?.let(store::receive); return }
         // A notification: Android's own copy and ours both carry the message's url.
         i?.getStringExtra("url")?.let { store.push.tapped = PushLink.of(it); return }
         val u = i?.data ?: return
-        if (u.scheme != "spliteco") return
-        if (u.host == "auth") store.returned.tryEmit(u.getQueryParameter("code"))
+        if (u.scheme == "spliteco" && u.host == "auth") { store.returned.tryEmit(u.getQueryParameter("code")); return }
         // Kept if you have to sign in first.
-        if (u.host == "join") store.invite = inviteCode(u.toString())
+        when (val o = Opened.of(u.toString())) { is Opened.Invite -> store.invite = o.code; is Opened.Page -> store.push.tapped = o.link; null -> {} }
     }
 }

@@ -21,6 +21,7 @@ import com.google.firebase.messaging.RemoteMessage
 import eco.marvel.spliteco.App
 import eco.marvel.spliteco.MainActivity
 import eco.marvel.spliteco.R
+import java.net.URI
 import java.net.URLDecoder
 import kotlin.coroutines.resume
 import kotlinx.coroutines.sync.Mutex
@@ -38,6 +39,21 @@ data class PushLink(val group: String? = null, val expense: String? = null, val 
             val q = path.substringAfter('?', "").split('&').associate { it.substringBefore('=') to runCatching { URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }.getOrDefault("") }
             val g = q["group"]?.takeIf(id::matches); val e = q["expense"]?.takeIf(id::matches); val f = q["friend"]?.takeIf(id::matches)
             return PushLink(g, e, g == null && e == null && "insights" in q, if (g == null && e == null) f else null)
+        }
+    }
+}
+
+/** An address the phone hands to the app: an invite, or a page of the website that the app has too. */
+sealed interface Opened {
+    data class Invite(val code: String) : Opened
+    data class Page(val link: PushLink) : Opened
+    companion object {
+        /** Null when there is nothing in it to open, such as the website's front page or a payment link, which is for people without the app. */
+        fun of(url: String): Opened? {
+            val u = runCatching { URI(url) }.getOrNull() ?: return null
+            val web = u.scheme == "https" && (u.host == "spliteco.app" || u.host == "www.spliteco.app"); val path = u.path.orEmpty().trimEnd('/')
+            if (web && path == "/join" || u.scheme == "spliteco" && u.host == "join") return inviteCode(url).takeIf { "://" !in it && it.isNotEmpty() }?.let(::Invite)
+            return if (web && path == "/orgs") PushLink.of("?${u.rawQuery.orEmpty()}").takeIf { it != PushLink() }?.let(::Page) else null
         }
     }
 }

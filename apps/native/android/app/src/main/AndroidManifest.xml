@@ -45,6 +45,16 @@
                 <data android:host="auth" />
                 <data android:host="join" />
             </intent-filter>
+            <!-- The website's own links: an invite, a group or a split. Payment links stay on the web. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="spliteco.app" />
+                <data android:path="/join" />
+                <data android:path="/orgs" />
+            </intent-filter>
             <!-- Share a picture of a receipt here from any app. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
