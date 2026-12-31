@@ -197,11 +197,51 @@ struct LiveDot: View {
     }
 }
 
+/// Round a row's picture while it is saved. It keeps still with Reduce Motion on.
+private struct SavingRing: View {
+    @State private var turned = false
+    var body: some View {
+        Circle().trim(from: 0, to: Motion.still ? 1 : 0.7).stroke(Color.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            .rotationEffect(.degrees(turned ? 360 : 0)).frame(width: 42, height: 42).accessibilityHidden(true)
+            .onAppear { if !Motion.still { withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { turned = true } } }
+    }
+}
+
 struct ExpenseRow: View {
     @Environment(Store.self) private var store
     var expense: Expense
     /// On someone's page: the amount is what the expense means between the two of you, and the line says where it was.
     var other: String?
+    /// How far saving it has come, and for a moment after, that it is.
+    var sent: Sending?
+    var ticked = false
+    /// The ring comes only if the answer isn't there when the sheet lands, and then stays long enough to be seen.
+    @State private var ring = false
+    @State private var tick = false
+    @State private var since = Date.now
+
+    private var going: Bool { sent.map { $0.state == .saving && $0.saved == nil } ?? false }
+    private var status: String? {
+        if ring || going { return "Saving\u{2026}" }
+        if tick { return "Saved" }
+        guard let sent, sent.state != .saving else { return nil }
+        return "\(sent.saved != nil ? "Photo or repeat not saved yet" : sent.change ? "Change not saved" : "Not saved yet") · \(sent.why)"
+    }
+    private func follow() async {
+        if going {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            since = .now
+            withAnimation(Motion.fade) { ring = true }
+        } else {
+            let left = 0.6 - Date.now.timeIntervalSince(since)
+            if ring, left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.menu) { ring = false; tick = ticked }
+            if ticked { try? await Task.sleep(for: .milliseconds(1500)); guard !Task.isCancelled else { return }; withAnimation(Motion.fade) { tick = false } }
+        }
+    }
+
     var body: some View {
         let me = store.myId, net = expense.net(for: me), mine = expense.groupId != nil && expense.groupId == store.personal?.id
         let involved = expense.shares.contains { $0.userId == me } || expense.payers.contains { $0.userId == me }
@@ -213,10 +253,18 @@ struct ExpenseRow: View {
             }
             .foregroundStyle(Color.muted).frame(minWidth: 28)
             CategoryDisc(category: expense.category, size: 42)
+                .overlay { if ring { SavingRing().transition(.opacity) } }
+                .overlay {
+                    if tick {
+                        Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.page).frame(width: 42, height: 42).background(Color.owed, in: .circle)
+                            .transition(Motion.still ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                    }
+                }
             Ends { VStack(alignment: .leading, spacing: 2) {
                 Text(expense.description).font(.body).foregroundStyle(Color.ink)
-                Text((mine ? amount : "\(store.first(expense.paidByUserId)) paid \(amount)") + (other == nil ? "" : " · \(store.group(expense.groupId)?.name ?? "No group")") + (expense.isOpen ? " · unfinished" : ""))
-                    .font(.footnote).foregroundStyle(Color.muted)
+                if let status { Text(status).font(.footnote).foregroundStyle(sent.map { $0.state != .saving } ?? false ? Color.owe : .muted) }
+                else { Text((mine ? amount : "\(store.first(expense.paidByUserId)) paid \(amount)") + (other == nil ? "" : " · \(store.group(expense.groupId)?.name ?? "No group")") + (expense.isOpen ? " · unfinished" : ""))
+                    .font(.footnote).foregroundStyle(Color.muted) }
             } } tail: {
             if expense.isOpen {
                 HStack(spacing: 6) { LiveDot(); Text("Open").font(.footnote.weight(.semibold)).foregroundStyle(Color.ink) }
@@ -232,6 +280,8 @@ struct ExpenseRow: View {
             }
         }
         .padding(.vertical, 10)
+        .task(id: [going, ticked]) { await follow() }
+        .onChange(of: status) { if let status { AccessibilityNotification.Announcement(status).post() } }
         .accessibilityElement(children: .combine)
     }
 }

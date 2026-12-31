@@ -69,6 +69,7 @@ struct ChipStyle: ButtonStyle {
 }
 
 /// An expense in a list: swipe right to add it again, left to delete, hold for everything.
+/// One that is still being saved says so, and can't be opened yet.
 struct FeedRow: View {
     @Environment(Store.self) private var store
     @Environment(Navigator.self) private var nav
@@ -76,47 +77,52 @@ struct FeedRow: View {
     var from: String
     var other: String?
     var body: some View {
-        RouteLink(place: .expense(expense.id), from: from) { ExpenseRow(expense: expense, other: other) }
-            .contextMenu {
+        let sent = store.sending(expense.id), new = sent.map { !$0.change && $0.saved == nil } ?? false
+        VStack(alignment: .leading, spacing: 0) {
+            RouteLink(place: .expense(expense.id), from: from) { ExpenseRow(expense: expense, other: other, sent: sent, ticked: store.ticked.contains(expense.id)) }.disabled(new)
+            if let sent, sent.state != .saving {
+                HStack(spacing: 8) {
+                    // What the server refused would be refused again as it is.
+                    if sent.state == .waiting { Button("Try again") { Haptics.tick(); store.outbox.retry(sent.id) }.buttonStyle(ChipStyle(on: true)) }
+                    if sent.saved == nil {
+                        Button("Open it") { nav.compose(.unsent(sent, server: store.server(sent.row.id))) }.buttonStyle(ChipStyle(on: sent.state == .refused))
+                        Button("Discard") { Haptics.delete(); store.outbox.discard(sent.id) }.buttonStyle(ChipStyle())
+                    }
+                }
+                .minimumScaleFactor(0.8).padding(.leading, 40).padding(.bottom, 8).transition(.opacity)
+            }
+        }
+        .contextMenu {
+            if !new {
                 Button("Open", systemImage: "doc.text") { nav.push(.expense(expense.id), from: from) }
                 Button("Edit", systemImage: "pencil") { nav.compose(.edit(expense)) }
                 Button("Add again", systemImage: "repeat") { nav.compose(.again(expense)) }
                 Button("Delete", systemImage: "trash", role: .destructive) { store.delete(expense) }
             }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if !expense.isOpen { Button("Add again", systemImage: "repeat") { nav.compose(.again(expense)) }.tint(.raised) }
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button("Delete", systemImage: "trash", role: .destructive) { store.delete(expense) }.tint(Color(hex: 0xB3261E))
-            }
-            .plainRow()
-            .listRowBackground(store.fresh == expense.id ? Color.owed.opacity(0.14) : .clear)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if !expense.isOpen, !new { Button("Add again", systemImage: "repeat") { nav.compose(.again(expense)) }.tint(.raised) }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Delete", systemImage: "trash", role: .destructive) { if new, let sent { Haptics.delete(); store.outbox.discard(sent.id) } else { store.delete(expense) } }.tint(Color(hex: 0xB3261E))
+        }
+        .plainRow()
+        .listRowBackground(store.fresh == expense.id ? Color.owed.opacity(0.14) : .clear)
+        .onAppear { store.onScreen.insert(expense.id) }
+        .onDisappear { store.onScreen.remove(expense.id) }
     }
 }
 
-/// Expenses and payments, newest first, under their months, with anything still waiting to be sent on top.
+/// Expenses and payments, newest first, under their months. What this phone is still saving is among them.
 struct Feed: View {
     @Environment(Store.self) private var store
     @Environment(Navigator.self) private var nav
     var expenses: [Expense]
     var payments: [Settlement] = []
-    var waiting: [Store.Unsent] = []
     var from: String
     /// Whose page this is on, if it is someone's.
     var other: String?
     var body: some View {
-        ForEach(waiting) { u in
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
-                    CategoryDisc(category: u.body.category, size: 42)
-                    VStack(alignment: .leading, spacing: 2) { Text(u.body.description).foregroundStyle(Color.ink).lineLimit(1); Text("Not saved yet").font(.footnote).foregroundStyle(Color.owe) }
-                    Spacer()
-                    Text(u.body.amountCents.moneyShort(u.body.currency)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.ink)
-                }
-                HStack(spacing: 8) { Button("Retry") { Task { await store.retry(u) } }.buttonStyle(ChipStyle(on: true)); Button("Discard") { store.discard(u.id) }.buttonStyle(ChipStyle()) }.padding(.leading, 54)
-            }
-            .padding(.vertical, 8).plainRow()
-        }
         ForEach(months(Entry.sorted(expenses, payments)), id: \.0) { month, items in
             Section {
                 ForEach(items) { e in
@@ -127,7 +133,7 @@ struct Feed: View {
                 }
             } header: { ListHeading(month).padding(.horizontal, 20).padding(.vertical, 6).listRowInsets(EdgeInsets()).background(Color.page) }
         }
-        if expenses.isEmpty, payments.isEmpty, waiting.isEmpty { EmptyNote(title: "No expenses yet", note: "Add the first one. It takes about ten seconds.").plainRow() }
+        if expenses.isEmpty, payments.isEmpty { EmptyNote(title: "No expenses yet", note: "Add the first one. It takes about ten seconds.").plainRow() }
     }
     private func payment(_ s: Settlement) -> some View {
         HStack(spacing: 12) {
@@ -192,7 +198,7 @@ struct GroupPage: View {
                     Button("Insights") { nav.push(.insights) }.buttonStyle(ChipStyle())
                     Button { settings = true } label: { Label("\(g.members.count)", systemImage: "person.2.fill") }.buttonStyle(ChipStyle()).accessibilityLabel("\(g.members.count) people")
                 }
-                Feed(expenses: list, payments: store.settlements.filter { $0.groupId == id }, waiting: store.unsent.filter { $0.body.groupId == id }, from: "group")
+                Feed(expenses: list, payments: store.settlements.filter { $0.groupId == id }, from: "group")
             }
             .listStyle(.plain)
             .mainPage()
@@ -236,7 +242,7 @@ struct BalancesPage: View {
         }
         .listStyle(.plain).mainPage()
         .navigationTitle("Balances").navigationBarTitleDisplayMode(.inline)
-        .task(id: store.balances) { await load() }
+        .task(id: store.savedAt) { await load() }
     }
     private func load() async {
         do { let b: GroupBalances = try await store.api.get("/splits/groups/\(id)/balances"); withAnimation(Motion.page) { detail = b } }
@@ -253,7 +259,7 @@ struct Personal: View {
         List {
             Gate {
                 Text("Only you see these. \(spent.moneyShort(currency)) in \(Date.now.formatted(.dateTime.month(.wide)))").font(.subheadline).foregroundStyle(Color.muted).padding(.vertical, 6).plainRow()
-                Feed(expenses: list, waiting: store.unsent.filter { $0.body.groupId != nil && $0.body.groupId == store.personal?.id }, from: "personal")
+                Feed(expenses: list, from: "personal")
             }
         }
         .listStyle(.plain).mainPage().navigationTitle("Personal")
@@ -263,7 +269,7 @@ struct Personal: View {
 struct AllExpenses: View {
     @Environment(Store.self) private var store
     var body: some View {
-        List { Gate { Feed(expenses: store.expenses, waiting: store.unsent, from: "all") } }
+        List { Gate { Feed(expenses: store.expenses, from: "all") } }
             .listStyle(.plain).mainPage().navigationTitle("All expenses").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -321,7 +327,7 @@ struct PersonPage: View {
                     }
                 } header: { ListHeading("Shared groups").padding(.horizontal, 20).padding(.vertical, 6).listRowInsets(EdgeInsets()) }
             }
-            Feed(expenses: shared, payments: paid, waiting: store.unsent.filter { u in u.body.participants.contains { $0.userId == id } }, from: "person", other: id)
+            Feed(expenses: shared, payments: paid, from: "person", other: id)
         }
         .task(id: store.savedAt) { if (try? await store.fetchWith(id)) != nil { whole = true } }
         .listStyle(.plain).mainPage().navigationBarTitleDisplayMode(.inline)

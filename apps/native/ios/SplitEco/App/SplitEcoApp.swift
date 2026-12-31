@@ -45,13 +45,14 @@ private struct LaunchCoin: View {
 
 /// What is open over the tabs.
 enum Compose: Identifiable, Equatable {
-    case expense(group: String?, person: String?, event: String? = nil), again(Expense), bill(Bill), edit(Expense), settle(group: String?, person: String?)
+    case expense(group: String?, person: String?, event: String? = nil), again(Expense), bill(Bill), edit(Expense), unsent(Sending, server: Expense?), settle(group: String?, person: String?)
     var id: String {
         switch self {
         case .expense: "new"
         case .again(let e): "again-\(e.id)"
         case .bill(let b): "bill-\(b.id)"
         case .edit(let e): "edit-\(e.id)"
+        case .unsent(let i, _): "unsent-\(i.id)"
         case .settle(let g, let p): "settle-\(g ?? "")-\(p ?? "")"
         }
     }
@@ -109,20 +110,30 @@ struct Settling: Hashable, Identifiable { var group: String?; var from: String; 
             paths[tab] = path
         }
     }
-    /// The page an expense is listed on, opened if it isn't already.
-    func show(_ e: Expense, personal: String?) {
-        if e.groupId != nil, e.groupId == personal { tab = .personal; paths[.personal] = []; source = Route(place: .expense(e.id), from: "personal"); return }
-        guard let g = e.groupId else {
-            // Someone's page lists what you share, with or without a group.
-            if let p = openPerson, e.has(p) { source = Route(place: .expense(e.id), from: "person") }
-            return
+    /// The page an expense is listed on, opened if it isn't already: the one Add was opened from or over, or its group,
+    /// Personal, the one other person on it, or All expenses when several share it without a group.
+    func show(_ e: Expense, personal: String?, me: String) {
+        func place(_ from: String) { source = Route(place: .expense(e.id), from: from) }
+        let path = paths[tab] ?? []
+        if let i = path.lastIndex(where: { lists($0.place, e) != nil }) { paths[tab] = Array(path[...i]); return place(lists(path[i].place, e)!) }
+        if let g = e.groupId {
+            if g == personal { tab = .personal; paths[.personal] = []; return place("personal") }
+            tab = .groups; paths[.groups] = [Route(place: .group(g), from: "list")]; return place("group")
         }
-        if let v = openEvent, v == e.eventId { source = Route(place: .expense(e.id), from: "event"); return }
-        if openGroup != g || top != .group(g) {
-            if openGroup == g, let i = paths[tab]?.lastIndex(where: { $0.place == .group(g) }) { paths[tab]?.removeSubrange((i + 1)...) }
-            else { tab = .groups; paths[.groups] = [Route(place: .group(g), from: "list")] }
+        let others = e.others(than: me)
+        // The first one of your own: Personal is made as it is saved.
+        if others.isEmpty { tab = .personal; paths[.personal] = []; return place("personal") }
+        tab = .home
+        if others.count == 1 { paths[.home] = [Route(place: .person(others[0]), from: "push")]; place("person") } else { paths[.home] = [Route(place: .all, from: "push")]; place("all") }
+    }
+    private func lists(_ p: Route.Place, _ e: Expense) -> String? {
+        switch p {
+        case .group(let g): g == e.groupId ? "group" : nil
+        case .event(let v, _): v == e.eventId ? "event" : nil
+        case .person(let id): e.has(id) ? "person" : nil
+        case .all: "all"
+        default: nil
         }
-        source = Route(place: .expense(e.id), from: "group")
     }
 }
 
@@ -170,6 +181,7 @@ struct Main: View {
                 case .again(let e): AddExpense(again: e)
                 case .bill(let b): AddExpense(bill: b)
                 case .edit(let e): AddExpense(editing: e)
+                case .unsent(let i, let e): AddExpense(unsent: i, server: e)
                 case .settle: EmptyView()
                 }
             }
